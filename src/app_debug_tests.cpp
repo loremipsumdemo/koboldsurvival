@@ -139,6 +139,8 @@ constexpr double RAID_FROM_HOUR = 0.0, RAID_TO_HOUR = 12.0;   // the raiders' ho
 constexpr int RAID_FIRST_DAY = 2, RAID_LAST_DAY = 20, RAID_STEAL_BY_DAY = 5;
 constexpr int RAID_BARREL_ITEMS = 100;   // a barrel of loot counts as this many items (a raider's load of stock)
 constexpr int RAID_SPEED = 64;
+// raid.city is for watching: it plays at x1 (the Debug Room's speed buttons still change it), with no real-time limit to speak of
+constexpr bool RAID_CITY_WATCH = true;
 constexpr double RAID_REAL_MOST_MS = 900000.0;   // the raid tests' 30 days: up to 15 real minutes, drawn plain (tests.plain)
 constexpr int RAID_BEST_DEFENSE = 2, RAID_BEST_ATTACK = 6;    // what the other side uses: the best so far (vault won the zoned 30-day run)
 struct RaidSetRun {
@@ -2279,7 +2281,7 @@ void App::testStep() {
         v = -1;
         why = "; ran out of time (cap " + std::to_string((int)CASES[tests.current].cap) + " s)";
     }
-    const double realMost = tests.plain ? RAID_REAL_MOST_MS : TEST_REAL_MOST_MS;
+    const double realMost = RAID_CITY_WATCH && tests.current == RaidCity ? 4.0 * 3600000.0 : tests.plain ? RAID_REAL_MOST_MS : TEST_REAL_MOST_MS;
     if (v == 0 && realMs >= realMost) {
         v = -1;
         why = "; over " + std::to_string((int)(realMost / 60000.0)) + " real minutes";
@@ -2312,6 +2314,7 @@ void App::startNextTest() {
     debugRoom.autoSpeed = false;
     tests.plain = tests.current == RaidDefense || tests.current == RaidAttack || tests.current == RaidTunnel || tests.current == RaidCity;
     debugRoom.speed = tests.plain ? RAID_SPEED : TEST_SPEED;
+    if (RAID_CITY_WATCH && tests.current == RaidCity) debugRoom.speed = 1;
     debugRoom.started = true;
     debugRoom.running = true;
     debugRoom.runUntil = -1.0;

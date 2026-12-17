@@ -240,7 +240,7 @@ struct DebugRoomLayout {
     Rect sceneList;                   // the list's box, for the wheel and its bar
     Rect hourDown, hourBox, hourUp;   // these, the presets, Run Clock, Next View and Hide Menus are empty while it is folded
     Rect presets[4];
-    Rect runClock, nextView, hideMenus, exit, help;
+    Rect runClock, nextView, hideMenus, follow, exit, help;   // follow: the camera to a random unit, another each press (U)
     // A live scene's: its set-ups, Start or Pause, Reset, Speed, and a line for each side and one for the time
     Rect setUps[MOST_SET_UPS];
     int setUpCount = 0;
@@ -322,7 +322,9 @@ DebugRoomLayout layoutDebugRoom(int W, int H, const App::DebugRoom& d) {
             y += row + gap;
         }
         y += gap;
-        L.exit = Rect{ x, y, inner, row };
+        const float fw = (inner - gap) * 0.62f;
+        L.follow = Rect{ x, y, fw, row };
+        L.exit = Rect{ x + fw + gap, y, inner - fw - gap, row };
         y += row;
         if (d.helpOpen) {
             y += gap;
@@ -343,6 +345,16 @@ double hourOf(const GameState& gs) { return std::fmod(gs.clockSeconds, SECONDS_P
 
 // Every saved Building Blueprint, or none if there are none
 const std::vector<BuildPlan>& plans() { return planLibrary(); }
+
+// A unit (not an animal, not out cold) other than `now`, picked at random, for the camera to follow; NO_OBJECT if there is none
+ObjectId randomUnitToFollow(World& w, ObjectId now) {
+    std::vector<ObjectId> all;
+    for (ObjectId u : w.view<Entity, Transform>()) {
+        if (u != now && !w.has<Mob>(u) && !w.has<GroundItem>(u) && !outCold(w, u)) all.push_back(u);
+    }
+    if (all.empty()) return NO_OBJECT;
+    return all[(size_t)(SDL_GetTicksNS() / 1000) % all.size()];
+}
 
 // A Wall Torch on each outer side of the building in the box (corner x, z, w by d tiles) that has a bare wall there, every
 // other tile, so the building is lit from outside
@@ -1512,6 +1524,10 @@ bool App::debugRoomKeyDown() {
         debugRoom.hideMenus = !debugRoom.hideMenus;
         return true;
     }
+    if (k == SDLK_U) {   // the camera to a random unit, another each press
+        followUnit = randomUnitToFollow(world, followUnit);
+        return true;
+    }
     if (k == SDLK_F3) {
         tests.statsOnly = !tests.statsOnly;
         return true;
@@ -1641,6 +1657,9 @@ bool App::pressOnDebugRoom() {
     } else if (L.hideMenus.contains(x, y)) {
         debugRoom.hideMenus = true;
         playSfx(Sfx::UiClick);
+    } else if (L.follow.contains(x, y)) {
+        followUnit = randomUnitToFollow(world, followUnit);
+        playSfx(Sfx::UiClick);
     } else if (L.exit.contains(x, y)) {
         debugRoomExit();
     }
@@ -1759,6 +1778,7 @@ void App::drawDebugRoomPanel() {
                                                              L.nextView.w - 4.0f * s), true);
         renderer.drawButton(L.hideMenus, lang("UILABEL_DEBUG_HIDE_MENUS"), true);
     }
+    renderer.drawToggleButton(L.follow, renderer.fitListText(lang(followUnit != NO_OBJECT ? "UILABEL_DEBUG_FOLLOW_NEXT" : "UILABEL_DEBUG_FOLLOW_UNIT"), L.follow.w - 4.0f * s), followUnit != NO_OBJECT);
     renderer.drawButton(L.exit, lang("UILABEL_BLUEPRINT_EXIT"), true);
     if (!debugRoom.helpOpen) return;
     float y = L.help.y;

@@ -1851,6 +1851,8 @@ BaseDesign designTunnelBase(unsigned seed) {
             const Tile t = level % 2 == 0 ? la : lb;
             put(PropKind::Ladder, t.first, t.second, level);
         }
+        for (int z = r.z0; z <= r.z1; ++z)   // the roof: a floor over the top storey, whole
+            for (int x = r.x0; x <= r.x1; ++x) put(PropKind::UpperFloor, x, z, r.storeys - 1);
         // What is in it, storey by storey: things stand along the walls, the middle is kept clear to walk
         for (int level = 0; level < r.storeys; ++level) {
             std::vector<Tile> ring;
@@ -1917,9 +1919,11 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
     auto put = [&](PropKind k, int x, int z, int level = 0) {
         if (have.insert({ (int)k, x, z, level }).second) pieces.push_back({ k, x, z, level });
     };
-    PropKind trap = PropKind::Barrel, bombMachine = PropKind::Barrel;
+    PropKind trap = PropKind::Barrel, bombMachine = PropKind::Barrel, torch = PropKind::Barrel;
     propKindNamed("Trap", trap);
     propKindNamed("BombMachine", bombMachine);
+    propKindNamed("WallTorch", torch);
+    std::vector<PlanPiece> torches;   // already in the town's tiles, facing their way (yaw)
     enum Kind { STORE, VAULT, ARMORY, BARRACKS, WORKSHOP, HALL, PANTRY, DECOY, KINDS };
     int storeysMost = 1;
     // One building: a footprint in a w by d box, its front (row 0) on the road; map turns (i, j) into the town's tiles
@@ -2003,6 +2007,7 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
             return 0;
         };
         const int doorI = w / 2;
+        std::vector<std::array<int, 4>> outerDoors;   // door i, j and the tile inside it
         {
             int best = INT32_MAX, bi = -1, bj = -1, ii = 0, ij = 0;
             for (int i = 0; i < w; ++i) {
@@ -2016,6 +2021,7 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
             if (bi >= 0) {
                 c[(size_t)bi][(size_t)bj] = 'E';
                 keep.insert({ ii, ij });
+                outerDoors.push_back({ bi, bj, ii, ij });
             }
             std::vector<std::array<int, 4>> sides;
             for (int i = 0; i < w; ++i) {
@@ -2037,6 +2043,7 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
                 if (near) continue;
                 c[(size_t)s[0]][(size_t)s[1]] = 'E';
                 keep.insert({ s[2], s[3] });
+                outerDoors.push_back(s);
                 --more;
             }
         }
@@ -2116,11 +2123,88 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
                     if (!(i == hole.first && j == hole.second)) put(PropKind::UpperFloor, t.first, t.second, level - 1);
                     if (ch == '#' || ch == 'E') put(PropKind::WoodWall, t.first, t.second, level);
                 }
+                put(PropKind::UpperFloor, t.first, t.second, storeys - 1);   // the roof: a floor over the top storey, whole
             }
         }
         for (int level = 0; level + 1 < storeys; ++level) {
             const Tile t = map(level % 2 == 0 ? la.first : lb.first, la.second);
             put(PropKind::Ladder, t.first, t.second, level);
+        }
+        // Light: a Wall Torch in every room (one more for each 40 tiles of it), on the ground floor each part the inner walls make,
+        // upstairs the whole floor; hung on a wall tile, facing into the room
+        if (torch != PropKind::Barrel) {
+            for (int level = 0; level < storeys; ++level) {
+                std::vector<std::vector<int>> room((size_t)w, std::vector<int>((size_t)d, -1));
+                auto floorAt = [&](int i, int j) {
+                    if (i < 0 || j < 0 || i >= w || j >= d) return false;
+                    const char ch = c[(size_t)i][(size_t)j];
+                    return level == 0 ? ch == '.' : (ch == '.' || ch == '|' || ch == 'D');
+                };
+                auto wallAt = [&](int i, int j) {
+                    if (i < 0 || j < 0 || i >= w || j >= d) return false;
+                    const char ch = c[(size_t)i][(size_t)j];
+                    return ch == '#' || (level == 0 && ch == '|');
+                };
+                int rooms = 0;
+                for (int i0 = 0; i0 < w; ++i0) {
+                    for (int j0 = 0; j0 < d; ++j0) {
+                        if (!floorAt(i0, j0) || room[(size_t)i0][(size_t)j0] >= 0) continue;
+                        // This room's tiles
+                        std::vector<Tile> tiles{ { i0, j0 } };
+                        room[(size_t)i0][(size_t)j0] = rooms;
+                        for (size_t k = 0; k < tiles.size(); ++k) {
+                            const auto [i, j] = tiles[k];
+                            for (const Tile& n : { Tile{ i + 1, j }, Tile{ i - 1, j }, Tile{ i, j + 1 }, Tile{ i, j - 1 } }) {
+                                if (!floorAt(n.first, n.second) || room[(size_t)n.first][(size_t)n.second] >= 0) continue;
+                                room[(size_t)n.first][(size_t)n.second] = rooms;
+                                tiles.push_back(n);
+                            }
+                        }
+                        ++rooms;
+                        std::vector<std::pair<Tile, Tile>> hangs;   // wall tile, the room tile it lights
+                        for (const auto& [i, j] : tiles) {
+                            for (const Tile& n : { Tile{ i + 1, j }, Tile{ i - 1, j }, Tile{ i, j + 1 }, Tile{ i, j - 1 } })
+                                if (wallAt(n.first, n.second)) hangs.push_back({ n, { i, j } });
+                        }
+                        for (size_t k = hangs.size(); k > 1; --k) std::swap(hangs[k - 1], hangs[rng() % k]);
+                        const int want = 1 + (int)tiles.size() / 40;
+                        std::vector<Tile> used;
+                        for (const auto& [wallT, inT] : hangs) {
+                            if ((int)used.size() >= want) break;
+                            bool close = false;
+                            for (const Tile& u : used) close = close || std::abs(u.first - wallT.first) + std::abs(u.second - wallT.second) < 5;
+                            if (close) continue;
+                            const Tile a = map(wallT.first, wallT.second), b = map(inT.first, inT.second);
+                            int side = 0;
+                            for (int s = 0; s < 4; ++s)
+                                if (a.first + SIDE_DX[s] == b.first && a.second + SIDE_DZ[s] == b.second) side = s;
+                            PlanPiece p = piece(torch, a.first, a.second, level);
+                            p.yaw = (float)side * 1.5707963f;
+                            torches.push_back(p);
+                            used.push_back(wallT);
+                        }
+                    }
+                }
+            }
+        }
+        // A Wall Torch outside each door out, on the wall beside it
+        if (torch != PropKind::Barrel) {
+            for (const auto& dr : outerDoors) {
+                const int oi = dr[0] - (dr[2] - dr[0]), oj = dr[1] - (dr[3] - dr[1]);   // the tile outside it
+                const int pi = dr[3] - dr[1], pj = -(dr[2] - dr[0]);                     // along the wall
+                for (int s = -1; s <= 1; s += 2) {
+                    const int wi = dr[0] + pi * s, wj = dr[1] + pj * s;
+                    if (wi < 0 || wj < 0 || wi >= w || wj >= d || c[(size_t)wi][(size_t)wj] != '#' || in(wi + (oi - dr[0]), wj + (oj - dr[1]))) continue;
+                    const Tile a = map(wi, wj), b = map(wi + (oi - dr[0]), wj + (oj - dr[1]));
+                    int side = 0;
+                    for (int k = 0; k < 4; ++k)
+                        if (a.first + SIDE_DX[k] == b.first && a.second + SIDE_DZ[k] == b.second) side = k;
+                    PlanPiece p = piece(torch, a.first, a.second, 0);
+                    p.yaw = (float)side * 1.5707963f;
+                    torches.push_back(p);
+                    break;
+                }
+            }
         }
         // What is in it: things along the walls, the middle kept clear to walk
         const int kind = roll(0, KINDS - 1);
@@ -2267,6 +2351,19 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
         ++placed;
     }
     plan.name = "raid_city_" + std::to_string(placed);
+    // Standing Torches along the roads: on open ground beside them, about 10 tiles apart
+    std::vector<Tile> lamps;
+    for (int z = 1; z + 1 < S; ++z) {
+        for (int x = 1; x + 1 < S; ++x) {
+            if (cell(x, z) != 0) continue;
+            if (cell(x + 1, z) != 2 && cell(x - 1, z) != 2 && cell(x, z + 1) != 2 && cell(x, z - 1) != 2) continue;
+            bool close = false;
+            for (const Tile& l : lamps) close = close || std::abs(l.first - x) + std::abs(l.second - z) < 10;
+            if (close) continue;
+            lamps.push_back({ x, z });
+            put(PropKind::StandingTorch, x, z, 0);
+        }
+    }
     for (int z = 0; z < S; ++z) {
         for (int x = 0; x < S; ++x) {
             if (cell(x, z) == 2) road.insert({ x, z });
@@ -2288,6 +2385,11 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
     plan.floors = storeysMost;
     out.floors = storeysMost;
     for (const auto& [k, x, z, level] : pieces) plan.pieces.push_back(piece(k, x - mx, z - mz, level));
+    for (PlanPiece p : torches) {
+        p.x -= (float)mx;
+        p.z -= (float)mz;
+        plan.pieces.push_back(p);
+    }
     roads.clear();
     for (const Tile& t : road) roads.push_back({ t.first - mx, t.second - mz });
     for (Tile& t : boulders) t = { t.first - mx, t.second - mz };
@@ -2300,20 +2402,30 @@ int buildPlanNow(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int 
     }
     finishAllBlueprints(w, t);
     for (int stage = 1; stage < planStageCount(plan); ++stage) {
+        std::vector<const PlanPiece*> hung;   // wall decorations: once the walls they hang on are finished
         for (const PlanPiece* pp : planStagePieces(plan, stage)) {
             const PlanPiece& p = *pp;
             const PropInfo& info = propInfo(p.kind);
             const int tx = x + (int)std::floor(p.x), tz = z + (int)std::floor(p.z);
             ObjectId placed = NO_OBJECT;
             if (info.foundation) continue;
+            if (info.wallDecor) {
+                hung.push_back(pp);
+                continue;
+            }
             const bool structure = info.wallRule || info.door || p.kind == PropKind::Ladder || p.kind == PropKind::UpperFloor;
-            if (!structure && !info.trap) placed = placeBuiltProp(w, t, p.kind, (float)tx + 0.5f, (float)tz + 0.5f, 0.0f, faction, p.level);
+            if (!structure && !info.trap) placed = placeBuiltProp(w, t, p.kind, (float)tx + 0.5f, (float)tz + 0.5f, p.yaw, faction, p.level);
             else if (info.trap) placed = placeCostedProp(w, t, p.kind, (float)tx + 0.5f, (float)tz + 0.5f, 0.0f, faction, p.level);
             else placed = placePiece(w, t, p.kind, tx, tz, faction, takesMaterial(p.kind) ? material : BuildMaterial::Wood, p.level, 0);
             if (placed == NO_OBJECT) ++missed;
             if (placed != NO_OBJECT && !w.has<Owner>(placed)) w.add(placed, Owner{ faction });
         }
         finishAllBlueprints(w, t);
+        for (const PlanPiece* pp : hung) {
+            const ObjectId placed = placeBuiltProp(w, t, pp->kind, (float)x + std::floor(pp->x) + 0.5f, (float)z + std::floor(pp->z) + 0.5f, pp->yaw, faction, pp->level);
+            if (placed == NO_OBJECT) ++missed;
+            else if (!w.has<Owner>(placed)) w.add(placed, Owner{ faction });
+        }
     }
     return missed;
 }

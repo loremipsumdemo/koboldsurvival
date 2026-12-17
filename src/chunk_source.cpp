@@ -54,6 +54,24 @@ public:
                 }
             }
         }
+        // Boulders stand up as mounds, so their steep sides are drawn as bare rock (flat ground is tinted by the map's theme, which
+        // would hide them): a corner touching a boulder rises, unless it touches a road
+        auto at = [&](int x, int z) { return x >= 0 && z >= 0 && x < size_ && z < size_ ? open_[(size_t)z * size_ + x] : (uint8_t)0; };
+        for (int j = 0; j < CHUNK_CORNERS; ++j) {
+            for (int i = 0; i < CHUNK_CORNERS; ++i) {
+                const int x = cx * CHUNK_TILES + i, z = cz * CHUNK_TILES + j;
+                int boulders = 0;
+                bool road = false;
+                for (int dz = -1; dz <= 0; ++dz) {
+                    for (int dx = -1; dx <= 0; ++dx) {
+                        const uint8_t v = at(x + dx, z + dz);
+                        boulders += v == 3 ? 1 : 0;
+                        road = road || v == 2;
+                    }
+                }
+                if (boulders > 0 && !road) out.heights[(size_t)j * CHUNK_CORNERS + i] = 0.45f + 0.25f * (float)boulders;
+            }
+        }
         return true;
     }
 
