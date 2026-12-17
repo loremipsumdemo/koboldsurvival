@@ -1,4 +1,5 @@
 #include "siege.h"
+#include "world_labels.h"
 #include "systems_internal.h"
 #include "claims.h"
 #include "combat.h"
@@ -33,9 +34,8 @@ void siegeSystem(World& w, Terrain& t, float dt) {
             continue;
         }
         Combat* c = w.get<Combat>(e);
-        const Entity* body = w.get<Entity>(e);
         const float d = std::hypot(at->x - me->x, at->z - me->z);
-        const float reach = 1.0f + (body ? body->radius : 0.5f) + SIEGE_ALTAR_REACH;
+        const float reach = 1.0f + bodyRadius(w, e) + SIEGE_ALTAR_REACH;
         if (d <= reach) {
             // There: it stands and strikes the Altar, unless someone next to it is being fought
             w.remove<SoloMove>(e);
@@ -45,6 +45,7 @@ void siegeSystem(World& w, Terrain& t, float dt) {
             // A boss's strike takes its share of the Altar: ALTAR_HOLD_SECONDS of them, back to back, bring it down
             wall->hp -= wall->max * num.swingTime / ALTAR_HOLD_SECONDS;
             queueSoundFrom(w, Sfx::Hit, b.altar);
+            queueHitSmoke(w, b.altar);
             if (wall->hp <= 0.0f) {
                 const int owner = ownerOf(w, b.altar);
                 queueLog(w, langf("MISC_ALTAR_DESTROYED", { nameOf(w, e), factionName(owner) }), LogKind::Claim, LogWho(false, e));

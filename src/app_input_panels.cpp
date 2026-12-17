@@ -1,4 +1,5 @@
 #include "building.h"
+#include "bombs.h"
 #include "app.h"
 
 using namespace play;
@@ -277,6 +278,20 @@ bool App::mouseDownOnPanels() {
                     }
                 } else {
                     refuse(lang("MISC_BUILD_NEEDS_WALL"));
+                }
+            } else if (bombPlacing()) {
+                // Planting a Bomb: the unit carrying it is sent there
+                if (auto hit = buildPickAt(mx, my)) {
+                    float bx = 0.0f, bz = 0.0f;
+                    snapBuildSpot(bombKind(), hit->first, hit->second, bx, bz);
+                    if (bombSpotOk(world, terrain, bx, bz, session.buildLevel)) {
+                        orderPlantBomb(world, session.bombUnit, bx, bz, session.buildLevel);
+                        session.buildPick = {};
+                        session.bombUnit = NO_OBJECT;
+                        playSfx(Sfx::UiOrder);
+                    } else {
+                        refuse(lang(buildRefusalKey(BuildCheck::Blocked)));
+                    }
                 }
             } else if (auto hit = buildPickAt(mx, my)) {
                 if (buildPressAt(hit->first, hit->second)) return true;

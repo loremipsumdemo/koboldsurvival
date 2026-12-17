@@ -1,0 +1,50 @@
+#pragma once
+#include "building.h"
+#include "ecs.h"
+#include "props.h"
+#include "terrain.h"
+
+// Bombs (docs/bombs-and-raiding.md). The Bomb item (tag bomb) is made at the Ammunition Workbench from Sulfur, which Ore sometimes
+// gives. Using one picks a spot with the checks placing a prop has (a free spot, on the ground or a finished floor); the unit
+// carrying it walks there and plants it (PlantBomb), and the item leaves its inventory then. The planted Bomb (props.txt flag
+// bomb) is owned by the planter's faction, flickers red while its fuse burns, and then blows up:
+//  - BOMB_DAMAGE to every finished building piece in the blast: the 3x3 tiles round it, on the floor it stands on (the walls, doors
+//    and the like there, and the floor tile under it: a foundation or an upper floor), the floor below and the floor above. A piece
+//    at 0 breaks. A wooden door (DOOR_HEALTH) takes 4 bombs, a wooden wall or foundation tile 8; iron and crystal more.
+//  - Then the building's floors are looked at again (collapseCheck): an upper floor tile no longer held up falls.
+// Units are not hurt.
+inline constexpr double BOMB_DAMAGE = DOOR_HEALTH / 4.0;
+inline constexpr float BOMB_FUSE_SECONDS = 4.0f;
+inline constexpr float BOMB_PLANT_REACH = 1.6f;   // how near the spot the carrier must be to plant
+inline constexpr int BOMB_REACH_TILES = 1;        // the blast: this many tiles each way, so 3x3
+inline constexpr float BOMB_GIVE_UP_SECONDS = 30.0f;
+
+// On a planted Bomb: the fuse left, in seconds. Not saved: a Bomb loaded from a save gets a whole fuse.
+struct Fuse {
+    float left = BOMB_FUSE_SECONDS;
+};
+// An order to plant a Bomb carried at a spot. Ended by any other order. Not saved.
+struct PlantBomb {
+    float x = 0.0f, z = 0.0f;
+    int storey = 0;
+    float waited = 0.0f;
+    bool sent = false;
+};
+
+PropKind bombKind();
+int bombItem();
+// Plants a Bomb from the unit's inventory at the spot (checked as a placed prop is), or NO_OBJECT
+ObjectId plantBomb(World& w, const Terrain& t, ObjectId unit, float x, float z, int storey);
+// Puts a Bomb down at a spot for a faction, fuse lit, without a unit (the Debug Room's tests)
+ObjectId placeBomb(World& w, const Terrain& t, int faction, float x, float z, int storey);
+// Blows a Bomb up at once: the pieces it breaks
+int blastBomb(World& w, ObjectId bomb);
+// The building pieces a blast at this tile and floor would hit
+std::vector<ObjectId> blastPieces(World& w, int tx, int tz, int storey);
+void orderPlantBomb(World& w, ObjectId unit, float x, float z, int storey);
+// Whether a Bomb may be put down here: a free spot (nothing's footprint in the way) on open ground or a finished floor
+bool bombSpotOk(World& w, const Terrain& t, float x, float z, int storey);
+struct BombScan {
+    float left = 0.0f;
+};
+void bombSystem(World& w, Terrain& t, float dt);

@@ -380,6 +380,7 @@ bool readPropFlags(const std::string& text, PropInfo& p, std::string& why) {
         else if (flag == "junk") p.junk = true;
         else if (flag == "fellable") p.fellable = true;
         else if (flag == "stump") p.stump = true;
+        else if (flag == "bomb") p.bomb = true;
         else if (flag == "sleeping") p.sleeping = true;
         else if (flag == "resting") p.resting = true;
         else if (flag == "cage") p.cage = true;

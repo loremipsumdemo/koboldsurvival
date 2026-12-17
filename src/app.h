@@ -624,6 +624,8 @@ struct App : AppSession {
     bool unitPanelHovered(int W, int H);
     std::vector<std::string> menuLabels();
     void useSlot(ObjectId unit, int slot);
+    // Whether a Bomb's spot is being picked (bombs.h): its carrier is still yours and up, and the Bomb is what is being placed
+    bool bombPlacing();
     GameLogLayout gameLogPanel(int W, int H);
     DialogueLayout dialogueBox(int W, int H);
     bool onTalkOrTrade(int W, int H, float x, float y);

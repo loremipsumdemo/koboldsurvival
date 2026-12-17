@@ -1,0 +1,45 @@
+# Bombs and raiding: plan
+
+The goal: Bombs as an item and a placed entity, used to raid through a base's pieces; building stability so nothing floats; then NPC
+raiding behaviour, then NPC base designs built around being raided.
+
+## Numbers
+
+- Building pieces' health (building.h): a wall 120 (WALL_HEALTH), a door 60 (DOOR_HEALTH, half a wall), times the material's
+  toughness. New: a foundation tile has a wall's health (120), an upper floor tile a door's (60). Perimeter pieces stay 10x.
+- A bomb does BOMB_DAMAGE = DOOR_HEALTH / 4 = 15 to every piece in its blast: **4 bombs break a wooden door**, 8 a wooden wall or
+  foundation tile. Iron and Dragon Crystal pieces take as many more as their toughness.
+- The blast: the 3x3 tiles round the bomb, on its own floor, the floor below and the floor above (27 cells). Units are not hurt (not
+  asked for; easy to add).
+- Fuse: BOMB_FUSE_SECONDS = 4 game seconds, flickering red faster as it runs down.
+
+## Stage 1: the bomb (being built)
+
+1. **Sulfur** (new item, tag `sulfur`): Ore sometimes gives it instead of Iron Ore (props.txt `alt_item`, 1 in 4).
+2. **Bomb** (new item): made at the Ammunition Workbench from 2 Sulfur and 1 Wood Log, 1 a batch.
+3. **Using a Bomb** (the item menu's Use): the pointer places a Bomb prop with the same checks as placing a wall piece (a free
+   spot, on the ground or a finished floor). The unit carrying it walks there and plants it (a PlantBomb order); the bomb leaves
+   its inventory only when planted.
+4. **The Bomb prop**: owned by the planter's faction, flickers red over its fuse, then explodes: a flash, fire sparks and smoke
+   puffs, a blast sound, BOMB_DAMAGE to every piece in the blast, pieces at 0 broken (breakBuilding).
+5. **Stability**: after anything breaks, every upper floor tile must be held up: a tile with a finished wall, door, ladder or stairs
+   under it on the floor below, or within FLOOR_SPAN = 4 tiles of one through floor tiles of its own level. What is not held up
+   falls, with everything standing on it and above it. A foundation tile that breaks takes what stands on it (as now).
+6. **Tests** (Tests scene, `test bomb`): bomb.door_four (a wooden door breaks on the 4th bomb, not the 3rd), bomb.wall_eight,
+   bomb.area (pieces in the 27 cells are hit, pieces 2 tiles off are not), bomb.place_check (refused on a taken spot),
+   stability.overhang (a wall under a floor's edge blown: the far tiles fall, the near ones stand).
+
+## Stage 2: NPC raiding (next)
+
+- A faction at war with another, with Bombs in its stores, sends a raid squad: carriers pick the weakest way in (a door: 4 bombs,
+  before a wall: 8), plant them together, then go in through the gap to the Altar or stores.
+- Defenders: a bomb planted on their pieces raises the village alarm; guards go for the planter and the bomb.
+- Factions mine Ore and make Bombs when at war (a crafting order kept stocked).
+- Tests: raid.picks_door, raid.breach (a squad with 4 bombs gets through one door), raid.alarm (defenders go for the planter).
+
+## Stage 3: NPC base designs against raids (after)
+
+- Plans in MAP/BLUEPRINT that make raiding cost more: doors behind a second wall (an airlock), stores in the middle away from
+  outer walls, iron or crystal on the outer pieces, upper floors held by inner walls so one blast does not drop a floor.
+- The builder picks such plans once its faction has been raided, or is at war.
+- Tests: design.bombs_needed (the bombs a plan takes from outside to its store, worked out and compared between plans).

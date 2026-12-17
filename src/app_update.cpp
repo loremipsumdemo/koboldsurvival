@@ -1,4 +1,5 @@
 #include "app.h"
+#include "bombs.h"
 #include "building.h"
 #include "camera_limit.h"
 #include "prop_info.h"
@@ -344,7 +345,14 @@ void App::showEvents() {
     if (logCount > logSeen && logOffset > 0) logOffset += (int)(logCount - logSeen);
     logSeen = logCount;
     floatingNumbers.insert(floatingNumbers.end(), ev.floats.begin(), ev.floats.end());
-    puffs.insert(puffs.end(), ev.puffs.begin(), ev.puffs.end());
+    // A struck thing smokes at most once a HIT_SMOKE_GAP: at x16 it would be struck many times a frame
+    for (const Puff& p : ev.puffs) {
+        if (p.kind == PuffKind::Hit) {
+            const bool fresh = std::none_of(puffs.begin(), puffs.end(), [&](const Puff& o) { return o.kind == PuffKind::Hit && o.on == p.on && o.age < HIT_SMOKE_GAP; });
+            if (!fresh) continue;
+        }
+        puffs.push_back(p);
+    }
     tradeLabels.insert(tradeLabels.end(), ev.labels.begin(), ev.labels.end());
     soundsToPlay.insert(soundsToPlay.end(), ev.sounds.begin(), ev.sounds.end());
 
@@ -633,7 +641,7 @@ void App::updateHover() {
                 bp.lift = storeyBaseHeight(storey);
                 bp.yaw = propInfo(session.buildPick.kind).perimeter || propInfo(session.buildPick.kind).slope
                              ? (float)(session.buildDir % 4) * 1.5707963f : 0.0f;
-                bp.valid = buildSpotOk(session.buildPick.kind, bp.x, bp.z, storey, claims, bp.yaw);
+                bp.valid = bombPlacing() ? bombSpotOk(world, terrain, bp.x, bp.z, storey) : buildSpotOk(session.buildPick.kind, bp.x, bp.z, storey, claims, bp.yaw);
                 // The way it faces (a Perimeter piece's outer side) or rises (a Slope), as an arrow ahead of it
                 if (propInfo(session.buildPick.kind).perimeter || propInfo(session.buildPick.kind).slope) {
                     const int d = session.buildDir % 4;

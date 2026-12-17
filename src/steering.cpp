@@ -1,4 +1,5 @@
 #include "profile.h"
+#include "combat.h"
 #include "systems_internal.h"
 #include "schedule.h"
 #include "stuck.h"
@@ -201,10 +202,13 @@ void attackGoal(World& w, const Terrain& t, ObjectId e, const Transform* tr, Obj
     const Transform* tt = w.get<Transform>(foe);
     if (!tt || !canStrike(w, e, foe)) return;   // melee doesn't chase a unit aboard an Airship
     const float gx = tt->x - tr->x, gz = tt->z - tr->z;
-    const float gap = std::sqrt(gx * gx + gz * gz);
+    // Counted to the edge of a big beast's body (combatGap); the places round it are that much further out
+    const float body = bodyRadius(w, foe) - BODY_RADIUS;
+    const float centre = std::sqrt(gx * gx + gz * gz);
+    const float gap = std::max(0.0f, centre - body);
     const float reach = reachOf(w, e);
     const bool seen = canSee(w, t, e, foe);
-    AttackSlot* place = reach <= ATTACK_REACH ? w.get<AttackSlot>(e) : nullptr;
+    AttackSlot* place = usesAttackSlot(w, e) ? w.get<AttackSlot>(e) : nullptr;
     if (!place || place->target != foe) {
         if (gap > reach * CHASE_STOP_SHARE || !seen) {
             tx = tt->x;
@@ -217,12 +221,16 @@ void attackGoal(World& w, const Terrain& t, ObjectId e, const Transform* tr, Obj
     if (place->slot >= 0) {
         if (place->closing && gap <= reach * CHASE_STOP_SHARE && seen) place->closing = false;
         else if (!place->closing && (gap > reach * CHASE_RESUME_SHARE || !seen)) place->closing = true;
-        if (place->closing) spot = attackSlotSpot(*tt, place->slot);
+        if (place->closing) {
+            spot = attackSlotSpot(*tt, place->slot);
+            const float sx = spot.x - tt->x, sz = spot.z - tt->z, sl = std::sqrt(sx * sx + sz * sz);
+            if (body > 0.0f && sl > 1e-4f) spot = Vec2{ spot.x + sx / sl * body, spot.z + sz / sl * body };
+        }
     } else {
         if (gap > ATTACK_WAIT_FAR || gap < ATTACK_WAIT_NEAR) place->closing = true;
         else if (std::fabs(gap - ATTACK_WAIT_RADIUS) < 0.3f) place->closing = false;
-        if (place->closing && gap > 1e-4f) {
-            spot = Vec2{ tt->x - gx / gap * ATTACK_WAIT_RADIUS, tt->z - gz / gap * ATTACK_WAIT_RADIUS };
+        if (place->closing && centre > 1e-4f) {
+            spot = Vec2{ tt->x - gx / centre * (ATTACK_WAIT_RADIUS + body), tt->z - gz / centre * (ATTACK_WAIT_RADIUS + body) };
         }
     }
     if (!place->closing) return;
@@ -776,6 +784,22 @@ void applySteering(World& w, Terrain& t, const SteerFrame& s, ObjectId e, Vec2f 
         const auto it = s.tiles->walls.find(tileKey((int)std::floor(x), (int)std::floor(z)));
         if (it != s.tiles->walls.end() && !w.has<Commandable>(e)) w.add(e, AtDoor{ it->second, 0.0f });
     };
+    // A big beast meets a wall or a shut door with the front of its body, not its middle: it stops there and strikes it
+    if (const float body = bodyRadius(w, e) - BODY_RADIUS; body > 0.0f) {
+        const float vl = std::sqrt(velocity.first * velocity.first + velocity.second * velocity.second);
+        if (vl > 1e-3f) {
+            const float fx = tr->x + velocity.first / vl * (body + AGENT_CLEARANCE), fz = tr->z + velocity.second / vl * (body + AGENT_CLEARANCE);
+            const int ftx = (int)std::floor(fx), ftz = (int)std::floor(fz);
+            if (ftx != fromX || ftz != fromZ) {
+                if (doorStops(fx, fz)) return;
+                const auto it = s.tiles->walls.find(tileKey(ftx, ftz));
+                if (it != s.tiles->walls.end() && !w.has<Commandable>(e)) {
+                    w.add(e, AtDoor{ it->second, 0.0f });
+                    return;
+                }
+            }
+        }
+    }
     if (t.isFree(nx, tr->z) && !doorStops(nx, tr->z)) tr->x = nx;
     else if (std::fabs(velocity.first) > 1e-3f) againstWall(nx + (velocity.first > 0.0f ? AGENT_CLEARANCE : -AGENT_CLEARANCE), tr->z);
     if (t.isFree(tr->x, nz) && !doorStops(tr->x, nz)) tr->z = nz;

@@ -37,7 +37,8 @@ inline constexpr float BUILD_GIVE_UP_SECONDS = 12.0f;
 inline constexpr double DOOR_HEALTH = 60.0;
 inline constexpr double WALL_HEALTH = 2.0 * DOOR_HEALTH;   // a wall takes twice the breaking a door does
 inline constexpr float SIGHT_BLOCK_PERIMETER = 2.54f;       // a Perimeter Wall or Watchtower base blocks sight up to a floor's height
-inline constexpr double PERIMETER_STRENGTH = 10.0;           // a Perimeter Wall or Gate takes ten times what a wall or door does
+inline constexpr double PERIMETER_STRENGTH = 10.0;
+inline constexpr int FLOOR_SPAN = 4;   // how far an upper floor reaches out from what holds it up (collapseCheck)           // a Perimeter Wall or Gate takes ten times what a wall or door does
 inline constexpr float AT_DOOR_FORGET_SECONDS = 0.5f;
 // A foundation is laid only on ground it can be levelled from: its corners, the rest of its building's and (once one of
 // its tiles is finished) the building's level may differ by at most this much
@@ -333,7 +334,8 @@ inline constexpr int STAIRS_DX[4] = { 0, 1, 0, -1 };
 inline constexpr int STAIRS_DZ[4] = { -1, 0, 1, 0 };
 inline constexpr float STAIRS_SECONDS = 1.2f;
 int stairsDir(World& w, ObjectId stairs);
-// Upper floors with no finished wall or door under them on their building's floor below fall in
+// Upper floors not held up fall in: a tile is held up by a finished wall, door, ladder or stairs under it, or by such a tile of its own
+// floor at most FLOOR_SPAN tiles away across floor tiles (no floating platforms)
 void collapseCheck(World& w);
 // A building (its foundation tiles, by tileKey) being pulled down (npc_builders.h): asks the units on its ground floor to walk out,
 // and says whether any are still there

@@ -1,4 +1,5 @@
 #include "motivation.h"
+#include "bombs.h"
 #include "factions.h"
 #include "prop_visual.h"
 #include "renderer_internal.h"
@@ -516,6 +517,13 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
         const Blueprint* planBp = w.get<Blueprint>(e);
         drawingGhost = planBp && planBp->ghost;
         propTint_ = w.has<Condemned>(e) ? condemnedTint : RGBA{ 0.0f, 0.0f, 0.0f, 0.0f };
+        // A lit Bomb flickers red, faster as its fuse burns down (bombs.h)
+        if (const Fuse* fuse = w.get<Fuse>(e)) {
+            const float left = std::max(0.0f, fuse->left);
+            const float rate = 2.0f + 10.0f * (1.0f - left / BOMB_FUSE_SECONDS);
+            const bool on = std::fmod(left * rate, 1.0f) < 0.5f;
+            propTint_ = on ? RGBA{ 1.0f, 0.1f, 0.05f, 0.85f } : RGBA{ 0.0f, 0.0f, 0.0f, 0.0f };
+        }
         // The model for this piece's material and shape (0 plain), or nullptr for the plain wood one
         const BuildMaterial mat = materialOf(w, e);
         auto materialModel = [&](int shape) -> const Model* {

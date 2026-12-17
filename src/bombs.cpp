@@ -1,0 +1,204 @@
+#include "bombs.h"
+#include <algorithm>
+#include <cmath>
+#include "build.h"
+#include "claims.h"
+#include "components.h"
+#include "game_log.h"
+#include "hostility.h"
+#include "inventory.h"
+#include "items.h"
+#include "language.h"
+#include "patrons.h"
+#include "prop_index.h"
+#include "spatial.h"
+#include "combat.h"
+#include "systems.h"
+#include "sounds.h"
+#include "systems_internal.h"
+#include "world_labels.h"
+
+using namespace systems_detail;
+
+namespace {
+// A Bomb goes on a free spot, as a placed prop does (nothing's footprint in the way), on open ground or a finished floor
+bool bombSpotFree(World& w, const Terrain& t, float x, float z, int storey) {
+    const int tx = tileOf(x), tz = tileOf(z);
+    if (storey <= 0) {
+        if (!t.walkable(tx, tz)) return false;
+    } else {
+        const ObjectId f = upperFloorAt(w, tx, tz, storey);
+        if (f == NO_OBJECT || w.has<Blueprint>(f)) return false;
+    }
+    std::vector<ObjectId> near;
+    propsNear(w, x, z, 3.0f, near);
+    for (ObjectId e : near) {
+        if (propInTheWay(w, bombKind(), x, z, 0.0f, storey, e)) return false;
+    }
+    return true;
+}
+
+// A floor tile's health, given it the first time it is struck (floors were built without one): a foundation tile a wall's, an
+// upper floor tile a door's, times its material's toughness
+Health* pieceHealth(World& w, ObjectId e) {
+    if (Health* h = w.get<Health>(e)) return h;
+    const PropInfo& info = propInfo(w.get<Prop>(e)->kind);
+    if (!info.foundation && !info.upperFloor) return nullptr;
+    const double hp = (info.foundation ? WALL_HEALTH : DOOR_HEALTH) * materialToughness(materialOf(w, e));
+    w.add(e, Health{ hp, hp });
+    return w.get<Health>(e);
+}
+}
+
+PropKind bombKind() {
+    static PropKind out = PropKind::Wagon;
+    static bool found = false;
+    if (!found) {
+        for (int k = 0; k < propKindCount(); ++k) {
+            if (propInfo((PropKind)k).bomb) {
+                out = (PropKind)k;
+                found = true;
+                break;
+            }
+        }
+    }
+    return out;
+}
+
+int bombItem() {
+    static const int out = itemTagged("bomb");
+    return out;
+}
+
+std::vector<ObjectId> blastPieces(World& w, int tx, int tz, int storey) {
+    std::vector<ObjectId> out;
+    std::vector<ObjectId> near;
+    propsNear(w, (float)tx + 0.5f, (float)tz + 0.5f, 4.0f + (float)BOMB_REACH_TILES, near);
+    for (ObjectId e : near) {
+        const Prop* p = w.get<Prop>(e);
+        if (!p || w.has<Blueprint>(e)) continue;
+        const PropInfo& info = propInfo(p->kind);
+        if (!isBuildingPiece(p->kind) && !info.tower) continue;
+        const int s = storeyOf(w, e);
+        // The floor it stands on and the one over its head; the walls, doors and the rest on its floor and the floors below and above
+        bool layer = false;
+        if (info.foundation) layer = storey == 0;
+        else if (info.upperFloor) layer = s == storey || s == storey + 1;
+        else layer = s >= storey - 1 && s <= storey + 1;
+        if (!layer) continue;
+        int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+        pieceTiles(w, e, x0, z0, x1, z1);
+        if (x1 < tx - BOMB_REACH_TILES || x0 > tx + BOMB_REACH_TILES || z1 < tz - BOMB_REACH_TILES || z0 > tz + BOMB_REACH_TILES) continue;
+        out.push_back(e);
+    }
+    return out;
+}
+
+int blastBomb(World& w, ObjectId bomb) {
+    const Transform* tr = w.get<Transform>(bomb);
+    if (!tr) return 0;
+    const Transform at = *tr;
+    const int storey = storeyOf(w, bomb);
+    const int owner = w.has<Owner>(bomb) ? w.get<Owner>(bomb)->faction : -1;
+    queueSoundFrom(w, Sfx::Downed, bomb);
+    releasePropLinks(w, bomb);
+    w.destroy(bomb);
+    queuePuff(w, at.x, at.y, at.z, PuffKind::Blast);
+    std::vector<ObjectId> broken;
+    for (ObjectId e : blastPieces(w, tileOf(at.x), tileOf(at.z), storey)) {
+        Health* h = pieceHealth(w, e);
+        if (!h) continue;
+        h->value -= BOMB_DAMAGE;
+        queueHitSmoke(w, e);
+        if (const Owner* o = w.get<Owner>(e); o && owner >= 0 && o->faction != owner) patronEvent(w, PatronEvent::Damage, owner, o->faction);
+        if (h->value <= 0.0) broken.push_back(e);
+    }
+    // Foundations last: one takes what stands on it, which may be on the list too
+    std::stable_partition(broken.begin(), broken.end(), [&](ObjectId e) { return !propInfo(w.get<Prop>(e)->kind).foundation; });
+    int count = 0;
+    for (ObjectId e : broken) {
+        if (!w.has<Prop>(e)) continue;
+        breakBuilding(w, e);
+        ++count;
+    }
+    if (count > 0) collapseCheck(w);
+    queueLog(w, lang("MISC_BOMB_BLAST"), LogKind::Seen);
+    return count;
+}
+
+ObjectId placeBomb(World& w, const Terrain& t, int faction, float x, float z, int storey) {
+    if (!bombSpotFree(w, t, x, z, storey)) return NO_OBJECT;
+    const ObjectId e = placeBuiltProp(w, t, bombKind(), x, z, 0.0f, faction, storey);
+    if (e == NO_OBJECT) return e;
+    w.add(e, Owner{ faction });
+    w.add(e, Fuse{});
+    return e;
+}
+
+ObjectId plantBomb(World& w, const Terrain& t, ObjectId unit, float x, float z, int storey) {
+    Inventory* inv = w.get<Inventory>(unit);
+    if (!inv || countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem()) <= 0) return NO_OBJECT;
+    const ObjectId e = placeBomb(w, t, factionOf(w, unit), x, z, storey);
+    if (e == NO_OBJECT) return e;
+    takeFromSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem(), 1);
+    queueItemMove(w, unit, NO_OBJECT, bombItem(), 1);
+    queueLog(w, langf("MISC_BOMB_PLANTED", { nameOf(w, unit) }), LogKind::Seen, LogWho(!w.has<Commandable>(unit), unit));
+    return e;
+}
+
+void orderPlantBomb(World& w, ObjectId unit, float x, float z, int storey) {
+    clearOrders(w, unit);
+    PlantBomb o;
+    o.x = x;
+    o.z = z;
+    o.storey = storey;
+    w.add(unit, o);
+}
+
+bool bombSpotOk(World& w, const Terrain& t, float x, float z, int storey) { return bombSpotFree(w, t, x, z, storey); }
+
+void bombSystem(World& w, Terrain& t, float dt) {
+    // Carriers on their way to plant
+    for (ObjectId u : w.view<PlantBomb, Transform>()) {
+        PlantBomb& o = *w.get<PlantBomb>(u);
+        const Inventory* inv = w.get<Inventory>(u);
+        if (!inv || countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem()) <= 0 || outCold(w, u)) {
+            w.remove<PlantBomb>(u);
+            continue;
+        }
+        const Transform* tr = w.get<Transform>(u);
+        if (storeyOf(w, u) == o.storey && std::hypot(tr->x - o.x, tr->z - o.z) <= BOMB_PLANT_REACH) {
+            w.remove<SoloMove>(u);
+            plantBomb(w, t, u, o.x, o.z, o.storey);
+            w.remove<PlantBomb>(u);
+            continue;
+        }
+        if (walkingNow(w, u)) continue;
+        if (o.sent && (o.waited += dt) > BOMB_GIVE_UP_SECONDS) {
+            w.remove<PlantBomb>(u);
+            continue;
+        }
+        walkSoloTo(w, t, u, Vec2{ o.x, o.z }, o.storey);
+        o.sent = true;
+    }
+    // Planted Bombs: the fuse burns down, then it blows
+    // (A Bomb from a save has no Fuse: once a second, any found without one is lit)
+    BombScan& scan = w.resource<BombScan>();
+    if ((scan.left -= dt) <= 0.0f) {
+        scan.left = 1.0f;
+        for (ObjectId e : w.view<Prop>()) {
+            if (propInfo(w.get<Prop>(e)->kind).bomb && !w.has<Fuse>(e)) w.add(e, Fuse{});
+        }
+    }
+    std::vector<ObjectId> blow;
+    for (ObjectId e : w.view<Fuse>()) {
+        if (!w.has<Prop>(e)) {
+            w.remove<Fuse>(e);
+            continue;
+        }
+        Fuse& f = *w.get<Fuse>(e);
+        f.left -= dt;
+        if (f.left <= 0.0f) blow.push_back(e);
+    }
+    for (ObjectId e : blow) blastBomb(w, e);
+}

@@ -102,7 +102,7 @@ long long standingLevel(World& w, ObjectId u) {
 bool elevated(World& w, ObjectId u) { return airshipOf(w, u) != NO_OBJECT || w.has<Upstairs>(u); }
 
 bool canStrike(World& w, ObjectId attacker, ObjectId target) {
-    if (reachOf(w, attacker) > ATTACK_REACH) return true;   // ranged, with ammunition
+    if (rangedNow(w, attacker)) return true;   // ranged, with ammunition
     return standingLevel(w, attacker) == standingLevel(w, target);
 }
 

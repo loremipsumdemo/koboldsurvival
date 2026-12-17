@@ -50,7 +50,7 @@ void App::drawWorldOverlays() {
     }
     renderer.drawFloatingNumbers(floatingNumbers, cam, winW, winH);
     for (Puff& p : puffs) p.age += dt;
-    puffs.erase(std::remove_if(puffs.begin(), puffs.end(), [](const Puff& p) { return p.age >= PUFF_LIFE; }), puffs.end());
+    puffs.erase(std::remove_if(puffs.begin(), puffs.end(), [](const Puff& p) { return p.age >= puffLife(p); }), puffs.end());
     renderer.drawPuffs(puffs, cam, winW, winH);
     for (TradeLabel& l : tradeLabels) l.age += dt;
     tradeLabels.erase(std::remove_if(tradeLabels.begin(), tradeLabels.end(),
