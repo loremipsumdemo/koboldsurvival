@@ -186,7 +186,7 @@ void Renderer::resolveScene() {
     glBindVertexArray(postVao_);
 
     // The bloom pictures: half the scene, a quarter, and so on, made again when the scene's size changes
-    const bool bloomOn = bloomDownProgram_ && bloomUpProgram_;
+    const bool bloomOn = bloomDownProgram_ && bloomUpProgram_ && !plainUnits_;   // the plain look has no glow
     if (bloomOn && (bloomW_[0] != std::max(1, sceneW_ / 2) || bloomH_[0] != std::max(1, sceneH_ / 2) || !bloomFbo_[0])) {
         releasePost();
         int w = sceneW_, h = sceneH_;

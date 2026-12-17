@@ -1,4 +1,5 @@
 #pragma once
+#include <set>
 #include <string>
 #include <vector>
 #include "build_plan.h"
@@ -29,6 +30,11 @@ inline constexpr double NPC_DEMOLISH_HOURS = 24.0;    // one game day
 inline constexpr float NPC_BUILDERS_LOOK_SECONDS = 10.0f;   // how often a faction looks at what it could build
 inline constexpr int NPC_PLACE_TRIES = 48;
 
+// Factions that lay no houses from plans and no Perimeter of their own: they build only what is laid for them (a base kept by
+// keptBaseSystem, base_design.h). Not saved (the Debug Room's raid tests set it).
+struct NpcOwnPlansOnly {
+    std::set<int> factions;
+};
 // On the first foundation tile of a building laid from a plan: how far it has come. Saved.
 struct PlanSite {
     std::string plan;     // the plan's name

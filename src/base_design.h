@@ -1,34 +1,77 @@
 #pragma once
 #include <string>
+#include <vector>
 #include "build_plan.h"
+#include "ecs.h"
+#include "terrain.h"
 
 // Bases designed against raids with Bombs (docs/raid-defense.md): building plans made in code, not read from MAP/BLUEPRINT.
-//  - A core room for what is kept (its barrels laid out with an aisle round them), walled, with RINGS more walls round it.
-//  - Corridors of BASE_CORRIDOR tiles between walls, so that a bomb against one wall never reaches the next (a blast reaches 1 tile).
-//  - One door in each wall, each on the side opposite the last, so no two doors are in one blast and raiders walk round each corridor.
+//  - A core room for what is kept, walled, with `rings` more walls round it, BASE_CORRIDOR tiles apart, so that a bomb against one
+//    wall never reaches the next (a blast reaches 1 tile).
+//  - Doors: one in each wall, each on the side opposite the last (no two in one blast, and raiders walk round each corridor); or two
+//    opposite each other, or one on every side (quicker for the faction, more weak points).
+//  - The loot (barrels) on the core's ground floor, or up on its upper floors (vertical: a ladder from the ground floor, the core's
+//    walls standing on every floor), which keeps the base's footprint small inside its Altar's claim and puts the loot out of reach
+//    of a bomb on the ground (a blast reaches one floor up and down).
+//  - The faction's building stock in stockpiles on the core's ground floor: what it rebuilds with is kept behind its walls too.
 //  - A Trap on the tile just inside each door.
-//  - Walls and doors of one material, picked when it is built.
 // The kinds trade safety for use: every wall and door the raiders pass is one the faction's own units pass too.
-enum class BaseKind {
-    Vault,   // two rings round the core, one door each: the most bombs to the core, the slowest to use (stores, loot)
-    Keep,    // the core only, doors on two opposite sides: two ways in for the faction, two weak points (homes, workshops)
-    Hall,    // the core only, a door on every side: quick to use, weak against raids (busy places)
-};
 inline constexpr int BASE_CORRIDOR = 2;
+inline constexpr int BASE_MAX_INSIDE = 8;   // the most tiles across a core with upper floors (FLOOR_SPAN each way from its walls)
+
+// A way of defending: a layout and conditional rules for keeping it up (keptBaseSystem)
+struct DefenseStrategy {
+    const char* name = "";
+    int rings = 1;               // walls round the core
+    int doors = 1;               // doors in each wall: 1 (offset round the rings), 2 (opposite sides) or 4 (every side)
+    int lootFloors = 1;          // floors the loot is spread over
+    int lootFrom = 0;            // the lowest of them (0 the ground floor)
+    BuildMaterial material = BuildMaterial::Wood;
+    bool traps = true;
+    // Rules, looked at while the faction may build:
+    bool hardenBreaches = false;   // a piece found broken is rebuilt one material tougher (wood, stone, iron), while its stock lasts
+    bool doorsFirst = true;        // broken doors are rebuilt before broken walls
+    bool trapBreaches = false;     // a wall or door found broken gets a Trap on the tile inside it, once
+};
+const std::vector<DefenseStrategy>& defenseStrategies();
 
 struct BaseDesign {
     BuildPlan plan;
-    int rings = 0;          // walls round the core
+    DefenseStrategy strategy;
     int doors = 0;
     int traps = 0;
-    int storeSpots = 0;     // barrels in the core
-    int bombsToCore = 0;    // the fewest bombs that open a way from outside into the core, in the material given
+    int storeSpots = 0;     // barrels
+    int stockSpots = 0;     // stockpiles
+    int floors = 1;
+    int bombsToCore = 0;    // the fewest bombs that open a way from outside into the core's ground floor, in its material
 };
 
-// A base of this kind whose core holds `stores` barrels (a Barrel on each store spot). Its corner is the plan's (0, 0); its first
-// door faces +x (east).
-BaseDesign designRaidBase(BaseKind kind, int stores, BuildMaterial material);
-// The fewest bombs that open a way from outside the plan's box into a core tile (any tile with a Barrel), walls and doors of this
-// material: a shortest path where a door or wall tile costs the bombs it takes, any other tile nothing
+// A base of this strategy whose core holds `stores` barrels, with room for `stockpiles` stockpiles on the core's ground floor. Its
+// corner is the plan's (0, 0); its first door faces +x (east).
+BaseDesign designRaidBase(const DefenseStrategy& s, int stores, int stockpiles);
+// The fewest bombs that open a way from outside the plan's box into the core (a tile with a Barrel, a stockpile or a ladder) on the
+// ground floor: a shortest path where a door or wall tile costs the bombs it takes, any other tile nothing
 int planBombsToCore(const BuildPlan& plan, BuildMaterial material);
-const char* baseKindName(BaseKind kind);
+
+// A faction building and keeping up its base: while `building` is on, every BASE_LOOK_SECONDS each piece of the plan that is not
+// there (not built yet, or broken) is laid as a blueprint for its builders, by the strategy's rules: the foundation (all at once at
+// first), then walls and doors, then each floor up; a piece that stands only on what is not built yet waits for it. Barrels and
+// stockpiles are not laid (what they hold is carried in). A piece laid BASE_TRIES times without standing is given up. Not saved.
+inline constexpr float BASE_LOOK_SECONDS = 5.0f;
+inline constexpr int BASE_RELAY_PER_LOOK = 40;
+inline constexpr int BASE_TRIES = 6;
+struct KeptBase {
+    BaseDesign design;
+    int x = 0, z = 0;
+    int faction = -1;
+    bool building = true;
+    float look = 0.0f;
+    std::vector<BuildMaterial> material;   // by plan piece: what it is built of now (hardened ones tougher)
+    std::vector<bool> trapped;              // by plan piece: a Trap was put inside it after it broke
+    std::vector<bool> stood;                // by plan piece: it has stood (only what stood is laid again)
+    std::vector<int> tries;                 // by plan piece: laid again and gone again since it last stood (given up past BASE_TRIES)
+    int relaid = 0, hardened = 0, trapsAdded = 0, missingNow = 0, builtNow = 0, keptPieces = 0;
+    // Each storey's pieces at the last look: built/blueprint/missing/given up (and the foundation's), for test reports
+    std::string status;
+};
+void keptBaseSystem(World& w, Terrain& t, float dt);

@@ -51,7 +51,7 @@ function Test-KoboldWar {
 # all of them, one after another in one game. Each case stops itself within 3 real minutes. Starts the game if none is open, and
 # never a second one; closes it again if it started it. Prints a PASS/FAIL line a case and how many passed.
 function Test-Kobold {
-    param([string]$Which = 'all', [string]$ExeDir = $script:KoboldExeDir)
+    param([string]$Which = 'all', [string]$ExeDir = $script:KoboldExeDir, [int]$TimeoutSeconds = 0)
     $started = $false
     if (-not $script:KoboldProcess -or $script:KoboldProcess.HasExited) {
         if (Get-Process koboldsurvival -ErrorAction SilentlyContinue) { throw 'a game is already open: only one copy may run (close it, or drive it with Send-Kobold)' }
@@ -61,7 +61,8 @@ function Test-Kobold {
     $list = Send-Kobold "test list" -TimeoutSeconds 60
     $cases = @($list -split "`n" | Where-Object { $_ -match '^\s+(\S+)\s' } | ForEach-Object { ($_ -split '\s+')[1] } |
         Where-Object { $Which -eq 'all' -or $_ -eq $Which -or $_ -like "$Which.*" })
-    $report = Send-Kobold "test $Which" -TimeoutSeconds ([Math]::Max(240, 200 * $cases.Count))
+    $wait = if ($TimeoutSeconds -gt 0) { $TimeoutSeconds } else { [Math]::Max(240, 200 * $cases.Count) }   # the raid tests take longer: pass -TimeoutSeconds 1000
+    $report = Send-Kobold "test $Which" -TimeoutSeconds $wait
     if ($started) { Send-Kobold 'quit' -TimeoutSeconds 20 | Out-Null }
     $report
 }

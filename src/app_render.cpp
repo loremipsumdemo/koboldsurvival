@@ -417,6 +417,19 @@ void App::render() {
     renderer.setDetailRange(settings.detailRange);
     renderer.setViewDistance(viewDistanceTiles(settings));
     renderer.setHeldReach((float)streamRadiusFor(viewDistanceTiles(settings)) * (float)CHUNK_TILES);
+    const bool plainTest = tests.running && tests.plain && debugRoom.active;
+    // A test drawn plain: the cheapest look, whatever the hour (always noon's light, the theme's defaults, no clouds or grain, units as
+    // squares, half the pixels, a short view)
+    renderer.setPlainUnits(plainTest);
+    if (plainTest) {
+        renderer.setGraphicsOptions(false, false, false);
+        renderer.setDayMinutes(12.0f * 60.0f);
+        renderer.setRenderScale(50);
+        renderer.setDetailRange(40);
+        renderer.setViewDistance(96);
+        if (!tests.plainThemed) renderer.setMapTheme(MapTheme{});
+    }
+    tests.plainThemed = plainTest;
     if (bench.on) {
         renderer.setGraphicsOptions(bench.clouds, bench.shadows, bench.varied);
         renderer.setRenderScale(bench.renderScale);

@@ -837,6 +837,12 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
         const float tall = std::max(1.0f, unitHeight(w, e));
         if (!sphereVisible(frustum, tr->x, tr->y + 0.5f * tall, tr->z, 1.5f * tall + 1.0f)) continue;
         const UnitPose pose = unitPose(w, e);
+        if (plainUnits_) {
+            RGBA tint = unitFactionTint(w, e);
+            tint = tint.a > 0.0f ? RGBA{ tint.r, tint.g, tint.b, 1.0f } : MISSING_PROP_PINK;
+            drawGlyph(white_, tr->x, tr->y, tr->z, pose.lying ? 0.5f : 1.4f, tint);
+            continue;
+        }
         if (const Model* m = unitModel(w, e)) {
             if (!(m->maxY > m->minY)) continue;
             // Fighting a foe near it, it faces that foe, whichever way the crowd shoves it
@@ -910,6 +916,7 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
         f.floorY = tr->y;
         fires_.push_back(f);
     }
+    if (plainUnits_) fires_.clear();   // the plain look: no flames, and no lights from them
     gatherPointLights();
     PROFILE_LAP(lap, "world: model draws");
     passTimerBegin(modelTimer_);
@@ -931,7 +938,7 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
     glUniformMatrix4fv(uMVPGlyph_, 1, GL_FALSE, viewProj_.m);
     PROFILE_LAP(lap, "world: items, fires, rest");
 
-    drawGroundItems(w, t, cam);
+    if (!plainUnits_) drawGroundItems(w, t, cam);
     if (!plannedBoxes.empty()) {
         std::sort(plannedBoxes.begin(), plannedBoxes.end(), [](const PlannedBox& a, const PlannedBox& b) { return a.dist2 > b.dist2; });
         Batch blueprints;
@@ -955,12 +962,14 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
         glUseProgram(glyphProgram_);
         glUniformMatrix4fv(uMVPGlyph_, 1, GL_FALSE, viewProj_.m);
     }
-    passTimerBegin(fireTimer_);
-    drawFires(cam);
-    passTimerEnd(fireTimer_);
+    if (!plainUnits_) {
+        passTimerBegin(fireTimer_);
+        drawFires(cam);
+        passTimerEnd(fireTimer_);
+    }
     drawBuildPreview(t);
     drawNavmesh(w, t, cam);
-    drawClouds(cam);
+    if (!plainUnits_) drawClouds(cam);
     // The world is all drawn: it becomes the finished picture, which the save's picture is taken from and the rings are drawn into
     resolveScene();
     grabScene();

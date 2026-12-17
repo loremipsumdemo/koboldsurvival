@@ -21,6 +21,12 @@ void App::updateWorldMapView() {
 }
 
 void App::drawWorldOverlays() {
+    if (renderer.plainUnits()) {   // the plain look of a long test: none of the world's labels or effects
+        puffs.clear();
+        floatingNumbers.clear();
+        tradeLabels.clear();
+        return;
+    }
     PROFILE_LAPS(lap);
     PROFILE_LAP(lap, "overlays: names");
     if (sel.dragging) {

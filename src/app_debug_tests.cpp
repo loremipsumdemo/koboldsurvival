@@ -19,6 +19,7 @@
 #include "felling.h"
 #include "bombs.h"
 #include "raid.h"
+#include "recipes.h"
 #include "trap.h"
 #include "base_design.h"
 #include "build_plan.h"
@@ -59,7 +60,7 @@ enum CaseId {
     SanityRecreation, SanityNight,
     BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, StabilityOverhang,
     BossWallReach, BossUnitReach,
-    RaidBreach, RaidDuel,
+    RaidBreach, RaidDefense, RaidAttack,
     CaseCount
 };
 struct Case {
@@ -93,7 +94,8 @@ const Case CASES[CaseCount] = {
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
     { "raid.breach", 300, 12, "4 raiders with 2 bombs each, at war with a house whose door faces away: they pick the door, plant 4, it breaks" },
-    { "raid.duel", 2400, 12, "8 guard archers keep 40 barrels in a Vault they designed (2 rings, offset doors, traps); 8 raiders who never fight bomb their way in, back at their Altar with full health and 4 bombs when downed" },
+    { "raid.defense", 14600, 6, "8 defence strategies, each a faction with its own base (inside its Altar's claim), 40 barrels and 10,000 stock, against bands of 3 raiders on the same attack; 10 builders build 20 hours (6 am to 2 am), the raiders raid 4 (2 to 6 am), every day till day 20; the side whose turn it is not is penned out cold; the most items left wins" },
+    { "raid.attack", 14600, 6, "8 attack strategies, each a band of 3 raiders against its own faction on the same defence; days as raid.defense" },
 };
 
 bool up(World& w, ObjectId e) {
@@ -101,6 +103,34 @@ bool up(World& w, ObjectId e) {
     return w.has<Entity>(e) && !outCold(w, e) && !inPrisonerCage(w, e) && (!n || n->hp > 0);
 }
 
+// raid.defense and raid.attack (docs/raid-defense.md)
+constexpr int RAID_SETS = 8, RAID_BARRELS = 40, RAID_DEFENDERS = 10, RAID_RAIDERS = 3, RAID_BOMBS = 4;
+constexpr int RAID_STOCK_WOOD = 6000, RAID_STOCK_STONE = 3000, RAID_STOCK_IRON = 1000;   // 10,000 in all
+constexpr double RAID_FROM_HOUR = 2.0, RAID_TO_HOUR = 6.0;   // the raiders' hours: the last four before daylight; the builders have the other 20
+constexpr int RAID_FIRST_DAY = 1, RAID_LAST_DAY = 20;   // a raid every night, from the first, till day 20
+constexpr int RAID_BARREL_ITEMS = 100;   // a barrel of loot counts as this many items (a raider's load of stock)
+constexpr int RAID_SPEED = 64;
+constexpr double RAID_REAL_MOST_MS = 900000.0;   // the raid tests' 20 days: up to 15 real minutes, drawn plain (tests.plain)
+constexpr int RAID_BEST_DEFENSE = 3, RAID_BEST_ATTACK = 6;    // what the other side uses: the best so far (a guess until measured)
+struct RaidSetRun {
+    int faction = -1, defense = 0, attack = 0;
+    std::vector<ObjectId> units, raiders;
+    ObjectId keeper = NO_OBJECT;
+    Vec2 altar{ 0.0f, 0.0f }, home{ 0.0f, 0.0f }, pen{ 0.0f, 0.0f }, raiderPen{ 0.0f, 0.0f };   // pens: where a side is kept out cold out of turn
+    std::vector<Vec2> homeSpots;
+    bool penned = false, raidersOut = false;
+    int days = 0, lostOn = 0, respawns = 0, bombsGiven = 0;
+    int stockStart = 0, barrelsStart = 0, claimFit = 0, piecesShort = 0, footprint = 0, floors = 1, bombsToCore = 0;
+    std::vector<ObjectId> yardPiles, yardBarrels;
+    std::vector<bool> moved;   // by plan piece: a store spot filled (carried in)
+    int bx = 0, bz = 0, carriedIn = 0, builtDay5 = 0, kept = 0, itemsLeft = 0;
+    std::vector<int> itemsByRaid;
+    std::vector<std::string> log;
+};
+struct RaidRun {
+    std::vector<RaidSetRun> sets;
+};
+RaidRun raidRun;
 int testFaction(int n) {
     int slot = 2 * n + 2;
     if (slot == playerSlot()) ++slot;
@@ -426,68 +456,119 @@ void App::buildTestScene() {
         spot((float)x0 + 2.5f, (float)z0 + 2.5f, 30.0f);
         break;
     }
-    case RaidDuel: {
-        // The defenders: 8 guard archers round their Altar, and 10 tiles east of it a Vault of their own design holding 40 barrels
+    case RaidDefense:
+    case RaidAttack: {
+        // 8 sets far apart: a defender faction with its Altar, 32 units (8 guard archers) and a base of its strategy's design inside the
+        // Altar's claim, holding 40 barrels and 10,000 building stock; and 30 tiles east of the base, a band of 3 raiders of one shared
+        // raider faction, sent against that defender only. raid.defense: a defence strategy per set, every band the same attack.
+        // raid.attack: an attack strategy per band, every set the same defence.
+        const bool defending = (CaseId)tests.current == RaidDefense;
         world.resource<EveryoneAtWar>().on = true;
-        testBase(f, TEST_X, TEST_Z, 8, 8, true);
-        testSettle();
-        const BaseDesign d = designRaidBase(BaseKind::Vault, 40, BuildMaterial::Wood);
-        const int vx = (int)TEST_X + 8, vz = (int)TEST_Z - d.plan.d / 2;
-        // A claim grown to take the whole Vault (a foundation is laid only inside its owner's claim)
-        for (const Claim& c : claimsOf(world)) {
-            if (c.owner == f && !c.camp && c.altar != NO_OBJECT) world.add(c.altar, ClaimGrowth{ 6 });
+        raidRun = RaidRun{};
+        std::vector<int> factions;
+        for (int slot = 0; slot < PALETTE_COUNT; ++slot) {
+            if (slot != playerSlot()) factions.push_back(paletteFactionId(slot));
         }
-        invalidateClaims(world);
-        const int footCheck = (int)checkFoundation(world, terrain, vx, vz, vx + d.plan.w - 1, vz + d.plan.d - 1, f);
-        placePlanInstant(world, terrain, d.plan, vx, vz, f, BuildMaterial::Wood);
-        int barrels = 0, traps = 0, found = 0, walls = 0, doors = 0, others = 0;
-        for (ObjectId e : world.view<Prop, Transform>()) {
-            const Transform* tr = world.get<Transform>(e);
-            if (tr->x < vx || tr->x > vx + d.plan.w || tr->z < vz || tr->z > vz + d.plan.d) continue;
-            const PropInfo& info = propInfo(world.get<Prop>(e)->kind);
-            if (info.foundation) ++found;
-            else if (info.door) ++doors;
-            else if (info.wallRule) ++walls;
-            else if (!world.has<Owner>(e) || world.get<Owner>(e)->faction != f) ++others;
-        }
-        int planWalls = 0, planDoors = 0;
-        for (const PlanPiece& p : d.plan.pieces) {
-            if (propInfo(p.kind).door) ++planDoors;
-            else if (propInfo(p.kind).wallRule) ++planWalls;
-        }
-        for (ObjectId e : world.view<Prop, Owner, Transform>()) {
-            if (world.get<Owner>(e)->faction != f) continue;
-            const Transform* tr = world.get<Transform>(e);
-            if (tr->x < vx || tr->x > vx + d.plan.w || tr->z < vz || tr->z > vz + d.plan.d) continue;
-            const PropKind k = world.get<Prop>(e)->kind;
-            if (k == PropKind::Barrel) {
-                tests.state.ids.push_back(e);
-                ++barrels;
+        const int raiders = factions[RAID_SETS];
+        const int wood = itemTagged(ITEM_TAG_WOOD_LOG), stone = itemTagged(ITEM_TAG_STONE), iron = itemTagged(ITEM_TAG_IRON_INGOT);
+        const int perPile = 32 * stackLimit(wood);
+        for (int i = 0; i < RAID_SETS; ++i) {
+            RaidSetRun set;
+            set.faction = factions[i];
+            set.defense = defending ? i : RAID_BEST_DEFENSE;
+            set.attack = defending ? RAID_BEST_ATTACK : i;
+            const float cx = 64.0f + 128.0f * (float)(i % 4), cz = 128.0f + 256.0f * (float)(i / 4);
+            const float ax = cx - 24.0f, az = cz;
+            const int d = set.faction;
+            placeCampKit(world, terrain, d, ax, az, 0.0f, true, 0);
+            world.resource<NpcOwnPlansOnly>().factions.insert(d);
+            FactionRules rules = factionRules(world, d);
+            rules.fortified = 25;
+            rules.military = 0;
+            setFactionRules(world, d, rules);
+            invalidateClaims(world);
+            // The base: stockpiles for the stock (wood, stone, iron in turn), on the core's ground floor
+            const int woodPiles = (RAID_STOCK_WOOD + perPile - 1) / perPile;
+            const int piles = 3 * (woodPiles - 1) + 3;
+            const DefenseStrategy& ds = defenseStrategies()[set.defense];
+            BaseDesign design = designRaidBase(ds, RAID_BARRELS, piles);
+            const int bx = (int)ax + 2, bz = (int)az - design.plan.d / 2;
+            set.claimFit = (int)checkFoundation(world, terrain, bx, bz, bx + design.plan.w - 1, bz + design.plan.d - 1, d);
+            // The base is laid by its keeper (keptBaseSystem) and built by the citizens over the first days. Its stock and loot wait in a
+            // yard west of the Altar, outside any wall, till the rooms they go in are built (then they are carried in: see the check)
+            int woodLeft = RAID_STOCK_WOOD, stoneLeft = RAID_STOCK_STONE, ironLeft = RAID_STOCK_IRON;
+            const PropKind pileKinds[4] = { PropKind::WoodStockpile, PropKind::WoodStockpile, PropKind::StoneStockpile, PropKind::IronStockpile };
+            for (int k = 0; k < 4; ++k) {
+                const ObjectId pile = placeBuiltProp(world, terrain, pileKinds[k], ax - 4.5f, az - 3.5f + 2.0f * (float)k, 0.0f, d, 0);
+                Storage* st = pile != NO_OBJECT ? world.get<Storage>(pile) : nullptr;
+                if (!st) continue;
+                int* left = pileKinds[k] == PropKind::WoodStockpile ? &woodLeft : pileKinds[k] == PropKind::StoneStockpile ? &stoneLeft : &ironLeft;
+                const int item = pileKinds[k] == PropKind::WoodStockpile ? wood : pileKinds[k] == PropKind::StoneStockpile ? stone : iron;
+                for (ItemStack& slot : st->slots) {
+                    const int n = std::min(*left, stackLimit(item));
+                    if (n <= 0) break;
+                    slot = ItemStack{ item, n };
+                    *left -= n;
+                }
+                set.yardPiles.push_back(pile);
             }
-            if (propInfo(k).trap) ++traps;
+            for (int k = 0; k < RAID_BARRELS; ++k) {
+                const ObjectId b = placeBuiltProp(world, terrain, PropKind::Barrel, ax - 13.5f + (float)(k % 8), az - 2.5f + (float)(k / 8), 0.0f, d, 0);
+                if (b != NO_OBJECT) set.yardBarrels.push_back(b);
+            }
+            set.stockStart = factionStock(world, d, wood) + factionStock(world, d, stone) + factionStock(world, d, iron);
+            set.barrelsStart = (int)set.yardBarrels.size();
+            set.moved.assign(design.plan.pieces.size(), false);
+            set.bx = bx;
+            set.bz = bz;            set.footprint = design.plan.w * design.plan.d;
+            set.floors = design.floors;
+            set.bombsToCore = design.bombsToCore;
+            const ObjectId keeper = world.create();
+            KeptBase kb;
+            kb.design = design;
+            kb.x = bx;
+            kb.z = bz;
+            kb.faction = d;
+            world.add(keeper, kb);
+            set.keeper = keeper;
+            set.altar = Vec2{ ax, az };
+            set.pen = Vec2{ ax, az + 70.0f };
+            // The defenders: builders only (citizens), no guards: the test is of the base, not of fighting
+            for (int u = 0; u < RAID_DEFENDERS; ++u) {
+                const float r = 4.0f + 0.5f * std::sqrt((float)u) * 1.6f, b = (float)u * 2.3999632f;
+                const ObjectId e = spawnUnit(world, terrain, rng, d, ax - 2.0f + r * std::cos(b), az + r * std::sin(b));
+                if (e == NO_OBJECT) continue;
+                set.units.push_back(e);
+            }
+            // The raiders: 3 who never fight, 4 Bombs each, home 30 tiles east of the base
+            set.home = Vec2{ (float)(bx + design.plan.w) + 30.0f, az };
+            set.raiderPen = Vec2{ set.home.x, az - 70.0f };
+            for (int k = 0; k < RAID_RAIDERS; ++k) {
+                const ObjectId e = spawnUnit(world, terrain, rng, raiders, set.home.x, set.home.z - 1.5f + 1.5f * (float)k);
+                if (e == NO_OBJECT) continue;
+                if (Behaviors* b = world.get<Behaviors>(e)) b->passive = true;
+                RaidUnit ru;
+                ru.band = i;
+                ru.target = d;
+                ru.strategy = set.attack;
+                ru.hasHome = true;
+                ru.homeX = set.home.x;
+                ru.homeZ = set.home.z;
+                world.add(e, ru);
+                if (Inventory* inv = world.get<Inventory>(e)) addToInventory(*inv, bombItem(), RAID_BOMBS);
+                set.raiders.push_back(e);
+                tests.state.foes.push_back(e);
+            }
+            debugRoom.sides.push_back({ d, factionName(d), RAID_DEFENDERS });
+            raidRun.sets.push_back(set);
         }
-        // The raiders: an Altar 30 tiles east of the Vault, 8 units who never fight, 4 Bombs each
-        const int r = testFaction(1);
-        const float rx = (float)(vx + d.plan.w + 30), rz = TEST_Z;
-        const CampKit kit = placeCampKit(world, terrain, r, rx, rz, 0.0f, true, 0);
-        for (int i = 0; i < 8; ++i) {
-            const ObjectId e = spawnUnit(world, terrain, rng, r, rx - 4.0f, rz - 4.0f + (float)i);
-            if (e == NO_OBJECT) continue;
-            if (Behaviors* b = world.get<Behaviors>(e)) b->passive = true;
-            world.add(e, RaidUnit{});
-            if (Inventory* inv = world.get<Inventory>(e)) addToInventory(*inv, bombItem(), 4);
-            tests.state.foes.push_back(e);
+        debugRoom.sides.push_back({ raiders, factionName(raiders), RAID_SETS * RAID_RAIDERS });
+        settleFactionHomes(world, terrain);
+        settleClaimOwnership(world);
+        for (const RaidSetRun& set : raidRun.sets) {
+            for (ObjectId u : set.units) makeNpcCitizen(world, u, set.altar);
         }
-        debugRoom.sides.push_back({ r, factionName(r), 8 });
-        tests.state.spots.push_back(Vec2{ kit.x, kit.z });
-        char line[400];
-        std::snprintf(line, sizeof line,
-                      "vault %dx%d: %d rings, %d doors, %d traps placed, %d barrels placed, %d bombs to the core; placed: foundation pieces %d, walls %d of %d, doors %d of %d, others in the box %d (%s), foundation check %d",
-                      d.plan.w, d.plan.d, d.rings, d.doors, traps, barrels, d.bombsToCore, found, walls, planWalls, doors, planDoors, others,
-                      planProblem(d.plan).c_str(), footCheck);
-        tests.state.why = line;
-        if (walls < planWalls || doors < planDoors) tests.state.note = "BAD SCENE";
-        spot((float)vx + d.plan.w * 0.5f, (float)vz + d.plan.d * 0.5f, 40.0f);
+        spot(raidRun.sets[0].altar.x + 12.0f, raidRun.sets[0].altar.z, 45.0f);
         break;
     }
     case BossUnitReach: {
@@ -916,110 +997,261 @@ int App::testCheck() {
         if (at("broken") >= 0.0) return used == 4 ? 1 : -1;
         return used > 4 ? -1 : 0;
     }
-    case RaidDuel: {
-        // Raiders downed go back to their Altar with full health and 4 Bombs; one out of Bombs walks home for more
-        const Vec2 home = s.spots.empty() ? Vec2{ 0.0f, 0.0f } : s.spots[0];
-        int downed = 0, held = 0, bombs = 0;
-        double& respawns = s.at["respawns"];
-        // Downed, on either side: carried home to its Altar at once, out of the fight, and up again RESPAWN seconds later with full
-        // health (a raider with 4 Bombs)
-        constexpr double RESPAWN = 30.0;
-        std::vector<ObjectId> everyone = s.foes;
-        everyone.insert(everyone.end(), tests.units.begin(), tests.units.end());
-        int defendersDown = 0;
-        for (ObjectId u : everyone) {
-            if (!world.has<Entity>(u)) continue;
-            const bool raider = world.has<RaidUnit>(u);
-            const std::string key = "down" + std::to_string(u);
-            if (outCold(world, u) || world.has<Carried>(u)) {
-                if (!raider) ++defendersDown;
-                if (const Carried* cd = world.get<Carried>(u)) putDown(world, cd->by);
-                if (!s.at.count(key)) {
-                    s.at[key] = t;
+    case RaidDefense:
+    case RaidAttack: {
+        // The day: the builders' from 6 am to 2 am (they build, mend, reset traps, carry stores in), the raiders' from 2 to 6 am. The side
+        // whose turn it is not is kept out cold in its pen, a square far from the base. Each morning, a line per set.
+        const double hours = CASES[tests.current].hour + t / GAME_HOUR_LIVE;
+        const double hourNow = std::fmod(hours, 24.0);
+        const int day = (int)((hours - RAID_TO_HOUR) / 24.0) + 1;   // a day runs from 6 am to 6 am; its raid is its last 4 hours
+        auto raidDay = [](int d) { return d >= RAID_FIRST_DAY && d <= RAID_LAST_DAY; };
+        const bool raidTime = raidDay(day) && hourNow >= RAID_FROM_HOUR && hourNow < RAID_TO_HOUR;
+        RaidState& rs = world.resource<RaidState>();
+        const int wood = itemTagged(ITEM_TAG_WOOD_LOG), stone = itemTagged(ITEM_TAG_STONE), iron = itemTagged(ITEM_TAG_IRON_INGOT);
+        // The Altars are kept fuelled: an unfuelled one wears away in 48 hours and takes the whole claim's ownership with it, which is not
+        // what is being tested (the raiders never go for it)
+        for (const Claim& c : claimsOf(world)) {
+            if (Fuel* fu = world.get<Fuel>(c.altar)) fu->hours = std::max(fu->hours, 24.0);
+            else if (!c.camp) world.add(c.altar, Fuel{ 24.0, 0 });
+        }
+        for (size_t i = 0; i < raidRun.sets.size(); ++i) {
+            RaidSetRun& set = raidRun.sets[i];
+            const int band = (int)i;
+            rs.hold[band] = !raidTime;
+            if (KeptBase* kb = world.get<KeptBase>(set.keeper)) kb->building = !raidTime;
+            // Stores carried in: once the floor a stockpile or barrel of the plan goes on is built, one from the yard is put there (a
+            // stand-in for carrying it, a few each look); what the raiders took from the yard is not there to carry
+            if (const KeptBase* kb = world.get<KeptBase>(set.keeper); kb && !raidTime) {
+                int carried = 0;
+                const std::vector<PlanPiece>& pieces = kb->design.plan.pieces;
+                for (size_t k = 0; k < pieces.size() && carried < 4; ++k) {
+                    const PlanPiece& p = pieces[k];
+                    const bool barrel = p.kind == PropKind::Barrel;
+                    if (set.moved[k]) continue;
+                    if (!barrel && p.kind != PropKind::WoodStockpile && p.kind != PropKind::StoneStockpile && p.kind != PropKind::IronStockpile) continue;
+                    const int tx = set.bx + (int)std::floor(p.x), tz = set.bz + (int)std::floor(p.z);
+                    const ObjectId floor = p.level == 0 ? foundationAt(world, tx, tz) : upperFloorAt(world, tx, tz, p.level);
+                    if (floor == NO_OBJECT || world.has<Blueprint>(floor)) continue;
+                    // What to carry: a yard barrel, or the yard pile of that kind with the most in it
+                    ObjectId from = NO_OBJECT;
+                    if (barrel) {
+                        for (ObjectId y : set.yardBarrels) {
+                            if (world.has<Prop>(y)) from = y;
+                        }
+                    } else {
+                        int most = 0;
+                        for (ObjectId y : set.yardPiles) {
+                            const Storage* st = world.get<Storage>(y);
+                            if (st && world.get<Prop>(y)->kind == p.kind && storedCount(*st) > most) {
+                                most = storedCount(*st);
+                                from = y;
+                            }
+                        }
+                    }
+                    set.moved[k] = true;
+                    if (from == NO_OBJECT) continue;
+                    const ObjectId to = placeBuiltProp(world, terrain, p.kind, (float)tx + 0.5f, (float)tz + 0.5f, 0.0f, set.faction, p.level);
+                    if (to == NO_OBJECT) {
+                        set.moved[k] = false;
+                        continue;
+                    }
+                    if (!barrel) {
+                        Storage* a = world.get<Storage>(from);
+                        Storage* b = world.get<Storage>(to);
+                        if (a && b) {
+                            for (size_t q = 0; q < a->slots.size() && q < b->slots.size(); ++q) {
+                                b->slots[q] = a->slots[q];
+                                a->slots[q] = ItemStack{};
+                            }
+                        }
+                    }
+                    releasePropLinks(world, from);
+                    world.destroy(from);
+                    ++carried;
+                    ++set.carriedIn;
+                }
+            }
+            // Nobody sleeps in these tests: every hour is work
+            for (ObjectId u : set.units) {
+                if (Needs* n = world.get<Needs>(u)) n->rested = n->maxRested;
+            }
+            // Out of turn, each side is knocked out in its pen (a square far from the base, the units on a grid a tile apart), so it does
+            // nothing and gets in nobody's way: kept out cold, its health full, till its turn
+            auto penAt = [&](ObjectId u, Vec2 pen, size_t k) {
+                Transform* tw = world.get<Transform>(u);
+                if (!tw) return;
+                world.remove<SoloMove>(u);
+                tw->x = pen.x + (float)(k % 4);
+                tw->z = pen.z + (float)(k / 4);
+                tw->y = terrain.standHeight(tw->x, tw->z);
+            };
+            auto keepOut = [&](ObjectId u) {
+                Unconscious* un = world.get<Unconscious>(u);
+                if (!un) {
+                    world.remove<SoloMove>(u);
+                    world.add(u, Unconscious{});
+                    un = world.get<Unconscious>(u);
+                }
+                un->dying = 0.0f;
+                un->conscious = 0.0f;
+                if (Needs* n = world.get<Needs>(u)) {
+                    n->hp = n->maxHp;
+                    n->rested = n->maxRested;
+                }
+            };
+            auto wake = [&](ObjectId u) {
+                world.remove<Unconscious>(u);
+                if (Needs* n = world.get<Needs>(u)) {
+                    n->hp = n->maxHp;
+                    n->changed |= NEEDS_HP_CHANGED;
+                }
+            };
+            if (!raidTime) {
+                for (size_t k = 0; k < set.raiders.size(); ++k) {
+                    const ObjectId u = set.raiders[k];
+                    if (!world.has<Entity>(u)) continue;
+                    if (!set.raidersOut) {   // the raid is over: into their pen, once
+                        if (const Carried* cd = world.get<Carried>(u)) putDown(world, cd->by);
+                        if (world.has<RaidCarry>(u)) dropRaidLoot(world, terrain, u);
+                        world.remove<RaidSteal>(u);
+                        world.remove<PlantBomb>(u);
+                        penAt(u, set.raiderPen, k);
+                        if (Inventory* inv = world.get<Inventory>(u)) {
+                            const int have = countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem());
+                            if (have < RAID_BOMBS) addToInventory(*inv, bombItem(), RAID_BOMBS - have);
+                        }
+                    }
+                    keepOut(u);
+                }
+                set.raidersOut = true;
+            } else if (set.raidersOut) {
+                // Their turn: out of the pen to their Altar, awake, Bombs in hand
+                set.raidersOut = false;
+                for (size_t k = 0; k < set.raiders.size(); ++k) {
+                    const ObjectId u = set.raiders[k];
+                    if (!world.has<Entity>(u)) continue;
+                    wake(u);
+                    if (Transform* tw = world.get<Transform>(u)) {
+                        tw->x = set.home.x;
+                        tw->z = set.home.z - 1.5f + 1.5f * (float)k;
+                        tw->y = terrain.standHeight(tw->x, tw->z);
+                    }
+                }
+            }
+            if (set.penned) {
+                for (ObjectId u : set.units) {
+                    if (world.has<Entity>(u)) keepOut(u);
+                }
+            }
+            // Raiders in their hours: downed ones home at once, up with full health and Bombs; ones home without Bombs get more
+            for (ObjectId u : set.raiders) {
+                if (!world.has<Entity>(u) || !raidTime) continue;
+                const Transform* tr = world.get<Transform>(u);
+                if (outCold(world, u) || world.has<Carried>(u)) {
+                    if (const Carried* cd = world.get<Carried>(u)) putDown(world, cd->by);
+                    dropRaidLoot(world, terrain, u);
+                    world.remove<Unconscious>(u);
+                    world.remove<Corpse>(u);
                     world.remove<PlantBomb>(u);
                     world.remove<RaidSteal>(u);
                     world.remove<SoloMove>(u);
-                    placeUnitsRoundAltar(world, terrain, factionOf(world, u), { u });
-                    if (!world.has<Unconscious>(u)) world.add(u, Unconscious{});
-                    world.remove<Corpse>(u);
+                    if (Needs* n = world.get<Needs>(u)) {
+                        n->hp = n->maxHp;
+                        n->changed |= NEEDS_HP_CHANGED;
+                    }
+                    if (Transform* tw = world.get<Transform>(u)) {
+                        tw->x = set.home.x;
+                        tw->z = set.home.z;
+                        tw->y = terrain.standHeight(tw->x, tw->z);
+                    }
+                    ++set.respawns;
+                    continue;
                 }
-                if (Unconscious* un = world.get<Unconscious>(u)) {
-                    un->dying = 0.0f;
-                    un->conscious = 0.0f;
+                Inventory* inv = world.get<Inventory>(u);
+                const int have = inv ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem()) : 0;
+                if (inv && tr && have < RAID_BOMBS && std::hypot(tr->x - set.home.x, tr->z - set.home.z) < RAID_HOME_REACH) {
+                    addToInventory(*inv, bombItem(), RAID_BOMBS - have);
+                    set.bombsGiven += RAID_BOMBS - have;
                 }
-                if (t - s.at[key] < RESPAWN) continue;
-            } else if (!s.at.count(key)) {
-                continue;
-            } else if (t - s.at[key] < RESPAWN) {
-                // Woke by itself before its time: down again till then
-                world.add(u, Unconscious{});
-                continue;
             }
-            s.at.erase(key);
-            world.remove<Unconscious>(u);
-            world.remove<Corpse>(u);
-            if (Needs* n = world.get<Needs>(u)) {
-                n->hp = n->maxHp;
-                n->changed |= NEEDS_HP_CHANGED;
-            }
-            if (raider) {
-                if (Inventory* inv = world.get<Inventory>(u)) {
-                    const int have = countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem());
-                    if (have < 4) addToInventory(*inv, bombItem(), 4 - have);
+            // The builders into their pen at 2 am, back at 6
+            if (raidTime && !set.penned) {
+                set.penned = true;
+                set.homeSpots.clear();
+                for (size_t k = 0; k < set.units.size(); ++k) {
+                    const ObjectId u = set.units[k];
+                    if (!world.has<Entity>(u)) continue;
+                    penAt(u, set.pen, k);
+                    keepOut(u);
+                    world.add(u, TrapHeld{ NO_OBJECT, (float)((RAID_TO_HOUR - RAID_FROM_HOUR) * GAME_HOUR_LIVE + 10.0) });
                 }
-                respawns += 1.0;
-            } else {
-                s.at["defenderRespawns"] += 1.0;
+            }
+            if (!raidTime && set.penned) {
+                set.penned = false;
+                for (ObjectId u : set.units) {
+                    if (const TrapHeld* th = world.get<TrapHeld>(u); th && th->trap == NO_OBJECT) world.remove<TrapHeld>(u);
+                    wake(u);
+                }
+                placeUnitsRoundAltar(world, terrain, set.faction, set.units);
+                // What raiders still carry at 6 is dropped where they stand
+                for (ObjectId u : set.raiders) {
+                    if (world.has<RaidCarry>(u)) dropRaidLoot(world, terrain, u);
+                    world.remove<RaidSteal>(u);
+                    world.remove<PlantBomb>(u);
+                }
+            }
+            // The day's line, the morning after the building days and after each raid
+            if (day > set.days && !raidTime && t > 1.0) {
+                set.days = day;
+                int barrels = 0, shut = 0;
+                for (ObjectId e : world.view<Prop, Owner>()) {
+                    if (world.get<Owner>(e)->faction != set.faction) continue;
+                    const PropKind k = world.get<Prop>(e)->kind;
+                    if (k == PropKind::Barrel) ++barrels;
+                    if (propInfo(k).trap && trapShut(world, e)) ++shut;
+                }
+                const int stock = factionStock(world, set.faction, wood) + factionStock(world, set.faction, stone) + factionStock(world, set.faction, iron);
+                const KeptBase* kb = world.get<KeptBase>(set.keeper);
+                const RaidState::Haul& h = rs.hauls[set.faction];
+                set.itemsLeft = stock + barrels * RAID_BARREL_ITEMS;
+                char row[360];
+                std::snprintf(row, sizeof row,
+                              "d%d: items %d (barrels %d, stock %d); built %d of %d pieces, carried in %d; raiders took home %d barrels, %d stock, dropped %d; "
+                              "missing %d, laid %d, hardened %d, traps +%d shut %d; raiders up again %d",
+                              day - 1, set.itemsLeft, barrels, stock, kb ? kb->builtNow : 0, kb ? kb->keptPieces : 0, set.carriedIn, h.barrels, h.items,
+                              h.dropped, kb ? kb->missingNow : -1, kb ? kb->relaid : 0, kb ? kb->hardened : 0, kb ? kb->trapsAdded : 0, shut, set.respawns);
+                if (raidDay(day - 1)) set.log.push_back(std::string(row) + (kb ? "; storeys built/plan/missing/given up: " + kb->status : std::string()));
+                if (set.itemsLeft == 0 && set.lostOn == 0 && day > 1) set.lostOn = day - 1;
             }
         }
-        for (ObjectId u : s.foes) {
-            if (!world.has<Entity>(u) || outCold(world, u)) {
-                ++downed;
-                continue;
-            }
-            const Transform* tr = world.get<Transform>(u);
-            if (world.has<TrapHeld>(u)) ++held;
-            Inventory* inv = world.get<Inventory>(u);
-            const int have = inv ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem()) : 0;
-            bombs += have;
-            if (have == 0 && inv && tr) {
-                if (std::hypot(tr->x - home.x, tr->z - home.z) < 4.0f) {
-                    addToInventory(*inv, bombItem(), 4);
-                    s.at["restocks"] += 1.0;
-                } else if (!world.has<RaidSteal>(u) && !world.has<SoloMove>(u) && !world.has<TrapHeld>(u)) {
-                    walkSoloTo(world, terrain, u, home, 0);
-                }
-            }
+        if (raidRun.sets.empty()) return -1;
+        // The note: each set's design and its days
+        std::string note = std::string(raidTime ? "RAID " : "BUILD ") + "hour " + std::to_string((int)hourNow) + ", day " + std::to_string(day) + "\n";
+        // The ranking: the most items left
+        std::vector<const RaidSetRun*> rank;
+        for (const RaidSetRun& set : raidRun.sets) rank.push_back(&set);
+        std::stable_sort(rank.begin(), rank.end(), [](const RaidSetRun* a, const RaidSetRun* b) { return a->itemsLeft > b->itemsLeft; });
+        note += "  ranking (items left):";
+        for (const RaidSetRun* r : rank) {
+            note += std::string(" ") + ((CaseId)tests.current == RaidDefense ? defenseStrategies()[r->defense].name : attackStrategies()[r->attack].name) +
+                    " " + std::to_string(r->itemsLeft);
         }
-        int left = 0;
-        for (ObjectId b : s.ids) left += world.has<Prop>(b) ? 1 : 0;
-        const int stolen = (int)s.ids.size() - left;
-        if (stolen > 0) mark("firstStolen");
-        if (left == 0) mark("allStolen");
-        int fuses = 0, shut = 0, doors = 0, walls = 0;
-        for (ObjectId e : world.view<Fuse>()) (void)e, ++fuses;
-        for (ObjectId e : world.view<Prop, Owner>()) {
-            if (world.get<Owner>(e)->faction != tests.faction) continue;
-            const PropInfo& info = propInfo(world.get<Prop>(e)->kind);
-            if (info.trap && trapShut(world, e)) ++shut;
-            if (info.door) ++doors;
-            else if (info.wallRule) ++walls;
+        note += "\n";
+        for (const RaidSetRun& set : raidRun.sets) {
+            const DefenseStrategy& ds = defenseStrategies()[set.defense];
+            char head[300];
+            std::snprintf(head, sizeof head, "  %-12s vs %-12s  %d floors, %d tiles (%.0f%% of the claim), %d bombs to the core, foundation check %d, %d pieces short; %s\n",
+                          ds.name, attackStrategies()[set.attack].name, set.floors, set.footprint,
+                          100.0 * set.footprint / (3.14159265 * CLAIM_RADIUS * CLAIM_RADIUS), set.bombsToCore, set.claimFit, set.piecesShort,
+                          set.lostOn ? ("all loot gone on day " + std::to_string(set.lostOn)).c_str() : "loot held");
+            note += head;
+            for (const std::string& r : set.log) note += "      " + r + "\n";
         }
-        double& bombsSeen = s.at["bombsLit"];
-        double& lastFuses = s.at["fusesNow"];
-        if (fuses > lastFuses) bombsSeen += fuses - lastFuses;
-        lastFuses = fuses;
-        if (bombsSeen > 0) mark("firstBomb");
-        std::snprintf(line, sizeof line,
-                      "%d of %d barrels left (first stolen %.0f s, all %.0f s); bombs lit %.0f (first %.0f s); doors %d walls %d standing; traps shut %d, raiders held %d; "
-                      "raiders down %d, respawns %.0f, restocks %.0f, raiders' bombs %d; waves %d; defenders down %d, respawns %.0f | %s | raid: %s",
-                      left, (int)s.ids.size(), at("firstStolen"), at("allStolen"), bombsSeen, at("firstBomb"), doors, walls, shut, held, downed, respawns,
-                      s.at["restocks"], bombs, world.resource<RaidState>().waves, defendersDown, s.at["defenderRespawns"], s.why.c_str(),
-                      world.resource<RaidState>().last.c_str());
-        s.note = line;
-        if (s.why.find("walls 0 of") != std::string::npos) return -1;   // the Vault was not built: nothing tested
-        if (left == 0) return 1;
-        return 0;
+        note += "raid: " + rs.last;
+        s.note = note;
+        bool allEmpty = day > RAID_FIRST_DAY;
+        for (const RaidSetRun& set : raidRun.sets) allEmpty = allEmpty && set.itemsLeft == 0;
+        return day > RAID_LAST_DAY || allEmpty ? 1 : 0;
     }
     case BossUnitReach: {
         if (s.foes.empty()) return -1;
@@ -1167,9 +1399,10 @@ void App::testStep() {
         v = -1;
         why = "; ran out of time (cap " + std::to_string((int)CASES[tests.current].cap) + " s)";
     }
-    if (v == 0 && realMs >= TEST_REAL_MOST_MS) {
+    const double realMost = tests.plain ? RAID_REAL_MOST_MS : TEST_REAL_MOST_MS;
+    if (v == 0 && realMs >= realMost) {
         v = -1;
-        why = "; over 3 real minutes";
+        why = "; over " + std::to_string((int)(realMost / 60000.0)) + " real minutes";
     }
     if (v == 0) return;
     char head[200];
@@ -1197,7 +1430,8 @@ void App::startNextTest() {
     if (debugRoom.active) buildDebugScene(scene, 0);
     else openDebugRoom(scene, 0);
     debugRoom.autoSpeed = false;
-    debugRoom.speed = TEST_SPEED;
+    tests.plain = tests.current == RaidDefense || tests.current == RaidAttack;
+    debugRoom.speed = tests.plain ? RAID_SPEED : TEST_SPEED;
     debugRoom.started = true;
     debugRoom.running = true;
     debugRoom.runUntil = -1.0;

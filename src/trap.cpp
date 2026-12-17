@@ -57,7 +57,7 @@ void trapSystem(World& w, Terrain& t, float dt) {
     for (ObjectId u : w.view<TrapHeld>()) {
         TrapHeld& tp = *w.get<TrapHeld>(u);
         w.remove<SoloMove>(u);
-        if ((tp.left -= dt) <= 0.0f || !w.has<Prop>(tp.trap) || outCold(w, u)) w.remove<TrapHeld>(u);
+        if ((tp.left -= dt) <= 0.0f || (tp.trap != NO_OBJECT && !w.has<Prop>(tp.trap)) || outCold(w, u)) w.remove<TrapHeld>(u);
     }
     // Units on their way to reset one
     for (ObjectId u : w.view<ResetTrap, Transform>()) {
@@ -89,9 +89,20 @@ void trapSystem(World& w, Terrain& t, float dt) {
         look.left = TRAP_LOOK_SECONDS;
     }
     const bool lookNow = look.left == TRAP_LOOK_SECONDS;
+    // The Traps, found again only when props come or go (a whole-world look every step was most of this system's time)
+    if (look.props != w.revision<Prop>() || look.blueprints != w.revision<Blueprint>()) {
+        look.props = w.revision<Prop>();
+        look.blueprints = w.revision<Blueprint>();
+        look.traps.clear();
+        for (ObjectId e : w.view<Prop, Transform>()) {
+            if (propInfo(w.get<Prop>(e)->kind).trap && !w.has<Blueprint>(e)) look.traps.push_back(e);
+        }
+    }
+    if (look.traps.empty()) return;
     const std::vector<ObjectId> entities = w.view<Entity, Transform>();
-    for (ObjectId trap : w.view<Prop, Transform>()) {
-        if (!propInfo(w.get<Prop>(trap)->kind).trap || w.has<Blueprint>(trap)) continue;
+    const std::vector<ObjectId> traps = look.traps;
+    for (ObjectId trap : traps) {
+        if (!w.has<Prop>(trap) || w.has<Blueprint>(trap)) continue;
         if (!w.has<TrapState>(trap)) w.add(trap, TrapState{});
         const Transform tt = *w.get<Transform>(trap);
         const int owner = ownerFaction(w, trap);

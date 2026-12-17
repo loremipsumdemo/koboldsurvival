@@ -5,49 +5,80 @@
 #include <string>
 #include <vector>
 
-// Raiding with Bombs (bombs.h; docs/bombs-and-raiding.md, stage 2). Every RAID_LOOK_SECONDS, an NPC faction whose units carry Bombs
-// picks what to break into: of the finished walls, doors, Gates and Perimeter pieces of the factions hostile to it, within RAID_REACH
-// tiles of its carriers, the one that takes the fewest Bombs (its health over BOMB_DAMAGE: a wooden door 4, a wall 8, a Perimeter
-// piece ten times that), the nearer first among equals. Its carriers then plant at it one at a time: a spot beside it on the side
-// they come from, the nearest carrier sent, the next once the last has gone off; the planters run clear (BombDodge) and come back.
-// Once the piece is down the next look picks another. Units of yours never raid by themselves.
-// With loot in reach (a store of a hostile faction), the piece is the one on the cheapest way to it from the raider nearest it
-// (stuckBlocker: by health, so doors first), and the bomb goes on a spot that raider can walk to; once the way is open, every free
-// raider goes for a store of its own and carries it off (RaidSteal).
+// Raiding with Bombs (bombs.h; docs/bombs-and-raiding.md, docs/raid-defense.md). Every RAID_LOOK_SECONDS each raiding band picks
+// what to break into. A band is an NPC faction's bomb carriers, or a band of raiders (RaidUnit) of one faction sent against one
+// faction, from a home of their own.
+//  - With loot in reach (a store of a hostile faction: a barrel, a stockpile), the piece to break is the one on the cheapest way to
+//    it from the raider nearest it (stuckBlocker: by health, so doors first), or the one on the straight way by the band's plan.
+//    The bomb goes on a spot that raider can walk to, beside the piece (the plan may prefer a spot whose blast hits two pieces).
+//    Once the way is open, its free raiders go for a store each (RaidSteal) and carry the loot home (RaidCarry): a barrel whole, or
+//    up to RAID_CARRY_ITEMS from a stockpile. At home it is theirs (counted, and gone). One downed drops what it carries.
+//  - With none, the cheapest hostile wall, door or Perimeter piece near them (RAID_MOST_BOMBS at most).
+//  - Raiders go in waves: they gather at home until every one is up, home and carrying Bombs, then go together; the wave is over
+//    when none is up with Bombs or on the way to a store, and they gather again. A band on hold (RaidState::hold) stays home.
+// Units of yours never raid by themselves.
 inline constexpr float RAID_LOOK_SECONDS = 3.0f;
 inline constexpr float RAID_REACH = 80.0f;
-inline constexpr int RAID_MOST_BOMBS = 40;   // pieces that take more than this are not worth raiding (with no loot to reach)
+inline constexpr int RAID_MOST_BOMBS = 40;
 inline constexpr float RAID_STEAL_REACH = 1.7f;
+inline constexpr int RAID_CARRY_ITEMS = 100;
+inline constexpr float RAID_HOME_REACH = 8.0f;
+inline constexpr float RAID_PROBE_SECONDS = 12.0f;
 
-// A unit sent raiding (it raids with or without Bombs on it: once a way is open it goes for the loot). Not saved.
-// They go in waves: they gather at their faction's Altar until every one is up, home (within RAID_HOME_REACH) and carrying Bombs, then
-// go together; the wave is over when none of them is up with Bombs or on the way to a store, and they gather again.
-// One downed leaves its wave (inWave false): up again, it waits at home for the next.
+// A way of raiding (a band's plan): conditional choices made at each look
+struct AttackStrategy {
+    const char* name = "";
+    bool straight = false;      // break the piece on the straight way to the loot, not the cheapest way round
+    bool storesFirst = false;   // go for the stockpiles (what the defenders rebuild with) before the barrels
+    bool together = false;      // every raider with Bombs plants at once, round the piece, not one at a time
+    bool twoInOne = false;      // a spot whose blast hits two of the pieces in the way is taken first
+    bool probeTraps = false;    // once the way is open, one goes in first to set off any Trap, the rest follow
+};
+const std::vector<AttackStrategy>& attackStrategies();
+
+// A unit sent raiding. Not saved. `band` groups raiders that go together (by default their faction); `target` is the faction they
+// raid (-1: any hostile one); `home` where they gather and bring the loot (else their faction's claim).
 struct RaidUnit {
     bool inWave = false;
+    int band = -1;
+    int target = -1;
+    int strategy = 0;
+    bool hasHome = false;
+    float homeX = 0.0f, homeZ = 0.0f;
 };
-inline constexpr float RAID_HOME_REACH = 8.0f;
-// An order: walk to a store of a hostile faction and carry its loot off (the store goes with it). Not saved.
+// An order: walk to a store of a hostile faction and take its loot. Not saved.
 struct RaidSteal {
     ObjectId store = NO_OBJECT;
     float waited = 0.0f;
     bool sent = false;
 };
+// Loot being carried home. Not saved.
+struct RaidCarry {
+    int barrels = 0;
+    int item = 0, count = 0;
+    int from = -1;   // the faction it was taken from
+};
 
-// The raid a faction is on: the piece it is breaking and where its bombs go. Not saved (picked again at the next look).
 struct RaidState {
     float left = 0.0f;
     struct Target {
-        int faction = -1;
+        int band = -1;
         unsigned target = 0;   // ObjectId
         float x = 0.0f, z = 0.0f;
     };
     std::vector<Target> raids;
     std::string last;   // what the last look found, for the Debug Room's tests
-    int stolen = 0;     // stores carried off
-    std::map<int, bool> waveOut;   // by faction: its raiders (RaidUnit) are out on a wave, not gathering at home
-    int waves = 0;      // waves sent
+    int stolen = 0;     // stores taken
+    std::map<int, bool> waveOut;   // by band: out on a wave, not gathering at home
+    std::map<int, bool> hold;      // by band: kept home
+    std::map<int, float> probe;    // by band: seconds since the one going in first set off
+    int waves = 0;
+    struct Haul {
+        int barrels = 0, items = 0, dropped = 0;
+    };
+    std::map<int, Haul> hauls;     // by faction robbed: what reached the raiders' homes
 };
-// Bombs it would take to break this piece now
 int bombsToBreak(World& w, ObjectId piece);
+// A raider downed (or put back home) drops what it carries where it is
+void dropRaidLoot(World& w, Terrain& t, ObjectId u);
 void raidSystem(World& w, Terrain& t, float dt);
