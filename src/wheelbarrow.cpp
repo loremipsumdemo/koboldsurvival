@@ -69,7 +69,12 @@ float vehiclePace(World& w, ObjectId u) {
     const Pushing* p = w.get<Pushing>(u);
     const Prop* bp = p ? w.get<Prop>(p->barrow) : nullptr;
     if (!bp || !propInfo(bp->kind).pulled || largeAnimal(w, u)) return 1.0f;
-    return PULLED_SPEED;
+    // An empty one is no weight to pull
+    const Storage* st = w.get<Storage>(p->barrow);
+    bool loaded = false;
+    if (st)
+        for (const ItemStack& s : st->slots) loaded = loaded || s.count > 0;
+    return loaded ? PULLED_SPEED : 1.0f;
 }
 
 void wheelbarrowSystem(World& w) {
