@@ -21,6 +21,7 @@
 #include "raid.h"
 #include "rooms.h"
 #include "recipes.h"
+#include "wheelbarrow.h"
 #include "trap.h"
 #include "base_design.h"
 #include "game_tables.h"
@@ -66,7 +67,7 @@ enum CaseId {
     SanityRecreation, SanityNight,
     BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, BombMake, StabilityOverhang,
     BossWallReach, BossUnitReach,
-    RaidBreach, RaidDefense, RaidAttack,
+    RaidBreach, RaidDefense, RaidAttack, RaidTunnel, RaidCity,
     CaseCount
 };
 struct Case {
@@ -103,6 +104,8 @@ const Case CASES[CaseCount] = {
     { "raid.breach", 300, 12, "4 raiders with 2 bombs each, at war with a house whose door faces away: they pick the door, plant 4, it breaks" },
     { "raid.defense", 21800, 0, "16 base designs from the tournament pool, each a faction of 3 builders that starts with one barrel, 100 wood and 20 stone on one foundation and gets the same again each morning, growing its base to keep them, against bands of 3 raiders on the same attack; the first 48 hours all building, then turns of 12 hours each, raiders (8 Bombs each, refilled at home each wave) then builders, till day 20; everyone works every hour (no sleep, no free time); a run where no raider has taken anything by day 5 is stopped as broken; the side out of turn is penned out cold; the fewest items missed wins, and designs doing 50% worse than the average are replaced" },
     { "raid.attack", 21800, 6, "An attack strategy per set, each a band of 3 raiders against its own faction on the same defence; days as raid.defense" },
+    { "raid.tunnel", 7300, 0, "a sprawling base: a main tunnel forking into west and east arms, 32 rooms of their own sizes, 1-4 storeys, doors and kinds (stores, vaults, armories, barracks, workshops, halls, pantries, decoys), nobody home; 3 bombers (8 Bombs, more at home) and 7 loot carriers take all they can in 10 days; stopped as broken if nothing is taken by day 5" },
+    { "raid.city", 7300, 0, "a whole town: a main road from the south crossed by 4 streets, 64 buildings along them (5x5 to 20x20, most L, T, U or cross shaped, inner walls and doors, 1-3 storeys, each a kind: stores, vaults, armories, barracks, workshops, halls, pantries, decoys), nobody home; 3 bombers (8 Bombs, more at home) and 7 loot carriers take all they can in 10 days; stopped as broken if nothing is taken by day 5" },
 };
 
 bool up(World& w, ObjectId e) {
@@ -760,6 +763,114 @@ void App::buildTestScene() {
         spot((float)x0 + 2.5f, (float)z0 + 2.5f, 30.0f);
         break;
     }
+    case RaidTunnel:
+    case RaidCity: {
+        // The base: one faction's, nobody home, no Altar (nothing mends); the raiders' home 30 tiles south of its way in. The town
+        // gets ground of its own with its roads painted on
+        const bool city = (CaseId)id == RaidCity;
+        std::vector<std::pair<int, int>> roads, boulders;
+        const BaseDesign design = city ? designCityBase(7, roads, boulders) : designTunnelBase(7);
+        const int bx = city ? 256 - design.plan.w / 2 : 200, bz = city ? 40 : 120;
+        if (city) {
+            std::vector<uint8_t> open((size_t)RAID_WORLD * RAID_WORLD, 1);
+            for (const auto& [x, z] : roads) {
+                const int gx = bx + x, gz = bz + z;
+                if (gx >= 0 && gz >= 0 && gx < RAID_WORLD && gz < RAID_WORLD) open[(size_t)gz * RAID_WORLD + gx] = 2;
+            }
+            for (const auto& [x, z] : boulders) {   // boulders: grey ground nobody walks on, no props to draw or check
+                const int gx = bx + x, gz = bz + z;
+                if (gx >= 0 && gz >= 0 && gx < RAID_WORLD && gz < RAID_WORLD) open[(size_t)gz * RAID_WORLD + gx] = 3;
+            }
+            terrain.open(zonedFlatSource(RAID_WORLD, open));
+            renderer.uploadTerrain(terrain);
+            debugRoom.zoned = true;
+        }
+        world.resource<EveryoneAtWar>().on = true;
+        world.resource<RaidState>() = RaidState{};
+        world.resource<BombTally>() = BombTally{};
+        const int g = testFaction(1);
+        int raiders = -1;
+        for (int slot = 0; slot < PALETTE_COUNT && raiders < 0; ++slot) {
+            if (slot != playerSlot() && paletteFactionId(slot) != g) raiders = paletteFactionId(slot);
+        }
+        world.resource<NoLockpicking>().factions.insert(raiders);
+        const int missed = buildPlanNow(world, terrain, design.plan, bx, bz, g, BuildMaterial::Wood);
+
+        // In the town a barrel holds a little: 4 iron ingots (a stockpile, a full load)
+        if (city) {
+            const int ingot = itemTagged(ITEM_TAG_IRON_INGOT);
+            for (ObjectId e : world.view<Prop, Owner, Storage>()) {
+                if (world.get<Owner>(e)->faction == g && world.get<Prop>(e)->kind == PropKind::Barrel) world.get<Storage>(e)->slots[0] = ItemStack{ ingot, 4 };
+            }
+        }
+        // The way in: the door (or road) furthest south. Stockpiles get a full load of wood or stone
+        float inX = (float)bx, inZ = (float)bz;
+        for (const auto& [x, z] : roads) {
+            if ((float)(bz + z) >= inZ) inX = (float)(bx + x) + 0.5f, inZ = (float)(bz + z) + 0.5f;
+        }
+        for (const PlanPiece& p : design.plan.pieces) {
+            if (!city && p.kind == PropKind::WoodDoor && (float)bz + p.z >= inZ) inX = (float)bx + p.x + 0.5f, inZ = (float)bz + p.z + 0.5f;
+        }
+        int barrels = 0, stock = 0, piles = 0;
+        for (ObjectId e : world.view<Prop, Owner>()) {
+            if (world.get<Owner>(e)->faction != g) continue;
+            const PropKind k = world.get<Prop>(e)->kind;
+            barrels += k == PropKind::Barrel ? 1 : 0;
+            if (k == PropKind::Barrel && city) stock += 4;
+            Storage* st = world.get<Storage>(e);
+            if (!st || (k != PropKind::WoodStockpile && k != PropKind::StoneStockpile)) continue;
+            ++piles;
+            const int item = k == PropKind::WoodStockpile ? itemTagged(ITEM_TAG_WOOD_LOG) : itemTagged(ITEM_TAG_STONE);
+            for (ItemStack& slot : st->slots) {
+                slot = ItemStack{ item, stackLimit(item) };
+                stock += stackLimit(item);
+            }
+        }
+        tests.state.at["stock"] = stock;
+        tests.state.at["piles"] = piles;
+        tests.state.at["pieces"] = (double)design.plan.pieces.size();
+        tests.state.at["storeys"] = design.floors;
+        tests.state.at["buildings"] = city ? std::stoi(design.plan.name.substr(10)) : 32;
+        tests.state.at["barrels"] = barrels;
+        tests.state.at["missed"] = missed;
+        tests.state.at["doors"] = design.doors;
+        tests.state.at["faction"] = g;
+        const Vec2 home{ inX, inZ + 30.0f };
+        tests.state.spots.push_back(home);
+        // The Raider Barrel (tests only): what the raiders bring home goes in it, is counted and gone. They come to the spot beside it
+        PropKind raiderBarrel = PropKind::Barrel;
+        if (propKindNamed("RaiderBarrel", raiderBarrel)) {
+            const ObjectId rb = makeProp(world, raiderBarrel, Transform{ home.x, terrain.heightAt(home.x, home.z - 2.0f), home.z - 2.0f });
+            world.add(rb, Owner{ raiders });
+        }
+        // The tunnel: 3 bombers, 7 carriers. The town: 70 bombers, 30 carriers each with a Wagon
+        const int count = city ? 100 : 10, bombers = city ? 70 : 3;
+        for (int k = 0; k < count; ++k) {
+            const ObjectId e = spawnUnit(world, terrain, rng, raiders, home.x - 9.0f + (float)(k % 10) * 2.0f, home.z + (float)(k / 10) * 2.0f);
+            if (e == NO_OBJECT) continue;
+            if (Behaviors* b = world.get<Behaviors>(e)) b->passive = true;
+            RaidUnit ru;
+            ru.band = 0;
+            ru.target = g;
+            ru.strategy = RAID_BEST_ATTACK;
+            ru.hasHome = true;
+            ru.homeX = home.x;
+            ru.homeZ = home.z;
+            ru.carrier = k >= bombers;
+            if (city && ru.carrier) {
+                const Transform* tr = world.get<Transform>(e);
+                ru.wagon = makeProp(world, PropKind::Wagon, Transform{ tr->x, tr->y, tr->z + 1.5f });
+                world.add(ru.wagon, Owner{ raiders });
+            }
+            world.add(e, ru);
+            if (!ru.carrier) {
+                if (Inventory* inv = world.get<Inventory>(e)) addToInventory(*inv, bombItem(), RAID_BOMBS);
+            }
+            tests.units.push_back(e);
+        }
+        spot((float)bx + design.plan.w * 0.5f, (float)bz + design.plan.d * 0.5f, 80.0f);
+        break;
+    }
     case RaidDefense:
     case RaidAttack: {
         // RAID_SETS sets, each in its own three zones of ground, with nothing but black (no ground: not walkable, not seen through)
@@ -1387,6 +1498,61 @@ int App::testCheck() {
         s.note = line;
         if (at("broken") >= 0.0) return used == 4 ? 1 : -1;
         return used > 4 ? -1 : 0;
+    }
+    case RaidTunnel:
+    case RaidCity: {
+        if (s.spots.empty() || !s.at.count("faction")) return -1;
+        const int g = (int)s.at["faction"];
+        const Vec2 home = s.spots[0];
+        // Nobody sleeps or starves: every hour is raiding. Bombers home get their 8 Bombs back
+        for (ObjectId u : tests.units) {
+            if (Needs* n = world.get<Needs>(u)) n->rested = n->maxRested, n->hunger = n->maxHunger;
+            const RaidUnit* ru = world.get<RaidUnit>(u);
+            const Transform* tr = world.get<Transform>(u);
+            Inventory* inv = world.get<Inventory>(u);
+            if (!ru || ru->carrier || !tr || !inv) continue;
+            const int have = countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem());
+            if (have < RAID_BOMBS && std::hypot(tr->x - home.x, tr->z - home.z) < RAID_HOME_REACH) {
+                addToInventory(*inv, bombItem(), RAID_BOMBS - have);
+                s.at["bombsGiven"] += RAID_BOMBS - have;
+            }
+        }
+        const RaidState& rs = world.resource<RaidState>();
+        const auto hit = rs.hauls.find(g);
+        const int taken = hit != rs.hauls.end() ? hit->second.barrels : 0;
+        const int items = hit != rs.hauls.end() ? hit->second.items : 0;
+        const int day = (int)(t / (GAME_HOUR_LIVE * 24.0)) + 1;
+        // Each day's end: the barrels taken so far
+        const std::string dk = "day" + std::to_string(day - 1);
+        if (day > 1 && !s.at.count(dk)) s.at[dk] = taken, s.at[dk + "i"] = items;
+        int planted = 0;
+        for (const auto& [u, n] : world.resource<BombTally>().byUnit) planted += n[0];
+        int doors = 0, walls = 0, emptied = (int)world.view<RaidEmptied>().size();
+        int wagonItems = 0, pulling = 0, goingHome = 0, wagonSteal = 0, wagonCarry = 0, wagonIdle = 0;
+        for (ObjectId u : tests.units) {
+            const RaidUnit* ru = world.get<RaidUnit>(u);
+            if (!ru || ru->wagon == NO_OBJECT) continue;
+            if (const Storage* ws = world.get<Storage>(ru->wagon)) wagonItems += storedCount(*ws);
+            pulling += barrowOf(world, u) == ru->wagon ? 1 : 0;
+            goingHome += world.has<RaidWagonHome>(u) ? 1 : 0;
+            wagonSteal += world.has<RaidSteal>(u) ? 1 : 0;
+            wagonCarry += world.has<RaidCarry>(u) ? 1 : 0;
+            wagonIdle += !world.has<RaidSteal>(u) && !world.has<RaidCarry>(u) && !world.has<RaidWagonHome>(u) ? 1 : 0;
+        }
+        for (ObjectId e : world.view<Prop, Owner>()) {
+            if (world.get<Owner>(e)->faction != g) continue;
+            const PropInfo& info = propInfo(world.get<Prop>(e)->kind);
+            doors += info.door ? 1 : 0;
+            walls += info.wallRule ? 1 : 0;
+        }
+        std::string days;
+        for (int d = 1; d < day && d <= 10; ++d) days += " " + std::to_string((int)s.at["day" + std::to_string(d)]) + "/" + std::to_string((int)s.at["day" + std::to_string(d) + "i"]);
+        std::snprintf(line, sizeof line, "day %d: %d of %d barrels and %d of %d items (%d stockpiles) taken (barrels/items by day:%s); %d pieces, %d storeys; %d Bombs planted, %d given at home; doors standing %d of %d, walls %d; set-up missed %d pieces",
+                      day, taken, (int)s.at["barrels"], items, (int)s.at["stock"], (int)s.at["piles"], days.c_str(), (int)s.at["pieces"], (int)s.at["storeys"], planted, (int)s.at["bombsGiven"], doors, (int)s.at["doors"], walls, (int)s.at["missed"]);
+        s.note = std::string(line) + "; barrels emptied " + std::to_string(emptied) + ", Wagon loads home " + std::to_string(rs.wagonLoads) + " (in Wagons now " + std::to_string(wagonItems) + " items; wagoners pulling " + std::to_string(pulling) + ", going home " + std::to_string(goingHome) + ", to a store " + std::to_string(wagonSteal) + ", carrying " + std::to_string(wagonCarry) + ", idle " + std::to_string(wagonIdle) + ")" + ", raiders " + std::to_string(tests.units.size()) + ", buildings " + std::to_string((int)s.at["buildings"]) + "; raid: " + rs.last;
+        if (day > 5 && taken + items == 0) return -1;   // nothing by day 5: broken
+        if (day > 10 || (taken >= (int)s.at["barrels"] && items >= (int)s.at["stock"])) return 1;
+        return 0;
     }
     case RaidDefense:
     case RaidAttack: {
@@ -2144,7 +2310,7 @@ void App::startNextTest() {
     if (debugRoom.active) buildDebugScene(scene, 0);
     else openDebugRoom(scene, 0);
     debugRoom.autoSpeed = false;
-    tests.plain = tests.current == RaidDefense || tests.current == RaidAttack;
+    tests.plain = tests.current == RaidDefense || tests.current == RaidAttack || tests.current == RaidTunnel || tests.current == RaidCity;
     debugRoom.speed = tests.plain ? RAID_SPEED : TEST_SPEED;
     debugRoom.started = true;
     debugRoom.running = true;

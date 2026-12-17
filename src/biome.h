@@ -6,6 +6,7 @@ enum class Biome : uint8_t {
     Water, Shelf,
     Beach, Silt, FrozenClay, Clay, Gravel, AridSoil,
     Scree, Floodplain, CliffRock,
+    Road,   // a road: packed tan grass, never made by the generator (painted, or laid by test scenes)
     Count,
     None = 255
 };

@@ -49,7 +49,7 @@ public:
 // Flat ground with no water, all of it walkable
 std::shared_ptr<const ChunkSource> flatChunkSource(int size);
 // Flat ground with no water where open[z * size + x] is set; elsewhere no ground at all: not walkable, drawn black (BIOME_VOID).
-// For test zones (the Debug Room's raid tests)
+// For test zones (the Debug Room's raid tests). Where open is 2 the ground is Road; 3, a boulder (grey Rock, not walkable)
 std::shared_ptr<const ChunkSource> zonedFlatSource(int size, std::vector<uint8_t> open);
 // A world folder (world_format.h). Null, with the reason in err, if it can't be read.
 std::shared_ptr<const ChunkSource> worldFolderSource(const std::string& folder, std::string& err);

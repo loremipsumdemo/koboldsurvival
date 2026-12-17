@@ -66,6 +66,11 @@ enum class Sfx : int {
     DanceStep,
     MotivationChime,
     TaskFailed,
+    Explosion,
+    HitWood,
+    HitStone,
+    HitMetal,
+    HitCrystal,
     Count
 };
 

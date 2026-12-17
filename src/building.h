@@ -11,6 +11,7 @@
 #include "claims.h"
 #include "ecs.h"
 #include "geometry.h"
+#include "sounds.h"
 #include "terrain.h"
 
 // Buildings. A foundation is laid tile by tile: dragging a rectangle (at least 3 by 3 to start a building) lays one
@@ -165,6 +166,8 @@ struct Material {
 // Whether this kind is made of a material picked when it is placed (a foundation, wall, door, floor, ladder or stairs)
 bool takesMaterial(PropKind kind);
 BuildMaterial materialOf(World& w, ObjectId prop);
+// The sound of a building piece taking a blow, by what it is made of (wood, stone, iron, Dragon Crystal); Hit for any other prop
+Sfx pieceHitSound(World& w, ObjectId prop);
 // The item a material is, and how many times tougher than wood it is
 int materialItem(BuildMaterial m);
 double materialToughness(BuildMaterial m);

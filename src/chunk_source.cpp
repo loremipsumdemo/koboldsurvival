@@ -47,6 +47,11 @@ public:
                 const bool in = x < size_ && z < size_ && open_[(size_t)z * size_ + x] != 0;
                 out.walk[(size_t)j * CHUNK_TILES + i] = in ? 1 : 0;
                 if (!in) out.biome[(size_t)j * CHUNK_TILES + i] = BIOME_VOID;
+                else if (open_[(size_t)z * size_ + x] == 2) out.biome[(size_t)j * CHUNK_TILES + i] = (uint8_t)Biome::Road;
+                else if (open_[(size_t)z * size_ + x] == 3) {   // a boulder: grey rock, not walkable
+                    out.biome[(size_t)j * CHUNK_TILES + i] = (uint8_t)Biome::Rock;
+                    out.walk[(size_t)j * CHUNK_TILES + i] = 0;
+                }
             }
         }
         return true;

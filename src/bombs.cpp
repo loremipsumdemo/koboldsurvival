@@ -114,14 +114,19 @@ int blastBomb(World& w, ObjectId bomb) {
     const Transform at = *tr;
     const int storey = storeyOf(w, bomb);
     const int owner = w.has<Owner>(bomb) ? w.get<Owner>(bomb)->faction : -1;
-    queueSoundFrom(w, Sfx::Downed, bomb);
+    queueSoundFrom(w, Sfx::Explosion, bomb);
     releasePropLinks(w, bomb);
     w.destroy(bomb);
     queuePuff(w, at.x, at.y, at.z, PuffKind::Blast);
     std::vector<ObjectId> broken;
+    std::vector<Sfx> sounded;   // one hit sound for each material the blast reaches
     for (ObjectId e : blastPieces(w, tileOf(at.x), tileOf(at.z), storey)) {
         Health* h = pieceHealth(w, e);
         if (!h) continue;
+        if (const Sfx s = pieceHitSound(w, e); std::find(sounded.begin(), sounded.end(), s) == sounded.end()) {
+            sounded.push_back(s);
+            queueSoundFrom(w, s, e);
+        }
         h->value -= BOMB_DAMAGE;
         if (BombStruck* bs = w.get<BombStruck>(e)) bs->hours = BOMB_NO_MEND_HOURS;
         else w.add(e, BombStruck{});

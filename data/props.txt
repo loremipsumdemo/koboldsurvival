@@ -158,3 +158,4 @@ Slope	PROP_SLOPE	slope_wood.glb	3.0	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemM
 Watchtower	PROP_WATCHTOWER	watchtower_wood.glb	5.0	occupy	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	built,exterior,watchtower,tiles:2:2	12	60	12	0	settlement
 GuardPost	PROP_GUARD_POST	guard_post.glb	1.7	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,exterior	3	12	12	0	settlement
 TamingCage	PROP_TAMING_CAGE	taming_cage.glb	1.8	occupy	none	0	0	0	15	any	1	0	0	1	0	0	none	ItemMove	none	built,cage,taming	8	40	12	0	cages
+RaiderBarrel	PROP_RAIDER_BARREL	barrel.glb	1.0	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	none	3	15	32	0	storage

@@ -19,6 +19,7 @@
 #include "claims.h"
 #include "combat.h"
 #include "trap.h"
+#include "wheelbarrow.h"
 
 using namespace systems_detail;
 
@@ -111,8 +112,8 @@ bool isStockpile(PropKind k) {
 
 bool hasLoot(World& w, ObjectId e) {
     const PropKind k = w.get<Prop>(e)->kind;
-    if (k == PropKind::Barrel) return true;
     const Storage* st = w.get<Storage>(e);
+    if (k == PropKind::Barrel) return (st && storedCount(*st) > 0) || !w.has<RaidEmptied>(e);
     return st && isStockpile(k) && storedCount(*st) > 0;
 }
 
@@ -149,6 +150,24 @@ bool propOnTile(World& w, int x, int z, int level, ObjectId except) {
     return false;
 }
 
+// Stores with loot of the factions the band raids, nearest `from` first, any distance, at most `most`, none in `taken`
+std::vector<ObjectId> lootByDistance(World& w, int f, int target, Vec2 from, const std::vector<ObjectId>& taken, size_t most) {
+    std::vector<std::pair<float, ObjectId>> all;
+    for (ObjectId e : w.view<Prop, Owner, Transform>()) {
+        const PropKind k = w.get<Prop>(e)->kind;
+        if ((k != PropKind::Barrel && !isStockpile(k)) || w.has<Blueprint>(e) || !hasLoot(w, e)) continue;
+        if (std::find(taken.begin(), taken.end(), e) != taken.end()) continue;
+        if (!raids(w, f, target, w.get<Owner>(e)->faction)) continue;
+        const Transform* tr = w.get<Transform>(e);
+        all.push_back({ std::hypot(tr->x - from.x, tr->z - from.z), e });
+    }
+    const size_t n = std::min(most, all.size());
+    std::partial_sort(all.begin(), all.begin() + (long)n, all.end());
+    std::vector<ObjectId> out;
+    for (size_t i = 0; i < n; ++i) out.push_back(all[i].second);
+    return out;
+}
+
 // An open tile beside a store, on its floor, the nearest to `from`
 Vec2 besideStore(World& w, const Terrain& t, ObjectId store, Vec2 from) {
     const Transform* tr = w.get<Transform>(store);
@@ -170,6 +189,26 @@ Vec2 besideStore(World& w, const Terrain& t, ObjectId store, Vec2 from) {
         }
     }
     return best;
+}
+
+// Open ground nearest a spot, off any building's foundation (where a Wagon is left)
+Vec2 openNear(World& w, const Terrain& t, Vec2 at) {
+    const int sx = tileOf(at.x), sz = tileOf(at.z);
+    for (int r = 0; r <= 16; ++r) {
+        Vec2 best{ 0.0f, 0.0f };
+        float bestD = 1e9f;
+        for (int dz = -r; dz <= r; ++dz) {
+            for (int dx = -r; dx <= r; ++dx) {
+                if (std::max(std::abs(dx), std::abs(dz)) != r) continue;
+                const float cx = (float)(sx + dx) + 0.5f, cz = (float)(sz + dz) + 0.5f;
+                if (!t.isFree(cx, cz) || foundationAt(w, sx + dx, sz + dz) != NO_OBJECT) continue;
+                const float d = std::hypot(cx - at.x, cz - at.z);
+                if (d < bestD) bestD = d, best = Vec2{ cx, cz };
+            }
+        }
+        if (bestD < 1e8f) return best;
+    }
+    return at;
 }
 
 // Where on the ground the way to a store ends: beside it, or for one upstairs the nearest ladder of its owner's under it
@@ -197,7 +236,8 @@ void takeFrom(World& w, ObjectId u, ObjectId store) {
     RaidState& rs = w.resource<RaidState>();
     RaidCarry carry;
     carry.from = w.has<Owner>(store) ? w.get<Owner>(store)->faction : -1;
-    if (w.get<Prop>(store)->kind == PropKind::Barrel) {
+    const Storage* held = w.get<Storage>(store);
+    if (w.get<Prop>(store)->kind == PropKind::Barrel && (!held || storedCount(*held) <= 0)) {
         carry.barrels = 1;
         releasePropLinks(w, store);
         w.destroy(store);
@@ -212,6 +252,7 @@ void takeFrom(World& w, ObjectId u, ObjectId store) {
             if (s.count <= 0) s = ItemStack{};
             if (carry.count >= RAID_CARRY_ITEMS) break;
         }
+        if (w.get<Prop>(store)->kind == PropKind::Barrel && storedCount(*st) <= 0 && !w.has<RaidEmptied>(store)) w.add(store, RaidEmptied{});
     }
     ++rs.stolen;
     queueLog(w, langf("MISC_RAID_STOLEN", { nameOf(w, u) }), LogKind::Seen, LogWho(!w.has<Commandable>(u), u));
@@ -271,6 +312,27 @@ void raidSystem(World& w, Terrain& t, float dt) {
             continue;
         }
         const Transform* ut = w.get<Transform>(u);
+        // A Wagon far from the store: pulled to the open ground nearest it first, and left there
+        const RaidUnit* ru = w.get<RaidUnit>(u);
+        if (const Transform* wt = ru && ru->wagon != NO_OBJECT ? w.get<Transform>(ru->wagon) : nullptr) {
+            const ObjectId wagon = ru->wagon;
+            if (std::hypot(wt->x - st->x, wt->z - st->z) > RAID_WAGON_PARK) {
+                if (barrowOf(w, u) != wagon) {
+                    if (std::hypot(ut->x - wt->x, ut->z - wt->z) > 2.0f) {
+                        if (!walkingNow(w, u)) walkSoloTo(w, t, u, Vec2{ wt->x, wt->z }, 0);
+                        continue;
+                    }
+                    w.remove<SoloMove>(u);
+                    if (!startPushing(w, u, wagon)) {
+                        w.remove<RaidSteal>(u);
+                        continue;
+                    }
+                }
+                if (!walkingNow(w, u)) walkSoloTo(w, t, u, openNear(w, t, Vec2{ st->x, st->z }), 0);
+                continue;
+            }
+            if (barrowOf(w, u) == wagon) stopPushing(w, u);
+        }
         if (std::hypot(ut->x - st->x, ut->z - st->z) <= RAID_STEAL_REACH && storeyOf(w, u) == storeyOf(w, o.store)) {
             w.remove<SoloMove>(u);
             w.remove<RaidSteal>(u);
@@ -294,12 +356,76 @@ void raidSystem(World& w, Terrain& t, float dt) {
         Vec2 home{ 0.0f, 0.0f };
         if (!homeOf(w, u, home)) continue;
         const Transform* ut = w.get<Transform>(u);
+        // Items, with a Wagon: into it; full, it goes home
+        const RaidUnit* ru = w.get<RaidUnit>(u);
+        const RaidCarry& rc = *w.get<RaidCarry>(u);
+        if (const Transform* wt = ru && ru->wagon != NO_OBJECT && rc.count > 0 && !w.has<RaidWagonHome>(u) ? w.get<Transform>(ru->wagon) : nullptr) {
+            if (std::hypot(ut->x - wt->x, ut->z - wt->z) <= 2.2f && storeyOf(w, u) == 0) {
+                Storage* ws = w.get<Storage>(ru->wagon);
+                RaidCarry left = rc;
+                std::vector<ItemStack> none;
+                for (ItemStack& s : ws ? ws->slots : none) {
+                    if (left.count <= 0) break;
+                    if (s.count > 0 && s.item != left.item) continue;
+                    const int n = std::min(left.count, stackLimit(left.item) - std::max(0, s.count));
+                    if (n <= 0) continue;
+                    s = ItemStack{ left.item, std::max(0, s.count) + n };
+                    left.count -= n;
+                }
+                if (!w.has<RaidWagonLoad>(ru->wagon)) w.add(ru->wagon, RaidWagonLoad{});
+                w.get<RaidWagonLoad>(ru->wagon)->from = rc.from;
+                const ObjectId wagon = ru->wagon;
+                if (left.count > 0) *w.get<RaidCarry>(u) = left;   // what didn't fit goes home on foot
+                else w.remove<RaidCarry>(u);
+                if (left.count > 0 || (ws && storedCount(*ws) >= RAID_WAGON_LOAD)) {
+                    w.add(u, RaidWagonHome{});
+                    if (!startPushing(w, u, wagon)) w.remove<RaidWagonHome>(u);
+                }
+                continue;
+            }
+            if (!walkingNow(w, u) && !w.has<TrapHeld>(u) && !w.has<BombDodge>(u)) walkSoloTo(w, t, u, Vec2{ wt->x, wt->z }, 0);
+            continue;
+        }
         if (std::hypot(ut->x - home.x, ut->z - home.z) <= RAID_HOME_REACH && storeyOf(w, u) == 0) {
             const RaidCarry c = *w.get<RaidCarry>(u);
             RaidState::Haul& h = rs.hauls[c.from];
             h.barrels += c.barrels;
             h.items += c.count;
             w.remove<RaidCarry>(u);
+            continue;
+        }
+        if (!walkingNow(w, u) && !w.has<TrapHeld>(u) && !w.has<BombDodge>(u)) walkSoloTo(w, t, u, home, 0);
+    }
+    // Full Wagons pulled home: there the load is theirs, and the carrier is free again
+    for (ObjectId u : w.view<RaidWagonHome, Transform>()) {
+        const RaidUnit* ru = w.get<RaidUnit>(u);
+        Vec2 home{ 0.0f, 0.0f };
+        if (!ru || !w.has<Prop>(ru->wagon) || outCold(w, u) || !homeOf(w, u, home)) {
+            w.remove<RaidWagonHome>(u);
+            continue;
+        }
+        if (w.has<RaidCarry>(u)) continue;   // what didn't fit goes home on foot first
+        const Transform* ut = w.get<Transform>(u);
+        if (barrowOf(w, u) != ru->wagon) {
+            const Transform* wt = w.get<Transform>(ru->wagon);
+            if (std::hypot(ut->x - wt->x, ut->z - wt->z) > 2.0f) {
+                if (!walkingNow(w, u)) walkSoloTo(w, t, u, Vec2{ wt->x, wt->z }, 0);
+                continue;
+            }
+            w.remove<SoloMove>(u);
+            if (!startPushing(w, u, ru->wagon)) continue;
+        }
+        if (std::hypot(ut->x - home.x, ut->z - home.z) <= RAID_HOME_REACH) {
+            Storage* ws = w.get<Storage>(ru->wagon);
+            const int from = w.has<RaidWagonLoad>(ru->wagon) ? w.get<RaidWagonLoad>(ru->wagon)->from : -1;
+            if (ws) {
+                rs.hauls[from].items += storedCount(*ws);
+                for (ItemStack& s : ws->slots) s = ItemStack{};
+            }
+            ++rs.wagonLoads;
+            stopPushing(w, u);
+            w.remove<SoloMove>(u);
+            w.remove<RaidWagonHome>(u);
             continue;
         }
         if (!walkingNow(w, u) && !w.has<TrapHeld>(u) && !w.has<BombDodge>(u)) walkSoloTo(w, t, u, home, 0);
@@ -345,8 +471,9 @@ void raidSystem(World& w, Terrain& t, float dt) {
                 const bool hasHome = homeOf(w, u, home);
                 const Transform* tr = w.get<Transform>(u);
                 const bool atHome = !hasHome || std::hypot(tr->x - home.x, tr->z - home.z) <= RAID_HOME_REACH;
-                if (!outCold(w, u) && atHome && bombsOn(w, u) > 0) ++ready;
-                if (!outCold(w, u) && !atHome && hasHome && !walkingNow(w, u) && !w.has<RaidSteal>(u) && !w.has<PlantBomb>(u) &&
+                const bool wagoner = w.get<RaidUnit>(u)->wagon != NO_OBJECT;   // comes and goes with its Wagon, never holds a wave
+                if (!outCold(w, u) && ((atHome && bombsOn(w, u) > 0) || (atHome && w.get<RaidUnit>(u)->carrier) || wagoner)) ++ready;
+                if (!wagoner && !outCold(w, u) && !atHome && hasHome && !walkingNow(w, u) && !w.has<RaidSteal>(u) && !w.has<PlantBomb>(u) &&
                     !w.has<TrapHeld>(u) && !w.has<BombDodge>(u) && !w.has<RaidCarry>(u)) {
                     walkSoloTo(w, t, u, home, 0);
                 }
@@ -371,7 +498,8 @@ void raidSystem(World& w, Terrain& t, float dt) {
         const AttackStrategy& plan = attackStrategies()[std::clamp(ru ? ru->strategy : 0, 0, (int)attackStrategies().size() - 1)];
         const std::string who = "band " + std::to_string(band) + " (" + plan.name + ")";
         auto free = [&](ObjectId u) {
-            return !w.has<PlantBomb>(u) && !w.has<RaidSteal>(u) && !w.has<BombDodge>(u) && !w.has<TrapHeld>(u) && !w.has<RaidCarry>(u);
+            return !w.has<PlantBomb>(u) && !w.has<RaidSteal>(u) && !w.has<BombDodge>(u) && !w.has<TrapHeld>(u) && !w.has<RaidCarry>(u) &&
+                   !w.has<RaidWagonHome>(u);
         };
         int bombs = 0;
         Vec2 mid{ 0.0f, 0.0f };
@@ -380,6 +508,27 @@ void raidSystem(World& w, Terrain& t, float dt) {
             mid.x += tr->x / (float)list.size();
             mid.z += tr->z / (float)list.size();
             bombs += bombsOn(w, u);
+        }
+        // A band with carriers: they steal and the rest break in. Each free carrier goes for the nearest store it can walk to (doors
+        // open or broken), whatever the band is breaking
+        bool hasCarriers = false;
+        for (ObjectId u : list) hasCarriers = hasCarriers || (w.get<RaidUnit>(u) && w.get<RaidUnit>(u)->carrier);
+        if (hasCarriers) {
+            std::vector<ObjectId> taken;
+            for (ObjectId u : w.view<RaidSteal>()) taken.push_back(w.get<RaidSteal>(u)->store);
+            for (ObjectId u : list) {
+                const RaidUnit* ru = w.get<RaidUnit>(u);
+                if (!ru || !ru->carrier || !free(u)) continue;
+                const Transform* tr = w.get<Transform>(u);
+                const Vec2 at{ tr->x, tr->z };
+                for (ObjectId s : lootByDistance(w, f, target, at, taken, 6)) {
+                    if (!stuckReachable(w, t, at, groundGoal(w, t, s, at))) continue;
+                    clearOrders(w, u);
+                    w.add(u, RaidSteal{ s, 0.0f, false });
+                    taken.push_back(s);
+                    break;
+                }
+            }
         }
         // The loot nearest them, and the free raider nearest it; the piece in the way from that raider
         ObjectId target_ = NO_OBJECT;
@@ -433,10 +582,12 @@ void raidSystem(World& w, Terrain& t, float dt) {
                 }
                 for (ObjectId u : list) {
                     if (sent >= most) break;
-                    if (!free(u)) continue;
+                    if (!free(u) || (hasCarriers && !w.get<RaidUnit>(u)->carrier)) continue;
                     const Transform* tr = w.get<Transform>(u);
-                    const ObjectId s = lootNear(w, f, target, Vec2{ tr->x, tr->z }, taken, plan.storesFirst);
-                    if (s == NO_OBJECT) break;
+                    // The store nearest it; one far from all of them (home, past a big base) goes for those near the band's
+                    ObjectId s = lootNear(w, f, target, Vec2{ tr->x, tr->z }, taken, plan.storesFirst);
+                    if (s == NO_OBJECT) s = lootNear(w, f, target, goal, taken, plan.storesFirst);
+                    if (s == NO_OBJECT) continue;
                     clearOrders(w, u);
                     w.add(u, RaidSteal{ s, 0.0f, false });
                     taken.push_back(s);

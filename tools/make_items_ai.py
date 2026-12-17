@@ -100,7 +100,8 @@ SUBJECTS = {
     'Dragon Crystal': 'glowing purple crystal shard with an orange fiery core',
     'Gizmo': 'small brass clockwork gadget of cogs and a coil spring',
     'Torch': 'wooden torch with cloth wrap and a burning flame, diagonal',
-    'Sulfur': 'yellow sulfur crystals on a grey rock',
+    'Sulfur': 'small heap of bright yellow sulfur crystals and powder',
+    'Sulfur Ore': 'chunk of dark grey rock streaked with yellow sulfur veins',
     'Bomb': 'round black iron bomb with a lit fuse and sparks',
     # Head
     'Leather Cap': 'plain soft brown leather skullcap, simple rounded cap, no horns, no face, empty', 'Leather Hood': 'brown leather hood',
@@ -232,7 +233,7 @@ BONES.update({
 })
 # A picked try per item: when one comes out wrong, rerun it with --seed 1, 2, ... and keep the good number here, so
 # a full rerun gives the same pictures.
-SEEDS = {'Leather Breeches': 1}
+SEEDS = {'Leather Breeches': 1, 'Turtle Bones': 1, 'Sulfur Ore': 1}
 # Items the model can't draw from words alone (it paints orbs and gems for "cuisses"): these start from the item's
 # make_items.py drawing at 1024 px and are repainted by this much (1 = from scratch), keeping the object and framing.
 FROM_OLD = {name: 0.75 for name in (

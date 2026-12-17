@@ -518,6 +518,17 @@ bool takesMaterial(PropKind kind) {
     return i.foundation || i.wallRule || i.door || i.upperFloor || i.ladder || i.stairs || i.perimeter;
 }
 
+Sfx pieceHitSound(World& w, ObjectId prop) {
+    const Prop* p = w.get<Prop>(prop);
+    if (!p || (!takesMaterial(p->kind) && !propInfo(p->kind).perimeter)) return Sfx::Hit;
+    switch (materialOf(w, prop)) {
+    case BuildMaterial::Stone: return Sfx::HitStone;
+    case BuildMaterial::Iron: return Sfx::HitMetal;
+    case BuildMaterial::Crystal: return Sfx::HitCrystal;
+    default: return Sfx::HitWood;
+    }
+}
+
 BuildMaterial materialOf(World& w, ObjectId prop) {
     const Material* m = w.get<Material>(prop);
     return m ? m->kind : BuildMaterial::Wood;
@@ -1840,7 +1851,7 @@ void doorSystem(World& w, float dt) {
         const Mob* mob = w.get<Mob>(u);
         h->value -= mob && isBossMob(mob->kind) ? h->max * (double)n.swingTime / (double)BOSS_WALL_SECONDS : std::max(1.0, (double)n.attack);
         patronEvent(w, PatronEvent::Damage, factionOf(w, u), owner);
-        queueSoundFrom(w, Sfx::Hit, at.door);
+        queueSoundFrom(w, pieceHitSound(w, at.door), at.door);
         queueHitSmoke(w, at.door);
         if (h->value <= 0.0) {
             queueLog(w, langf("MISC_DOOR_SMASHED", { nameOf(w, u), info ? lang(info->nameKey) : std::string() }), LogKind::Seen, LogWho(false, u));

@@ -126,6 +126,21 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
 - `bomb.door_four`, `bomb.wall_eight`, `bomb.area`, `bomb.plant`, `bomb.dodge`, `bomb.hurt`, `stability.overhang`: see
   bombs-and-raiding.md, Stage 1. Every piece is laid built at once; the bombs are put down by the case (`placeBomb`) except in
   bomb.plant.
+- `bomb.make`: a Forge smelts Iron Ore and Sulfur Ore; a Bomb Machine makes a Bomb from 2 Sulfur and 1 Stone.
+- `raid.tunnel` (10 game days, run with -Stats: longer than 3 minutes by design): a sprawling base from `designTunnelBase(7)`, put
+  down finished by `buildPlanNow`: a main tunnel from the way in forks into west and east arms, lined by 32 rooms, each its own
+  size (3-7 tiles inside), 1-4 storeys, reached by a tunnel door, a corridor or only through its neighbour, many with doors between
+  neighbours, each a kind (store, vault with a Trap, armory, barracks, workshop, hall, pantry with full stockpiles, decoy with all its
+  barrels upstairs). Nobody home, no Altar (nothing mends). 3 bombers (8 Bombs each, refilled at home) and 7 loot carriers
+  (RaidUnit `carrier`: no Bombs, they go for stores once a way is open) take all they can. The note gives barrels and items taken by
+  each day's end, Bombs planted, doors still standing. Stopped as broken if nothing is taken by day 5.
+
+- `raid.city` (10 game days, about 2 real minutes): a town from `designCityBase(7)` on ground of its own: boulders (grey Rock
+  tiles nobody walks on, debug ground only) with round clearings, tan Road winding between them, 64 buildings fitted beside the
+  roads (5x5 to 20x20; L, T, U, cross, circle, oval, two-oval and now and then box shapes; 1-4 doors out, inner walls with doors;
+  1-3 storeys; kinds as in the tunnel). Barrels hold 4 iron ingots each; stockpiles are full. 100 raiders: 70 bombers and 30
+  carriers with Wagons (park outside, carry loot to the Wagon, pull it home full). Home has a Raider Barrel (tests only): what
+  comes home is counted and gone. The note gives items by day, barrels emptied, Wagon loads home and what the wagoners are doing.
 
 ### 8. Combat
 - `combat.duel`: two equal melee units → a result, deterministic with the same seed (cap 120).

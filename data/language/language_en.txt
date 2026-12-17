@@ -430,6 +430,7 @@ UILABEL_BIOME_ARID_SOIL	Arid Soil
 UILABEL_BIOME_SCREE	Scree
 UILABEL_BIOME_FLOODPLAIN	Floodplain
 UILABEL_BIOME_CLIFF_ROCK	Cliff Rock
+UILABEL_BIOME_ROAD	Road
 UILABEL_EDITOR_CLEAN	Clean Level
 MISC_EDITOR_CLEAN_Q	Erase everything placed on this level?
 MISC_EDITOR_CLEAN_Q2	Hold the button for 3 seconds. The map stays; the level starts empty.
@@ -1515,6 +1516,7 @@ PROP_CAMPFIRE	Campfire
 PROP_BEDROLL	Bedroll
 PROP_BED	Bed
 PROP_BARREL	Barrel
+PROP_RAIDER_BARREL	Raider Barrel
 PROP_ORE	Ore
 PROP_TREE	Tree
 PROP_BOULDER	Boulder

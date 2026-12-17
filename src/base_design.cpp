@@ -4,11 +4,17 @@
 #include <cmath>
 #include <cstdlib>
 #include <deque>
+#include <functional>
+#include <map>
 #include <queue>
+#include <random>
+#include <set>
+#include <tuple>
 #include <sstream>
 #include <unordered_map>
 #include "bombs.h"
 #include "building.h"
+#include "game_tables.h"
 #include "components.h"
 #include "recipes.h"
 #include "trap.h"
@@ -1681,4 +1687,633 @@ int starterMaterial(const BaseDesign& d) {
         n += materialCost(p.kind);
     }
     return n;
+}
+
+BaseDesign designTunnelBase(unsigned seed) {
+    BaseDesign out;
+    out.strategy.name = "tunnel";
+    out.strategy.shape = DefenseStrategy::ROOMS;
+    BuildPlan& plan = out.plan;
+    plan.name = "raid_tunnel";
+    std::mt19937 rng(seed);
+    auto roll = [&](int lo, int hi) { return lo + (int)(rng() % (unsigned)(hi - lo + 1)); };
+    using Tile = std::pair<int, int>;
+    std::map<Tile, char> g;   // the ground: '#' wall, '.' floor, 'D' door; missing is outside
+    auto at = [&](int x, int z) { const auto it = g.find({ x, z }); return it == g.end() ? ' ' : it->second; };
+    auto wall = [&](int x, int z) { if (at(x, z) == ' ') g[{ x, z }] = '#'; };
+    auto rect = [&](int x0, int z0, int x1, int z1) {
+        for (int z = z0; z <= z1; ++z) {
+            for (int x = x0; x <= x1; ++x) {
+                if (x == x0 || x == x1 || z == z0 || z == z1) wall(x, z);
+                else g[{ x, z }] = '.';
+            }
+        }
+    };
+    enum Kind { STORE, VAULT, ARMORY, BARRACKS, WORKSHOP, HALL, PANTRY, DECOY, KINDS };
+    struct Room {
+        int x0, z0, x1, z1, storeys, kind;
+        std::vector<Tile> fronts;   // the tiles inside its doors, kept clear
+    };
+    std::vector<Room> rooms;
+    // A strip: rooms side by side along one side of a tunnel, sharing walls. u runs along the tunnel, v away from it, v = 0 on the
+    // tunnel's wall. A room is reached by a door in the tunnel's wall, through a corridor 0-2 tiles long, or only through a door from
+    // the room before it; neighbours often have a door between them too
+    auto strip = [&](std::function<Tile(int, int)> map, int count, int deepest) {
+        int u = 0, prevVn = 0, prevVf = 0;
+        size_t prev = SIZE_MAX;
+        for (int k = 0; k < count; ++k) {
+            const int w = roll(3, 7), d = roll(3, deepest);
+            bool own = prev == SIZE_MAX || roll(0, 99) < 75;
+            const int c = own ? roll(0, 2) : 0;
+            const int u0 = u, u1 = u + w + 1, vn = c == 0 ? 0 : c + 1, vf = vn + d + 1, um = u0 + 1 + w / 2;
+            const int lo = std::max(vn, prevVn) + 1, hi = std::min(vf, prevVf) - 1;
+            const bool side = prev != SIZE_MAX && lo <= hi && (!own || roll(0, 99) < 40);
+            if (!side) own = true;
+            const Tile a = map(u0, vn), b = map(u1, vf);
+            Room r{ std::min(a.first, b.first), std::min(a.second, b.second), std::max(a.first, b.first), std::max(a.second, b.second), 1, roll(0, KINDS - 1), {} };
+            const int s = roll(0, 99);
+            r.storeys = s < 25 ? 1 : s < 60 ? 2 : s < 85 ? 3 : 4;
+            for (int z = r.z0; z <= r.z1; ++z) {
+                for (int x = r.x0; x <= r.x1; ++x) {
+                    if (x == r.x0 || x == r.x1 || z == r.z0 || z == r.z1) wall(x, z);
+                    else g[{ x, z }] = '.';
+                }
+            }
+            if (own) {
+                g[map(um, 0)] = 'D';
+                for (int v = 1; v <= c; ++v) {
+                    g[map(um, v)] = '.';
+                    const Tile l = map(um - 1, v), rr = map(um + 1, v);
+                    wall(l.first, l.second);
+                    wall(rr.first, rr.second);
+                }
+                if (c > 0) g[map(um, vn)] = 'D';
+                r.fronts.push_back(map(um, vn + 1));
+            }
+            if (side) {
+                const int vm = (lo + hi) / 2;
+                g[map(u0, vm)] = 'D';
+                rooms[prev].fronts.push_back(map(u0 - 1, vm));
+                r.fronts.push_back(map(u0 + 1, vm));
+            }
+            prev = rooms.size();
+            rooms.push_back(r);
+            prevVn = vn;
+            prevVf = vf;
+            u = u1;
+        }
+    };
+    // The arms (west and east) run along z 0-1, walls at z -1 and 2; the main tunnel comes up to them along x 0-1 from the south
+    strip([](int u, int v) { return Tile{ u, -1 - v }; }, 5, 7);         // north of the east arm
+    strip([](int u, int v) { return Tile{ -u, -1 - v }; }, 5, 7);        // north of the west arm
+    strip([](int u, int v) { return Tile{ 2 + u, 2 + v }; }, 5, 6);      // south of the east arm
+    strip([](int u, int v) { return Tile{ -1 - u, 2 + v }; }, 5, 6);     // south of the west arm
+    int reach = 2, armW = 0, armE = 1;
+    for (const Room& r : rooms) {
+        reach = std::max(reach, r.z1);
+        armW = std::min(armW, r.x0);
+        armE = std::max(armE, r.x1);
+    }
+    const int z0 = reach + 1;
+    strip([z0](int u, int v) { return Tile{ 2 + v, z0 + u }; }, 6, 7);  // east of the main tunnel
+    strip([z0](int u, int v) { return Tile{ -1 - v, z0 + u }; }, 6, 7);  // west of the main tunnel
+    int south = z0;
+    for (const Room& r : rooms) south = std::max(south, r.z1);
+    rect(armW, -1, armE, 2);
+    rect(-1, 2, 2, south + 1);
+    g[{ 0, 2 }] = '.';
+    g[{ 1, 2 }] = '.';
+    g[{ 0, south + 1 }] = 'D';   // the way in, at the main tunnel's south end
+    // Shift to the plan's own tiles
+    int mx = 0, mz = 0, Mx = 0, Mz = 0;
+    for (const auto& [t, c] : g) {
+        mx = std::min(mx, t.first);
+        mz = std::min(mz, t.second);
+        Mx = std::max(Mx, t.first);
+        Mz = std::max(Mz, t.second);
+    }
+    plan.w = Mx - mx + 1;
+    plan.d = Mz - mz + 1;
+    std::set<std::tuple<int, int, int, int>> have;
+    auto put = [&](PropKind k, int x, int z, int level = 0) {
+        if (have.insert({ (int)k, x, z, level }).second) plan.pieces.push_back(piece(k, x - mx, z - mz, level));
+    };
+    for (const auto& [t, c] : g) {
+        put(PropKind::Foundation, t.first, t.second);
+        if (c == '#') put(PropKind::WoodWall, t.first, t.second);
+        if (c == 'D') {
+            put(PropKind::WoodDoor, t.first, t.second);
+            ++out.doors;
+        }
+    }
+    int storeys = 1;
+    for (Room& r : rooms) {
+        // The ladders: two tiles in a corner, used in turn going up, the corner none of the doors open onto
+        Tile la{ 0, 0 }, lb{ 0, 0 };
+        std::set<Tile> keep(r.fronts.begin(), r.fronts.end());
+        if (r.storeys > 1) {
+            bool found = false;
+            const int first = roll(0, 3);
+            for (int i = 0; i < 4 && !found; ++i) {
+                const int corner = (first + i) % 4;
+                const bool east = corner & 1, south = corner & 2;
+                const Tile a{ east ? r.x1 - 1 : r.x0 + 1, south ? r.z1 - 1 : r.z0 + 1 };
+                const Tile b{ a.first + (east ? -1 : 1), a.second };
+                std::set<Tile> near;
+                for (const Tile& t : { a, b }) {
+                    near.insert(t);
+                    near.insert({ t.first + 1, t.second });
+                    near.insert({ t.first - 1, t.second });
+                    near.insert({ t.first, t.second + 1 });
+                    near.insert({ t.first, t.second - 1 });
+                }
+                bool clash = false;
+                for (const Tile& f : r.fronts) clash = clash || near.count(f);
+                if (clash) continue;
+                found = true;
+                la = a;
+                lb = b;
+                keep.insert(near.begin(), near.end());
+            }
+            if (!found) r.storeys = 1;
+        }
+        storeys = std::max(storeys, r.storeys);
+        for (int level = 1; level < r.storeys; ++level) {
+            const Tile hole = (level - 1) % 2 == 0 ? la : lb;
+            for (int z = r.z0; z <= r.z1; ++z) {
+                for (int x = r.x0; x <= r.x1; ++x) {
+                    if (!(x == hole.first && z == hole.second)) put(PropKind::UpperFloor, x, z, level - 1);
+                    if (x == r.x0 || x == r.x1 || z == r.z0 || z == r.z1) put(PropKind::WoodWall, x, z, level);
+                }
+            }
+        }
+        for (int level = 0; level + 1 < r.storeys; ++level) {
+            const Tile t = level % 2 == 0 ? la : lb;
+            put(PropKind::Ladder, t.first, t.second, level);
+        }
+        // What is in it, storey by storey: things stand along the walls, the middle is kept clear to walk
+        for (int level = 0; level < r.storeys; ++level) {
+            std::vector<Tile> ring;
+            for (int z = r.z0 + 1; z < r.z1; ++z) {
+                for (int x = r.x0 + 1; x < r.x1; ++x) {
+                    const bool edge = x == r.x0 + 1 || x == r.x1 - 1 || z == r.z0 + 1 || z == r.z1 - 1;
+                    if (edge && !keep.count({ x, z })) ring.push_back({ x, z });
+                }
+            }
+            for (size_t i = ring.size(); i > 1; --i) std::swap(ring[i - 1], ring[rng() % i]);
+            size_t next = 0;
+            auto add = [&](PropKind k, int n) {
+                for (int i = 0; i < n && next < ring.size(); ++i, ++next) {
+                    put(k, ring[next].first, ring[next].second, level);
+                    if (k == PropKind::Barrel) ++out.storeSpots;
+                }
+            };
+            const int n = (int)ring.size();
+            const PropKind kind = PropKind::Barrel;
+            PropKind trap = PropKind::Barrel, bombMachine = PropKind::Barrel;
+            propKindNamed("Trap", trap);
+            propKindNamed("BombMachine", bombMachine);
+            if (level == 0) {
+                switch (r.kind) {
+                case STORE: add(PropKind::Barrel, n * 7 / 10); break;
+                case VAULT:
+                    add(PropKind::LockedChest, 1);
+                    add(PropKind::Barrel, n);
+                    if (!keep.count({ (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2 }))
+                        put(trap, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, 0);
+                    break;
+                case ARMORY: add(PropKind::WeaponRack, 2); add(PropKind::ArmorStand, 1); add(PropKind::Barrel, 2); break;
+                case BARRACKS: add(PropKind::Bed, std::max(1, n / 3)); add(PropKind::EndTable, 1); add(PropKind::Barrel, 1); break;
+                case WORKSHOP: add(PropKind::Forge, 1); add(bombMachine, 1); add(PropKind::Stove, 1); add(PropKind::Barrel, 2); break;
+                case HALL: add(PropKind::StandingTorch, 2); add(PropKind::Bench, 1); add(PropKind::Chair, 2); add(PropKind::Barrel, 1); break;
+                case PANTRY: add(PropKind::WoodStockpile, 1); add(PropKind::StoneStockpile, 1); add(PropKind::Barrel, 3); break;
+                default: break;   // a decoy: nothing on the ground floor, it is all upstairs
+                }
+            } else {
+                if (r.kind == BARRACKS) add(PropKind::Bed, std::max(1, n / 3));
+                add(kind, r.kind == VAULT || r.kind == DECOY ? n : n / 2);
+            }
+        }
+    }
+    plan.floors = storeys;
+    out.floors = storeys;
+    connectRooms(out);
+    out.bombsToCore = planBombsToCore(plan, BuildMaterial::Wood);
+    return out;
+}
+BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads, std::vector<std::pair<int, int>>& boulders) {
+    boulders.clear();
+    BaseDesign out;
+    out.strategy.name = "city";
+    out.strategy.shape = DefenseStrategy::ROOMS;
+    BuildPlan& plan = out.plan;
+    plan.name = "raid_city";
+    std::mt19937 rng(seed);
+    auto roll = [&](int lo, int hi) { return hi <= lo ? lo : lo + (int)(rng() % (unsigned)(hi - lo + 1)); };
+    using Tile = std::pair<int, int>;
+    std::set<Tile> road;
+    std::vector<std::tuple<PropKind, int, int, int>> pieces;   // kind, x, z, level, before the shift into the plan's tiles
+    std::set<std::tuple<int, int, int, int>> have;
+    auto put = [&](PropKind k, int x, int z, int level = 0) {
+        if (have.insert({ (int)k, x, z, level }).second) pieces.push_back({ k, x, z, level });
+    };
+    PropKind trap = PropKind::Barrel, bombMachine = PropKind::Barrel;
+    propKindNamed("Trap", trap);
+    propKindNamed("BombMachine", bombMachine);
+    enum Kind { STORE, VAULT, ARMORY, BARRACKS, WORKSHOP, HALL, PANTRY, DECOY, KINDS };
+    int storeysMost = 1;
+    // One building: a footprint in a w by d box, its front (row 0) on the road; map turns (i, j) into the town's tiles
+    auto building = [&](int w, int d, std::function<Tile(int, int)> map) {
+        std::vector<std::vector<char>> f((size_t)w, std::vector<char>((size_t)d, 1));   // in the footprint
+        auto cut = [&](int i0, int j0, int i1, int j1) {
+            for (int i = std::max(0, i0); i <= std::min(w - 1, i1); ++i)
+                for (int j = std::max(0, j0); j <= std::min(d - 1, j1); ++j) f[(size_t)i][(size_t)j] = 0;
+        };
+        // The shape: a plain box only now and then, else an L, T, U or cross (arms at least 5 tiles thick), a circle, an oval or two
+        // ovals run together; one too small for its shape takes a simpler one
+        auto oval = [&](float ci, float cj, float ri, float rj) {
+            for (int i = 0; i < w; ++i)
+                for (int j = 0; j < d; ++j) {
+                    const float a = ((float)i + 0.5f - ci) / ri, b = ((float)j + 0.5f - cj) / rj;
+                    if (a * a + b * b <= 1.0f) f[(size_t)i][(size_t)j] = 2;
+                }
+        };
+        int shape = roll(0, 99);
+        if (shape >= 85 && !(w >= 12 && d >= 8)) shape = 70;            // two ovals
+        if (shape >= 55 && shape < 85 && !(w >= 7 && d >= 7)) shape = 0;  // a circle or an oval
+        if (shape >= 41 && shape < 55 && !(w >= 11 && d >= 11)) shape = 25;
+        if (shape >= 29 && shape < 41 && !(w >= 13 && d >= 8)) shape = 25;
+        if (shape >= 17 && shape < 29 && !(w >= 11 && d >= 8)) shape = 10;
+        if (shape >= 5 && shape < 17 && !(w >= 8 && d >= 8)) shape = 0;
+        if (shape >= 5 && shape < 17) {   // L: a back corner gone
+            const int cw = roll(3, w - 5), cd = roll(3, d - 5);
+            if (roll(0, 1)) cut(0, d - cd, cw - 1, d - 1);
+            else cut(w - cw, d - cd, w - 1, d - 1);
+        } else if (shape >= 17 && shape < 29) {   // T: both back corners gone
+            const int cw = roll(3, (w - 5) / 2), cd = roll(3, d - 5);
+            cut(0, d - cd, cw - 1, d - 1);
+            cut(w - cw, d - cd, w - 1, d - 1);
+        } else if (shape >= 29 && shape < 41) {   // U: a courtyard out of the back
+            const int nw = roll(3, w - 10), nd = roll(3, d - 5), i0 = (w - nw) / 2;
+            cut(i0, d - nd, i0 + nw - 1, d - 1);
+        } else if (shape >= 41 && shape < 55) {   // a cross: all four corners gone
+            const int cw = roll(3, (w - 5) / 2), cd = roll(3, (d - 5) / 2);
+            cut(0, 0, cw - 1, cd - 1);
+            cut(w - cw, 0, w - 1, cd - 1);
+            cut(0, d - cd, cw - 1, d - 1);
+            cut(w - cw, d - cd, w - 1, d - 1);
+        } else if (shape >= 55) {
+            cut(0, 0, w - 1, d - 1);
+            if (shape < 70) {   // a circle, as big as the box's shorter side, at the front middle
+                const float r = (float)std::min(w, d) * 0.5f;
+                oval((float)w * 0.5f, r, r, r);
+            } else if (shape < 85) {
+                oval((float)w * 0.5f, (float)d * 0.5f, (float)w * 0.5f, (float)d * 0.5f);
+            } else {   // two ovals, one at the front, one off to a side behind it
+                const float ri = (float)w * 0.32f, back = (float)roll(0, 1) ? (float)w - ri : ri;
+                oval((float)w * 0.5f, (float)d * 0.35f, (float)w * 0.36f, (float)d * 0.35f);
+                oval(back, (float)d * 0.62f, ri, (float)d * 0.38f);
+            }
+            for (int i = 0; i < w; ++i)
+                for (int j = 0; j < d; ++j) f[(size_t)i][(size_t)j] = f[(size_t)i][(size_t)j] == 2 ? 1 : 0;
+        }        auto in = [&](int i, int j) { return i >= 0 && j >= 0 && i < w && j < d && f[(size_t)i][(size_t)j]; };
+        // Walls: the footprint's tiles beside the outside (corners too); the rest is inside
+        std::vector<std::vector<char>> c((size_t)w, std::vector<char>((size_t)d, ' '));   // '#' outer wall, '|' inner wall, 'D', '.'
+        for (int i = 0; i < w; ++i) {
+            for (int j = 0; j < d; ++j) {
+                if (!in(i, j)) continue;
+                bool edge = false;
+                for (int di = -1; di <= 1; ++di)
+                    for (int dj = -1; dj <= 1; ++dj) edge = edge || !in(i + di, j + dj);
+                c[(size_t)i][(size_t)j] = edge ? '#' : '.';
+            }
+        }
+        std::set<Tile> keep;   // kept clear: inside every door, round the ladders
+        // Doors out ('E'): the front one, the wall tile nearest the front middle with the outside before it and the inside behind,
+        // then 1 to 3 more round the walls, more on the bigger ones
+        auto outward = [&](int i, int j, int& oi, int& oj) {
+            static const int N[4][2] = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+            for (const auto& n : N) {
+                if (!in(i + n[0], j + n[1]) && i - n[0] >= 0 && i - n[0] < w && j - n[1] >= 0 && j - n[1] < d && c[(size_t)(i - n[0])][(size_t)(j - n[1])] == '.') {
+                    oi = i - n[0];
+                    oj = j - n[1];
+                    return n[1] == -1 ? 2 : 1;   // 2: it faces the front
+                }
+            }
+            return 0;
+        };
+        const int doorI = w / 2;
+        {
+            int best = INT32_MAX, bi = -1, bj = -1, ii = 0, ij = 0;
+            for (int i = 0; i < w; ++i) {
+                for (int j = 0; j < d; ++j) {
+                    int oi = 0, oj = 0;
+                    if (c[(size_t)i][(size_t)j] != '#' || outward(i, j, oi, oj) != 2) continue;
+                    const int score = std::abs(i - doorI) * 4 + j;
+                    if (score < best) best = score, bi = i, bj = j, ii = oi, ij = oj;
+                }
+            }
+            if (bi >= 0) {
+                c[(size_t)bi][(size_t)bj] = 'E';
+                keep.insert({ ii, ij });
+            }
+            std::vector<std::array<int, 4>> sides;
+            for (int i = 0; i < w; ++i) {
+                for (int j = 0; j < d; ++j) {
+                    int oi = 0, oj = 0;
+                    if (c[(size_t)i][(size_t)j] == '#' && outward(i, j, oi, oj) && !keep.count({ oi, oj })) sides.push_back({ i, j, oi, oj });
+                }
+            }
+            for (size_t k = sides.size(); k > 1; --k) std::swap(sides[k - 1], sides[rng() % k]);
+            int more = 1 + (w * d) / 120;
+            for (const auto& s : sides) {
+                if (more <= 0) break;
+                bool near = false;   // not right beside another door
+                for (int di = -2; di <= 2; ++di)
+                    for (int dj = -2; dj <= 2; ++dj) {
+                        const int ni = s[0] + di, nj = s[1] + dj;
+                        near = near || (ni >= 0 && nj >= 0 && ni < w && nj < d && c[(size_t)ni][(size_t)nj] == 'E');
+                    }
+                if (near) continue;
+                c[(size_t)s[0]][(size_t)s[1]] = 'E';
+                keep.insert({ s[2], s[3] });
+                --more;
+            }
+        }
+        // Inner walls in the bigger ones: a line across, each stretch of it with a door
+        auto innerLine = [&](bool alongJ, int at) {
+            const int n = alongJ ? d : w;
+            std::vector<int> run;
+            auto close = [&]() {
+                std::vector<int> ok;
+                for (int k : run) {
+                    const int i = alongJ ? at : k, j = alongJ ? k : at;
+                    const int ai = alongJ ? i - 1 : i, aj = alongJ ? j : j - 1, bi = alongJ ? i + 1 : i, bj = alongJ ? j : j + 1;
+                    if (c[(size_t)ai][(size_t)aj] == '.' && c[(size_t)bi][(size_t)bj] == '.' && !keep.count({ ai, aj }) && !keep.count({ bi, bj })) ok.push_back(k);
+                }
+                if (ok.empty()) {
+                    run.clear();
+                    return;
+                }
+                for (int k : run) c[(size_t)(alongJ ? at : k)][(size_t)(alongJ ? k : at)] = '|';
+                const int k = ok[ok.size() / 2], i = alongJ ? at : k, j = alongJ ? k : at;
+                c[(size_t)i][(size_t)j] = 'D';
+                keep.insert({ alongJ ? i - 1 : i, alongJ ? j : j - 1 });
+                keep.insert({ alongJ ? i + 1 : i, alongJ ? j : j + 1 });
+                run.clear();
+            };
+            for (int k = 0; k < n; ++k) {
+                const int i = alongJ ? at : k, j = alongJ ? k : at;
+                if (c[(size_t)i][(size_t)j] == '.' && !keep.count({ i, j })) run.push_back(k);
+                else close();
+            }
+            close();
+        };
+        if (w >= 9) innerLine(true, w / 3);
+        if (w >= 15) innerLine(true, w * 2 / 3);
+        if (d >= 9) innerLine(false, d / 2);
+        if (d >= 16) innerLine(false, d * 4 / 5);
+        // Storeys, and a ladder up through them: two tiles side by side, each with room round it
+        const int s = roll(0, 99);
+        int storeys = s < 35 ? 1 : s < 75 ? 2 : 3;
+        Tile la{ -1, -1 }, lb{ -1, -1 };
+        if (storeys > 1) {
+            for (int j = d - 3; j >= 2 && la.first < 0; --j) {
+                for (int i = 2; i + 1 < w - 2 && la.first < 0; ++i) {
+                    bool ok = true;
+                    for (const Tile& t : { Tile{ i, j }, Tile{ i + 1, j } }) {
+                        for (const Tile& n : { t, Tile{ t.first + 1, t.second }, Tile{ t.first - 1, t.second }, Tile{ t.first, t.second + 1 }, Tile{ t.first, t.second - 1 } })
+                            ok = ok && c[(size_t)n.first][(size_t)n.second] == '.' && !keep.count(n);
+                    }
+                    if (!ok) continue;
+                    la = { i, j };
+                    lb = { i + 1, j };
+                    for (const Tile& t : { la, lb }) {
+                        keep.insert(t);
+                        keep.insert({ t.first + 1, t.second });
+                        keep.insert({ t.first - 1, t.second });
+                        keep.insert({ t.first, t.second + 1 });
+                        keep.insert({ t.first, t.second - 1 });
+                    }
+                }
+            }
+            if (la.first < 0) storeys = 1;
+        }
+        storeysMost = std::max(storeysMost, storeys);
+        for (int i = 0; i < w; ++i) {
+            for (int j = 0; j < d; ++j) {
+                const char ch = c[(size_t)i][(size_t)j];
+                if (ch == ' ') continue;
+                const Tile t = map(i, j);
+                put(PropKind::Foundation, t.first, t.second);
+                if (ch == '#' || ch == '|') put(PropKind::WoodWall, t.first, t.second);
+                if (ch == 'D' || ch == 'E') {
+                    put(PropKind::WoodDoor, t.first, t.second);
+                    ++out.doors;
+                }
+                for (int level = 1; level < storeys; ++level) {
+                    const Tile hole = (level - 1) % 2 == 0 ? la : lb;
+                    if (!(i == hole.first && j == hole.second)) put(PropKind::UpperFloor, t.first, t.second, level - 1);
+                    if (ch == '#' || ch == 'E') put(PropKind::WoodWall, t.first, t.second, level);
+                }
+            }
+        }
+        for (int level = 0; level + 1 < storeys; ++level) {
+            const Tile t = map(level % 2 == 0 ? la.first : lb.first, la.second);
+            put(PropKind::Ladder, t.first, t.second, level);
+        }
+        // What is in it: things along the walls, the middle kept clear to walk
+        const int kind = roll(0, KINDS - 1);
+        for (int level = 0; level < storeys; ++level) {
+            std::vector<Tile> ring, middle;
+            for (int i = 1; i + 1 < w; ++i) {
+                for (int j = 1; j + 1 < d; ++j) {
+                    const char ch = c[(size_t)i][(size_t)j];
+                    const bool floor = level == 0 ? ch == '.' : (ch == '.' || ch == '|' || ch == 'D');
+                    if (!floor || keep.count({ i, j })) continue;
+                    bool byWall = false;
+                    for (const Tile& n : { Tile{ i + 1, j }, Tile{ i - 1, j }, Tile{ i, j + 1 }, Tile{ i, j - 1 } }) {
+                        const char nc = c[(size_t)n.first][(size_t)n.second];
+                        byWall = byWall || nc == '#' || nc == 'E' || (level == 0 && nc == '|');
+                    }
+                    (byWall ? ring : middle).push_back({ i, j });
+                }
+            }
+            for (size_t i = ring.size(); i > 1; --i) std::swap(ring[i - 1], ring[rng() % i]);
+            size_t next = 0;
+            auto add = [&](PropKind k, int n) {
+                for (int i = 0; i < n && next < ring.size(); ++i, ++next) {
+                    const Tile t = map(ring[next].first, ring[next].second);
+                    put(k, t.first, t.second, level);
+                    if (k == PropKind::Barrel) ++out.storeSpots;
+                }
+            };
+            const int n = (int)ring.size();
+            if (level > 0) {
+                if (kind == BARRACKS) add(PropKind::Bed, std::max(1, n / 4));
+                add(PropKind::Barrel, kind == VAULT || kind == DECOY ? n : n / 3);
+                continue;
+            }
+            switch (kind) {
+            case STORE: add(PropKind::Barrel, n * 6 / 10); break;
+            case VAULT:
+                add(PropKind::LockedChest, 1 + n / 20);
+                add(PropKind::Barrel, n);
+                for (size_t m = 0; m < middle.size(); m += 7) {
+                    const Tile t = map(middle[m].first, middle[m].second);
+                    put(trap, t.first, t.second, 0);
+                }
+                break;
+            case ARMORY: add(PropKind::WeaponRack, 1 + n / 8); add(PropKind::ArmorStand, 1 + n / 12); add(PropKind::Barrel, n / 5); break;
+            case BARRACKS: add(PropKind::Bed, std::max(1, n / 3)); add(PropKind::EndTable, 1 + n / 10); add(PropKind::Barrel, 1 + n / 10); break;
+            case WORKSHOP: add(PropKind::Forge, 1); add(bombMachine, 1); add(PropKind::Stove, 1); add(PropKind::Barrel, n / 4); break;
+            case HALL: add(PropKind::StandingTorch, 2 + n / 10); add(PropKind::Bench, 1 + n / 10); add(PropKind::Chair, 2 + n / 8); add(PropKind::Barrel, 1); break;
+            case PANTRY: add(PropKind::WoodStockpile, 1 + n / 16); add(PropKind::StoneStockpile, 1 + n / 16); add(PropKind::Barrel, n / 4); break;
+            default: break;   // a decoy: nothing on the ground floor
+            }
+        }
+    };
+    // The land: boulders all over it, round clearings in them, roads winding from clearing to clearing (joined like a tree, from the
+    // way in at the south edge), and the buildings put wherever one fits beside a road, facing it
+    constexpr int S = 240, MARGIN = 1;
+    std::vector<uint8_t> land((size_t)S * S, 0);   // 0 open, 1 boulder, 2 road, 3 a building or the alley round it
+    auto cell = [&](int x, int z) -> uint8_t& { return land[(size_t)z * S + x]; };
+    auto inLand = [&](int x, int z) { return x >= 0 && z >= 0 && x < S && z < S; };
+    for (int k = 0; k < S * S / 30; ++k) cell(roll(0, S - 1), roll(0, S - 1)) = 1;
+    for (int k = 0; k < 60; ++k) {   // heaps of them
+        const int cx = roll(0, S - 1), cz = roll(0, S - 1), r = roll(2, 5);
+        for (int z = cz - r; z <= cz + r; ++z)
+            for (int x = cx - r; x <= cx + r; ++x)
+                if (inLand(x, z) && (x - cx) * (x - cx) + (z - cz) * (z - cz) <= r * r && roll(0, 2) == 0) cell(x, z) = 1;
+    }
+    std::vector<std::pair<int, int>> nodes{ { S / 2, S - 4 } };   // the way in first
+    std::vector<int> radius{ 10 };
+    for (int k = 0; k < 16; ++k) {
+        nodes.push_back({ roll(25, S - 26), roll(20, S - 40) });
+        radius.push_back(roll(12, 26));
+    }
+    for (size_t n = 0; n < nodes.size(); ++n) {
+        const auto [cx, cz] = nodes[n];
+        const int r = radius[n];
+        for (int z = cz - r; z <= cz + r; ++z)
+            for (int x = cx - r; x <= cx + r; ++x)
+                if (inLand(x, z) && (x - cx) * (x - cx) + (z - cz) * (z - cz) <= r * r) cell(x, z) = 0;
+    }
+    auto roadLine = [&](std::pair<int, int> a, std::pair<int, int> b) {
+        const float dx = (float)(b.first - a.first), dz = (float)(b.second - a.second), len = std::max(1.0f, std::hypot(dx, dz));
+        const float px = -dz / len, pz = dx / len, bend = (float)roll(-12, 12), waves = (float)roll(1, 2);
+        for (float s = 0.0f; s <= 1.0f; s += 0.5f / len) {
+            const float off = bend * std::sin(s * 3.14159265f * waves);
+            const float x = (float)a.first + dx * s + px * off, z = (float)a.second + dz * s + pz * off;
+            for (int oz = -1; oz <= 1; ++oz)
+                for (int ox = -1; ox <= 1; ++ox) {
+                    const int tx = (int)std::lround(x) + ox, tz = (int)std::lround(z) + oz;
+                    if (inLand(tx, tz)) cell(tx, tz) = 2;
+                }
+        }
+    };
+    {   // the tree: each clearing joined to the nearest one already on it
+        std::vector<char> on(nodes.size(), 0);
+        on[0] = 1;
+        for (size_t joined = 1; joined < nodes.size(); ++joined) {
+            float best = 1e9f;
+            size_t bi = 0, bj = 0;
+            for (size_t i = 0; i < nodes.size(); ++i) {
+                if (!on[i]) continue;
+                for (size_t j = 0; j < nodes.size(); ++j) {
+                    if (on[j]) continue;
+                    const float d = std::hypot((float)(nodes[i].first - nodes[j].first), (float)(nodes[i].second - nodes[j].second));
+                    if (d < best) best = d, bi = i, bj = j;
+                }
+            }
+            on[bj] = 1;
+            roadLine(nodes[bi], nodes[bj]);
+        }
+        roadLine(nodes[0], { S / 2, S - 1 });
+    }
+    // The buildings: a road tile by open ground, a side, a size; it goes there if its box is open and nothing built is in its alley
+    std::vector<std::pair<int, int>> edges;
+    for (int z = 0; z < S; ++z)
+        for (int x = 0; x < S; ++x)
+            if (cell(x, z) == 2) edges.push_back({ x, z });
+    static const int DIRS[4][2] = { { 0, -1 }, { 0, 1 }, { 1, 0 }, { -1, 0 } };
+    int placed = 0;
+    for (int tries = 0; tries < 40000 && placed < 64 && !edges.empty(); ++tries) {
+        const auto [rx, rz] = edges[rng() % edges.size()];
+        const int* dir = DIRS[rng() % 4];
+        if (!inLand(rx + dir[0], rz + dir[1]) || cell(rx + dir[0], rz + dir[1]) == 2) continue;   // not the road's edge that way
+        const int big = tries < 20000 ? 20 : tries < 30000 ? 14 : 9;
+        const int w = roll(5, big), d = roll(5, big);
+        const int px = -dir[1], pz = dir[0];
+        auto at = [=](int i, int j) { return Tile{ rx + dir[0] * (2 + j) + px * (i - w / 2), rz + dir[1] * (2 + j) + pz * (i - w / 2) }; };
+        bool fits = true;
+        for (int j = -MARGIN; j < d + MARGIN && fits; ++j) {
+            for (int i = -MARGIN; i < w + MARGIN && fits; ++i) {
+                const Tile t = at(i, j);
+                const bool box = i >= 0 && j >= 0 && i < w && j < d;
+                if (!inLand(t.first, t.second)) fits = false;
+                else if (box) fits = cell(t.first, t.second) == 0;
+                else fits = cell(t.first, t.second) != 3;
+            }
+        }
+        if (!fits) continue;
+        for (int j = -MARGIN; j < d + MARGIN; ++j) {
+            for (int i = -MARGIN; i < w + MARGIN; ++i) {
+                const Tile t = at(i, j);
+                if (cell(t.first, t.second) != 2) cell(t.first, t.second) = 3;
+            }
+        }
+        building(w, d, at);
+        ++placed;
+    }
+    plan.name = "raid_city_" + std::to_string(placed);
+    for (int z = 0; z < S; ++z) {
+        for (int x = 0; x < S; ++x) {
+            if (cell(x, z) == 2) road.insert({ x, z });
+            if (cell(x, z) == 1) boulders.push_back({ x, z });
+        }
+    }    // Shift into the plan's tiles
+    int mx = INT32_MAX, mz = INT32_MAX, Mx = INT32_MIN, Mz = INT32_MIN;
+    auto grow = [&](int x, int z) {
+        mx = std::min(mx, x);
+        mz = std::min(mz, z);
+        Mx = std::max(Mx, x);
+        Mz = std::max(Mz, z);
+    };
+    for (const auto& [k, x, z, level] : pieces) grow(x, z);
+    for (const Tile& t : road) grow(t.first, t.second);
+    for (const Tile& t : boulders) grow(t.first, t.second);
+    plan.w = Mx - mx + 1;
+    plan.d = Mz - mz + 1;
+    plan.floors = storeysMost;
+    out.floors = storeysMost;
+    for (const auto& [k, x, z, level] : pieces) plan.pieces.push_back(piece(k, x - mx, z - mz, level));
+    roads.clear();
+    for (const Tile& t : road) roads.push_back({ t.first - mx, t.second - mz });
+    for (Tile& t : boulders) t = { t.first - mx, t.second - mz };
+    return out;
+}
+int buildPlanNow(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int faction, BuildMaterial material) {
+    int missed = 0;
+    for (const PlanRect& r : planFoundationRects(plan)) {
+        if (placeFoundation(w, t, x + r.x0, z + r.z0, x + r.x1, z + r.z1, faction, material) == NO_OBJECT) ++missed;
+    }
+    finishAllBlueprints(w, t);
+    for (int stage = 1; stage < planStageCount(plan); ++stage) {
+        for (const PlanPiece* pp : planStagePieces(plan, stage)) {
+            const PlanPiece& p = *pp;
+            const PropInfo& info = propInfo(p.kind);
+            const int tx = x + (int)std::floor(p.x), tz = z + (int)std::floor(p.z);
+            ObjectId placed = NO_OBJECT;
+            if (info.foundation) continue;
+            const bool structure = info.wallRule || info.door || p.kind == PropKind::Ladder || p.kind == PropKind::UpperFloor;
+            if (!structure && !info.trap) placed = placeBuiltProp(w, t, p.kind, (float)tx + 0.5f, (float)tz + 0.5f, 0.0f, faction, p.level);
+            else if (info.trap) placed = placeCostedProp(w, t, p.kind, (float)tx + 0.5f, (float)tz + 0.5f, 0.0f, faction, p.level);
+            else placed = placePiece(w, t, p.kind, tx, tz, faction, takesMaterial(p.kind) ? material : BuildMaterial::Wood, p.level, 0);
+            if (placed == NO_OBJECT) ++missed;
+            if (placed != NO_OBJECT && !w.has<Owner>(placed)) w.add(placed, Owner{ faction });
+        }
+        finishAllBlueprints(w, t);
+    }
+    return missed;
 }
