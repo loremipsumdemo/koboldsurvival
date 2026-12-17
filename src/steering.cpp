@@ -249,6 +249,18 @@ void steerGoal(World& w, Terrain& t, SteerFrame& s, size_t i, bool running) {
         s.goal[i] = { tr->x, tr->z };
         return;
     }
+    // A fight comes before a walk. An NPC with someone to fight drops whatever walk its behaviors left it (they stop
+    // their step when the fight starts, but the walk could stay, and the walk is steered first, so it stood at the
+    // walk's end, or at a waypoint, while its foe was a few tiles off). Yours keep a walk you ordered, until it is done.
+    // Not on stairs or a route between storeys, whose walk is the way there.
+    if (const SoloMove* so = w.get<SoloMove>(e); so && !w.has<Route>(e) && !w.has<Climbing>(e)) {
+        const bool done = !so->held && so->next >= so->waypoints.size();
+        const bool hasFoe = fighting && fighting->target != NO_OBJECT;
+        if ((hasFoe && !w.has<Commandable>(e)) || (done && (hasFoe || w.has<AttackOrder>(e)))) {
+            w.remove<SoloMove>(e);
+            w.remove<PathGoal>(e);
+        }
+    }
     if (const Working* g = w.get<Working>(e); g && !w.has<SoloMove>(e)) {
         if (const Transform* pt = w.get<Transform>(g->prop)) {
             const float gx = pt->x - tr->x, gz = pt->z - tr->z;

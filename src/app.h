@@ -860,15 +860,70 @@ struct App : AppSession {
         };
         std::vector<Spot> spots;
         int spot = 0;
+        // A live scene (Combat) runs the game: from Start until Pause, at `speed` times, and Reset sets it out again
+        // the same as before (the same seed), so a run can be repeated exactly
+        bool live = false;
+        bool running = false;
+        int speed = 1;
+        int variant = 0;              // which set-up of the scene (a Combat set-up)
+        double liveSeconds = 0.0;     // game seconds run since the scene was set out
+        bool started = false;         // Start was pressed once since then (the player's side has been sent in)
+        // The sides of a fight, for the report: each faction there and how many it brought
+        struct Side {
+            int faction = 0;
+            std::string name;
+            int brought = 0;
+        };
+        std::vector<Side> sides;
+        double decidedAt = -1.0;      // when only one side was left standing, or -1
+        double runUntil = -1.0;       // a control `run <seconds>`: pause when liveSeconds gets here (or the fight is decided)
+        double nextSeek = 0.0;        // when idle fighters are next sent at the nearest foe (liveSeconds)
+        // With assist off, the room leaves every fighter to the game's own AI (no sending idle ones at the nearest foe),
+        // to test that AI: see the idle recorder
+        bool assist = false;
+        int sideScroll = 0;    // the first side line shown, when they do not all fit the panel
+        int sceneScroll = 0;   // the first scene shown in the panel's scene list
+        bool timeOpen = true;  // the panel's Time and view section unfolded (folded by itself in a live scene)
+        bool helpOpen = false; // the panel's help shown (its ? button)
     };
     DebugRoom debugRoom;
     void lookAtDebugSpot(int spot);
-    void openDebugRoom(int scene);
-    void buildDebugScene(int scene);
+    void openDebugRoom(int scene, int variant = 0);
+    void buildDebugScene(int scene, int variant = 0);
+    void startDebugRun();
+    std::string debugRoomReport();
+    // The idle recorder (app_debug_room.cpp): fighters that stood over a second, neither moving nor striking, while a foe
+    // still stood, and why. A summary, the longest samples, and (with path set) every case written to that file.
+    std::string debugIdleReport(int samples, const std::string& path);
+    void recordIdle();
+    // A live scene's rules each simulation step (cages, sending your units on, the end of the fight, the recorder), so a
+    // run is the same at any speed and Reset or a replay repeats it exactly
+    void debugRoomStep();
+    // Each faction's and the worst units' results: knockouts, damage, losses, idle time
+    std::string debugScoresReport(int worst);
+    // A live fight's history, a sample a game second: each side's units standing (not down, caged or dead) and active (not idle)
+    std::string debugHistoryReport(double every);
+    void drawFightCharts();
+    // The control channel (app_control.cpp): with KOBOLD_CONTROL set, commands written to control/in.txt beside the game
+    // are run each frame and answered in control/out.txt, so a script can drive the game without clicking
+    struct Control {
+        bool on = false;
+        std::string dir;
+        unsigned long long readTo = 0;   // how far into in.txt has been read
+        std::string partial;          // a line not yet ended
+        std::string waiting;          // the command whose answer waits (run <seconds>, shot), or empty
+        int waitFrames = 0;
+    };
+    Control control;
+    void controlStart();
+    void controlFrame();
+    std::string controlCommand(const std::string& line);
+    void controlReply(const std::string& command, const std::string& answer);
     void debugRoomExit();
     void updateDebugRoom();
     bool debugRoomKeyDown();
     bool pressOnDebugRoom();
+    bool wheelOnDebugRoom(float x, float y, float wheel);
     void drawDebugRoomPanel();
     // Nothing but the world on screen: the Debug Room's Hide Menus, or a picture run
     bool menusHidden() const {

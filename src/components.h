@@ -261,6 +261,10 @@ struct Combat {
     float buffLeft = 0.0f;
     float slowedLeft = 0.0f;   // seconds of slower movement left after taking damage
     int downedByFaction = -1;
+    float battleLeft = 0.0f;   // seconds it still counts as in a battle since it last fought or was hit (combat.h; not saved)
+    float battleLookIn = 0.0f; // in a battle with nobody to fight: seconds until it looks further for the next foe (not saved)
+    ObjectId downedBy = NO_OBJECT;   // who struck the blow that downed it, until it is knocked out (not saved)
+    int dealt = 0;             // hit points of damage it has dealt (not saved)
 };
 
 // A melee fighter's place around its target, while it is near enough to want one
@@ -269,6 +273,12 @@ struct AttackSlot {
     int slot = -1;         // 0 to ATTACK_SLOTS - 1, or -1: every slot is taken, so it waits its turn
     bool closing = true;   // walking to its place, rather than standing in it
     float lookIn = 0.0f;   // waiting: seconds until it looks for a foe with a free slot
+    // Closing on its slot: the nearest it has come to the slot's spot, and for how long it has come no nearer. Stalled
+    // too long, the spot is taken as blocked (others stand in it), and that slot is not taken again for a while.
+    float bestGap = 1e9f;
+    float stalled = 0.0f;
+    unsigned blocked = 0;     // a bit for each slot it found blocked
+    float blockedFor = 0.0f;  // seconds until it tries those slots again
 };
 
 struct XpBuffer {
@@ -317,6 +327,7 @@ struct DefendOrder {
 struct Unconscious {
     float dying = 0.0f;
     int koFaction = -1;
+    ObjectId koBy = NO_OBJECT;   // the unit that downed it, when known (not saved)
     float conscious = 0.0f;
     double tickPart = 0.0;
 };

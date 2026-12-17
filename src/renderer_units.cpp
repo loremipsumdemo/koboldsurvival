@@ -39,6 +39,7 @@ Mat4 unitModelMatrix(const Model& m, float x, float y, float z, float yaw, bool 
 constexpr unsigned long long UNIT_SETTLE_MS = 3000;
 
 constexpr float UNIT_SETTLE_SLIP = 0.25f;
+constexpr float UNIT_FACING_STEP = 0.2f;   // tiles a unit goes before it turns to face that way
 }
 
 float missingPropSide(PropKind) {
@@ -362,6 +363,10 @@ constexpr float ANIM_FADE_SECONDS = 0.15f;      // how long one clip takes to gi
 constexpr float WALK_SPEED_REFERENCE = 2.2f;    // tiles a second the walk clip is made for (a unit's usual pace)
 constexpr float RUN_SPEED_REFERENCE = 6.6f;     // tiles a second the run clip is made for
 constexpr float WALK_START_SPEED = 0.4f;        // tiles a second above which a unit is taken to be walking
+// Speed is measured over this distance or this long, whichever comes first, so a unit nudged to and fro in a crowd (its net
+// movement small) is not taken to walk between its swings
+constexpr float ANIM_MOVE_STEP = 0.15f;
+constexpr double ANIM_MOVE_WINDOW = 0.25;
 }
 
 void Renderer::unitPoseJoints(World& w, ObjectId e, const Model& m, float x, float z, std::vector<float>& out) {
@@ -377,6 +382,7 @@ void Renderer::unitPoseJoints(World& w, ObjectId e, const Model& m, float x, flo
     if (found == unitAnims_.end()) {
         UnitAnim fresh;
         fresh.clock = clock;
+        fresh.anchorClock = clock;
         fresh.x = x;
         fresh.z = z;
         fresh.prevSwing = swing;
@@ -391,10 +397,14 @@ void Renderer::unitPoseJoints(World& w, ObjectId e, const Model& m, float x, flo
     const float duration = [&](int clip) { return clip >= 0 ? sk.clips[(size_t)clip].duration : 0.0f; }(a.clip);
     if (dt > 0.0f) {
         const float moved = std::sqrt((x - a.x) * (x - a.x) + (z - a.z) * (z - a.z));
-        const float now = moved / dt;
-        a.speed += ((now > 12.0f ? 0.0f : now) - a.speed) * std::min(1.0f, dt * 10.0f);   // a jump across the map is not a run
-        a.x = x;
-        a.z = z;
+        const float since = (float)std::max(1e-3, clock - a.anchorClock);
+        if (moved >= ANIM_MOVE_STEP || since >= (float)ANIM_MOVE_WINDOW) {
+            const float now = moved / since;
+            a.speed += ((now > 12.0f ? 0.0f : now) - a.speed) * std::min(1.0f, since * 10.0f);   // a jump across the map is not a run
+            a.x = x;
+            a.z = z;
+            a.anchorClock = clock;
+        }
         const bool swung = swing > a.prevSwing + 0.01f;
         a.prevSwing = swing;
         auto change = [&](int clip) {
@@ -707,7 +717,7 @@ void Renderer::drawUnitModel(const Model& m, const Mat4& placement) {
     glUniformMatrix4fv(uMVPGlyph_, 1, GL_FALSE, viewProj_.m);
 }
 
-float Renderer::unitYaw(ObjectId e, float x, float z, bool idle) {
+float Renderer::unitYaw(ObjectId e, float x, float z, bool idle, const float* faceAt) {
     const unsigned long long now = std::max<unsigned long long>(1, SDL_GetTicks());
     auto it = unitFacing_.find(e);
     if (it == unitFacing_.end()) {
@@ -715,6 +725,7 @@ float Renderer::unitYaw(ObjectId e, float x, float z, bool idle) {
         f.x = x;
         f.z = z;
         f.yaw = std::atan2(billX_ - x, billZ_ - z);
+        f.want = f.yaw;
         f.idleSince = idle ? now : 0;
         f.turnedAt = now;
         unitFacing_[e] = f;
@@ -742,16 +753,23 @@ float Renderer::unitYaw(ObjectId e, float x, float z, bool idle) {
         f.settleX = x;
         f.settleZ = z;
     }
+    // A fighter beside its foe faces it. Otherwise a unit faces the way it has gone, once it has gone UNIT_FACING_STEP: a crowd
+    // nudges each one a little this way and that every step, and turning to each nudge made units flicker round
     const float dx = x - f.x, dz = z - f.z;
-    if (dx * dx + dz * dz > 1e-6f) {
-        const float want = std::atan2(dx, dz);
-        float turn = std::remainder(want - f.yaw, TWO_PI);
-        const float seconds = std::min(0.25f, (float)(now - f.turnedAt) / 1000.0f);
-        f.yaw += turn * (1.0f - std::pow(0.75f, seconds * 60.0f));
+    if (faceAt) {
+        const float fx = faceAt[0] - x, fz = faceAt[1] - z;
+        if (fx * fx + fz * fz > 1e-4f) f.want = std::atan2(fx, fz);
+        f.x = x;
+        f.z = z;
+    } else if (dx * dx + dz * dz > UNIT_FACING_STEP * UNIT_FACING_STEP) {
+        f.want = std::atan2(dx, dz);
+        f.x = x;
+        f.z = z;
     }
+    const float turn = std::remainder(f.want - f.yaw, TWO_PI);
+    const float seconds = std::min(0.25f, (float)(now - f.turnedAt) / 1000.0f);
+    f.yaw += turn * (1.0f - std::pow(0.75f, seconds * 60.0f));
     f.turnedAt = now;
-    f.x = x;
-    f.z = z;
     return f.yaw;
 }
 

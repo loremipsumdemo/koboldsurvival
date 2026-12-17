@@ -29,6 +29,7 @@ void outlineSquare(Batch& b, float cx, float y, float cz, float r, float t, RGBA
 // order front to back, each one a little further from the camera than the one before, so they never trade places.
 // The most valuable item is in front, then the higher item number, then the older item.
 constexpr float PILE_STEP = 0.02f;
+constexpr float UNIT_FACE_FOE_RANGE = 4.0f;   // tiles: a fighter this near its target faces it
 
 struct PileSpot {
     ObjectId bob = NO_OBJECT;   // whose float loop the pile follows
@@ -827,7 +828,20 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
         const UnitPose pose = unitPose(w, e);
         if (const Model* m = unitModel(w, e)) {
             if (!(m->maxY > m->minY)) continue;
-            const float yaw = unitYaw(e, tr->x, tr->z, unitIdle(w, e));
+            // Fighting a foe near it, it faces that foe, whichever way the crowd shoves it
+            float faceAt[2];
+            bool facing = false;
+            if (const Combat* c = w.get<Combat>(e); c && c->target != NO_OBJECT && !pose.lying) {
+                if (const Transform* ft = w.get<Transform>(c->target)) {
+                    const float fx = ft->x - tr->x, fz = ft->z - tr->z;
+                    if (fx * fx + fz * fz <= UNIT_FACE_FOE_RANGE * UNIT_FACE_FOE_RANGE) {
+                        faceAt[0] = ft->x;
+                        faceAt[1] = ft->z;
+                        facing = true;
+                    }
+                }
+            }
+            const float yaw = unitYaw(e, tr->x, tr->z, unitIdle(w, e), facing ? faceAt : nullptr);
             // A unit that is not near is drawn from a coarser copy of its model: a quarter of the triangles, then a sixteenth, then a
             // sixty-fourth, each from where what it leaves out is under a pixel (MODEL_LOD_NEAR_TILES and so on)
             const Model* shown = m;

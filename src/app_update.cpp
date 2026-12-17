@@ -223,6 +223,7 @@ void App::playWorkSounds() {
 }
 
 void App::autosaveTick() {
+    if (debugRoom.active) return;   // a Debug Room is never saved
     const float limit = settings.autosaveMinutes * 60.0f;
     // A second ahead, so the autosave has a picture of the world to keep beside it
     if (settings.autosaveMinutes > 0 && autoTimer < limit - 1.0f && autoTimer + dt >= limit - 1.0f) renderer.requestSceneGrab();
@@ -252,10 +253,13 @@ void App::updateCamera() {
 
 void App::stepSimulation() {
     if (screen != Screen::Playing || editing) return;
-    // The Debug Room never runs the game: only its clock goes by, when asked to
+    // The Debug Room runs the game only in a live scene (Combat) while it is started; otherwise only its clock goes by,
+    // when asked to. A live scene may run faster than real time (its speed).
+    int speed = 1;
     if (debugRoom.active) {
         updateDebugRoom();
-        return;
+        if (!debugRoom.live || !debugRoom.running) return;
+        speed = std::max(1, debugRoom.speed);
     }
     if (session.paused) return;
     if (bpEdit.active) {
@@ -263,10 +267,11 @@ void App::stepSimulation() {
         return;
     }
     const float frameDt = dt;
-    simLeft += frameDt;
+    simLeft += frameDt * (float)speed;
     dt = SIM_STEP_SECONDS;
     int steps = 0;
-    while (simLeft >= SIM_STEP_SECONDS && steps < SIM_MOST_STEPS_PER_FRAME) {
+    const int mostSteps = SIM_MOST_STEPS_PER_FRAME * speed;
+    while (simLeft >= SIM_STEP_SECONDS && steps < mostSteps) {
         updateTalkOrders();
         if (session.paused) break;
         {
@@ -278,8 +283,18 @@ void App::stepSimulation() {
         endBrokenConversation();
         simLeft -= SIM_STEP_SECONDS;
         ++steps;
+        if (debugRoom.active) {
+            debugRoom.liveSeconds += SIM_STEP_SECONDS;
+            debugRoomStep();
+            if (!debugRoom.running) break;   // the fight was decided on this step, and a control run stops there
+            // A run told to go so long (the control channel's `run <seconds>`) stops on the step it reaches it
+            if (debugRoom.runUntil >= 0.0 && debugRoom.liveSeconds >= debugRoom.runUntil) {
+                debugRoom.running = false;
+                break;
+            }
+        }
     }
-    if (steps == SIM_MOST_STEPS_PER_FRAME) simLeft = std::min(simLeft, SIM_STEP_SECONDS);
+    if (steps == mostSteps) simLeft = std::min(simLeft, SIM_STEP_SECONDS);
     dt = frameDt;
 }
 

@@ -368,6 +368,7 @@ void App::onKeyDown() {
 }
 
 void App::onMouseWheel() {
+    if (wheelOnDebugRoom(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
     // The blueprint editor's list of plans
     if (screen == Screen::Playing && bpEdit.active && bpEdit.listOpen && !bpEdit.folded) {
         const BlueprintLayout bl = layoutBlueprint(winW, winH, bpEdit);

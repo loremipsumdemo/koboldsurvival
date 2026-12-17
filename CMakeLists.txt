@@ -159,6 +159,7 @@ add_executable(koboldsurvival
     src/app_bench.cpp
     src/app_capture.cpp
     src/app_debug_room.cpp
+    src/app_control.cpp
     src/app_debug_log.cpp
     src/app_build_test.cpp
     src/debug_log.cpp
