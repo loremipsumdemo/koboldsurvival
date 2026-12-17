@@ -138,7 +138,7 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
 - `raid.city` (10 game days, about 2 real minutes): a town from `designCityBase(7)` on ground of its own: boulders (grey Rock
   tiles nobody walks on, debug ground only) with round clearings, tan Road winding between them, 64 buildings fitted beside the
   roads (5x5 to 20x20; L, T, U, cross, circle, oval, two-oval and now and then box shapes; 1-4 doors out, inner walls with doors;
-  1-3 storeys; kinds as in the tunnel). Barrels hold 4 iron ingots each; stockpiles are full. 100 raiders: 70 bombers and 30
+  1-3 storeys; kinds as in the tunnel). Barrels hold 4 iron ingots each; stockpiles are full. 32 raiders: 20 bombers (each bombs its own nearest shut door, empty ones go home for more) and 12
   carriers with Wagons (park outside, carry loot to the Wagon, pull it home full). Home has a Raider Barrel (tests only): what
   comes home is counted and gone. The note gives items by day, barrels emptied, Wagon loads home and what the wagoners are doing.
 
