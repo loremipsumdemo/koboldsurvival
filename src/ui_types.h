@@ -45,7 +45,8 @@ enum class Action {
     PartyRandomAll,
     PartyFaction,
     PartyConfirm,
-    PartyMessage
+    PartyMessage,
+    DebugRoom
 };
 
 struct Selection {

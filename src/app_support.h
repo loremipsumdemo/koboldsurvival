@@ -47,4 +47,5 @@ int fatalError(SDL_Window* window, const std::string& message);
 void onTerminate();
 
 std::string screenshotsDir();
-std::string saveScreenshot(SDL_Window* window);
+// as: the file's name without its ending, written over one of that name; empty names it by the time
+std::string saveScreenshot(SDL_Window* window, const std::string& as = std::string());

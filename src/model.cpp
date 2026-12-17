@@ -188,6 +188,49 @@ bool makeLod(const std::vector<float>& verts, const std::vector<GLuint>& indices
     return !out.indices.empty() && out.indices.size() * 10 < indices.size() * 9;
 }
 
+// Each vertex's normal: the faces it is a corner of, each counted by its area. A vertex already given one (given[v]) keeps it. Vertices
+// a model shares between faces get a smooth normal; the generated props have each face's corners of their own, so theirs stay flat.
+std::vector<float> vertexNormals(const std::vector<float>& verts, const std::vector<GLuint>& indices, const std::vector<float>* known,
+                                 const std::vector<char>* given) {
+    const size_t n = verts.size() / 5;
+    std::vector<float> out(n * 3, 0.0f);
+    for (size_t i = 0; i + 2 < indices.size(); i += 3) {
+        const GLuint a = indices[i], b = indices[i + 1], c = indices[i + 2];
+        if (a >= n || b >= n || c >= n) continue;
+        const float* pa = &verts[(size_t)a * 5];
+        const float* pb = &verts[(size_t)b * 5];
+        const float* pc = &verts[(size_t)c * 5];
+        const float e1[3] = { pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2] };
+        const float e2[3] = { pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2] };
+        const float f[3] = { e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+        for (GLuint v : { a, b, c }) {
+            for (int k = 0; k < 3; ++k) out[(size_t)v * 3 + (size_t)k] += f[k];
+        }
+    }
+    for (size_t v = 0; v < n; ++v) {
+        float* p = &out[v * 3];
+        if (known && given && v < given->size() && (*given)[v]) {
+            for (int k = 0; k < 3; ++k) p[k] = (*known)[v * 3 + (size_t)k];
+        }
+        const float len = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+        if (len > 1e-12f) {
+            for (int k = 0; k < 3; ++k) p[k] /= len;
+        } else {
+            p[0] = p[2] = 0.0f;
+            p[1] = 1.0f;
+        }
+    }
+    return out;
+}
+
+GLuint uploadNormals(const std::vector<float>& normals) {
+    GLuint vbo = 0;
+    glGenBuffers(1, &vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, normals.size() * sizeof(float), normals.data(), GL_STATIC_DRAW);
+    return vbo;
+}
+
 void setLodLayout(GLuint vao, GLuint vbo, GLuint ebo) {
     glBindVertexArray(vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
@@ -507,6 +550,8 @@ bool loadGLBModel(const char* path, Model& m) {
     std::vector<float> verts;
     std::vector<GLuint> indices;
     std::vector<float> skinVerts;   // joints then weights, 4 floats each, for every vertex of verts
+    std::vector<float> fileNormals;   // 3 floats a vertex: the file's own normal where it has one
+    std::vector<char> hasFileNormal;
     std::vector<unsigned char> palette((size_t)PALETTE_W * PALETTE_H * 4, 255);
     std::unordered_map<uint32_t, int> paletteOf;   // color (rgba bytes) to its place in the palette
     bool paletteUsed = false;
@@ -550,6 +595,14 @@ bool loadGLBModel(const char* path, Model& m) {
                 hasSkin = true;
             }
             if (!hasSkin) skinnedAll = false;
+
+            Accessor nrm;
+            bool hasNormal = false;
+            auto nrmIt = prim.attributes.find("NORMAL");
+            if (nrmIt != prim.attributes.end() && getAccessor(gltf, nrmIt->second, nrm) && nrm.compType == TINYGLTF_COMPONENT_TYPE_FLOAT &&
+                nrm.count >= pos.count) {
+                hasNormal = true;
+            }
 
             VertexColors colors;
             const bool usePalette = pictureOf(prim) == 0 && colors.read(gltf, prim, pos.count);
@@ -604,6 +657,10 @@ bool loadGLBModel(const char* path, Model& m) {
                 }
 
                 verts.insert(verts.end(), { p[0], p[1], p[2], t[0], t[1] });
+                float nv[3] = { 0.0f, 0.0f, 0.0f };
+                if (hasNormal) std::memcpy(nv, nrm.data + v * nrm.stride, sizeof(nv));
+                fileNormals.insert(fileNormals.end(), nv, nv + 3);
+                hasFileNormal.push_back(hasNormal ? 1 : 0);
                 minX = std::min(minX, p[0]); maxX = std::max(maxX, p[0]);
                 minY = std::min(minY, p[1]); maxY = std::max(maxY, p[1]);
                 minZ = std::min(minZ, p[2]); maxZ = std::max(maxZ, p[2]);
@@ -673,6 +730,7 @@ bool loadGLBModel(const char* path, Model& m) {
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
+    m.normalVbo = uploadNormals(vertexNormals(verts, indices, &fileNormals, &hasFileNormal));
     float pivotX = 0.0f, pivotZ = 0.0f;
     if (skinnedAll && skinVerts.size() == verts.size() / 5 * 8) {
         if (std::shared_ptr<const Skeleton> sk = readSkeleton(gltf, pivotX, pivotZ)) {
@@ -719,6 +777,7 @@ bool loadGLBModel(const char* path, Model& m) {
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, lod.ebo);
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, mesh.indices.size() * sizeof(GLuint), mesh.indices.data(), GL_STATIC_DRAW);
             setLodLayout(lod.vao, lod.vbo, lod.ebo);
+            lod.normalVbo = uploadNormals(vertexNormals(mesh.verts, mesh.indices, nullptr, nullptr));
             if (skin && mesh.skin.size() == mesh.verts.size() / 5 * 8) {
                 // The same rig and the same place to stand as the model: posed with the model's own joint matrices
                 lod.skeleton = m.skeleton;
@@ -767,6 +826,8 @@ bool makeModelFromMesh(const std::vector<float>& verts, const std::vector<unsign
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), (void*)(3 * sizeof(float)));
     glEnableVertexAttribArray(1);
     glBindVertexArray(0);
+    std::vector<GLuint> idx(indices.begin(), indices.end());
+    m.normalVbo = uploadNormals(vertexNormals(verts, idx, nullptr, nullptr));
     return true;
 }
 
@@ -775,6 +836,7 @@ void destroyModel(Model& m) {
         if (lod.ebo) glDeleteBuffers(1, &lod.ebo);
         if (lod.vbo) glDeleteBuffers(1, &lod.vbo);
         if (lod.skinVbo) glDeleteBuffers(1, &lod.skinVbo);
+        if (lod.normalVbo) glDeleteBuffers(1, &lod.normalVbo);
         if (lod.vao) glDeleteVertexArrays(1, &lod.vao);
         if (lod.instVao) glDeleteVertexArrays(1, &lod.instVao);
     }
@@ -784,6 +846,7 @@ void destroyModel(Model& m) {
     if (m.ebo) glDeleteBuffers(1, &m.ebo);
     if (m.vbo) glDeleteBuffers(1, &m.vbo);
     if (m.skinVbo) glDeleteBuffers(1, &m.skinVbo);
+    if (m.normalVbo) glDeleteBuffers(1, &m.normalVbo);
     if (m.vao) glDeleteVertexArrays(1, &m.vao);
     if (m.instVao) glDeleteVertexArrays(1, &m.instVao);
     m = Model{};

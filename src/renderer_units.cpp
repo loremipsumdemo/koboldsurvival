@@ -501,6 +501,16 @@ GLuint Renderer::modelInstVao(const Model& m) {
     }
     glEnableVertexAttribArray(11);
     glVertexAttribDivisor(11, 1);
+    // Which way the surface faces at each vertex; a model without (none is made for it) gets a zero normal, and the shader then lights
+    // each face by its own facing
+    if (m.normalVbo) {
+        glBindBuffer(GL_ARRAY_BUFFER, m.normalVbo);
+        glVertexAttribPointer(12, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+        glEnableVertexAttribArray(12);
+    } else {
+        glDisableVertexAttribArray(12);
+        glVertexAttrib3f(12, 0.0f, 0.0f, 0.0f);
+    }
     if (m.skinVbo) {
         glBindBuffer(GL_ARRAY_BUFFER, m.skinVbo);
         setSkinLayout();
@@ -542,7 +552,19 @@ void Renderer::drawModelInstances() {
     }
     if (instUpload_.empty()) return;
     glUseProgram(modelInstProgram_);
-    glUniform4f(uTintInst_, worldTint_[0], worldTint_[1], worldTint_[2], 1.0f);
+    if (modelsLit_) {
+        // The world's models are lit by the light itself
+        glUniform4f(uTintInst_, 1.0f, 1.0f, 1.0f, 1.0f);
+        glUniform1f(uLitInst_, 1.0f);
+        const SkyLight& sky = frameSky_;
+        glUniform3f(glGetUniformLocation(modelInstProgram_, "uSunDir"), sky.sunDir.x, sky.sunDir.y, sky.sunDir.z);
+        glUniform3f(glGetUniformLocation(modelInstProgram_, "uSunLight"), sky.sunLight.x, sky.sunLight.y, sky.sunLight.z);
+        glUniform3f(glGetUniformLocation(modelInstProgram_, "uAmbient"), sky.ambientLight.x, sky.ambientLight.y, sky.ambientLight.z);
+        setLightUniforms(modelInstProgram_);
+    } else {
+        glUniform4f(uTintInst_, 1.0f, 1.0f, 1.0f, 1.0f);
+        glUniform1f(uLitInst_, 0.0f);
+    }
     glUniformMatrix4fv(uVPInst_, 1, GL_FALSE, viewProj_.m);
     glBindBuffer(GL_ARRAY_BUFFER, instVbo_);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(instUpload_.size() * sizeof(ModelInstance)), nullptr, GL_STREAM_DRAW);

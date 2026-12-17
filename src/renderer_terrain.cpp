@@ -13,6 +13,10 @@
 #include <string>
 #include <vector>
 
+namespace render_detail {
+extern const char* const LIGHTS_GLSL;   // renderer_post.cpp: the moon and the fires near the camera
+}
+
 namespace {
 const char* const kGroundVS = R"GLSL(
 #version 330 core
@@ -192,8 +196,10 @@ void main() {
     vec3 base = mix(vCol, uRockRgb, rock);
     float grey = dot(vCol, vec3(0.333));
     base = mix(base, mix(grey * uGroundTint * 2.0, uRockRgb, rock), uTintAmount);
-    // Steep faces take more of the sky's light, so they read as rock rather than black.
-    vec3 lit = base * shadeBy * mix(1.0, 0.85 + 0.3 * t.w, grain) * (uAmbient * (1.0 + 0.8 * steep) + uSunLight * diff);
+    // Steep faces take more of the sky's light, so they read as rock rather than black. The moon lights what faces it, more
+    // softly than the sun, and the fires near the camera light the ground round them.
+    vec3 lit = base * shadeBy * mix(1.0, 0.85 + 0.3 * t.w, grain) *
+               (uAmbient * (1.0 + 0.8 * steep) + uSunLight * diff + moonLight(n) * cloudShade(vXZ, vPos.y) + pointLights(vPos, n));
 
     // Under the sea, the water between the eye and the ground absorbs light and tints
     // it. The deeper the ground, the more of the water it has been seen through.
@@ -625,7 +631,8 @@ std::string Renderer::surfaceBandsText() const {
 }
 
 bool Renderer::initTerrainGl() {
-    groundShader_.prog = linkProgram("terrain", kGroundVS, withCommon(kGroundFS).c_str());
+    const std::string groundFs = std::string(render_detail::LIGHTS_GLSL) + kGroundFS;
+    groundShader_.prog = linkProgram("terrain", kGroundVS, withCommon(groundFs.c_str()).c_str());
     if (!groundShader_.prog) return false;
     GLuint g = groundShader_.prog;
     groundShader_.common.find(g);
@@ -958,13 +965,15 @@ void Renderer::prepareSurfaces(const Terrain& t, const Camera& cam) {
     frameSky_ = skyLightFor(shownLook, Vec3{ skySun_[0], skySun_[1], skySun_[2] });
     const SkyLight& sky = frameSky_;
     updateSurfaceFrame(cam, sky);
-    // The light that reaches props and units
-    for (int i = 0; i < 3; ++i) worldTint_[i] = 1.0f;
-    if (hasTheme_ && theme_.modelLight > 0) {
-        const float amount = (float)theme_.modelLight / 100.0f;
+    // The light on what is drawn as a flat picture (the far trees, the beasts drawn as pictures, items on the ground): the sky's light on
+    // something upright. The models are lit by the light itself (see the model shader), so this is not used on them.
+    {
         const float up = std::max(sky.sunDir.y, 0.0f);
-        const float reach[3] = { sky.ambientLight.x * 1.4f + sky.sunLight.x * up, sky.ambientLight.y * 1.4f + sky.sunLight.y * up, sky.ambientLight.z * 1.4f + sky.sunLight.z * up };
-        for (int i = 0; i < 3; ++i) worldTint_[i] = 1.0f + (std::min(reach[i], 1.0f) - 1.0f) * amount;
+        const float moonUp = std::max(sky.moonDir.y, 0.0f) * 0.8f;
+        const float reach[3] = { sky.ambientLight.x * 1.4f + sky.sunLight.x * up + sky.moonLight.x * moonUp,
+                                 sky.ambientLight.y * 1.4f + sky.sunLight.y * up + sky.moonLight.y * moonUp,
+                                 sky.ambientLight.z * 1.4f + sky.sunLight.z * up + sky.moonLight.z * moonUp };
+        for (int i = 0; i < 3; ++i) worldTint_[i] = std::clamp(reach[i], 0.0f, 1.0f);
     }
 }
 
@@ -996,6 +1005,7 @@ void Renderer::drawTerrain(const Terrain& t, const Camera& cam) {
     }
     glUniform3f(groundShader_.sunLight, sky.sunLight.x, sky.sunLight.y, sky.sunLight.z);
     glUniform3f(groundShader_.ambient, sky.ambientLight.x, sky.ambientLight.y, sky.ambientLight.z);
+    setLightUniforms(groundShader_.prog);
     glUniform3f(groundShader_.underwater, sky.underwaterRgb.x, sky.underwaterRgb.y, sky.underwaterRgb.z);
     glUniform3f(groundShader_.fogColor, sky.fogColor.x, sky.fogColor.y, sky.fogColor.z);
     glUniform1f(groundShader_.fog, sky.fog);

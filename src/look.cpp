@@ -106,8 +106,16 @@ SkyLight skyLightFor(const Look& l, Vec3 sunDir) {
                              warm * 0.35f * opacity(l, LookColor::HorizonWarm));
 
     s.fog = (l.fogEnabled >= 0.5f ? l.fog : 0.0f) + l.weatherFog;
-    s.ambientLight = sunTint * (l.ambient * l.weatherAmbient * (0.3f + 0.7f * daylight));
+    // At night what light there is comes from the moon and the sky, so it turns from the sun's warm color to a cool blue
+    const Vec3 nightTint{ 0.55f, 0.66f, 1.0f };
+    s.ambientLight = mix(nightTint, sunTint, daylight) * (l.ambient * l.weatherAmbient * (0.3f + 0.7f * daylight));
     s.sunLight = sunTint * (l.sunStrength * l.weatherSun * daylight);
+    s.moonDir = Vec3{ -sunDir.x, -sunDir.y, -sunDir.z };
+    {
+        const float m = std::clamp((-sunDir.y + 0.05f) / 0.30f, 0.0f, 1.0f);
+        const float moonUp = m * m * (3.0f - 2.0f * m);
+        s.moonLight = nightTint * (0.34f * l.weatherSun * moonUp * (1.0f - daylight));
+    }
     s.rockRgb = rgb(l.rockRgb);
     s.rockSlope = l.rockSlope;
     s.waterOpacity = l.waterOpacity * opacity(l, LookColor::Water);

@@ -115,11 +115,13 @@ const char* GLOW_FS = R"(
 in vec2 vUV;
 in vec4 vColor;
 uniform sampler2D uTex;
+uniform float uBoost;   // how far past white the flames' light goes, so they glow (1 leaves them as they are)
 out vec4 FragColor;
 void main() {
     vec4 c = texture(uTex, vUV);
     if (c.a < 0.1) discard;
-    FragColor = clamp(c, 0.0, 1.0) * vColor;
+    c = clamp(c, 0.0, 1.0) * vColor;
+    FragColor = vec4(c.rgb * uBoost, c.a);
 }
 )";
 
@@ -134,6 +136,7 @@ layout(location=8) in float aHue;
 layout(location=9) in vec4 aJoints;    // a skinned model's: which joints move the vertex, and how much each does
 layout(location=10) in vec4 aWeights;
 layout(location=11) in float aBone;    // per copy: its row of uBones, the pose it is drawn in
+layout(location=12) in vec3 aNormal;   // which way the surface faces (worked out when the model is loaded)
 uniform mat4 uVP;
 uniform float uSkinOn;                 // 1 for a skinned model
 uniform sampler2D uBones;              // a row for each posed copy: a joint has four texels, the first three the rows of its matrix
@@ -142,6 +145,7 @@ out vec4 vFaction;
 out float vSat;
 out float vHue;
 out vec3 vWorld;
+out vec3 vNormal;
 // Where a joint's matrix puts a point: its three rows are three texels (the fourth row of such a matrix is always 0 0 0 1, and is
 // not read)
 vec3 boneMove(int joint, int row, vec4 p) {
@@ -154,17 +158,24 @@ void main() {
     vSat = aSat;
     vHue = aHue;
     vec4 local = vec4(aPos, 1.0);
+    vec4 normal = vec4(aNormal, 0.0);
     // A copy with no pose of its own (aBone under 0: one far off, or lying with no clip to hold) is drawn as the model was made
     if (uSkinOn > 0.5 && aBone >= 0.0) {
         int row = int(aBone + 0.5);
-        vec3 skinned = vec3(0.0);
+        vec3 skinned = vec3(0.0), turned = vec3(0.0);
         for (int i = 0; i < 4; ++i) {
-            if (aWeights[i] > 0.0) skinned += aWeights[i] * boneMove(int(aJoints[i] + 0.5), row, local);
+            if (aWeights[i] > 0.0) {
+                skinned += aWeights[i] * boneMove(int(aJoints[i] + 0.5), row, local);
+                turned += aWeights[i] * boneMove(int(aJoints[i] + 0.5), row, normal);
+            }
         }
         local = vec4(skinned, 1.0);
+        normal = vec4(turned, 0.0);
     }
     vec4 world = aModel * local;
     vWorld = world.xyz;
+    // The copies are placed by turns and even scales, so the place's matrix turns a normal as it does a point
+    vNormal = (aModel * normal).xyz;
     gl_Position = uVP * world;
 }
 )";
@@ -177,11 +188,16 @@ in vec4 vFaction;
 in float vSat;
 in float vHue;
 in vec3 vWorld;
+in vec3 vNormal;
 uniform sampler2D uTex;
 uniform sampler2D uGrain;   // a building material's gray texture around 0.5, tiling; on unit 1
 uniform float uGrainOn;     // 1 for building pieces, 0 for everything else
 uniform float uGrainTile;   // world units one copy of the texture covers
 uniform vec4 uTint;
+uniform float uLit;         // 1: lit by the world's light (the world's models); 0: drawn as it is (the previews)
+uniform vec3 uSunDir;
+uniform vec3 uSunLight;
+uniform vec3 uAmbient;
 out vec4 FragColor;
 )";
 
@@ -212,6 +228,18 @@ void main() {
     if (vSat < 1.0) {
         float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
         c.rgb = mix(vec3(l), c.rgb, vSat);
+    }
+    if (uLit > 0.5) {
+        // The face's own facing where the model's is missing (a zero normal), else the model's, turned toward the eye if it faces away
+        vec3 n = dot(vNormal, vNormal) > 1e-6 ? normalize(vNormal) : normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+        // The models' colors already carry a soft shade by which way each face looks, so the light here is gentler than the ground's:
+        // the sky lights every side, more from above, and the sun or the moon adds to the sides that face it
+        float hemi = n.y * 0.5 + 0.5;
+        vec3 light = uAmbient * (1.25 + 0.35 * hemi)
+                   + uSunLight * (0.30 + 0.62 * max(dot(n, uSunDir), 0.0))
+                   + moonLight(n) * 1.2 + uMoonLight * 0.7
+                   + pointLights(vWorld, n);
+        c.rgb *= light * 0.82;
     }
     FragColor = c * uTint;
 }
@@ -589,11 +617,13 @@ bool Renderer::initGl() {
     uFaction_ = glGetUniformLocation(glyphProgram_, "uFaction");
     setGlyphDefaults(glyphProgram_);
 
-    modelInstProgram_ = linkProgram("instanced model", MODEL_INST_VS, withHueTurn(MODEL_INST_FS_HEAD, MODEL_INST_FS_TAIL).c_str());
+    const std::string modelFs = std::string(MODEL_INST_FS_HEAD) + HUE_TURN_GLSL + LIGHTS_GLSL + MODEL_INST_FS_TAIL;
+    modelInstProgram_ = linkProgram("instanced model", MODEL_INST_VS, modelFs.c_str());
     if (modelInstProgram_) {
         uVPInst_ = glGetUniformLocation(modelInstProgram_, "uVP");
         setGlyphDefaults(modelInstProgram_);
         uTintInst_ = glGetUniformLocation(modelInstProgram_, "uTint");
+        uLitInst_ = glGetUniformLocation(modelInstProgram_, "uLit");
         uGrainOnInst_ = glGetUniformLocation(modelInstProgram_, "uGrainOn");
         uSkinOnInst_ = glGetUniformLocation(modelInstProgram_, "uSkinOn");
         glUseProgram(modelInstProgram_);
@@ -607,6 +637,7 @@ bool Renderer::initGl() {
     }
 
     if (!initTerrainGl()) return false;
+    initPost();
 
     glGenVertexArrays(1, &dynVao_);
     glGenBuffers(1, &dynVbo_);
@@ -625,6 +656,7 @@ bool Renderer::initGl() {
         uMVPGlow_ = glGetUniformLocation(glowProgram_, "uMVP");
         glUseProgram(glowProgram_);
         glUniform1i(glGetUniformLocation(glowProgram_, "uTex"), 0);
+        glUniform1f(glGetUniformLocation(glowProgram_, "uBoost"), 1.0f);
         glUseProgram(0);
         glGenVertexArrays(1, &glowVao_);
         glGenBuffers(1, &glowVbo_);
@@ -700,6 +732,14 @@ void Renderer::shutdown() {
     boneTexRows_ = 0;
     if (modelInstProgram_) glDeleteProgram(modelInstProgram_);
     instVbo_ = modelInstProgram_ = 0;
+    releasePost();
+    releaseScene();
+    for (GLuint* p : { &bloomDownProgram_, &bloomUpProgram_, &toneProgram_ }) {
+        if (*p) glDeleteProgram(*p);
+        *p = 0;
+    }
+    if (postVao_) glDeleteVertexArrays(1, &postVao_);
+    postVao_ = 0;
     for (Model& m : propModels_) destroyModel(m);
     destroyModel(altarFrame_);
     for (auto& entry : treeModels_) destroyModel(entry.second);

@@ -157,6 +157,8 @@ add_executable(koboldsurvival
     src/app_settings.cpp
     src/app_saves.cpp
     src/app_bench.cpp
+    src/app_capture.cpp
+    src/app_debug_room.cpp
     src/app_debug_log.cpp
     src/app_build_test.cpp
     src/debug_log.cpp
@@ -203,6 +205,7 @@ add_executable(koboldsurvival
     src/renderer_units.cpp
     src/renderer_world.cpp
     src/renderer_preview.cpp
+    src/renderer_post.cpp
     src/renderer_overlays.cpp
     src/renderer_menus.cpp
     src/renderer_panels.cpp

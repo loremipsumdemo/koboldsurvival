@@ -1103,6 +1103,20 @@ UILABEL_BLUEPRINT_HELP	Build in the marked box with the Build tab: pieces go dow
 MISC_BLUEPRINT_SAVED	Saved {0}
 MISC_BLUEPRINT_LOADED	Opened {0}
 MISC_BLUEPRINT_DELETED	Deleted {0}
+UILABEL_DEBUG_ROOM	Debug Room
+UILABEL_DEBUG_SCENE_OBJECTS	Every Object
+UILABEL_DEBUG_SCENE_LIGHT	Light Test
+UILABEL_DEBUG_SCENE_CHARACTERS	Characters
+UILABEL_DEBUG_SCENE_BUILDINGS	Buildings
+UILABEL_DEBUG_HOUR	Time {0}
+UILABEL_DEBUG_DAWN	Dawn
+UILABEL_DEBUG_NOON	Noon
+UILABEL_DEBUG_DUSK	Dusk
+UILABEL_DEBUG_NIGHT	Night
+UILABEL_DEBUG_RUN_CLOCK	Run Clock
+UILABEL_DEBUG_NEXT_VIEW	Next View ({0}/{1}) (V)
+UILABEL_DEBUG_HIDE_MENUS	Hide Menus (F1)
+UILABEL_DEBUG_ROOM_HELP	The game is stopped here: nothing moves by itself. Page Up and Page Down change the hour. Esc leaves.
 MISC_BLUEPRINT_NPC_UNSOUND	NPCs cannot build this plan: it needs a foundation of 3 by 3 or more and a door on the ground floor
 MISC_PLAN_PLACE_HINT	Click to lay its foundation in your claim. R turns it. Right-click or Escape puts it down.
 MISC_PLAN_BLOCKED	It cannot go there: it must lie wholly inside your claim, on clear ground

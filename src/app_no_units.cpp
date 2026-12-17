@@ -7,7 +7,7 @@ using namespace play;
 // back to something of yours. It goes as soon as there is one (that unit is selected for you, see selectReturningMilitary).
 
 bool App::noUnitsShown() {
-    return screen == Screen::Playing && gameActive && !editing && !bpEdit.active && militaryUnits(world).empty();
+    return screen == Screen::Playing && gameActive && !editing && !bpEdit.active && !debugRoom.active && militaryUnits(world).empty();
 }
 
 bool App::pressOnNoUnits() {

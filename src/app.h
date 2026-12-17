@@ -845,6 +845,37 @@ struct App : AppSession {
     bool pressOnBlueprint();
     void drawBlueprintPanel();
     void updateBlueprintEditor();
+    // The Debug Room (app_debug_room.cpp): test scenes on flat ground with the game stopped, picked from its panel
+    struct DebugRoom {
+        bool active = false;
+        int scene = 0;            // a DebugScene
+        bool clockRuns = false;   // the hour goes by at DEBUG_ROOM_HOUR_SECONDS a game hour
+        bool folded = false;
+        bool hideMenus = false;   // only the world is drawn (F1, or the panel's Hide Menus); a click brings the menus back
+        // The places in the scene worth a close look, the first where the camera starts. Next View (or V) goes round them.
+        struct Spot {
+            std::string name;   // for capture file names: capture_<scene>_<spot>_...
+            float x = 0.0f, z = 0.0f;
+            float distance = 14.0f;
+        };
+        std::vector<Spot> spots;
+        int spot = 0;
+    };
+    DebugRoom debugRoom;
+    void lookAtDebugSpot(int spot);
+    void openDebugRoom(int scene);
+    void buildDebugScene(int scene);
+    void debugRoomExit();
+    void updateDebugRoom();
+    bool debugRoomKeyDown();
+    bool pressOnDebugRoom();
+    void drawDebugRoomPanel();
+    // Nothing but the world on screen: the Debug Room's Hide Menus, or a picture run
+    bool menusHidden() const {
+        if (screen != Screen::Playing) return false;
+        if (capture.on) return !capture.menus;   // a picture run hides them, but for its one view that tests them
+        return debugRoom.active && debugRoom.hideMenus;
+    }
     std::string blueprintText();
     BuildPlan blueprintPlan();
     KillUi devKill;     // the Developer panel's Kill Entity tab
@@ -985,6 +1016,26 @@ struct App : AppSession {
     Bench bench;
     void benchStart();
     void benchFrame();
+    // A picture run (see app_capture.cpp)
+    struct Capture {
+        bool on = false, quit = false;
+        int step = 0;
+        Uint64 since = 0;
+        float focusX = 0.0f, focusZ = 0.0f;
+        std::string name;   // the file the next screenshot is saved as, without its ending
+        std::string room;   // the Debug Room scene being taken (its key), or empty for a new game
+        bool menus = false; // the view being taken is the one with the menus, panels and names on
+        // A Debug Room scene's pictures, worked out when it opens (app_capture.cpp)
+        struct Shot {
+            std::string name;
+            float hour = 12.0f, x = 0.0f, z = 0.0f, distance = 14.0f, pitch = 0.6f, yaw = 0.8f;
+            bool menus = false;
+        };
+        std::vector<Shot> shots;
+    };
+    Capture capture;
+    void captureStart();
+    void captureFrame();
     // The debug log (see app_debug_log.cpp): what has been written so far, and what the next overview line sums up
     struct DebugLogState {
         bool on = false;

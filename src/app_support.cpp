@@ -22,7 +22,7 @@ std::string screenshotsDir() {
     return std::string(base ? base : "") + "screenshots";
 }
 
-std::string saveScreenshot(SDL_Window* window) {
+std::string saveScreenshot(SDL_Window* window, const std::string& as) {
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(window, &w, &h);
     if (w <= 0 || h <= 0) return "";
@@ -50,7 +50,8 @@ std::string saveScreenshot(SDL_Window* window) {
     char stamp[32] = "screenshot";
     if (tm) std::strftime(stamp, sizeof(stamp), "screenshot_%Y%m%d_%H%M%S", tm);
     std::string name = std::string(stamp) + ".png";
-    for (int n = 2; std::filesystem::exists(dir / name, ec); ++n) {
+    if (!as.empty()) name = as + ".png";
+    for (int n = 2; as.empty() && std::filesystem::exists(dir / name, ec); ++n) {
         name = std::string(stamp) + "_" + std::to_string(n) + ".png";
     }
 
