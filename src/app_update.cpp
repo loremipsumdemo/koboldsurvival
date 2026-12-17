@@ -414,7 +414,11 @@ void App::playQueuedSounds() {
     float ex = 0.0f, ey = 0.0f, ez = 0.0f;
     cam.eye(ex, ey, ez);
     const Mat4 vp = cam.viewProj((float)winW / (float)std::max(1, winH));
-    for (const QueuedSound& q : queued) {
+    for (QueuedSound q : queued) {
+        // An explosion: its A or its B (the next key), by whether this millisecond is odd or even
+        if (q.sfx == Sfx::ExplosionWoodA || q.sfx == Sfx::ExplosionStoneA || q.sfx == Sfx::ExplosionMetalA || q.sfx == Sfx::ExplosionCrystalA) {
+            if (SDL_GetTicks() % 2 == 1) q.sfx = (Sfx)((int)q.sfx + 1);
+        }
         if (!settings.craftGatherSounds && isCraftGatherSfx(q.sfx)) continue;
         float v = 1.0f, p = 0.0f;
         if (q.placed) {

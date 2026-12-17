@@ -2225,11 +2225,37 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
             }
             for (size_t i = ring.size(); i > 1; --i) std::swap(ring[i - 1], ring[rng() % i]);
             size_t next = 0;
+            std::vector<PropKind> seatKinds;
+            std::vector<Tile> seats, tables;   // in the town's tiles: seats turn to face a table (or the way in) once all are down
             auto add = [&](PropKind k, int n) {
                 for (int i = 0; i < n && next < ring.size(); ++i, ++next) {
                     const Tile t = map(ring[next].first, ring[next].second);
+                    if (k == PropKind::Chair || k == PropKind::Bench) {
+                        seats.push_back(t);
+                        seatKinds.push_back(k);
+                        continue;
+                    }
                     put(k, t.first, t.second, level);
                     if (k == PropKind::Barrel) ++out.storeSpots;
+                    if (k == PropKind::Table || k == PropKind::RoundTable || k == PropKind::EndTable) tables.push_back(t);
+                }
+            };
+            // Each seat faces the nearest table on its floor; with none, the nearest door out (upstairs, the ladder)
+            auto turnSeats = [&]() {
+                std::vector<Tile> ways;
+                for (const auto& dr : outerDoors) ways.push_back(map(dr[0], dr[1]));
+                if (level > 0 && la.first >= 0) ways.push_back(map(la.first, la.second));
+                for (size_t si = 0; si < seats.size(); ++si) {
+                    const Tile s = seats[si];
+                    const std::vector<Tile>& to = !tables.empty() ? tables : ways;
+                    float best = 1e9f, yaw = 0.0f;
+                    for (const Tile& t : to) {
+                        const float dx = (float)(t.first - s.first), dz = (float)(t.second - s.second), dd = dx * dx + dz * dz;
+                        if (dd < best && dd > 0.0f) best = dd, yaw = std::atan2(dx, dz);
+                    }
+                    PlanPiece p = piece(seatKinds[si], s.first, s.second, level);
+                    p.yaw = yaw;   // a chair faces +z at yaw 0 (its back is at -z), turned toward (sin yaw, cos yaw)
+                    torches.push_back(p);
                 }
             };
             const int n = (int)ring.size();
@@ -2251,10 +2277,26 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
             case ARMORY: add(PropKind::WeaponRack, 1 + n / 8); add(PropKind::ArmorStand, 1 + n / 12); add(PropKind::Barrel, n / 5); break;
             case BARRACKS: add(PropKind::Bed, std::max(1, n / 3)); add(PropKind::EndTable, 1 + n / 10); add(PropKind::Barrel, 1 + n / 10); break;
             case WORKSHOP: add(PropKind::Forge, 1); add(bombMachine, 1); add(PropKind::Stove, 1); add(PropKind::Barrel, n / 4); break;
-            case HALL: add(PropKind::StandingTorch, 2 + n / 10); add(PropKind::Bench, 1 + n / 10); add(PropKind::Chair, 2 + n / 8); add(PropKind::Barrel, 1); break;
+            case HALL:
+                if (!middle.empty()) {   // a table in the middle, the one nearest the room's middle
+                    float cx = 0.0f, cz = 0.0f;
+                    for (const Tile& m : middle) cx += (float)m.first / (float)middle.size(), cz += (float)m.second / (float)middle.size();
+                    Tile mid = middle[0];
+                    for (const Tile& m : middle)
+                        if (std::hypot(m.first - cx, m.second - cz) < std::hypot(mid.first - cx, mid.second - cz)) mid = m;
+                    const Tile t = map(mid.first, mid.second);
+                    put(PropKind::RoundTable, t.first, t.second, 0);
+                    tables.push_back(t);
+                }
+                add(PropKind::StandingTorch, 2 + n / 10);
+                add(PropKind::Bench, 1 + n / 10);
+                add(PropKind::Chair, 2 + n / 8);
+                add(PropKind::Barrel, 1);
+                break;
             case PANTRY: add(PropKind::WoodStockpile, 1 + n / 16); add(PropKind::StoneStockpile, 1 + n / 16); add(PropKind::Barrel, n / 4); break;
             default: break;   // a decoy: nothing on the ground floor
             }
+            turnSeats();
         }
     };
     // The land: boulders all over it, round clearings in them, roads winding from clearing to clearing (joined like a tree, from the

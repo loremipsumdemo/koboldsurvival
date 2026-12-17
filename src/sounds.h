@@ -66,7 +66,9 @@ enum class Sfx : int {
     DanceStep,
     MotivationChime,
     TaskFailed,
-    Explosion,
+    // A Bomb going off, by what it hit most (recorded: a base and a material layer mixed); each B straight after its A, and which of
+    // the two plays is picked as it plays (explosionVariant)
+    ExplosionWoodA, ExplosionWoodB, ExplosionStoneA, ExplosionStoneB, ExplosionMetalA, ExplosionMetalB, ExplosionCrystalA, ExplosionCrystalB,
     HitWood,
     HitStone,
     HitMetal,

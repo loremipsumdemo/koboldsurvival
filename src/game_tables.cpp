@@ -42,7 +42,8 @@ const char* const SFX_KEYS[] = {
     "WorkLockpick", "ForgeBurning", "DoneOre", "DoneTree", "DoneMushroom", "DoneCooking", "DoneWater", "DoneTraining",
     "DoneForge", "Unlocked", "LockpickFailed", "TradeDone", "TradeFailed", "Store", "Take", "TurnHostile", "LockedIn",
     "Occupy", "GearChanged", "Downed", "LevelUp", "TalkOpen", "CarryUp", "PutDown", "Dies", "Recovers", "DanceStep",
-    "MotivationChime", "TaskFailed", "Explosion", "HitWood", "HitStone", "HitMetal", "HitCrystal",
+    "MotivationChime", "TaskFailed", "ExplosionWoodA", "ExplosionWoodB", "ExplosionStoneA", "ExplosionStoneB", "ExplosionMetalA", "ExplosionMetalB",
+    "ExplosionCrystalA", "ExplosionCrystalB", "HitWood", "HitStone", "HitMetal", "HitCrystal",
 };
 static_assert(std::size(SFX_KEYS) == (size_t)Sfx::Count);
 
