@@ -18,6 +18,14 @@ inline constexpr float BOMB_FUSE_SECONDS = 4.0f;
 inline constexpr float BOMB_PLANT_REACH = 1.6f;   // how near the spot the carrier must be to plant
 inline constexpr int BOMB_REACH_TILES = 1;        // the blast: this many tiles each way, so 3x3
 inline constexpr float BOMB_GIVE_UP_SECONDS = 30.0f;
+inline constexpr int BOMB_UNIT_DAMAGE = 40;       // to every living thing in the blast's 3x3, on its floor or the ones next to it
+inline constexpr float BOMB_DODGE_RADIUS = 3.5f;  // a unit or beast this near a lit Bomb runs from it...
+inline constexpr float BOMB_DODGE_RUN = 5.0f;     // ...to this far from it, and waits there till it has gone off
+
+// Running from a lit Bomb (bombs.cpp): no work is picked up meanwhile. Units of yours under an order of yours stay put. Not saved.
+struct BombDodge {
+    ObjectId bomb = NO_OBJECT;
+};
 
 // On a planted Bomb: the fuse left, in seconds. Not saved: a Bomb loaded from a save gets a whole fuse.
 struct Fuse {

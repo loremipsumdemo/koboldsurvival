@@ -1,4 +1,5 @@
 #include "systems_internal.h"
+#include "bombs.h"
 #include "calendar.h"
 #include "hostility.h"
 #include "schedule.h"
@@ -8,7 +9,7 @@ using namespace systems_detail;
 void patrolSpawnSystem(World& w, Terrain& t, float dt) {
     for (ObjectId u : w.view<SpawnHome, Transform, Behaviors>()) {
         // In a cage (a Taming Cage's animal): it stays put, and doesn't head home
-        if (outCold(w, u) || w.has<Carried>(u) || w.has<Fleeing>(u) || inPrisonerCage(w, u)) continue;
+        if (outCold(w, u) || w.has<Carried>(u) || w.has<Fleeing>(u) || w.has<BombDodge>(u) || inPrisonerCage(w, u)) continue;
         SpawnHome* h = w.get<SpawnHome>(u);
         Behaviors* b = w.get<Behaviors>(u);
         BehaviorRule* rule = nullptr;

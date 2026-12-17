@@ -39,6 +39,8 @@ inline constexpr float STUCK_LOOK_SECONDS = 0.5f;   // how often a unit with a g
 //  - asks whether the goal can be walked to over open ground (stuckReachable): if not, the walk is dropped, and the unit is shut in
 //    as above; if so, it is helped along at once (its way planned again with the tile in its way shut, a step aside, and the rest)
 inline constexpr float STUCK_FORCE_SECONDS = 5.0f;
+// The health a piece is given the first time it is struck, if it was put down without one (a wall, door, Perimeter piece or tower)
+double pieceDefaultHealth(World& w, ObjectId e);
 // Not saved.
 struct MoveWatch {
     Vec2 at{ 0.0f, 0.0f };     // where it stood when last looked at

@@ -752,3 +752,5 @@ void stuckSystem(World& w, Terrain& t, Rng& rng, float dt) {
         st->wander = STUCK_WANDER_MIN_SECONDS + rng.unit() * (STUCK_WANDER_MAX_SECONDS - STUCK_WANDER_MIN_SECONDS);
     }
 }
+
+double pieceDefaultHealth(World& w, ObjectId e) { return defaultHealth(w, e); }

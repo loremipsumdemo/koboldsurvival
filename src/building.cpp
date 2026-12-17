@@ -1821,8 +1821,13 @@ void doorSystem(World& w, float dt) {
             continue;
         }
         Combat* c = w.get<Combat>(u);
+        if (!c || c->swingLeft > 0.0f) continue;
+        // A piece put down without health (laid whole, as a test or a level does) gets it the first time it is struck
+        if (!w.has<Health>(at.door)) {
+            const double hp = pieceDefaultHealth(w, at.door);
+            w.add(at.door, Health{ hp, hp });
+        }
         Health* h = w.get<Health>(at.door);
-        if (!c || !h || c->swingLeft > 0.0f) continue;
         const CombatNumbers n = numbersOf(w, u);
         c->swingLeft = n.swingTime;
         // A boss smashes any piece in BOSS_WALL_SECONDS of strikes, however strong; anyone else by its attack

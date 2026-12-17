@@ -53,7 +53,7 @@ enum CaseId {
     PerimeterGaps, PerimeterRate, RolesBuildFirst,
     AlarmOnOff, AlarmGuards, AlarmCitizensHide, AlarmStaysOn,
     SanityRecreation, SanityNight,
-    BombDoorFour, BombWallEight, BombArea, BombPlant, StabilityOverhang,
+    BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, StabilityOverhang,
     BossWallReach, BossUnitReach,
     CaseCount
 };
@@ -80,11 +80,13 @@ const Case CASES[CaseCount] = {
     { "sanity.night", 180, 23, "a bear arrives at night: nobody sleeps on or works on while it is about" },
     { "bomb.door_four", 120, 12, "bombs one after another at a wooden door: it stands after 3, breaks on the 4th" },
     { "bomb.wall_eight", 200, 12, "bombs one after another at a wooden wall: it stands after 7, breaks on the 8th" },
-    { "bomb.area", 30, 12, "one bomb by a door of a house with an upper floor: the 9 pieces in its 3x3x3 are hit, nothing else" },
+    { "bomb.area", 30, 12, "one bomb by the door of a house with an upper floor: the 9 pieces in its 3x3x3 (3 of the wall and door, 3 foundation, 3 floor) hit, no others" },
     { "bomb.plant", 60, 12, "a unit of yours carrying a Bomb is sent to plant it at a door: planted, the Bomb gone from it, the door hit" },
-    { "stability.overhang", 10, 12, "a 10x3 house with a whole upper floor loses its walls past the 3rd column: floor within 4 tiles stays, beyond falls" },
-    { "boss.wall_reach", 600, 12, "a boss at a built Perimeter: it strikes the wall from the front of its body, breaks in, strikes the Altar" },
-    { "boss.unit_reach", 120, 12, "a boss against 8 swordsmen: it strikes from its body's edge, they strike its edge, not its middle" },
+    { "bomb.dodge", 40, 12, "a lit bomb among 6 citizens at work: all get clear before it goes off, none hurt" },
+    { "bomb.hurt", 10, 12, "a bomb set off at once beside 4 units: the 3 in its 3x3 lose 40 health, the one 3 tiles off none" },
+    { "stability.overhang", 10, 12, "a 10x3 house with a whole upper floor loses its walls past the 3rd column: the floor within 4 tiles of a wall stays (20), the rest falls (10)" },
+    { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
+    { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
 };
 
 bool up(World& w, ObjectId e) {
@@ -186,6 +188,7 @@ void App::buildTestScene() {
     tests.units.clear();
     tests.hour = CASES[id].hour;
     world.resource<EveryoneAtPeace>().on = false;
+    invalidateClaims(world);   // the claims cache can outlive the last scene's world (its revisions start over)
     const int f = testFaction(0);
     auto spot = [&](float x, float z, float distance) { debugRoom.spots.push_back(DebugRoom::Spot{ CASES[id].name, x, z, distance }); };
     auto bear = [&](float x, float z) {
@@ -281,9 +284,11 @@ void App::buildTestScene() {
     case BombWallEight:
     case BombArea:
     case BombPlant: {
-        // A 5x5 wooden house, walls round it, a door in the middle of its east side, an upper floor over it all (bomb.area)
+        // A 5x5 wooden house, walls round it, a door in the middle of its east side, an upper floor over it all (bomb.area); all built
         const int x0 = (int)TEST_X, z0 = (int)TEST_Z;
+        tests.faction = f;
         placeFoundation(world, terrain, x0, z0, x0 + 4, z0 + 4, f);
+        finishAllBlueprints(world, terrain);
         for (int z = z0; z <= z0 + 4; ++z) {
             for (int x = x0; x <= x0 + 4; ++x) {
                 if (x != x0 && x != x0 + 4 && z != z0 && z != z0 + 4) continue;
@@ -293,10 +298,12 @@ void App::buildTestScene() {
                 if (id == BombWallEight && x == x0 + 2 && z == z0 + 4) tests.state.ids.insert(tests.state.ids.begin(), p);
             }
         }
+        finishAllBlueprints(world, terrain);
         if (id == BombArea) {
             for (int z = z0; z <= z0 + 4; ++z) {
                 for (int x = x0; x <= x0 + 4; ++x) placePiece(world, terrain, PropKind::UpperFloor, x, z, f, BuildMaterial::Wood, 0);
             }
+            finishAllBlueprints(world, terrain);
         }
         // Where the bombs go: just outside the door, or the wall in the middle of the south side
         tests.state.spots.push_back(id == BombWallEight ? Vec2{ (float)x0 + 2.5f, (float)z0 + 5.5f } : Vec2{ (float)x0 + 5.5f, (float)z0 + 2.5f });
@@ -308,26 +315,88 @@ void App::buildTestScene() {
         spot((float)x0 + 2.5f, (float)z0 + 2.5f, 16.0f);
         break;
     }
+    case BombRunClear:
+    case BombHurt: {
+        testBase(f, TEST_X, TEST_Z, 0, 0, false);
+        testSettle();
+        const float bx = std::floor(TEST_X + 10.0f) + 0.5f, bz = std::floor(TEST_Z) + 0.5f;
+        tests.state.spots.push_back(Vec2{ bx, bz });
+        const int n = id == BombRunClear ? 6 : 4;
+        for (int k = 0; k < n; ++k) {
+            // Dodge: round it 1.5 tiles off; hurt: 1 tile east, west and north of it, and one 3 tiles south
+            float x = bx, z = bz;
+            if (id == BombRunClear) {
+                x += 1.5f * std::cos(k * 1.047f);
+                z += 1.5f * std::sin(k * 1.047f);
+            } else {
+                x += k == 0 ? 1.0f : k == 1 ? -1.0f : 0.0f;
+                z += k == 2 ? 1.0f : k == 3 ? -3.0f : 0.0f;
+            }
+            const ObjectId u = spawnUnit(world, terrain, rng, f, x, z);
+            if (u == NO_OBJECT) continue;
+            makeNpcCitizen(world, u, Vec2{ TEST_X, TEST_Z });
+            tests.units.push_back(u);
+        }
+        spot(bx, bz, 14.0f);
+        break;
+    }
     case StabilityOverhang: {
         const int x0 = (int)TEST_X, z0 = (int)TEST_Z;
+        tests.faction = f;
         placeFoundation(world, terrain, x0, z0, x0 + 9, z0 + 2, f);
+        finishAllBlueprints(world, terrain);
         for (int z = z0; z <= z0 + 2; ++z) {
             for (int x = x0; x <= x0 + 9; ++x) {
                 if (x == x0 || x == x0 + 9 || z == z0 || z == z0 + 2) placePiece(world, terrain, PropKind::WoodWall, x, z, f, BuildMaterial::Wood, 0);
-                placePiece(world, terrain, PropKind::UpperFloor, x, z, f, BuildMaterial::Wood, 0);
             }
         }
+        finishAllBlueprints(world, terrain);
+        for (int z = z0; z <= z0 + 2; ++z) {
+            for (int x = x0; x <= x0 + 9; ++x) placePiece(world, terrain, PropKind::UpperFloor, x, z, f, BuildMaterial::Wood, 0);
+        }
+        finishAllBlueprints(world, terrain);
         spot((float)x0 + 5.0f, (float)z0 + 1.5f, 18.0f);
         break;
     }
-    case BossWallReach:
+    case BossWallReach: {
+        // Nobody home: only the ring stands between the boss and the Altar
         testBase(f, TEST_X, TEST_Z, 0, 0, false);
         testSettle();
         layPerimeterWithGaps(world, terrain, f, 0);
-        spot(TEST_X, TEST_Z, 60.0f);
+        // The Gate shut, as a guarded village's is when a foe comes (with nobody home, an open one lets the boss walk in)
+        for (ObjectId g : world.view<Prop, Lock>()) {
+            const PropInfo& gi = propInfo(world.get<Prop>(g)->kind);
+            if (gi.perimeter && !gi.solid && world.has<Owner>(g) && world.get<Owner>(g)->faction == f) setGateShut(world, g, true);
+        }
+        // The faction's Altar, found directly (not from the cached claims, which may still be the last scene's)
+        ObjectId altar = NO_OBJECT;
+        for (ObjectId e : world.view<Prop, Owner>()) {
+            if (world.get<Prop>(e)->kind == PropKind::Altar && world.get<Owner>(e)->faction == f) altar = e;
+        }
+        if (altar == NO_OBJECT) {
+            tests.state.why = "set-up: no Altar of faction " + std::to_string(f);
+            break;
+        }
+        const Transform at = *world.get<Transform>(altar);
+        invalidateClaims(world);
+        float radius = 25.0f;
+        for (const Claim& cl : claimsOf(world)) {
+            if (cl.altar == altar) radius = cl.radius;
+        }
+        // West of it, away from the Gate (east), so it has to break through a wall
+        const ObjectId b = spawnMob(world, terrain, rng, MobKind::Manticore, -1, at.x - radius - 14.0f, at.z);
+        if (b == NO_OBJECT) {
+            tests.state.why = "set-up: the boss could not be spawned at " + std::to_string(at.x - radius - 14.0f) + "," + std::to_string(at.z);
+            break;
+        }
+        sendBesieger(world, b, altar);
+        tests.state.foes.push_back(b);
+        tests.state.ids.push_back(altar);
+        spot(at.x - radius, at.z, 40.0f);
         break;
+    }
     case BossUnitReach: {
-        testBase(f, TEST_X, TEST_Z, 8, 0, false);
+        testBase(f, TEST_X, TEST_Z, 8, 8, false);
         testSettle();
         int shortSword = 0;
         for (const ItemDef& d : itemDatabase()) {
@@ -361,7 +430,7 @@ int App::testCheck() {
         if (!s.at.count(k)) s.at[k] = t;
     };
     auto at = [&](const std::string& k) { return s.at.count(k) ? s.at[k] : -1.0; };
-    char line[400];
+    char line[1600];
     const int f = tests.faction;
     switch ((CaseId)tests.current) {
     case FellChop: {
@@ -557,6 +626,227 @@ int App::testCheck() {
         }
         return 0;
     }
+    case BombDoorFour:
+    case BombWallEight: {
+        // A bomb at the spot whenever none is lit, until the piece breaks: it must take exactly 4 (a door) or 8 (a wall)
+        if (s.ids.empty() || s.spots.empty()) return -1;
+        const ObjectId target = s.ids[0];
+        const int need = tests.current == BombDoorFour ? 4 : 8;
+        const bool lit = !world.view<Fuse>().empty();
+        const bool standing = world.has<Prop>(target);
+        const int set = (int)s.perHour.size();
+        if (standing && !lit && set <= need) {
+            if (placeBomb(world, terrain, f, s.spots[0].x, s.spots[0].z, 0) == NO_OBJECT) {
+                s.note = "a bomb could not be put down at the spot";
+                return -1;
+            }
+            s.perHour.push_back((int)std::lround(t));
+        }
+        const Health* h = world.get<Health>(target);
+        std::snprintf(line, sizeof line, "%zu bombs set; the %s %s (health %.0f of %.0f)", s.perHour.size(), need == 4 ? "door" : "wall",
+                      standing ? "stands" : "broke", h ? h->value : 0.0, h ? h->max : 0.0);
+        s.note = line;
+        if (!standing && !lit) return set == need ? 1 : -1;
+        return set > need ? -1 : 0;
+    }
+    case BombArea: {
+        if (s.spots.empty()) return -1;
+        if (!s.at.count("set")) {
+            if (placeBomb(world, terrain, f, s.spots[0].x, s.spots[0].z, 0) == NO_OBJECT) return -1;
+            mark("set");
+            return 0;
+        }
+        if (!world.view<Fuse>().empty()) return 0;
+        // Every piece hit, by what it is and whether it is in the blast's 3x3 (round the tile east of the door)
+        const int x0 = (int)TEST_X, z0 = (int)TEST_Z;
+        int walls = 0, floors = 0, founds = 0, outside = 0, broken = 0;
+        for (ObjectId e : world.view<Prop, Health, Transform>()) {
+            const Health* h = world.get<Health>(e);
+            const PropInfo& info = propInfo(world.get<Prop>(e)->kind);
+            if (!isBuildingPiece(world.get<Prop>(e)->kind) || h->value >= h->max) continue;
+            const Transform* tr = world.get<Transform>(e);
+            const int tx = tileOf(tr->x), tz = tileOf(tr->z);
+            if (tx < x0 + 4 || tx > x0 + 6 || tz < z0 + 1 || tz > z0 + 3) ++outside;
+            if (h->value <= 0.0) ++broken;
+            (info.foundation ? founds : info.upperFloor ? floors : walls) += 1;
+        }
+        std::snprintf(line, sizeof line, "hit: %d walls and doors, %d foundation tiles, %d upper floor tiles; %d outside the blast, %d broken",
+                      walls, founds, floors, outside, broken);
+        s.note = line;
+        return walls == 3 && founds == 3 && floors == 3 && outside == 0 && broken == 0 ? 1 : -1;
+    }
+    case BombPlant: {
+        if (tests.units.empty() || s.spots.empty() || s.ids.empty()) return -1;
+        const ObjectId u = tests.units[0], door = s.ids[0];
+        if (!s.at.count("sent")) {
+            orderPlantBomb(world, u, s.spots[0].x, s.spots[0].z, 0);
+            mark("sent");
+        }
+        if (!world.view<Fuse>().empty()) mark("planted");
+        const Inventory* inv = world.get<Inventory>(u);
+        const int left = inv ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem()) : -1;
+        const Health* h = world.get<Health>(door);
+        if (h && h->value < h->max) mark("hit");
+        std::snprintf(line, sizeof line, "sent at %.0f s, planted at %.0f s, door hit at %.0f s; bombs left on the unit %d; ordered %s",
+                      at("sent"), at("planted"), at("hit"), left, world.has<PlantBomb>(u) ? "still" : "no more");
+        s.note = line;
+        if (at("hit") >= 0.0) return left == 0 ? 1 : -1;
+        return at("planted") < 0.0 && !world.has<PlantBomb>(u) && t > at("sent") + 1.0 ? -1 : 0;
+    }
+    case BombRunClear:
+    case BombHurt: {
+        if (s.spots.empty() || tests.units.empty()) return -1;
+        if (!s.at.count("set")) {
+            for (ObjectId u : tests.units) s.at["hp" + std::to_string(u)] = world.get<Needs>(u)->hp;
+            const ObjectId b = placeBomb(world, terrain, f, s.spots[0].x, s.spots[0].z, 0);
+            if (b == NO_OBJECT) return -1;
+            if (tests.current == BombHurt) blastBomb(world, b);
+            mark("set");
+            return 0;
+        }
+        if (!world.view<Fuse>().empty()) return 0;
+        int hurt = 0, clear = 0;
+        std::string lost;
+        for (ObjectId u : tests.units) {
+            const Needs* n = world.get<Needs>(u);
+            const Transform* tr = world.get<Transform>(u);
+            if (!n || !tr) continue;
+            const int d = (int)s.at["hp" + std::to_string(u)] - n->hp;
+            hurt += d > 0 ? 1 : 0;
+            clear += std::hypot(tr->x - s.spots[0].x, tr->z - s.spots[0].z) > 2.2f ? 1 : 0;
+            lost += (lost.empty() ? "" : ",") + std::to_string(d);
+        }
+        std::snprintf(line, sizeof line, "%d of %zu hurt (lost %s); %d clear of the blast", hurt, tests.units.size(), lost.c_str(), clear);
+        s.note = line;
+        if (tests.current == BombRunClear) return hurt == 0 ? 1 : -1;
+        return lost == std::to_string(BOMB_UNIT_DAMAGE) + "," + std::to_string(BOMB_UNIT_DAMAGE) + "," + std::to_string(BOMB_UNIT_DAMAGE) + ",0" ? 1 : -1;
+    }
+    case StabilityOverhang: {
+        // The walls past the 3rd column taken away: the floor within FLOOR_SPAN tiles of what is left stays, the rest falls
+        const int x0 = (int)TEST_X;
+        if (!s.at.count("cut")) {
+            std::vector<ObjectId> cut;
+            for (ObjectId e : world.view<Prop, Transform>()) {
+                if (!(propInfo(world.get<Prop>(e)->kind).wallRule || propInfo(world.get<Prop>(e)->kind).door) || tileOf(world.get<Transform>(e)->x) <= x0 + 2) continue;
+                cut.push_back(e);
+            }
+            for (ObjectId e : cut) breakBuilding(world, e, false);
+            collapseCheck(world);
+            mark("cut");
+            return 0;
+        }
+        int near = 0, nearGone = 0, far = 0;
+        for (ObjectId e : world.view<Prop, Transform>()) {
+            if (!propInfo(world.get<Prop>(e)->kind).upperFloor) continue;
+            (tileOf(world.get<Transform>(e)->x) <= x0 + 6 ? near : far) += 1;
+        }
+        nearGone = 20 - near;
+        std::snprintf(line, sizeof line, "floor tiles left: %d of the 20 held up, %d of the 10 past reach", near, far);
+        s.note = line;
+        return near == 20 && far == 0 && nearGone == 0 ? 1 : -1;
+    }
+    case BossWallReach: {
+        if (s.foes.empty() || s.ids.empty()) {
+            s.note = s.why;
+            return -1;
+        }
+        const ObjectId b = s.foes[0], altar = s.ids[0];
+        const Transform* bt = world.get<Transform>(b);
+        if (!s.at.count("struck") && bt) {
+            for (ObjectId e : world.view<Prop, Health, Transform>()) {
+                const Health* h = world.get<Health>(e);
+                if (!propInfo(world.get<Prop>(e)->kind).perimeter || h->value >= h->max) continue;
+                const Transform* tr = world.get<Transform>(e);
+                mark("struck");
+                s.ids.push_back(e);
+                s.at["strikeFrom"] = std::hypot(tr->x - bt->x, tr->z - bt->z);
+                break;
+            }
+        }
+        if (s.ids.size() > 1 && !world.has<Prop>(s.ids[1])) mark("broken");
+        // The ring: how many pieces stand, how many are damaged, and how hurt the first one struck is
+        int ring = 0, damaged = 0;
+        for (ObjectId e : world.view<Prop>()) {
+            if (!propInfo(world.get<Prop>(e)->kind).perimeter || world.has<Blueprint>(e)) continue;
+            ++ring;
+            const Health* hh = world.get<Health>(e);
+            if (hh && hh->value < hh->max) ++damaged;
+        }
+        // Where the boss is, every 30 s: how far from the Altar, and on what
+        if (bt && (int)t % 30 == 0) {
+            const Transform* atr = world.get<Transform>(altar);
+            // (D: at a wall or door, with the piece's health)
+            char p[120];
+            const AtDoor* ad = world.get<AtDoor>(b);
+            const Health* dh = ad ? world.get<Health>(ad->door) : nullptr;
+            std::snprintf(p, sizeof p, " %.0fs:%.1f%s", t, atr ? std::hypot(bt->x - atr->x, bt->z - atr->z) : -1.0f,
+                          ad && dh ? (" D" + std::to_string((int)(100.0 * dh->value / dh->max)) + "%").c_str() : "");
+            s.why += p;
+        }
+        if (!s.at.count("ring0")) s.at["ring0"] = ring;
+        if (ring < s.at["ring0"]) mark("breach");
+        const Health* fh = s.ids.size() > 1 ? world.get<Health>(s.ids[1]) : nullptr;
+        char extra[200];
+        std::snprintf(extra, sizeof extra, "; ring %d of %.0f standing, %d damaged, first breach at %.0f s; first piece at %.0f%%", ring, s.at["ring0"],
+                      damaged, at("breach"), fh ? 100.0 * fh->value / fh->max : -1.0);
+        const AltarStructure* as = world.get<AltarStructure>(altar);
+        if (as && as->hp < as->max) mark("altarHit");
+        if (!world.has<Prop>(altar)) mark("altarDown");
+        const double wallTook = at("broken") - at("struck"), altarTook = at("altarDown") - at("altarHit");
+        std::snprintf(line, sizeof line, "first piece struck at %.0f s from %.1f tiles (boss body %.1f), broken %.0f s later; Altar struck at %.0f s, "
+                      "down %.0f s later; boss %s", at("struck"), s.at.count("strikeFrom") ? s.at["strikeFrom"] : -1.0, bodyRadius(world, b),
+                      at("broken") >= 0.0 ? wallTook : -1.0, at("altarHit"), at("altarDown") >= 0.0 ? altarTook : -1.0, up(world, b) ? "up" : "down");
+        s.note = std::string(line) + extra + " | boss from the Altar:" + s.why;
+        if (at("altarDown") < 0.0) return up(world, b) ? 0 : -1;
+        const bool edge = s.at.count("strikeFrom") && s.at["strikeFrom"] >= bodyRadius(world, b);
+        const bool wallOk = wallTook >= BOSS_WALL_SECONDS * 0.8 && wallTook <= BOSS_WALL_SECONDS * 1.3;
+        const bool altarOk = altarTook >= ALTAR_HOLD_SECONDS * 0.8 && altarTook <= ALTAR_HOLD_SECONDS * 1.5;
+        return edge && wallOk && altarOk ? 1 : -1;
+    }
+    case BossUnitReach: {
+        if (s.foes.empty()) return -1;
+        const ObjectId b = s.foes[0];
+        const Transform* bt = world.get<Transform>(b);
+        const Needs* bn = world.get<Needs>(b);
+        if (!bt || !bn) return -1;
+        // Each second: if the boss lost health, how near its middle the nearest one fighting it stands; if a unit it fights lost
+        // health, how far off it stood
+        double& lastBoss = s.at["bossHp"];
+        if (lastBoss == 0.0) lastBoss = bn->hp;
+        if (bn->hp < lastBoss) {
+            double nearest = 1e9;
+            for (ObjectId u : tests.units) {
+                const Combat* c = world.get<Combat>(u);
+                const Transform* ut = world.get<Transform>(u);
+                if (!up(world, u) || !c || c->target != b || !ut) continue;
+                nearest = std::min(nearest, (double)std::hypot(ut->x - bt->x, ut->z - bt->z));
+            }
+            if (nearest < 1e8) {
+                mark("bossHit");
+                if (!s.at.count("closest") || nearest < s.at["closest"]) s.at["closest"] = nearest;
+            }
+        }
+        lastBoss = bn->hp;
+        for (ObjectId u : tests.units) {
+            const Needs* n = world.get<Needs>(u);
+            const Transform* ut = world.get<Transform>(u);
+            if (!n || !ut) continue;
+            const std::string k = "hp" + std::to_string(u);
+            if (s.at.count(k) && n->hp < s.at[k]) {
+                const double d = std::hypot(ut->x - bt->x, ut->z - bt->z);
+                mark("unitHit");
+                if (!s.at.count("farthest") || d > s.at["farthest"]) s.at["farthest"] = d;
+            }
+            s.at[k] = n->hp;
+        }
+        const double body = bodyRadius(world, b);
+        std::snprintf(line, sizeof line, "boss body %.1f; it was hit at %.0f s, the nearest fighter %.1f from its middle; it hit a guard at %.0f s, "
+                      "the farthest %.1f away", body, at("bossHit"), s.at.count("closest") ? s.at["closest"] : -1.0, at("unitHit"),
+                      s.at.count("farthest") ? s.at["farthest"] : -1.0);
+        s.note = line;
+        if (at("bossHit") < 0.0 || at("unitHit") < 0.0 || t < 30.0) return 0;
+        return s.at["closest"] >= body * 0.9 && s.at["farthest"] >= body ? 1 : -1;
+    }
     case SanityRecreation:
     case SanityNight: {
         if (t >= 20.0 && s.foes.empty()) {
@@ -641,6 +931,17 @@ void App::testStep() {
     sanityTick();
     if (debugRoom.liveSeconds < tests.state.nextLook) return;
     tests.state.nextLook = std::floor(debugRoom.liveSeconds) + 1.0;
+    // The camera on what the case is about: the foe (a boss, a bear) once there is one, else the unit sent to do it (bomb.plant).
+    // Taken once, so moving the camera by hand lets it go.
+    if (!tests.state.at.count("focused")) {
+        ObjectId focus = NO_OBJECT;
+        if (!tests.state.foes.empty() && world.has<Entity>(tests.state.foes[0])) focus = tests.state.foes[0];
+        else if (tests.current == BombPlant && !tests.units.empty()) focus = tests.units[0];
+        if (focus != NO_OBJECT) {
+            followUnit = focus;
+            tests.state.at["focused"] = debugRoom.liveSeconds;
+        }
+    }
     int v = testCheck();
     const double realMs = (double)(SDL_GetTicks() - tests.realStart);
     std::string why;
