@@ -165,6 +165,7 @@ constexpr double HITCH_LOG_MS = 25.0;
 void App::run() {
     benchStart();
     captureStart();
+    controlStart();
     while (running) {
         beginFrame();
 
@@ -181,6 +182,7 @@ void App::run() {
         const Uint64 tUpdate1 = SDL_GetPerformanceCounter();
         benchFrame();
         captureFrame();
+        controlFrame();
         debugLogFrame();
         PROFILED("frame: render", render());
         const Uint64 tRender1 = SDL_GetPerformanceCounter();

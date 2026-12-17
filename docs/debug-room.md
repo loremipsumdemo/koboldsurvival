@@ -4,9 +4,10 @@ The Debug Room is a set of test scenes for checking the game's graphics (lightin
 starting a new game. Open it with **Debug Room** on the title screen. The code is in
 [src/app_debug_room.cpp](../src/app_debug_room.cpp).
 
-Every scene is on flat ground, with no water or hills, and the game does not run there. Nothing moves, works, fights,
-eats or grows, and time stands still unless you turn on the clock. Everything stays exactly as it was set out. The
-camera, selection and HUD work as they do in a game, and the Build tab can still place things.
+Every scene is on flat ground, with no water or hills. In all but Combat the game does not run: nothing moves, works,
+fights, eats or grows, and time stands still unless you turn on the clock. Everything stays exactly as it was set out.
+Combat is a live scene: the game runs there from Start to Pause, up to 8 times as fast. The camera, selection and HUD
+work as they do in a game, and the Build tab can still place things. The Debug Room is never saved.
 
 ## The panel
 
@@ -20,13 +21,18 @@ The panel in the top-left corner has:
 | Next View (V) | Move the camera to the scene's next spot, close enough to see detail (the counter shows which spot of how many). **V** goes forward, **Shift+V** back. Each scene starts on its first spot. |
 | Run Clock | Let time pass at one game hour every 4 real seconds, to watch dusk and dawn go by. Click again to stop it. |
 | Hide Menus (F1) | Show only the world: no panels, no unit names, no text. F1, or a left or right click, brings the menus back. The camera keys, the wheel and the middle mouse button still work. |
+| Squads, Beasts, Three Sides, Bows, War | Combat only: set out that fight (see below). |
+| Start / Pause (Space) | Combat only: run the game, or stop it. The first Start sends your units at the nearest foe. |
+| Reset (F5) | Combat only: set the fight out again exactly as before (the same seed), to run it again. |
+| x1, x2, x4, x8 | Combat only: how fast the game runs. Click to go to the next speed. |
+| Side lines | Combat only: each side's units still standing, how long the fight has run, and when it was decided. |
 | Exit | Go back to the title screen. |
 | `-` / `+` in the title bar | Fold the panel up, or open it again. |
 
 You can switch from any scene to any other with the scene buttons; the clock keeps running if it was on.
 
 Keys: **V** and **Shift+V** go to the next or previous spot. **F1** hides or shows the menus. **Page Up** and **Page Down**
-move the hour by one. **Esc** leaves, unless you are placing something from the Build tab, in which case it cancels that
+move the hour by one. In Combat, **Space** starts or pauses, and **F5** resets. **Esc** leaves, unless you are placing something from the Build tab, in which case it cancels that
 first.
 
 ## The scenes
@@ -78,6 +84,102 @@ check models, skins and poses.
 **Buildings** (noon). Every saved Building Blueprint, built finished with Wall Torches on their outer walls, the biggest
 in the middle (`all`).
 
+**Combat** (noon, live). Groups of fighters on open ground, with rings of Prisoner Cages round the arena, out of
+everyone's reach, with room for every fighter. Five set-ups:
+
+| Set-up | Key | Who fights |
+| --- | --- | --- |
+| Squads | `squads` | 6 of your units against 6 of the NPC faction most hostile to yours |
+| Beasts | `beasts` | 6 of your units against 5 Wolves and a Bear |
+| Three Sides | `three` | your 6, that faction's 6, and the beasts, in a triangle |
+| Bows | `bows` | your 6 with short bows and 60 arrows each, against that faction's 6 with melee weapons, further off |
+| War | `war` | 64 units of every faction (yours and all 15 others, 1,024 in all) in a ring: a stress test. `KOBOLD_WAR_UNITS` sets another number per faction (1 to 256) |
+
+Every faction is at war with every other here (the `EveryoneAtWar` world resource), and every fighter starts the same:
+the strongest item each gear slot takes, the starting stats and full health. Rules the scene adds, so fights end and
+can be judged:
+
+- **Cages.** Rings of Prisoner Cages stand outside the arena, with room for every fighter. A fighter knocked out is
+  locked straight into a free cage, by the side that downed it, and is out of the fight.
+- **Your units.** In a game you send your units at the next foe yourself; they only pick a new one next to them by
+  themselves. Here, any of yours with nobody to fight (or waiting with every place round its target taken) is sent at
+  the nearest foe, as you would do. The NPC factions are left to the game's own AI (`assist on` would send theirs too;
+  it is off by default, so the room never hides what the AI does).
+- **Decided.** A fight is decided once no two sides still standing are hostile to each other, or once only one side
+  has had units active (moving or striking) for 10 seconds.
+
+These rules run in each simulation step, so a fight plays out the same at any speed, and Reset or `replay` repeats it
+exactly.
+
+The panel is in sections: **Scene** (the scene list, four rows that scroll with the wheel as scenes are added), **Fight** in a live scene (set-ups, Start/Pause, Reset, Speed, and each side's units standing, `name: standing/brought`, scrolling when they do not all fit), and **Time and view** (the hour, Run Clock, Next View, Hide Menus), which folds with its heading and starts folded in a live scene. The `?` beside the fold button shows the help. A stopped fight shows a banner at the top of the screen: "Fight over at … s" with who is left standing, or "Paused at … s", so a stopped fight never looks frozen.
+
+The panel shows three charts on the right while a fight runs: each side's units still standing (not down, caged or
+dead), each side's units active (not idle over a second), both in the faction's colour, and the frame rate, with a
+line at 60 and, against their own scale, all units active, idle, and active with a task (a target or an order). A
+white line marks the first time the frame rate is back at 60 after falling under it, with those counts then. Chart
+backgrounds are see-through so the fight shows under them. Speed x8 measures the simulation catching up; read the
+frame rate at x1. The side lines in the panel are the charts' legend.
+
+**Fixes go into the game.** The Combat room finds what the AI does wrong; the fixes go into the simulation
+(`combat.cpp`, `steering.cpp`), so real games get them. Never fix a fight in room-only code. Found and fixed this way:
+a walk left by a behavior that kept a fighter from closing in, fighters chasing a far target while a foe stood next to
+them, fighters jammed behind the front line on a blocked attack slot, the last of each side standing out of each
+other's notice (battle sight), and units at the back of a fighting group never joining in (a battle spreads).
+
+### The idle recorder and the AI test
+
+While a fight runs, a fighter that neither moves nor strikes for over a second, while a foe still stands, is recorded
+with why it seems to stand: busy with something else, waiting for a path, a target out of reach that it does not close
+in on, waiting its turn (every attack slot round its target taken), no foe within notice range, and so on, with its
+orders, target, slot and nearest foe. Each case is described again when it reaches 10 seconds.
+
+The **War AI test**: run `war` with `assist off`. It **fails** if any fighter stood idle 10 seconds or more while a
+valid target was left. `idle` gives PASS or FAIL, a summary by reason, and the longest cases; `scores` gives each
+faction's knockouts, losses, damage and idle time, worst first, and the worst units with why they stood. Find the
+worst, `replay` to when it went wrong, `look` at the unit, fix the game's AI, and run it again. `Test-KoboldWar` in
+`tools/kobold_control.ps1` runs the test in one go.
+
+## The control channel
+
+With `KOBOLD_CONTROL` set before the game starts, a script can drive the running game without clicking or reading
+pictures ([src/app_control.cpp](../src/app_control.cpp)). `1` uses the folder `control/` beside the exe; any other
+value is the folder to use. The game empties `control/out.txt` and writes `ready` there. Each line appended to
+`control/in.txt` is then one command. The game answers each in `out.txt` with a line `> <command>`, then the answer,
+then a line holding only `.`. A command that waits for something (`run`, `shot`) holds back those after it until it
+has answered.
+
+| Command | What it does |
+| --- | --- |
+| `room <scene> [set-up]` | Open a scene (`objects`, `light`, `characters`, `buildings`, `combat`), and for Combat a set-up |
+| `start`, `pause`, `reset` | Combat's Start, Pause and Reset |
+| `speed <n>` | Run n times as fast (1 to 16) |
+| `run <seconds>` | Start, and answer with the report once that many more game seconds have run or the fight is decided (it is paused then) |
+| `report` | Each side: brought, standing, downed, caged, dead, and how many stand idle with a foe in reach. Then whether, when, how and for whom it was decided |
+| `idle [n]` | The idle recorder: PASS or FAIL, each reason with its cases and seconds, the n longest cases; every case in `control/idle.txt` |
+| `scores [n]` | Each faction's knockouts dealt, losses, damage and idle time, worst first; then the n worst units and why they stood idle |
+| `history [s]` | Each side's standing/active units and the frame rate every s game seconds, the lowest frame rate, and from when and at how many active units it was back at 60 |
+| `replay <seconds>` | The same fight again from the start, exactly, run to that time and paused |
+| `look <#id\|name>` | The camera on that unit |
+| `assist on\|off` | `on` also sends idle NPC fighters at the nearest foe; off (the default) leaves them to the game's AI |
+| `units` | Every unit and beast: side, state, health, place, whom it fights and how far off, its orders |
+| `hour <h>`, `view <n>`, `menus on\|off` | The hour, the camera on spot n, the menus |
+| `shot <name>` | Save `screenshots/<name>.png`, and answer with its path |
+| `quit` | Close the game |
+
+[tools/kobold_control.ps1](../tools/kobold_control.ps1) does the file handling from PowerShell:
+
+```powershell
+. .\tools\kobold_control.ps1
+Start-KoboldGame
+Send-Kobold 'room combat squads'
+Send-Kobold 'speed 8'
+Send-Kobold 'run 180'
+Send-Kobold 'quit'
+```
+
+Measured with the Release build: each small set-up is decided in 20 to 120 game seconds (3 to 15 real seconds at x8).
+The War's 1,024 units are decided in about 210 to 270 game seconds, about 35 real seconds at x8.
+
 ## Taking pictures of a scene
 
 Set `KOBOLD_CAPTURE` to a scene's key (`objects`, `light`, `characters` or `buildings`) before starting the game. It
@@ -114,4 +216,5 @@ check a layout change without opening the pictures.
 
    It places the camera, lays out the view, adds its spot, and goes on to more views if needed. Set `hour`. The captures
    are worked out from the spots, so keep them few.
-4. Add it to this file.
+4. A scene that runs (like Combat) goes in `sceneIsLive`. List its sides in `debugRoom.sides` for the report.
+5. Add it to this file.

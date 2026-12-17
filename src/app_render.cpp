@@ -406,7 +406,7 @@ void App::drawFrameOverlays() {
         screenshotPending = false;
         const std::string saved = saveScreenshot(window, capture.name);
         // A picture run's screenshots follow one another, and none of them should show the notice of the one before
-        if (!capture.on && !capture.quit) showNotice(saved.empty() ? std::string(lang("MISC_SCREENSHOT_FAILED")) : langf("MISC_SCREENSHOT_SAVED", { saved }));
+        if (!capture.on && !capture.quit && !control.on) showNotice(saved.empty() ? std::string(lang("MISC_SCREENSHOT_FAILED")) : langf("MISC_SCREENSHOT_SAVED", { saved }));
     }
 }
 

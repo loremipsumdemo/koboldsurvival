@@ -494,6 +494,7 @@ int reputation(World& w, int a, int b) {
                                 (isMobFaction(b) && mobTemperament(mobKindOfFaction(b)) == MobTemperament::Aggressive);
         return aggressive ? REP_MIN : 0;
     }
+    if (w.resource<EveryoneAtWar>().on && a != FACTION_FACTIONLESS && b != FACTION_FACTIONLESS) return REP_MIN;
     // The Factionless are taken as the other faction's Factionless rule says. Between two Factionless units no faction
     // stands, so they are neutral.
     if (a == FACTION_FACTIONLESS || b == FACTION_FACTIONLESS) {

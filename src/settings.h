@@ -55,8 +55,8 @@ struct GameSettings {
     int width = 1280;
     int height = 720;
     int refreshHz = 0;
-    bool vsync = true;
-    int fpsLimit = 60;
+    bool vsync = false;   // off by default: vsync would hold the game to the monitor's rate (often 60), under the limit below
+    int fpsLimit = 120;
     int detailRange = 2048;
     int viewDistance = 200;   // a percent of FULL_DETAIL_TILES (see viewDistanceTiles)
     int renderScale = 100;

@@ -33,6 +33,12 @@ constexpr float ATTACK_REACH = 1.6f;
 constexpr float TALK_RANGE = 1.3f;   // a little more than two units touching
 constexpr float AGGRO_RANGE = 6.0f;
 constexpr float LEASH_RANGE = 12.0f;
+// In a battle (an NPC unit or beast that fought or was hit in the last BATTLE_MEMORY_SECONDS), a unit with nobody to fight
+// looks for the next foe it can see within BATTLE_SIGHT_RANGE, not only AGGRO_RANGE, and chases one that far, so a fight
+// goes on to its end instead of the last of each side standing a few tiles out of each other's notice
+constexpr float BATTLE_MEMORY_SECONDS = 60.0f;
+constexpr float BATTLE_SIGHT_RANGE = 64.0f;
+constexpr float BATTLE_LOOK_SECONDS = 1.0f;
 constexpr float WITNESS_RANGE = 9.0f;
 constexpr float SNEAK_NOTICE_RANGE = 0.6f;
 constexpr float SNEAK_NOTICE_FAIL = 0.20f;
@@ -45,6 +51,12 @@ constexpr float CHASE_RESUME_SHARE = 0.95f;   // melee: stops at the share above
 // At most this many melee fighters can attack one target. The rest wait in a loose ring outside, and look for another foe.
 constexpr int ATTACK_SLOTS = 5;
 constexpr float ATTACK_SLOT_RADIUS = 1.2f;
+// A melee fighter that comes no nearer to its slot's spot (by SLOT_PROGRESS) in SLOT_STALL_SECONDS finds its target blocked
+// (others stand between): it leaves every slot round that target for SLOT_BLOCKED_SECONDS, waits its turn, and so turns to a
+// foe with room
+constexpr float SLOT_PROGRESS = 0.3f;   // tiles nearer its slot's spot over each SLOT_STALL_SECONDS
+constexpr float SLOT_STALL_SECONDS = 1.0f;
+constexpr float SLOT_BLOCKED_SECONDS = 15.0f;   // longer than trying every slot takes, so a jammed fighter runs out and turns elsewhere
 constexpr float ATTACK_SLOT_CLAIM_RANGE = 6.0f;   // from further off, a fighter just heads for the target
 constexpr float ATTACK_WAIT_RADIUS = 2.6f;
 constexpr float ATTACK_WAIT_NEAR = 1.9f;

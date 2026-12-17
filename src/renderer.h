@@ -723,15 +723,17 @@ private:
     // A boss's Coloration, in turns of hue
     float unitHue(World& w, ObjectId e) const;
     struct UnitFacing {
-        float x = 0.0f, z = 0.0f;
+        float x = 0.0f, z = 0.0f;   // where it was when it last chose a way to face
         float yaw = 0.0f;
+        float want = 0.0f;          // the way it is turning to
         unsigned long long idleSince = 0;
         bool settled = false;
         float settleX = 0.0f, settleZ = 0.0f;
         unsigned long long turnedAt = 0;
     };
     std::map<ObjectId, UnitFacing> unitFacing_;
-    float unitYaw(ObjectId e, float x, float z, bool idle);
+    // faceAt (x, z), when given, is what it turns to (a foe it fights beside); otherwise the way it has moved
+    float unitYaw(ObjectId e, float x, float z, bool idle, const float* faceAt = nullptr);
     PictureCache itemPics_{ "data/item/", true, itemPictureFile };
     PictureCache emotePics_{ "data/emote/", false, emoteFile };
     const TextTex* emoteTexture(EmoteId emote);
@@ -801,7 +803,8 @@ private:
     // What a unit is doing, for the clip it plays (idle, walk, attack), kept from frame to frame by its id
     struct UnitAnim {
         double clock = -1.0;        // the game's clock when it was last seen
-        float x = 0.0f, z = 0.0f;
+        float x = 0.0f, z = 0.0f;   // where it was at anchorClock: speed is measured from there, so jostling to and fro is no walk
+        double anchorClock = -1.0;
         float speed = 0.0f;         // tiles a second of game time, smoothed
         float prevSwing = 0.0f;
         int clip = -1;

@@ -164,6 +164,12 @@ std::map<int, FactionRules> changedFactionRules(World& w);
 void setChangedFactionRules(World& w, const std::map<int, FactionRules>& changed);
 
 int defaultReputation(int a, int b);
+// A world resource: with on set, every two different factions (yours and the NPC factions alike; not the Factionless or
+// the wild animals, which keep their own rules) are at war, whatever the loop says. The Debug Room's Combat scene sets it,
+// so every side fights every other. Not saved.
+struct EveryoneAtWar {
+    bool on = false;
+};
 int reputation(World& w, int a, int b);
 bool factionsHostile(World& w, int a, int b);
 // Two factions are allies, or one and the same (but two Factionless units are not)

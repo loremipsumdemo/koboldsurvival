@@ -1108,6 +1108,7 @@ UILABEL_DEBUG_SCENE_OBJECTS	Every Object
 UILABEL_DEBUG_SCENE_LIGHT	Light Test
 UILABEL_DEBUG_SCENE_CHARACTERS	Characters
 UILABEL_DEBUG_SCENE_BUILDINGS	Buildings
+UILABEL_DEBUG_SCENE_COMBAT	Combat
 UILABEL_DEBUG_HOUR	Time {0}
 UILABEL_DEBUG_DAWN	Dawn
 UILABEL_DEBUG_NOON	Noon
@@ -1116,7 +1117,36 @@ UILABEL_DEBUG_NIGHT	Night
 UILABEL_DEBUG_RUN_CLOCK	Run Clock
 UILABEL_DEBUG_NEXT_VIEW	Next View ({0}/{1}) (V)
 UILABEL_DEBUG_HIDE_MENUS	Hide Menus (F1)
-UILABEL_DEBUG_ROOM_HELP	The game is stopped here: nothing moves by itself. Page Up and Page Down change the hour. Esc leaves.
+UILABEL_DEBUG_COMBAT_SQUADS	Squads
+UILABEL_DEBUG_COMBAT_BEASTS	Beasts
+UILABEL_DEBUG_COMBAT_THREE	Three Sides
+UILABEL_DEBUG_COMBAT_BOWS	Bows
+UILABEL_DEBUG_COMBAT_WAR	War
+UILABEL_DEBUG_START	Start
+UILABEL_DEBUG_PAUSE	Pause
+UILABEL_DEBUG_RESET	Reset
+UILABEL_DEBUG_SPEED	x{0}
+UILABEL_DEBUG_SIDE	{0}: {1}/{2}
+UILABEL_DEBUG_RUN_TIME	{0} s run
+UILABEL_DEBUG_DECIDED	Decided at {0} s
+UILABEL_DEBUG_CHART_STANDING	Standing (not caged)
+UILABEL_DEBUG_CHART_ACTIVE	Active (not idle)
+UILABEL_DEBUG_CHART_FPS	Frames a second
+UILABEL_DEBUG_CHART_ACTIVE_UNITS	active
+UILABEL_DEBUG_CHART_IDLE_UNITS	idle
+UILABEL_DEBUG_CHART_TASKED_UNITS	with a task
+UILABEL_DEBUG_FPS_BACK	60 again at {0} s
+UILABEL_DEBUG_FPS_BACK_UNITS	{0} active, {1} idle, {2} with a task
+UILABEL_DEBUG_ROOM_HELP	The game is stopped here, but in Combat. Page Up and Page Down change the hour. In Combat, Space starts or pauses and F5 resets. Esc leaves.
+UILABEL_DEBUG_LIVE_HELP	Space starts or pauses, F5 resets, Esc leaves.
+UILABEL_DEBUG_SECTION_SCENE	Scene
+UILABEL_DEBUG_SECTION_FIGHT	Fight
+UILABEL_DEBUG_SECTION_TIME	Time and view
+UILABEL_DEBUG_FIGHT_OVER	Fight over at {0} s: {1} left standing
+UILABEL_DEBUG_FIGHT_OVER_HINT	Reset, or pick a set-up, to fight again
+UILABEL_DEBUG_PAUSED_AT	Paused at {0} s
+UILABEL_DEBUG_PAUSED_HINT	Space or Start goes on
+UILABEL_DEBUG_NOBODY	nobody
 MISC_BLUEPRINT_NPC_UNSOUND	NPCs cannot build this plan: it needs a foundation of 3 by 3 or more and a door on the ground floor
 MISC_PLAN_PLACE_HINT	Click to lay its foundation in your claim. R turns it. Right-click or Escape puts it down.
 MISC_PLAN_BLOCKED	It cannot go there: it must lie wholly inside your claim, on clear ground

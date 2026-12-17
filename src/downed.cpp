@@ -29,7 +29,9 @@ void knockOut(World& w, ObjectId u) {
     Unconscious un;
     if (Combat* c = w.get<Combat>(u)) {
         un.koFaction = c->downedByFaction;
+        un.koBy = c->downedBy;
         c->downedByFaction = -1;
+        c->downedBy = NO_OBJECT;
     }
     w.add(u, un);
     queueLog(w, langf("MISC_FALLS_UNCONSCIOUS", { nameOf(w, u) }), LogKind::Other, npcOnly(w, u));

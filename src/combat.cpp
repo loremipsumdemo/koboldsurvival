@@ -89,6 +89,10 @@ bool targetable(World& w, ObjectId e) {
 }
 
 float noticeFailChance(World& w, ObjectId p) { return isSneaking(w, p) ? SNEAK_NOTICE_FAIL : 0.0f; }
+// A fighter whose target is out of reach turns to a foe at least this much nearer (tiles); one in reach plus this is kept
+constexpr float SWITCH_TARGET_MARGIN = 0.5f;
+// A foe this far past its reach, or nearer, is one small step off: a fighter whose target is further turns to it at once
+constexpr float NEARLY_IN_REACH = 0.6f;
 float noticeRangeOf(World& w, ObjectId p) { return AGGRO_RANGE * (isSneaking(w, p) ? SNEAK_NOTICE_RANGE : 1.0f); }
 constexpr float MAX_NOTICE_RANGE = AGGRO_RANGE * (SNEAK_NOTICE_RANGE > 1.0f ? SNEAK_NOTICE_RANGE : 1.0f) + 0.01f;
 // The cells units are sorted into to find who is near: no smaller than the furthest a unit notices, so the cells round
@@ -259,6 +263,7 @@ void strike(World& w, Rng& rng, ObjectId a, ObjectId d) {
         queueFloatingNumber(w, FloatingNumber{ td->x, td->y, td->z, r.damage, tint, 0.0f });
     }
 
+    if (Combat* ca = w.get<Combat>(a)) ca->dealt += lost;
     grantXp(w, a, shot ? StatId::Projectiles : StatId::Melee, MELEE_XP_PER_DAMAGE * lost, "MISC_REASON_DEALING");
     grantXp(w, a, StatId::Strength, STRENGTH_XP_PER_DAMAGE * lost, "MISC_REASON_DEALING");
     grantXp(w, d, StatId::Vitality, VITALITY_XP_PER_HP_LOST * lost, "MISC_REASON_TAKING");
@@ -266,7 +271,10 @@ void strike(World& w, Rng& rng, ObjectId a, ObjectId d) {
 
     if (nd && nd->hp == 0) {
         queueLog(w, langf("MISC_IS_DOWN", { defender }), LogKind::Damage, npcOnly(w, a, d), tint);
-        if (Combat* cd = w.get<Combat>(d)) cd->downedByFaction = factionOf(w, a);
+        if (Combat* cd = w.get<Combat>(d)) {
+            cd->downedByFaction = factionOf(w, a);
+            cd->downedBy = a;
+        }
         if (w.has<Mob>(a) && w.has<Mob>(d)) {
             knockOut(w, d);
             if (Inventory* inv = w.get<Inventory>(d)) {
@@ -322,12 +330,39 @@ void assignAttackSlots(World& w, const Terrain& t, const std::vector<ObjectId>& 
             AttackSlot* held = w.get<AttackSlot>(e);
             if (!held) held = &w.add(e, AttackSlot{ foe });
             if (held->target != foe) *held = AttackSlot{ foe };
-            if (held->slot >= 0) continue;
+            if (held->blockedFor > 0.0f && (held->blockedFor -= dt) <= 0.0f) held->blocked = 0;
             const Transform* tr = w.get<Transform>(e);
+            if (held->slot >= 0) {
+                // Still closing on its slot: is it getting there?
+                const Vec2 at = attackSlotSpot(*ft, held->slot);
+                const float toSpot = std::hypot(at.x - tr->x, at.z - tr->z);
+                // Measured over windows of SLOT_STALL_SECONDS from where it was at each window's start (bestGap), so
+                // being jostled to and fro in a crowd does not count as getting there
+                if (!held->closing || std::sqrt(claims[i].d2) <= reachOf(w, e) || held->bestGap > 1e8f) {
+                    held->bestGap = toSpot;
+                    held->stalled = 0.0f;
+                    continue;
+                }
+                if ((held->stalled += dt) < SLOT_STALL_SECONDS) continue;
+                if (held->bestGap - toSpot >= SLOT_PROGRESS) {
+                    held->bestGap = toSpot;
+                    held->stalled = 0.0f;
+                    continue;
+                }
+                // Blocked: others stand between it and its target, so every place round that target is left alone a
+                // while. It waits its turn, and so turns to a foe with room (below), rather than trying each place in turn.
+                held->blocked = (1u << ATTACK_SLOTS) - 1u;
+                held->blockedFor = SLOT_BLOCKED_SECONDS;
+                taken[held->slot] = false;
+                --count;
+                held->slot = -1;
+                held->stalled = 0.0f;
+                held->bestGap = 1e9f;
+            }
             int best = -1;
             float bestD2 = 0.0f;
             for (int s = 0; s < ATTACK_SLOTS; ++s) {
-                if (taken[s]) continue;
+                if (taken[s] || (held->blocked >> s & 1u)) continue;
                 const Vec2 at = attackSlotSpot(*ft, s);
                 if (!t.isFree(at.x, at.z)) continue;
                 const float d2 = (at.x - tr->x) * (at.x - tr->x) + (at.z - tr->z) * (at.z - tr->z);
@@ -341,6 +376,8 @@ void assignAttackSlots(World& w, const Terrain& t, const std::vector<ObjectId>& 
                 ++count;
                 held->slot = best;
                 held->closing = true;
+                held->bestGap = 1e9f;
+                held->stalled = 0.0f;
             } else {
                 waiting.push_back(e);
             }
@@ -580,14 +617,26 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
     for (ObjectId h : everyone) {
         if (w.has<Commandable>(h) || !standing(h) || !w.has<Combat>(h)) continue;
         Combat& hc = *w.get<Combat>(h);
+        if (hc.target != NO_OBJECT || hc.slowedLeft > 0.0f) hc.battleLeft = BATTLE_MEMORY_SECONDS;
+        else hc.battleLeft = std::max(0.0f, hc.battleLeft - dt);
+        const float leash = hc.battleLeft > 0.0f ? BATTLE_SIGHT_RANGE : LEASH_RANGE;
         if (w.has<Fleeing>(h)) {
             hc.target = NO_OBJECT;
             continue;
         }
+        // A target in reach is kept. One out of reach is kept too, unless a foe nearer than it is noticed below: a foe
+        // within reach is taken at once, so a fighter never stands chasing someone across the crowd while it is struck.
+        ObjectId kept = NO_OBJECT;
+        float keptGap = 0.0f;
         if (hc.target != NO_OBJECT) {
-            if (targetable(w, hc.target) && flatGap(w, h, hc.target) <= LEASH_RANGE && unitsHostile(w, h, hc.target) &&
-                canStrike(w, h, hc.target)) continue;
-            hc.target = NO_OBJECT;
+            const float gap = flatGap(w, h, hc.target);
+            if (targetable(w, hc.target) && gap <= leash && unitsHostile(w, h, hc.target) && canStrike(w, h, hc.target)) {
+                if (gap <= reachOf(w, h) + SWITCH_TARGET_MARGIN) continue;
+                kept = hc.target;
+                keptGap = gap;
+            } else {
+                hc.target = NO_OBJECT;
+            }
         }
         if (isPassive(w, h)) continue;
         const Transform* th = w.get<Transform>(h);
@@ -624,18 +673,43 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
         for (const std::uint32_t pi : nearby) {
             const float gx = atX[pi] - th->x, gz = atZ[pi] - th->z;
             if (gx * gx + gz * gz > MAX_NOTICE_RANGE * MAX_NOTICE_RANGE) continue;
-            // Its own faction is never hostile to it (unitsHostile says so first thing): most of those near a unit are its own
-            if (factionAt[pi] == hFaction) continue;
+            // Its own faction is never hostile to it (unitsHostile says so first thing): most of those near a unit are its own.
+            // A battle spreads through them: one beside a comrade in a battle is in it too, and so looks further for a foe.
+            if (factionAt[pi] == hFaction) {
+                if (hc.battleLeft <= 0.0f) {
+                    const Combat* mate = w.get<Combat>(everyone[pi]);
+                    if (mate && mate->battleLeft > BATTLE_MEMORY_SECONDS * 0.5f) hc.battleLeft = BATTLE_MEMORY_SECONDS * 0.5f;
+                }
+                continue;
+            }
             const ObjectId p = everyone[pi];
             if (standingAt[pi] < 0) standingAt[pi] = standing(p) ? 1 : 0;
             if (p == h || !standingAt[pi] || !unitsHostile(w, h, p) || !canStrike(w, h, p)) continue;
-            if (flatGap(w, h, p) > noticeRangeOf(w, p)) continue;
-            if (rng.unit() < dt * (1.0f - noticeFailChance(w, p)) && canSee(w, t, h, p)) {
+            const float gap = flatGap(w, h, p);
+            if (gap > noticeRangeOf(w, p)) continue;
+            if (kept != NO_OBJECT && (p == kept || gap >= keptGap - SWITCH_TARGET_MARGIN)) continue;
+            const bool inReach = kept != NO_OBJECT && gap <= reachOf(w, h) + NEARLY_IN_REACH;
+            if ((inReach || rng.unit() < dt * (1.0f - noticeFailChance(w, p))) && canSee(w, t, h, p)) {
                 hc.target = p;
-                if (w.has<Commandable>(p)) queueLog(w, langf("MISC_LOG_NOTICES", { nameOf(w, h), nameOf(w, p) }), LogKind::Seen, LogWho(false, h), Tint::Gray);
+                if (kept == NO_OBJECT && w.has<Commandable>(p)) queueLog(w, langf("MISC_LOG_NOTICES", { nameOf(w, h), nameOf(w, p) }), LogKind::Seen, LogWho(false, h), Tint::Gray);
                 drinkForFight(w, h, hc);
                 break;
             }
+        }
+        // In a battle with nobody near enough to notice: the nearest foe it can see further off, once a second
+        if (hc.target == NO_OBJECT && hc.battleLeft > 0.0f && (hc.battleLookIn -= dt) <= 0.0f) {
+            hc.battleLookIn = BATTLE_LOOK_SECONDS;
+            ObjectId best = NO_OBJECT;
+            float bestGap = 0.0f;
+            for (ObjectId p : everyone) {
+                if (p == h || factionOf(w, p) == hFaction || !standing(p)) continue;
+                const float gap = flatGap(w, h, p);
+                if (gap > BATTLE_SIGHT_RANGE || (best != NO_OBJECT && gap >= bestGap)) continue;
+                if (!unitsHostile(w, h, p) || !canStrike(w, h, p) || !canSee(w, t, h, p)) continue;
+                best = p;
+                bestGap = gap;
+            }
+            if (best != NO_OBJECT) hc.target = best;
         }
     }
 

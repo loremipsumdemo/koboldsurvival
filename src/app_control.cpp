@@ -1,0 +1,271 @@
+#include "app.h"
+#include "airship.h"
+#include "combat.h"
+#include "factions.h"
+#include "hostility.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+// The control channel: a way for a script (or Claude) to drive the running game without clicking or reading pictures.
+// Started by setting KOBOLD_CONTROL before launching: "1" uses the folder control/ beside the game, anything else is
+// taken as the folder. The game empties control/out.txt and writes "ready" there. After that, every line appended to
+// control/in.txt is one command; the game runs it and appends to out.txt a line "> <command>", the answer, and a line
+// with a single "." when the answer is complete. Commands sent while one is still waiting (run, shot) wait their turn.
+//
+//   room <scene> [set-up]   open a Debug Room scene (objects, light, characters, buildings, combat) and set-up
+//                           (combat: squads, beasts, three, bows, war)
+//   start | pause | reset   a live scene's Start, Pause and Reset
+//   speed <n>               run a live scene n times faster than real time (1 to 16)
+//   run <seconds>           start a live scene and answer, with the report, once it has run that many game seconds
+//                           more or the fight is decided, whichever comes first (it is paused then)
+//   report                  the live scene's report (each side standing, downed, dead, idle near a foe)
+//   scores [n]              each faction's KOs, losses, damage and idle time, worst first, then the n worst units
+//   replay <seconds>        the same fight again from the start (exactly: the same seed and steps), paused there
+//   look <#id|name>         the camera on that unit
+//   history [s]             each side's standing/active units every s game seconds (the panel's charts)
+//   idle [n]                the idle recorder: why fighters stood over a second; n longest cases; all in idle.txt
+//   assist on | off         off leaves the NPC factions to the game's own AI (no sending idle ones at a foe)
+//   units                   every unit and beast: side, health, place, whom it fights and how far, its orders
+//   hour <h>                the hour of the day, 0 to 24
+//   view <n>                the camera on the scene's view n (1 is the first)
+//   menus on | off          show or hide the menus, panels and names
+//   shot <name>             save a screenshot as screenshots/<name>.png and answer with where it went
+//   quit                    close the game
+// Documented in docs/debug-room.md.
+
+namespace {
+int debugSetUpNamed(const std::string& name) {
+    static const char* KEYS[] = { "squads", "beasts", "three", "bows", "war" };
+    for (int i = 0; i < 5; ++i) {
+        if (name == KEYS[i]) return i;
+    }
+    return -1;
+}
+}
+
+int debugSceneNamed(const char* name);   // app_debug_room.cpp
+
+void App::controlStart() {
+    const char* asked = std::getenv("KOBOLD_CONTROL");
+    if (!asked || !*asked) return;
+    control.on = true;
+    control.dir = std::string(asked) == "1" ? std::string("control") : std::string(asked);
+    std::error_code ec;
+    std::filesystem::create_directories(control.dir, ec);
+    // Commands already in in.txt are from before: only what is appended from now on is run
+    control.readTo = std::filesystem::exists(control.dir + "/in.txt", ec) ? (unsigned long long)std::filesystem::file_size(control.dir + "/in.txt", ec) : 0;
+    std::ofstream(control.dir + "/out.txt", std::ios::trunc) << "ready\n.\n";
+}
+
+void App::controlReply(const std::string& command, const std::string& answer) {
+    std::ofstream out(control.dir + "/out.txt", std::ios::app);
+    out << "> " << command << "\n" << answer << "\n.\n";
+}
+
+void App::controlFrame() {
+    if (!control.on) return;
+    // A command that answers later: a run until it pauses, a screenshot once it is written
+    if (!control.waiting.empty()) {
+        if (control.waiting.rfind("run", 0) == 0 || control.waiting.rfind("replay", 0) == 0) {
+            if (debugRoom.active && debugRoom.running) return;
+            debugRoom.runUntil = -1.0;
+            controlReply(control.waiting, debugRoomReport());
+        } else if (control.waiting.rfind("shot", 0) == 0) {
+            if (screenshotPending || ++control.waitFrames < 2) return;
+            controlReply(control.waiting, "screenshots/" + capture.name + ".png");
+            capture.name.clear();   // F12 names its own again
+        }
+        control.waiting.clear();
+    }
+    std::error_code ec;
+    const std::string inPath = control.dir + "/in.txt";
+    const auto size = std::filesystem::exists(inPath, ec) ? (unsigned long long)std::filesystem::file_size(inPath, ec) : 0ull;
+    if (size < control.readTo) control.readTo = 0;   // the file was emptied: read it from the top
+    if (size == control.readTo && control.partial.empty()) return;
+    if (size > control.readTo) {
+        std::ifstream in(inPath, std::ios::binary);
+        in.seekg((std::streamoff)control.readTo);
+        std::string fresh((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        control.readTo += fresh.size();
+        control.partial += fresh;
+    }
+    // One whole line at a time; a command that waits holds the rest back until it has answered
+    while (control.waiting.empty()) {
+        const size_t end = control.partial.find('\n');
+        if (end == std::string::npos) break;
+        std::string line = control.partial.substr(0, end);
+        control.partial.erase(0, end + 1);
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        if (line.empty()) continue;
+        const std::string answer = controlCommand(line);
+        if (control.waiting.empty()) controlReply(line, answer);
+    }
+}
+
+std::string App::controlCommand(const std::string& line) {
+    std::istringstream words(line);
+    std::string verb;
+    words >> verb;
+    auto needRoom = [&]() { return debugRoom.active && screen == Screen::Playing; };
+    if (verb == "room") {
+        std::string sceneKey, setUpKey;
+        words >> sceneKey >> setUpKey;
+        const int scene = debugSceneNamed(sceneKey.c_str());
+        if (scene < 0) return "no scene called '" + sceneKey + "' (objects, light, characters, buildings, combat)";
+        const int setUp = setUpKey.empty() ? 0 : debugSetUpNamed(setUpKey);
+        if (setUp < 0) return "no set-up called '" + setUpKey + "' (squads, beasts, three, bows, war)";
+        const bool keepMenus = debugRoom.hideMenus;
+        if (needRoom()) buildDebugScene(scene, setUp);
+        else openDebugRoom(scene, setUp);
+        debugRoom.hideMenus = keepMenus;
+        return debugRoomReport();
+    }
+    if (verb == "quit") {
+        running = false;
+        return "closing";
+    }
+    if (!needRoom()) return "open a Debug Room scene first (room <scene>)";
+    if (verb == "start") {
+        startDebugRun();
+        return debugRoom.live ? "running" : "this scene does not run (only Combat does)";
+    }
+    if (verb == "pause") {
+        debugRoom.running = false;
+        return "paused";
+    }
+    if (verb == "reset") {
+        buildDebugScene(debugRoom.scene, debugRoom.variant);
+        return debugRoomReport();
+    }
+    if (verb == "speed") {
+        int n = 1;
+        words >> n;
+        debugRoom.speed = std::clamp(n, 1, 16);
+        return "speed x" + std::to_string(debugRoom.speed);
+    }
+    if (verb == "run") {
+        double seconds = 30.0;
+        words >> seconds;
+        if (!debugRoom.live) return "this scene does not run (only Combat does)";
+        debugRoom.runUntil = debugRoom.liveSeconds + std::max(0.1, seconds);
+        startDebugRun();
+        control.waiting = line;
+        return std::string();
+    }
+    if (verb == "report") return debugRoomReport();
+    if (verb == "scores") {
+        int n = 10;
+        words >> n;
+        return debugScoresReport(std::max(0, n));
+    }
+    if (verb == "replay") {
+        // The same fight again from the start, the same in every step (the same seed), run to that time and paused
+        double seconds = 30.0;
+        words >> seconds;
+        if (!debugRoom.live) return "this scene does not run (only Combat does)";
+        buildDebugScene(debugRoom.scene, debugRoom.variant);
+        debugRoom.runUntil = std::max(0.1, seconds);
+        startDebugRun();
+        control.waiting = line;
+        return std::string();
+    }
+    if (verb == "look") {
+        // The camera on a unit: by #id, or by name (the first standing one of that name)
+        std::string who;
+        words >> who;
+        ObjectId found = NO_OBJECT;
+        for (ObjectId e : world.view<Entity, Transform>()) {
+            const bool byId = !who.empty() && who[0] == '#' && std::to_string((unsigned)e) == who.substr(1);
+            if (byId || nameOf(world, e) == who) {
+                found = e;
+                if (byId || !outCold(world, e)) break;
+            }
+        }
+        if (found == NO_OBJECT) return "nobody called '" + who + "'";
+        const Transform* at = world.get<Transform>(found);
+        debugRoom.spots.push_back({ "unit", at->x, at->z, 10.0f });
+        lookAtDebugSpot((int)debugRoom.spots.size() - 1);
+        return "looking at " + nameOf(world, found) + " #" + std::to_string((unsigned)found);
+    }
+    if (verb == "history") {
+        double every = 30.0;
+        words >> every;
+        return debugHistoryReport(every);
+    }
+    if (verb == "idle") {
+        int n = 8;
+        words >> n;
+        return debugIdleReport(std::max(0, n), control.dir + "/idle.txt");
+    }
+    if (verb == "assist") {
+        std::string on;
+        words >> on;
+        debugRoom.assist = on != "off";
+        return debugRoom.assist ? "assist on: idle fighters of every side are sent at the nearest foe"
+                                : "assist off: the NPC factions are left to the game's own AI (yours are still sent on)";
+    }
+    if (verb == "units") {
+        // Every unit and beast: its side, health, where it is, whom it is fighting and how far off, and its orders
+        std::string out;
+        char row[320];
+        for (ObjectId e : world.view<Entity, Transform>()) {
+            const Transform* at = world.get<Transform>(e);
+            const Needs* n = world.get<Needs>(e);
+            const Combat* c = world.get<Combat>(e);
+            const ObjectId foe = c ? c->target : NO_OBJECT;
+            const char* state = world.has<Corpse>(e) ? "dead" : world.has<Unconscious>(e) ? "downed" : "up";
+            std::string foeText = "none";
+            if (foe != NO_OBJECT && world.has<Entity>(foe)) {
+                std::snprintf(row, sizeof row, "%s at %.1f%s", nameOf(world, foe).c_str(), flatGap(world, e, foe),
+                              canStrike(world, e, foe) ? "" : " (can't strike)");
+                foeText = row;
+            }
+            std::string orders;
+            if (world.has<AttackOrder>(e)) orders += " attack-order";
+            if (world.has<Commandable>(e)) orders += " yours";
+            if (isPassive(world, e)) orders += " passive";
+            std::snprintf(row, sizeof row, "%s #%u [%s] %s hp %d/%d at (%.1f, %.1f), fighting %s%s\n", nameOf(world, e).c_str(), (unsigned)e,
+                          factionName(factionOf(world, e)).c_str(), state, n ? n->hp : 0, n ? n->maxHp : 0, at->x, at->z,
+                          foeText.c_str(), orders.c_str());
+            out += row;
+        }
+        if (!out.empty()) out.pop_back();
+        return out;
+    }
+    if (verb == "hour") {
+        double h = 12.0;
+        words >> h;
+        const double day = std::floor(gs.clockSeconds / SECONDS_PER_DAY);
+        gs.clockSeconds = day * SECONDS_PER_DAY + std::fmod(std::fmod(h, 24.0) + 24.0, 24.0) * SECONDS_PER_HOUR;
+        return "hour " + std::to_string(h);
+    }
+    if (verb == "view") {
+        int n = 1;
+        words >> n;
+        lookAtDebugSpot(n - 1);
+        return "view " + std::to_string(debugRoom.spot + 1) + " of " + std::to_string(debugRoom.spots.size()) + ": " +
+               (debugRoom.spots.empty() ? std::string() : debugRoom.spots[(size_t)debugRoom.spot].name);
+    }
+    if (verb == "menus") {
+        std::string on;
+        words >> on;
+        debugRoom.hideMenus = on != "on";
+        return debugRoom.hideMenus ? "menus hidden" : "menus shown";
+    }
+    if (verb == "shot") {
+        std::string name;
+        words >> name;
+        if (name.empty()) name = "control";
+        capture.name = name;
+        screenshotPending = true;
+        control.waiting = line;
+        control.waitFrames = 0;
+        return std::string();
+    }
+    return "unknown command '" + verb + "'";
+}
