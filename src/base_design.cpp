@@ -1414,7 +1414,7 @@ ObjectId standing(World& w, const PlanPiece& p, int x, int z, const LooseMap& lo
 // The order a base goes up in, as stages: the foundation (0); the ground floor's walls and doors (1, 2, by the rule); then storey by
 // storey, the walls and ladder standing on it (3 + 2L) before the floor over them (4 + 2L), which they hold up (an upper floor with
 // nothing finished under it within FLOOR_SPAN falls in at once); Traps last (90)
-int pieceRank(const KeptBase& kb, const PlanPiece& p) {
+int stepInLayer(const KeptBase& kb, const PlanPiece& p) {
     const PropInfo& info = propInfo(p.kind);
     if (info.foundation) return 0;
     if (info.trap) return 90;
@@ -1424,6 +1424,11 @@ int pieceRank(const KeptBase& kb, const PlanPiece& p) {
     if (p.level > 0 || info.ladder) return 3 + 2 * p.level;
     if (info.door) return kb.design.strategy.doorsFirst ? 1 : 2;
     return kb.design.strategy.doorsFirst ? 2 : 1;
+}
+// Its layer first (the starter, then outward), then its step in the layer
+int pieceRank(const KeptBase& kb, size_t i) {
+    const int layer = i < kb.layer.size() ? kb.layer[i] : 0;
+    return layer * 100 + stepInLayer(kb, kb.design.plan.pieces[i]);
 }
 
 BuildMaterial tougher(BuildMaterial m) {
@@ -1459,12 +1464,14 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
             kb.trapped.assign(pieces.size(), false);
             kb.stood.assign(pieces.size(), false);
             kb.tries.assign(pieces.size(), 0);
+            kb.layer = planBuildLayers(kb.design);
         }
         // What is there, and what is not (never built yet, or broken): foundations first, then (by the rule) doors or walls, then each
         // floor up
         std::vector<ObjectId> at(pieces.size(), NO_OBJECT);
         std::vector<std::pair<int, size_t>> gone;
         int kept = 0, built = 0, foundations = 0;
+        kb.starterPieces = kb.starterBuilt = 0;
         for (size_t i = 0; i < pieces.size(); ++i) {
             const PlanPiece& p = pieces[i];
             if (!keptPiece(p.kind)) continue;
@@ -1472,6 +1479,9 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
             const PropInfo& info = propInfo(p.kind);
             const ObjectId there = standing(w, p, kb.x, kb.z, loose);
             at[i] = there;
+            const bool starter = i < kb.layer.size() && kb.layer[i] == 0;
+            kb.starterPieces += starter ? 1 : 0;
+            kb.starterBuilt += starter && there != NO_OBJECT && !w.has<Blueprint>(there) ? 1 : 0;
             if (there != NO_OBJECT) {
                 if (!w.has<Blueprint>(there)) {
                     kb.stood[i] = true;
@@ -1482,7 +1492,7 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
                 continue;
             }
             if (kb.tries[i] >= BASE_TRIES) continue;
-            gone.push_back({ pieceRank(kb, p), i });
+            gone.push_back({ pieceRank(kb, i), i });
         }
         kb.missingNow = (int)gone.size();
         kb.builtNow = built;
@@ -1503,7 +1513,7 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
                 ++n[(size_t)s][(size_t)c];
                 if (info.foundation && there != NO_OBJECT) (w.has<Blueprint>(there) ? fPlan : fBuilt)++;
             }
-            kb.status = "foundation " + std::to_string(fBuilt) + " built, " + std::to_string(fPlan) + " plan";
+            kb.status = "starter " + std::to_string(kb.starterBuilt) + " of " + std::to_string(kb.starterPieces) + "; foundation " + std::to_string(fBuilt) + " built, " + std::to_string(fPlan) + " plan";
             for (size_t s = 0; s < n.size(); ++s) {
                 kb.status += "; s" + std::to_string(s) + " " + std::to_string(n[s][0]) + "/" + std::to_string(n[s][1]) + "/" + std::to_string(n[s][2]) + "/" +
                              std::to_string(n[s][3]);
@@ -1512,7 +1522,17 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
         if (!kb.building) continue;
         // None of its foundation yet: the whole of it at once (a building is begun at least 3 by 3)
         if (foundations == 0) {
-            if (placeFoundation(w, t, kb.x, kb.z, kb.x + kb.design.plan.w - 1, kb.z + kb.design.plan.d - 1, kb.faction, kb.design.strategy.material) !=
+            // The starter's foundation (its box, at least 3 by 3 inside the plan); the rest is laid tile by tile, layer by layer
+            int x0 = kb.design.plan.w, z0 = kb.design.plan.d, x1 = -1, z1 = -1;
+            for (size_t i = 0; i < pieces.size(); ++i) {
+                if (!propInfo(pieces[i].kind).foundation || i >= kb.layer.size() || kb.layer[i] != 0) continue;
+                const int px = (int)std::floor(pieces[i].x), pz = (int)std::floor(pieces[i].z);
+                x0 = std::min(x0, px), z0 = std::min(z0, pz), x1 = std::max(x1, px), z1 = std::max(z1, pz);
+            }
+            if (x1 < 0) x0 = z0 = 0, x1 = kb.design.plan.w - 1, z1 = kb.design.plan.d - 1;
+            while (x1 - x0 < 2) (x1 < kb.design.plan.w - 1 ? ++x1 : --x0);
+            while (z1 - z0 < 2) (z1 < kb.design.plan.d - 1 ? ++z1 : --z0);
+            if (placeFoundation(w, t, kb.x + x0, kb.z + z0, kb.x + x1, kb.z + z1, kb.faction, kb.design.strategy.material) !=
                 NO_OBJECT) {
                 ++kb.relaid;
             }
@@ -1523,7 +1543,7 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
         // (or has been stuck BASE_STAGE_LOOKS looks: then the next goes ahead too, so one unreachable piece can't hold up the rest)
         int stage = gone.empty() ? 1000 : gone.front().first;
         for (size_t i = 0; i < pieces.size(); ++i) {
-            if (keptPiece(pieces[i].kind) && at[i] != NO_OBJECT && w.has<Blueprint>(at[i])) stage = std::min(stage, pieceRank(kb, pieces[i]));
+            if (keptPiece(pieces[i].kind) && at[i] != NO_OBJECT && w.has<Blueprint>(at[i])) stage = std::min(stage, pieceRank(kb, i));
         }
         if (stage != kb.stage) {
             kb.stage = stage;
@@ -1620,4 +1640,45 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
             }
         }
     }
+}
+
+std::vector<int> planBuildLayers(const BaseDesign& d) {
+    const BuildPlan& plan = d.plan;
+    GroundGrid g = groundGrid(plan);
+    // The starter's seeds: its first barrels (in plan order, the order they are filled) and its stockpiles
+    std::fill(g.core.begin(), g.core.end(), false);
+    int barrels = 0;
+    for (const PlanPiece& p : plan.pieces) {
+        const bool barrel = p.kind == PropKind::Barrel;
+        if (!(barrel && barrels < BASE_STARTER_BARRELS) && !isStockpile(p.kind)) continue;
+        barrels += barrel ? 1 : 0;
+        const int x = (int)std::floor(p.x) + 1, z = (int)std::floor(p.z) + 1;
+        if (x >= 0 && z >= 0 && x < g.W && z < g.D) g.core[(size_t)g.at(x, z)] = true;
+    }
+    const std::vector<int> walls = pieceLayers(g, true);
+    std::vector<int> out(plan.pieces.size(), 0);
+    for (size_t i = 0; i < plan.pieces.size(); ++i) {
+        const PlanPiece& p = plan.pieces[i];
+        if (propInfo(p.kind).perimeter) {
+            out[i] = BASE_PERIMETER_LAYER;
+            continue;
+        }
+        const int x = (int)std::floor(p.x) + 1, z = (int)std::floor(p.z) + 1;
+        if (x < 0 || z < 0 || x >= g.W || z >= g.D) continue;
+        const int k = g.at(x, z);
+        // A wall or door (and all on its tile) is the shell of the layer inside it
+        out[i] = std::max(0, walls[(size_t)k] - (g.piece[(size_t)k] >= 0 ? 1 : 0));
+    }
+    return out;
+}
+
+int starterMaterial(const BaseDesign& d) {
+    const std::vector<int> layer = planBuildLayers(d);
+    int n = 0;
+    for (size_t i = 0; i < d.plan.pieces.size(); ++i) {
+        const PlanPiece& p = d.plan.pieces[i];
+        if (layer[i] != 0 || !keptPiece(p.kind)) continue;
+        n += materialCost(p.kind);
+    }
+    return n;
 }
