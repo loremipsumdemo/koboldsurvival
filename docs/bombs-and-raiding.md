@@ -32,8 +32,15 @@ raiding behaviour, then NPC base designs built around being raided.
    once: the 3 units in its 3x3 lose 40, one 3 tiles off nothing), stability.overhang (a 10x3 house loses its walls past the 3rd
    column: the 20 floor tiles within 4 stay, the other 10 fall).
 
-## Stage 2: NPC raiding (next)
+## Stage 2: NPC raiding (started)
 
+Built (raid.h, raid.cpp; test `raid.breach` passes): every 3 s an NPC faction whose units carry Bombs picks, of the hostile
+factions' finished walls, doors, Gates and Perimeter pieces within 80 tiles, the one that takes the fewest Bombs it has (at most
+40), the nearer first among equals; its nearest carrier plants at a free spot beside it on open ground outside, one bomb at a time,
+running clear each time, until the piece is down. In the test, 4 raiders with 2 bombs each walk round a house to its far-side door
+and break it with exactly 4 bombs in 64 s.
+
+Still to do:
 - A faction at war with another, with Bombs in its stores, sends a raid squad: carriers pick the weakest way in (a door: 4 bombs,
   before a wall: 8), plant them together, then go in through the gap to the Altar or stores.
 - Defenders: a bomb planted on their pieces raises the village alarm; guards go for the planter and the bomb.

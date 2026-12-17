@@ -26,6 +26,7 @@
 #include "alarm.h"
 #include "felling.h"
 #include "bombs.h"
+#include "raid.h"
 
 namespace {
 SimEvents& events(World& w) { return w.resource<SimEvents>(); }
@@ -133,6 +134,7 @@ void simStep(World& w, Terrain& t, Rng& rng, GameState& gs, float dt, bool runni
     PROFILED("automationSystem", automationSystem(w, t, dt, rng));
     PROFILED("buildingSystem", buildingSystem(w, t, dt));
     PROFILED("bombSystem", bombSystem(w, t, dt));
+    PROFILED("raidSystem", raidSystem(w, t, dt));
     PROFILED("tamingSystem", tamingSystem(w, dt * GAME_SECONDS_PER_REAL_SECOND));
     PROFILED("dealJobSystem", dealJobSystem(w, t, dt));
     PROFILED("craftJobSystem", craftJobSystem(w, t, dt));
