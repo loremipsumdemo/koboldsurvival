@@ -535,6 +535,32 @@ void raidSystem(World& w, Terrain& t, float dt) {
                     break;
                 }
             }
+            // The bombers don't wait on one door for the whole band: each free one takes the nearest store still shut away from it
+            // and bombs what is in the way (at most two on a piece), so many doors go at once and the carriers always have more to
+            // fetch. One out of Bombs goes home for more.
+            std::map<ObjectId, int> onPiece;
+            for (ObjectId u : list) {
+                const RaidUnit* ru = w.get<RaidUnit>(u);
+                if (!ru || ru->carrier || !free(u) || walkingNow(w, u)) continue;
+                const Transform* tr = w.get<Transform>(u);
+                const Vec2 at{ tr->x, tr->z };
+                if (bombsOn(w, u) <= 0) {
+                    Vec2 home{ 0.0f, 0.0f };
+                    if (homeOf(w, u, home) && std::hypot(at.x - home.x, at.z - home.z) > RAID_HOME_REACH) walkSoloTo(w, t, u, home, 0);
+                    continue;
+                }
+                for (ObjectId s : lootByDistance(w, f, target, at, {}, 12)) {
+                    const Vec2 goal = groundGoal(w, t, s, at);
+                    if (stuckReachable(w, t, at, goal)) continue;   // open already: the carriers' to fetch
+                    const ObjectId piece = stuckBlocker(w, t, at, goal);
+                    if (piece == NO_OBJECT || !raidable(w, piece) || onPiece[piece] >= 2) continue;
+                    const std::vector<Vec2> spots = bombSpotsFor(w, t, piece, at, f, target, false, 1);
+                    if (spots.empty()) continue;
+                    orderPlantBomb(w, u, spots[0].x, spots[0].z, 0);
+                    ++onPiece[piece];
+                    break;
+                }
+            }
         }
         // The loot nearest them, and the free raider nearest it; the piece in the way from that raider
         ObjectId target_ = NO_OBJECT;

@@ -871,8 +871,8 @@ void App::buildTestScene() {
             const ObjectId rb = makeProp(world, raiderBarrel, Transform{ home.x, terrain.heightAt(home.x, home.z - 2.0f), home.z - 2.0f });
             world.add(rb, Owner{ raiders });
         }
-        // The tunnel: 3 bombers, 7 carriers. The town: 70 bombers, 30 carriers each with a Wagon
-        const int count = city ? 100 : 10, bombers = city ? 70 : 3;
+        // The tunnel: 3 bombers, 7 carriers. The town: 20 bombers, 12 carriers each with a Wagon
+        const int count = city ? 32 : 10, bombers = city ? 20 : 3;
         for (int k = 0; k < count; ++k) {
             const ObjectId e = spawnUnit(world, terrain, rng, raiders, home.x - 9.0f + (float)(k % 10) * 2.0f, home.z + (float)(k / 10) * 2.0f);
             if (e == NO_OBJECT) continue;
@@ -2349,6 +2349,11 @@ void App::startNextTest() {
     debugRoom.started = true;
     debugRoom.running = true;
     debugRoom.runUntil = -1.0;
+    // The camera follows one of the case's units from the start (a random one; U picks another), so there is something to watch
+    std::vector<ObjectId> alive;
+    for (ObjectId u : tests.units)
+        if (world.has<Entity>(u) && world.has<Transform>(u)) alive.push_back(u);
+    if (!alive.empty()) followUnit = alive[(size_t)(SDL_GetTicksNS() / 1000) % alive.size()];
 }
 
 // Each frame: once a case has stopped, the next one is set out
