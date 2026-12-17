@@ -163,10 +163,9 @@ void App::testSettle() {
 // alarm, the hiding and the sanity watch to be seen at work, not over in two seconds
 ObjectId App::toughBear(float x, float z) {
     const ObjectId b = spawnMob(world, terrain, rng, MobKind::Bear, mobFaction(MobKind::Bear), x, z);
-    if (Needs* n = world.get<Needs>(b)) {
-        n->maxHp *= TEST_FOE_HP_TIMES;
-        n->hp = n->maxHp;
-    }
+    if (b == NO_OBJECT) return b;
+    world.add(b, HealthScale{ (float)TEST_FOE_HP_TIMES });
+    if (Needs* n = world.get<Needs>(b)) n->maxHp = n->hp = n->maxHp * TEST_FOE_HP_TIMES;
     return b;
 }
 
@@ -401,7 +400,12 @@ int App::testCheck() {
         const ObjectId b = s.foes[0];
         const bool alarm = villageAlarm(world, f);
         if (alarm) mark("on");
-        if (!up(world, b)) mark("down");
+        if (!up(world, b) && !s.at.count("down")) {
+            const Needs* n = world.get<Needs>(b);
+            s.why = std::string("entity ") + (world.has<Entity>(b) ? "yes" : "gone") + ", out cold " + (outCold(world, b) ? "yes" : "no") +
+                    ", caged " + (inPrisonerCage(world, b) ? "yes" : "no") + ", hp " + (n ? std::to_string(n->hp) + "/" + std::to_string(n->maxHp) : "-");
+            mark("down");
+        }
         if (at("down") >= 0.0 && !alarm) mark("off");
         int target = 0, citizens = 0, hiding = 0, fighting = 0;
         for (ObjectId u : tests.units) {
@@ -420,8 +424,8 @@ int App::testCheck() {
         if (bn && bn->hp < bn->maxHp) mark("hit");
         if (tests.current == AlarmCitizensHide && at("on") >= 0.0 && citizens > 0 && hiding * 10 >= citizens * 9) mark("hidden");
         std::snprintf(line, sizeof line, "alarm on at %.0f s, bear targeted at %.0f s, hit at %.0f s, down at %.0f s, alarm off at %.0f s; "
-                      "citizens %d up, %d hiding (all hid at %.0f s), %d fighting",
-                      at("on"), at("targeted"), at("hit"), at("down"), at("off"), citizens, hiding, at("hidden"), fighting);
+                      "citizens %d up, %d hiding (all hid at %.0f s), %d fighting; bear down: %s",
+                      at("on"), at("targeted"), at("hit"), at("down"), at("off"), citizens, hiding, at("hidden"), fighting, s.why.c_str());
         s.note = line;
         if (tests.current == AlarmOnOff) return at("off") >= 0.0 ? (at("on") >= 0.0 && at("on") <= 3.0 && at("off") - at("down") <= 3.0 ? 1 : -1) : 0;
         if (tests.current == AlarmGuards) return at("down") >= 0.0 ? (at("targeted") >= 0.0 ? 1 : -1) : 0;
