@@ -107,4 +107,4 @@ ObjectId placePlanPiece(World& w, const Terrain& t, const PlanPiece& p, int x, i
 // Whether the game allows this piece there now
 bool planPieceFits(World& w, const Terrain& t, const PlanPiece& p, int x, int z, int owner);
 // Puts the whole plan down and builds it at once, a stage at a time: the Building Blueprints editor's way
-void placePlanInstant(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int owner);
+void placePlanInstant(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int owner, BuildMaterial material = BuildMaterial::Wood);

@@ -1,5 +1,6 @@
 #include "profile.h"
 #include "combat.h"
+#include "trap.h"
 #include "systems_internal.h"
 #include "schedule.h"
 #include "stuck.h"
@@ -747,6 +748,11 @@ void applySteering(World& w, Terrain& t, const SteerFrame& s, ObjectId e, Vec2f 
         }
     }
     const float x0 = tr->x, z0 = tr->z;
+    // Held by a Trap (trap.h): it stays where it is
+    if (w.has<TrapHeld>(e)) {
+        tr->y = t.standHeight(tr->x, tr->z);
+        return;
+    }
     // A big beast at a wall or a shut door it is smashing holds its place until the piece is down, so that its strikes go into
     // one piece and not a few into each of a row it slides along (each mending meanwhile)
     if (bodyRadius(w, e) > BODY_RADIUS && !player) {

@@ -1195,6 +1195,9 @@ MISC_BOMB_PLANTED	{0} 放置了一颗炸弹
 MISC_BOMB_BLAST	一颗炸弹爆炸了
 MISC_BOMB_PLACE_HINT	点击放置炸弹的位置；右键取消
 MISC_BOMB_NO_UNIT	只有你携带炸弹的单位才能放置它
+MISC_TRAP_SNAPS	{0} 被捕兽夹夹住了
+MISC_TRAP_RESET	{0} 重新张开了捕兽夹
+MISC_RAID_STOLEN	{0} 搬走了一桶战利品
 MISC_ALTAR_DESTROYED	{0} 摧毁了 {1} 的祭坛
 MISC_VILLAGE_ALARM	{0} 拉响警报：敌人闯入了村庄
 MISC_VILLAGE_CALM	{0}：村庄重新安全了
@@ -1507,6 +1510,7 @@ PROP_ALTAR	祭坛
 PROP_DEBRIS	残骸
 PROP_STUMP	树桩
 PROP_BOMB	炸弹
+PROP_TRAP	捕兽夹
 MISC_NO_UPKEEP	无维护：没有原木
 MISC_UPKEEP_LEFT	维护：剩余 {0} 分钟
 PROP_FARM	农场
