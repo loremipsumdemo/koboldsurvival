@@ -394,6 +394,8 @@ void App::drawFrameOverlays() {
         fpsSince = at;
         fpsFrames = 0;
     }
+    if (statsOnlyNow()) drawRaidStats();
+    else if (tests.running && tests.plain && debugRoom.active) drawRaidGraph();
     if (settings.showFps && !menusHidden()) {
         const float pad = 4.0f, tw = renderer.uiTextWidth(fpsText), th = renderer.uiTextHeight(fpsText);
         const float bx = 6.0f, by = (float)winH - th - 2.0f * pad - 6.0f;
@@ -441,7 +443,15 @@ void App::render() {
     switch (screen) {
     case Screen::Title: drawTitleScreen(); break;
     case Screen::Settings: drawSettingsScreen(); break;
-    case Screen::Playing: drawPlayingScreen(); break;
+    case Screen::Playing:
+        if (statsOnlyNow()) {
+            renderer.beginUi(winW, winH);
+            renderer.drawRect(Rect{ 0.0f, 0.0f, (float)winW, (float)winH }, RGBA{ 0.05f, 0.05f, 0.07f, 1.0f });
+            renderer.endUi();
+        } else {
+            drawPlayingScreen();
+        }
+        break;
     case Screen::MapSelect: drawMapPickScreen(); break;
     case Screen::ScenarioSelect: drawScenarioScreen(); break;
     case Screen::PartySetup: drawPartyScreen(); break;

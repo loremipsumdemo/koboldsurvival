@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -35,7 +36,7 @@ inline constexpr double BUILD_SPEED = 4.0;           // every piece builds this 
 inline constexpr float BLOCKED_RETRY_SECONDS = 4.0f; // a piece with a unit in the way waits this long before it is tried again
 inline constexpr float BUILD_GIVE_UP_SECONDS = 12.0f;
 inline constexpr double DOOR_HEALTH = 60.0;
-inline constexpr double WALL_HEALTH = 2.0 * DOOR_HEALTH;   // a wall takes twice the breaking a door does
+inline constexpr double WALL_HEALTH = 10.0 * DOOR_HEALTH;   // a wall (and the foundation under it) takes ten times the breaking a door does
 inline constexpr float SIGHT_BLOCK_PERIMETER = 2.54f;       // a Perimeter Wall or Watchtower base blocks sight up to a floor's height
 inline constexpr double PERIMETER_STRENGTH = 10.0;
 inline constexpr int FLOOR_SPAN = 4;   // how far an upper floor reaches out from what holds it up (collapseCheck)           // a Perimeter Wall or Gate takes ten times what a wall or door does
@@ -388,10 +389,18 @@ bool canUpgradePiece(World& w, ObjectId piece);
 std::vector<BuildMaterial> upgradesFor(World& w, ObjectId piece);
 // The piece becomes a blueprint of the better material, to be supplied and built again
 void upgradePiece(World& w, ObjectId piece, BuildMaterial to);
+// The same for any owner's finished piece, with no check of the material's order (an NPC base's keeper rebuilding in stone): until it is
+// built again it is a blueprint, and stops nothing
+void rebuildPieceIn(World& w, ObjectId piece, BuildMaterial to);
 // Your Fortified units' gates shut at night once everyone of yours is asleep, and open again when anyone wakes
 void gateSystem(World& w, double clockSeconds, float dt);
 // Whether u may walk through this door: it is unlocked, or u is of its faction or an ally of it
 bool doorLets(World& w, ObjectId door, ObjectId u);
+// World resource: factions that never pick a lock (they break a locked door or go round). Not saved (the Debug Room's raid tests,
+// which measure what bombs cost: every unit can pick a level-1 door)
+struct NoLockpicking {
+    std::set<int> factions;
+};
 // Strangers held back by a door or wall they are hostile to pick a door's lock if they can, and smash it if not
 void doorSystem(World& w, float dt);
 

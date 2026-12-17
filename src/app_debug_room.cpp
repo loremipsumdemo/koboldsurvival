@@ -1512,6 +1512,10 @@ bool App::debugRoomKeyDown() {
         debugRoom.hideMenus = !debugRoom.hideMenus;
         return true;
     }
+    if (k == SDLK_F3) {
+        tests.statsOnly = !tests.statsOnly;
+        return true;
+    }
     // A live scene: Space starts or pauses it, F5 sets it out again
     if (debugRoom.live && k == SDLK_SPACE) {
         if (debugRoom.running) debugRoom.running = false;

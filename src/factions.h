@@ -112,6 +112,7 @@ void stepRule(FactionRules& r, RuleRow row, int delta);
 struct FactionDef {
     int id = 0;
     std::string nameKey;
+    int number = 0;   // a test faction's number, put into its name ("Test Faction {0}")
     FactionColor color;
     int units = 0;
     bool playerControlled = false;   // "control=player": its units are yours to order. The rest run themselves.
@@ -122,6 +123,15 @@ struct FactionDef {
 };
 
 bool loadFactions(const std::string& text, std::string& err);
+
+// Test factions, for the Debug Room's raid tournament (docs/raid-tournament.md), which needs more factions than the 15 colored NPC ones:
+// `count` of them (TEST_FACTION_MOST at most), ids TEST_FACTION_FIRST_ID and up, each "Test Faction N" in a color of its own, running
+// themselves with the default rules. They are in factions() while set; 0 takes them away (a test sets them for its run, and any game
+// starting clears them). Not saved.
+inline constexpr int TEST_FACTION_FIRST_ID = 300;
+inline constexpr int TEST_FACTION_MOST = 64;
+void setTestFactions(int count);
+int testFactionCount();
 
 // Which slot of the loop (0 to PALETTE_COUNT - 1) is yours. Setting it to one the table does not have is refused (false) and leaves it as
 // it was. Yours is the slot out of the 16 that the other 15 do not hold, so two factions never share a color.

@@ -158,6 +158,13 @@ std::string App::controlCommand(const std::string& line) {
         debugRoom.hideMenus = keepMenus;
         return debugRoomReport();
     }
+    // Stats only for the raid tests (no world drawn): set before or during a test, in any scene
+    if (verb == "stats") {
+        std::string word;
+        words >> word;
+        tests.statsOnly = word != "off";
+        return std::string("stats only ") + (tests.statsOnly ? "on" : "off");
+    }
     if (verb == "test") {
         // test list; test <name>, test <area> (felling, perimeter, roles, alarm, sanity) or test all: answered once they have run
         std::string which;

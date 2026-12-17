@@ -34,6 +34,17 @@ bool bombSpotFree(World& w, const Terrain& t, float x, float z, int storey) {
     std::vector<ObjectId> near;
     propsNear(w, x, z, 3.0f, near);
     for (ObjectId e : near) {
+        // A wall, door or Perimeter piece is in the way only on its own tiles: a Bomb goes right up against it (a Perimeter Gate's
+        // footprint reaches past its tiles, which left only its corners, where raiders could hardly get)
+        const Prop* p = w.get<Prop>(e);
+        const PropInfo* pi = p ? &propInfo(p->kind) : nullptr;
+        if (pi && (pi->perimeter || pi->wallRule || pi->door)) {
+            if (storeyOf(w, e) != storey) continue;
+            int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+            pieceTiles(w, e, x0, z0, x1, z1);
+            if (tx >= x0 && tx <= x1 && tz >= z0 && tz <= z1) return false;
+            continue;
+        }
         if (propInTheWay(w, bombKind(), x, z, 0.0f, storey, e)) return false;
     }
     return true;
@@ -80,7 +91,8 @@ std::vector<ObjectId> blastPieces(World& w, int tx, int tz, int storey) {
         const Prop* p = w.get<Prop>(e);
         if (!p || w.has<Blueprint>(e)) continue;
         const PropInfo& info = propInfo(p->kind);
-        if (!isBuildingPiece(p->kind) && !info.tower) continue;
+        // Building pieces, towers, and Perimeter Walls and Gates (they stand on the ground, not on a foundation: ten times as strong)
+        if (!isBuildingPiece(p->kind) && !info.tower && !info.perimeter) continue;
         const int s = storeyOf(w, e);
         // The floor it stands on and the one over its head; the walls, doors and the rest on its floor and the floors below and above
         bool layer = false;
@@ -111,6 +123,8 @@ int blastBomb(World& w, ObjectId bomb) {
         Health* h = pieceHealth(w, e);
         if (!h) continue;
         h->value -= BOMB_DAMAGE;
+        if (BombStruck* bs = w.get<BombStruck>(e)) bs->hours = BOMB_NO_MEND_HOURS;
+        else w.add(e, BombStruck{});
         queueHitSmoke(w, e);
         if (const Owner* o = w.get<Owner>(e); o && owner >= 0 && o->faction != owner) patronEvent(w, PatronEvent::Damage, owner, o->faction);
         if (h->value <= 0.0) broken.push_back(e);

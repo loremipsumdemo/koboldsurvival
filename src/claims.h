@@ -96,6 +96,11 @@ bool lockShutForFaction(World& w, ObjectId prop, int faction);
 bool lockShutForFaction(World& w, const std::vector<Claim>& claims, ObjectId prop, int faction);
 // leaveDebris false: no Debris is left where a building (or anything that leaves one) stood
 void breakBuilding(World& w, ObjectId e, bool leaveDebris = true);
+// World resource: building pieces broken (by breakBuilding: bombs, blows, a boss), by the faction that owned them, for reports and
+// tests. Not saved.
+struct BrokenTally {
+    std::map<int, int> brokenOf;
+};
 // Gone without a trace (no debris): what it held is dropped where it stood, and a claim it held is let go
 void removeProp(World& w, ObjectId e);
 bool destroyBuilding(World& w, ObjectId e);

@@ -272,8 +272,12 @@ void App::stepSimulation() {
     simLeft += frameDt * (float)speed;
     dt = SIM_STEP_SECONDS;
     int steps = 0;
-    const int mostSteps = SIM_MOST_STEPS_PER_FRAME * speed;
+    const bool statsOnly = statsOnlyNow();
+    const int mostSteps = statsOnly ? 1 << 30 : SIM_MOST_STEPS_PER_FRAME * speed;
+    const Uint64 frameEnd = SDL_GetTicksNS() + (Uint64)STATS_ONLY_FRAME_MS * 1000000ull;
+    if (statsOnly) simLeft = 1e9f;   // stats only: as fast as the computer goes, for STATS_ONLY_FRAME_MS a frame
     while (simLeft >= SIM_STEP_SECONDS && steps < mostSteps) {
+        if (statsOnly && (steps & 15) == 0 && steps > 0 && SDL_GetTicksNS() >= frameEnd) break;
         updateTalkOrders();
         if (session.paused) break;
         {
@@ -296,7 +300,7 @@ void App::stepSimulation() {
             }
         }
     }
-    if (steps == mostSteps) simLeft = std::min(simLeft, SIM_STEP_SECONDS);
+    if (steps == mostSteps || statsOnly) simLeft = std::min(simLeft, SIM_STEP_SECONDS);
     dt = frameDt;
 }
 

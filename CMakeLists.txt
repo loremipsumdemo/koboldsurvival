@@ -69,6 +69,7 @@ set(SIM_SOURCES
     src/felling.cpp
     src/bombs.cpp
     src/raid.cpp
+    src/rooms.cpp
     src/trap.cpp
     src/base_design.cpp
     src/encumbrance.cpp

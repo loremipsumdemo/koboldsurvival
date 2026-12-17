@@ -49,13 +49,15 @@ double defaultHealth(World& w, ObjectId e) {
     return info.health > 0.0 ? info.health : 10.0;
 }
 
-// What breaking a piece costs a unit that is shut in: by kind, and by how tough it is, so that the weakest way out is the one taken
+// What breaking a piece costs a unit that is shut in: by kind, and by how tough it is, so that the weakest way out is the one taken.
+// COST_WALL for each door's worth of health: a wooden door 20, a wooden wall (ten doors) 200, so a door is taken over a wall
+// unless it is more than ~180 tiles further round
 float pieceCost(World& w, ObjectId e) {
     const PropInfo& info = propInfo(w.get<Prop>(e)->kind);
     float base = info.stairs ? COST_STAIRS : info.ladder ? COST_LADDER : (info.wallRule || info.door || info.perimeter || info.tower) ? COST_WALL : COST_OBJECT;
     const Health* h = w.get<Health>(e);
     const double hp = h ? h->max : defaultHealth(w, e);
-    return std::max(base, (float)(COST_WALL * hp / WALL_HEALTH));
+    return std::max(base, (float)(COST_WALL * hp / DOOR_HEALTH));
 }
 
 // What a tile costs to cross: 1 open, more where a piece shuts it, -1 for ground that nothing can break (water, cliffs)

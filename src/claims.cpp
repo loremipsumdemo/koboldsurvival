@@ -2,6 +2,7 @@
 #include "building.h"
 #include "items.h"
 #include "claims.h"
+#include "bombs.h"
 #include "spatial.h"
 #include <algorithm>
 #include <cmath>
@@ -348,6 +349,7 @@ Transform remainsAt(World& w, ObjectId e, int& storey) {
 void breakBuilding(World& w, ObjectId e, bool leaveDebris) {
     if (!w.has<Prop>(e) || !w.has<Transform>(e)) return;
     const PropKind kind = w.get<Prop>(e)->kind;
+    if (const Owner* o = w.get<Owner>(e); o && !propInfo(kind).debris) ++w.resource<BrokenTally>().brokenOf[o->faction];
     int storey = 0;
     const Transform at = remainsAt(w, e, storey);
     if (propInfo(kind).debris) {
@@ -537,10 +539,15 @@ void claimDecaySystem(World& w, double gameSeconds) {
         else hp->value -= hours / ALTAR_DECAY_HOURS * ALTAR_HEALTH;
     }
     // Every prop with health mends by itself, a tenth of its health an hour, inside an Altar's claim (not a camp's), unless
-    // someone is smashing it now
+    // someone is smashing it now, or a Bomb hurt it in the last BOMB_NO_MEND_HOURS
     const std::vector<Claim> claims = claimsOf(w);
     std::unordered_set<ObjectId> struck;
     for (ObjectId u : w.view<AtDoor>()) struck.insert(w.get<AtDoor>(u)->door);
+    for (ObjectId e : w.view<BombStruck>()) {
+        BombStruck* bs = w.get<BombStruck>(e);
+        if ((bs->hours -= hours) <= 0.0) w.remove<BombStruck>(e);
+        else struck.insert(e);
+    }
     for (ObjectId e : w.view<Health, Prop, Transform>()) {
         Health* h = w.get<Health>(e);
         if (h->value <= 0.0 || h->value >= h->max || propInfo(w.get<Prop>(e)->kind).claimsLand || struck.count(e)) continue;

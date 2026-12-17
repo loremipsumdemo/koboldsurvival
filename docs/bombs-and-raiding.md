@@ -6,7 +6,8 @@ raiding behaviour, then NPC base designs built around being raided.
 ## Numbers
 
 - Building pieces' health (building.h): a wall 120 (WALL_HEALTH), a door 60 (DOOR_HEALTH, half a wall), times the material's
-  toughness. New: a foundation tile has a wall's health (120), an upper floor tile a door's (60). Perimeter pieces stay 10x.
+  toughness. New: a foundation tile has a wall's health (120), an upper floor tile a door's (60). Perimeter pieces stay 10x, and a blast reaches them too (they stand on open ground, not on a foundation). A piece a Bomb hurt does
+  not mend by itself for an hour after (BombStruck), so a siege adds up.
 - A bomb does BOMB_DAMAGE = DOOR_HEALTH / 4 = 15 to every piece in its blast: **4 bombs break a wooden door**, 8 a wooden wall or
   foundation tile. Iron and Dragon Crystal pieces take as many more as their toughness.
 - The blast: the 3x3 tiles round the bomb, on its own floor, the floor below and the floor above (27 cells). Every living thing in
