@@ -95,7 +95,13 @@ std::vector<std::string> propInfoLines(World& w, ObjectId e) {
     if (hasStorage(info)) {
         const Storage* st = w.get<Storage>(e);
         if (st && st->capacity > 0) out.push_back(langf("MISC_PROP_HOLDS_ITEMS", { std::to_string(storedCount(*st)), std::to_string(st->capacity) }));
-        else out.push_back(langf("MISC_PROP_INVENTORY", { std::to_string(st ? (int)st->slots.size() : STORAGE_SLOTS) }));
+        else {
+            // Slots in use of all of them, e.g. 20/32
+            int used = 0;
+            if (st)
+                for (const ItemStack& s : st->slots) used += s.count > 0 ? 1 : 0;
+            out.push_back(langf("MISC_PROP_INVENTORY", { std::to_string(used), std::to_string(st ? (int)st->slots.size() : STORAGE_SLOTS) }));
+        }
         if (info.stall) {
             out.push_back(lang(stallManned(w, e) ? "MISC_STALL_MANNED" : "MISC_STALL_UNMANNED"));
             if (const StallStock* ss = w.get<StallStock>(e); ss && !ss->requests.empty()) {
