@@ -419,9 +419,11 @@ void App::render() {
     renderer.setDetailRange(settings.detailRange);
     renderer.setViewDistance(viewDistanceTiles(settings));
     renderer.setHeldReach((float)streamRadiusFor(viewDistanceTiles(settings)) * (float)CHUNK_TILES);
-    const bool plainTest = tests.running && tests.plain && debugRoom.active;
     // A test drawn plain: the cheapest look, whatever the hour (always noon's light, the theme's defaults, no clouds or grain, units as
-    // squares, half the pixels, a short view)
+    // squares, half the pixels, a short view). Off: the raid tests draw with the player's own graphics settings. Turn it back on for a
+    // long series of heavy test runs
+    constexpr bool DRAW_TESTS_PLAIN = false;
+    const bool plainTest = DRAW_TESTS_PLAIN && tests.running && tests.plain && debugRoom.active;
     renderer.setPlainUnits(plainTest);
     if (plainTest) {
         renderer.setGraphicsOptions(false, false, false);
