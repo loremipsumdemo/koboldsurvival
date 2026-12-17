@@ -199,12 +199,14 @@ void bombSystem(World& w, Terrain& t, float dt) {
         const Transform* tr = w.get<Transform>(u);
         if (storeyOf(w, u) == o.storey && std::hypot(tr->x - o.x, tr->z - o.z) <= BOMB_PLANT_REACH) {
             w.remove<SoloMove>(u);
-            plantBomb(w, t, u, o.x, o.z, o.storey);
+            const bool ok = plantBomb(w, t, u, o.x, o.z, o.storey) != NO_OBJECT;
+            ++w.resource<BombTally>().byUnit[u][ok ? 0 : 1];
             w.remove<PlantBomb>(u);
             continue;
         }
         if (walkingNow(w, u)) continue;
         if (o.sent && (o.waited += dt) > BOMB_GIVE_UP_SECONDS) {
+            ++w.resource<BombTally>().byUnit[u][2];
             w.remove<PlantBomb>(u);
             continue;
         }

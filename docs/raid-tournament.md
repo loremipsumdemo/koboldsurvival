@@ -10,7 +10,7 @@ factions to build and raid with.
 - **16 bases at once** (shorter runs: about 5 real minutes for 20 days), each in its own zones of ground (a building zone, the raiders' zone beside it, a waiting zone apart), each its
   own faction. The game has 15 colored NPC factions, so the tests make test factions of their own (ids 300 on, "Test
   Faction 1" to 16), there only while a test runs.
-- **3 builders and 3 raiders a zone.** The raiders carry 40 Bombs each and get more each time they get home in their 12 hours (midnight to noon); with nothing one wave can break they lay siege, wave after wave.
+- **3 builders and 3 raiders a zone.** Each raider carries 8 Bombs and gets more each time it gets home (each wave) in their 12 hours (midnight to noon); with nothing one wave can break they lay siege, wave after wave.
 - **What a base is given**, each morning: one barrel of loot (100 items), 100 wood and 20 stone (a fifth of the wood). Stone pieces
   are twice as strong as wood (a stone door takes 8 Bombs, a stone wall 80). Wood used to be 1,000 a day, for 10 builders; 3 builders
   lay about 60 to 100 pieces a day, so at 1,000 there would always be stone to spare and nothing to choose. At 20 a day stone covers
@@ -62,6 +62,12 @@ bred cheap Perimeters and learned nothing. Those runs were thrown out (control/r
 given sieges, 40 Bombs each and 12 hours. Every score started again at zero, with the 10 hand designs back in. The next run showed the sieges starting but nothing
 breaking: a bomb's blast only reached pieces on foundations, so Perimeter Walls and Gates (on open ground) could not be hurt at all,
 in real games too. Bombs now damage them (bombs.cpp), and the tournament started over once more (control/*-before-bomb-fix.txt).
+
+Then three more runs (48 hours of building, then 12-hour turns) showed most bases raided half built: a base laid its whole plan's
+foundation first and ran out of wood. Bases now grow from a starter (raid-defense.md). Sieges still never broke a Perimeter: a
+count of each band's Bombs showed 0 to 11 planted in three nights. 40 Bombs weigh 60 against a carry limit of 40, so every raider
+walked at a tenth of its speed and spent the night on the way. A raider now carries 8 and fetches more each wave, and the scores
+started again (control/*-before-carry-fix.txt). The progress file counts each band's Bombs planted, spots found taken and given up.
 
 What each run must teach: every design's row says how many nights it was attacked (a base never attacked tells nothing), and
 control/raid-lessons.txt gets a table each run: each gene's designs against the rest (Perimeter or not, each shape, each stone plan,

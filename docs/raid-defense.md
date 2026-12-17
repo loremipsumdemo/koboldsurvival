@@ -66,7 +66,7 @@ piece laid 6 times without standing is given up. No plan files are used.
 
 ## Attack strategies (raid.h, `attackStrategies`)
 
-Raiders go in bands of 3 that never fight, in waves from their home (in the tournament, 40 Bombs each). Each band's plan is a set of conditional choices:
+Raiders go in bands of 3 that never fight, in waves from their home (in the tournament, 8 Bombs a carry, refilled each wave). Each band's plan is a set of conditional choices:
 
 | Strategy | Choice |
 |---|---|
@@ -101,10 +101,15 @@ drops what it carries.
 - **raid.defense**: a design per set from the tournament's pool (docs/raid-tournament.md), every band on `together_two`; at the end
   designs doing 50% worse than the average (and a barrel worse) are dropped and replaced. **raid.attack**: an attack strategy per band, every
   set on the best defence so far.
+- **A base grows from a starter** (base_design.h planBuildLayers): first the rooms that hold its first 3 barrels and its
+  stockpiles, closed in by their walls, then each room or ring one wall further out, the Perimeter last; a layer is finished before
+  the next is begun. The first morning brings the starter's wood (a fifth more for waste) if that is more than the day's 100; the
+  extra is not counted in the score. Before this, a base laid its whole plan's foundation first and ran out of wood: at the first raid
+  most designs had built 9-62% of their plan, and the score measured plan size, not design.
 - **The first 48 hours are all building**, then the sides take turns of 12 hours, raiders first, till day 20 (the run starts at
   midnight; a day's raid is midnight to noon). Everyone works every hour: the test factions' schedules are all Work, no sleep and no
   free time. If no raider anywhere has taken anything by the end of day 5 (4 raids), the run is stopped as broken. The raiders have
-  40 Bombs each, filled up again whenever they get home (get in, take loot,
+  8 Bombs a carry, refilled each wave, filled up again whenever they get home (get in, take loot,
   bring it to their drop point, where it is destroyed).
 - **Out of the game**: a faction left with no barrel after a raid is out (no more barrels, wood or building). The test should be
   hard enough that at least half the factions are out by day 20; if fewer are, it is made harder (fewer builders, less wood, more

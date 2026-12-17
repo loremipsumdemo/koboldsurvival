@@ -99,7 +99,7 @@ const Case CASES[CaseCount] = {
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
     { "raid.breach", 300, 12, "4 raiders with 2 bombs each, at war with a house whose door faces away: they pick the door, plant 4, it breaks" },
-    { "raid.defense", 21800, 0, "16 base designs from the tournament pool, each a faction of 3 builders that starts with one barrel, 100 wood and 20 stone on one foundation and gets the same again each morning, growing its base to keep them, against bands of 3 raiders on the same attack; the first 48 hours all building, then turns of 12 hours each, raiders (40 Bombs each, refilled at home) then builders, till day 20; everyone works every hour (no sleep, no free time); a run where no raider has taken anything by day 5 is stopped as broken; the side out of turn is penned out cold; the fewest items missed wins, and designs doing 50% worse than the average are replaced" },
+    { "raid.defense", 21800, 0, "16 base designs from the tournament pool, each a faction of 3 builders that starts with one barrel, 100 wood and 20 stone on one foundation and gets the same again each morning, growing its base to keep them, against bands of 3 raiders on the same attack; the first 48 hours all building, then turns of 12 hours each, raiders (8 Bombs each, refilled at home each wave) then builders, till day 20; everyone works every hour (no sleep, no free time); a run where no raider has taken anything by day 5 is stopped as broken; the side out of turn is penned out cold; the fewest items missed wins, and designs doing 50% worse than the average are replaced" },
     { "raid.attack", 21800, 6, "An attack strategy per set, each a band of 3 raiders against its own faction on the same defence; days as raid.defense" },
 };
 
@@ -109,7 +109,7 @@ bool up(World& w, ObjectId e) {
 }
 
 // raid.defense and raid.attack (docs/raid-defense.md, docs/raid-tournament.md)
-constexpr int RAID_SETS = 16, RAID_DEFENDERS = 3, RAID_RAIDERS = 3, RAID_BOMBS = 40;   // Bombs a raider carries, filled up again at home
+constexpr int RAID_SETS = 16, RAID_DEFENDERS = 3, RAID_RAIDERS = 3, RAID_BOMBS = 8;   // Bombs a raider carries, filled up again at home each wave (more slows it: 40 weighed 60 against a carry limit of 40, a tenth of its speed)
 // Each set's zones, in 4 columns and 4 rows of the RAID_WORLD-tile room: a RAID_BUILD_ZONE square building zone, the raiders' zone east
 // of it and open into it, the defenders' waiting zone south of it, apart
 constexpr int RAID_WORLD = 512, RAID_COLUMNS = 4;
@@ -153,7 +153,8 @@ struct RaidSetRun {
     bool penned = false, raidersOut = false;
     int days = 0, lostOn = 0, respawns = 0, bombsGiven = 0;
     int stockStart = 0, barrelsStart = 0, claimFit = 0, piecesShort = 0, footprint = 0, floors = 1, bombsToCore = 0;
-    int barrelsGiven = 0, woodGiven = 0, lostItems = 0;   // what it was given in all, and what of it is gone (the score: the fewest wins)
+    int barrelsGiven = 0, woodGiven = 0, starterWood = 0, lostItems = 0;   // starterWood: the first morning's wood past the day's (not scored)
+      // what it was given in all, and what of it is gone (the score: the fewest wins)
     int outOn = 0, given = 0;   // the day a raid left it no barrel at all: it is out of the game (no more barrels, wood or building)
     int startX = 0, startZ = 0;                            // the start foundation's corner (3 by 3): where new barrels wait for a spot
     std::vector<ObjectId> yardPiles, yardBarrels;          // stores not yet in a spot of the plan (on the start foundation, or beside it)
@@ -1478,7 +1479,14 @@ int App::testCheck() {
                     }
                     return amount - left;
                 };
-                set.woodGiven += give(wood, PropKind::WoodStockpile, RAID_DAILY_WOOD);
+                // The first morning: enough for the starter (its pieces' wood and a fifth more for what is lost on the way), at least the
+                // day's wood; then the day's wood each morning
+                int woodToday = RAID_DAILY_WOOD;
+                if (set.woodGiven == 0) {
+                    if (const KeptBase* kb0 = world.get<KeptBase>(set.keeper)) woodToday = std::max(woodToday, starterMaterial(kb0->design) * 6 / 5);
+                    set.starterWood = woodToday - RAID_DAILY_WOOD;
+                }
+                set.woodGiven += give(wood, PropKind::WoodStockpile, woodToday);
                 set.stoneGiven += give(stone, PropKind::StoneStockpile, RAID_DAILY_STONE);
             }
             // Nobody sleeps in these tests: every hour is work
@@ -1776,7 +1784,7 @@ int App::testCheck() {
                 // Missed: of all a base still in would have been given by now (a barrel, the wood and the stone each morning), what it does
                 // not have: taken, or never given because it went out. Built with is had. The tournament's score: the fewest first
                 const int dayValue = RAID_BARREL_ITEMS + RAID_DAILY_WOOD + RAID_DAILY_STONE;
-                set.missedNow = std::max(0, std::min(day, RAID_LAST_DAY + 1) * dayValue - (barrels * RAID_BARREL_ITEMS + set.woodGiven + set.stoneGiven - h.items));
+                set.missedNow = std::max(0, std::min(day, RAID_LAST_DAY + 1) * dayValue - (barrels * RAID_BARREL_ITEMS + set.woodGiven - set.starterWood + set.stoneGiven - h.items));
                 const KeptBase* kb = world.get<KeptBase>(set.keeper);
                 set.barrelsNow = barrels;
                 set.lostNow = std::max(0, set.barrelsGiven - barrels) * RAID_BARREL_ITEMS + h.items;

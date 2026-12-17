@@ -1,4 +1,5 @@
 #include "raid.h"
+#include <cstring>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -499,9 +500,19 @@ void raidSystem(World& w, Terrain& t, float dt) {
             if (std::hypot(bt->x - spots[0].x, bt->z - spots[0].z) < 3.0f) ++lit;
         }
         const Transform* pt = w.get<Transform>(target_);
-        char state[200];
+        char state[320];
         std::snprintf(state, sizeof state, " (%d to break, %s at %.0f %.0f; the band carries %d, %d on the way to plant, %d lit; spot %.0f %.0f)", need,
                       propInfo(w.get<Prop>(target_)->kind).perimeter ? "Perimeter" : "piece", pt ? pt->x : 0.0f, pt ? pt->z : 0.0f, bombs, planting, lit, spots[0].x, spots[0].z);
+        {
+            // So far, by this band's carriers: planted, spot taken on arrival, given up on the way
+            std::array<int, 3> n{ 0, 0, 0 };
+            const BombTally& tally = w.resource<BombTally>();
+            for (ObjectId u : list) {
+                const auto it = tally.byUnit.find(u);
+                if (it != tally.byUnit.end()) for (size_t k = 0; k < 3; ++k) n[k] += it->second[k];
+            }
+            std::snprintf(state + std::strlen(state) - 1, sizeof state - std::strlen(state) + 1, ", so far planted %d, spot taken %d, gave up %d)", n[0], n[1], n[2]);
+        }
         rs.last += who + ": bombing piece " + std::to_string(target_) + state + "; ";
         if (propInfo(w.get<Prop>(target_)->kind).perimeter) {
             // Why each tile round it is or isn't a spot: W not walkable, P a prop in the way, R not reachable, ok

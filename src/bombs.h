@@ -59,6 +59,10 @@ std::vector<ObjectId> blastPieces(World& w, int tx, int tz, int storey);
 void orderPlantBomb(World& w, ObjectId unit, float x, float z, int storey);
 // Whether a Bomb may be put down here: a free spot (nothing's footprint in the way) on open ground or a finished floor
 bool bombSpotOk(World& w, const Terrain& t, float x, float z, int storey);
+// Counts by carrier, for test reports: Bombs planted, spots found taken on arrival, and given up (never got near). Not saved.
+struct BombTally {
+    std::unordered_map<ObjectId, std::array<int, 3>> byUnit;
+};
 struct BombScan {
     float left = 0.0f;
 };

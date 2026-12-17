@@ -89,6 +89,16 @@ BaseDesign designRaidBase(const DefenseStrategy& s, int stores, int stockpiles);
 // ground floor: a shortest path where a door or wall tile costs the bombs it takes, any other tile nothing
 int planBombsToCore(const BuildPlan& plan, BuildMaterial material);
 
+// A base goes up from a starter outward (planBuildLayers): first the rooms holding its first BASE_STARTER_BARRELS barrels and its
+// stockpiles, closed in by their walls (layer 0), then each room or ring beyond, one wall further out each layer, the Perimeter last.
+// A layer is finished before the next is begun, so a big design is a small closed base early and grows to its whole plan.
+inline constexpr int BASE_STARTER_BARRELS = 3;
+inline constexpr int BASE_PERIMETER_LAYER = 1000;
+// Each plan piece's layer: how many walls out from the starter's rooms it stands (a wall or door the shell of the layer inside it)
+std::vector<int> planBuildLayers(const BaseDesign& d);
+// The wood (and stone, as wood) the starter's pieces take
+int starterMaterial(const BaseDesign& d);
+
 // A faction building and keeping up its base: while `building` is on, every BASE_LOOK_SECONDS each piece of the plan that is not
 // there (not built yet, or broken) is laid as a blueprint for its builders, by the strategy's rules: the foundation (all at once at
 // first), then walls and doors, then each floor up; a piece that stands only on what is not built yet waits for it. Barrels and
@@ -112,7 +122,9 @@ struct KeptBase {
     int relaid = 0, hardened = 0, trapsAdded = 0, missingNow = 0, builtNow = 0, keptPieces = 0;
     // Each storey's pieces at the last look: built/blueprint/missing/given up (and the foundation's), for test reports
     std::string status;
-    int stage = -1, stageLooks = 0;   // the stage being built (pieceRank) and for how many looks
+    int stage = -1, stageLooks = 0;   // the stage being built (pieceRank: layer * 100 + its step in the layer) and for how many looks
+    std::vector<int> layer;           // by plan piece: planBuildLayers
+    int starterPieces = 0, starterBuilt = 0;
     // Stone, down the design's stoneOrder: a piece laid is laid in stone while the stone in stock pays for it, the earlier in the order
     // first; and while `upgrading` is on (the test: from 6 am to 8 pm, hours clear of raids) a standing wooden piece the stone pays for is
     // rebuilt in stone where it stands (a blueprint till built, at most BASE_STONE_PENDING at once)
