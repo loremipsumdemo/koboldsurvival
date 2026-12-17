@@ -60,6 +60,8 @@ int planBombsToCore(const BuildPlan& plan, BuildMaterial material);
 inline constexpr float BASE_LOOK_SECONDS = 5.0f;
 inline constexpr int BASE_RELAY_PER_LOOK = 40;
 inline constexpr int BASE_TRIES = 6;
+// A stage of the build (pieceRank) stuck this many looks (12 game hours) lets the next stage be laid too
+inline constexpr int BASE_STAGE_LOOKS = 72;
 struct KeptBase {
     BaseDesign design;
     int x = 0, z = 0;
@@ -73,5 +75,6 @@ struct KeptBase {
     int relaid = 0, hardened = 0, trapsAdded = 0, missingNow = 0, builtNow = 0, keptPieces = 0;
     // Each storey's pieces at the last look: built/blueprint/missing/given up (and the foundation's), for test reports
     std::string status;
+    int stage = -1, stageLooks = 0;   // the stage being built (pieceRank) and for how many looks
 };
 void keptBaseSystem(World& w, Terrain& t, float dt);

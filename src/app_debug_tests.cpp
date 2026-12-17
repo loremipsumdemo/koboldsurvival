@@ -94,7 +94,7 @@ const Case CASES[CaseCount] = {
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
     { "raid.breach", 300, 12, "4 raiders with 2 bombs each, at war with a house whose door faces away: they pick the door, plant 4, it breaks" },
-    { "raid.defense", 14600, 6, "8 defence strategies, each a faction with its own base (inside its Altar's claim), 40 barrels and 10,000 stock, against bands of 3 raiders on the same attack; 10 builders build 20 hours (6 am to 2 am), the raiders raid 4 (2 to 6 am), every day till day 20; the side whose turn it is not is penned out cold; the most items left wins" },
+    { "raid.defense", 14600, 6, "8 defence strategies, each a faction of 10 builders that starts with one barrel and 1,000 wood on one foundation and gets one more barrel and 1,000 wood each morning, growing its base to keep them, against bands of 3 raiders on the same attack; builders 6 am to 2 am, raiders 2 to 6 am, every day till day 20; the side out of turn is penned out cold; the fewest items lost wins" },
     { "raid.attack", 14600, 6, "8 attack strategies, each a band of 3 raiders against its own faction on the same defence; days as raid.defense" },
 };
 
@@ -104,13 +104,15 @@ bool up(World& w, ObjectId e) {
 }
 
 // raid.defense and raid.attack (docs/raid-defense.md)
-constexpr int RAID_SETS = 8, RAID_BARRELS = 40, RAID_DEFENDERS = 10, RAID_RAIDERS = 3, RAID_BOMBS = 4;
-constexpr int RAID_STOCK_WOOD = 6000, RAID_STOCK_STONE = 3000, RAID_STOCK_IRON = 1000;   // 10,000 in all
+constexpr int RAID_SETS = 8, RAID_DEFENDERS = 10, RAID_RAIDERS = 3, RAID_BOMBS = 4;
+// A base grows from one barrel on one foundation: each morning one more barrel and RAID_DAILY_WOOD more wood (the first day's too).
+// The plan is drawn for RAID_PLAN_BARRELS barrels (every barrel of the run), and laid stage by stage as the wood allows
+constexpr int RAID_DAILY_WOOD = 1000, RAID_PLAN_BARRELS = 20, RAID_PLAN_PILES = 6;
 constexpr double RAID_FROM_HOUR = 2.0, RAID_TO_HOUR = 6.0;   // the raiders' hours: the last four before daylight; the builders have the other 20
-constexpr int RAID_FIRST_DAY = 1, RAID_LAST_DAY = 20;   // a raid every night, from the first, till day 20
+constexpr int RAID_FIRST_DAY = 1, RAID_LAST_DAY = 30;   // a raid every night, from the first, till day 30
 constexpr int RAID_BARREL_ITEMS = 100;   // a barrel of loot counts as this many items (a raider's load of stock)
 constexpr int RAID_SPEED = 64;
-constexpr double RAID_REAL_MOST_MS = 900000.0;   // the raid tests' 20 days: up to 15 real minutes, drawn plain (tests.plain)
+constexpr double RAID_REAL_MOST_MS = 900000.0;   // the raid tests' 30 days: up to 15 real minutes, drawn plain (tests.plain)
 constexpr int RAID_BEST_DEFENSE = 3, RAID_BEST_ATTACK = 6;    // what the other side uses: the best so far (a guess until measured)
 struct RaidSetRun {
     int faction = -1, defense = 0, attack = 0;
@@ -121,9 +123,12 @@ struct RaidSetRun {
     bool penned = false, raidersOut = false;
     int days = 0, lostOn = 0, respawns = 0, bombsGiven = 0;
     int stockStart = 0, barrelsStart = 0, claimFit = 0, piecesShort = 0, footprint = 0, floors = 1, bombsToCore = 0;
-    std::vector<ObjectId> yardPiles, yardBarrels;
+    int barrelsGiven = 0, woodGiven = 0, lostItems = 0;   // what it was given in all, and what of it is gone (the score: the fewest wins)
+    int outOn = 0;   // the day a raid left it no barrel at all: it is out of the game (no more barrels, wood or building)
+    int startX = 0, startZ = 0;                            // the start foundation's corner (3 by 3): where new barrels wait for a spot
+    std::vector<ObjectId> yardPiles, yardBarrels;          // stores not yet in a spot of the plan (on the start foundation, or beside it)
     std::vector<bool> moved;   // by plan piece: a store spot filled (carried in)
-    int bx = 0, bz = 0, carriedIn = 0, builtDay5 = 0, kept = 0, itemsLeft = 0;
+    int bx = 0, bz = 0, carriedIn = 0, builtDay5 = 0, kept = 0, itemsLeft = 0, gifted = 0;
     std::vector<int> itemsByRaid;
     std::vector<std::string> log;
 };
@@ -470,8 +475,6 @@ void App::buildTestScene() {
             if (slot != playerSlot()) factions.push_back(paletteFactionId(slot));
         }
         const int raiders = factions[RAID_SETS];
-        const int wood = itemTagged(ITEM_TAG_WOOD_LOG), stone = itemTagged(ITEM_TAG_STONE), iron = itemTagged(ITEM_TAG_IRON_INGOT);
-        const int perPile = 32 * stackLimit(wood);
         for (int i = 0; i < RAID_SETS; ++i) {
             RaidSetRun set;
             set.faction = factions[i];
@@ -487,38 +490,23 @@ void App::buildTestScene() {
             rules.military = 0;
             setFactionRules(world, d, rules);
             invalidateClaims(world);
-            // The base: stockpiles for the stock (wood, stone, iron in turn), on the core's ground floor
-            const int woodPiles = (RAID_STOCK_WOOD + perPile - 1) / perPile;
-            const int piles = 3 * (woodPiles - 1) + 3;
+            // The base as it will be (for every barrel of the run, with stockpiles for the wood), laid by its keeper stage by stage
             const DefenseStrategy& ds = defenseStrategies()[set.defense];
-            BaseDesign design = designRaidBase(ds, RAID_BARRELS, piles);
+            BaseDesign design = designRaidBase(ds, RAID_PLAN_BARRELS, RAID_PLAN_PILES);
+            for (PlanPiece& p : design.plan.pieces) {
+                if (p.kind == PropKind::StoneStockpile || p.kind == PropKind::IronStockpile) p.kind = PropKind::WoodStockpile;   // only wood is given
+            }
             const int bx = (int)ax + 2, bz = (int)az - design.plan.d / 2;
             set.claimFit = (int)checkFoundation(world, terrain, bx, bz, bx + design.plan.w - 1, bz + design.plan.d - 1, d);
-            // The base is laid by its keeper (keptBaseSystem) and built by the citizens over the first days. Its stock and loot wait in a
-            // yard west of the Altar, outside any wall, till the rooms they go in are built (then they are carried in: see the check)
-            int woodLeft = RAID_STOCK_WOOD, stoneLeft = RAID_STOCK_STONE, ironLeft = RAID_STOCK_IRON;
-            const PropKind pileKinds[4] = { PropKind::WoodStockpile, PropKind::WoodStockpile, PropKind::StoneStockpile, PropKind::IronStockpile };
-            for (int k = 0; k < 4; ++k) {
-                const ObjectId pile = placeBuiltProp(world, terrain, pileKinds[k], ax - 4.5f, az - 3.5f + 2.0f * (float)k, 0.0f, d, 0);
-                Storage* st = pile != NO_OBJECT ? world.get<Storage>(pile) : nullptr;
-                if (!st) continue;
-                int* left = pileKinds[k] == PropKind::WoodStockpile ? &woodLeft : pileKinds[k] == PropKind::StoneStockpile ? &stoneLeft : &ironLeft;
-                const int item = pileKinds[k] == PropKind::WoodStockpile ? wood : pileKinds[k] == PropKind::StoneStockpile ? stone : iron;
-                for (ItemStack& slot : st->slots) {
-                    const int n = std::min(*left, stackLimit(item));
-                    if (n <= 0) break;
-                    slot = ItemStack{ item, n };
-                    *left -= n;
-                }
-                set.yardPiles.push_back(pile);
+            // The start: one barrel and RAID_DAILY_WOOD wood in a stockpile, on a finished 3 by 3 foundation in the middle of where the
+            // base's core will be. Nothing else: what is built to keep them is the strategy's
+            set.startX = bx + design.plan.w / 2 - 1;
+            set.startZ = bz + design.plan.d / 2 - 1;
+            if (const ObjectId fo = placeFoundation(world, terrain, set.startX, set.startZ, set.startX + 2, set.startZ + 2, d, ds.material); fo != NO_OBJECT) {
+                finishBlueprint(world, terrain, fo);
             }
-            for (int k = 0; k < RAID_BARRELS; ++k) {
-                const ObjectId b = placeBuiltProp(world, terrain, PropKind::Barrel, ax - 13.5f + (float)(k % 8), az - 2.5f + (float)(k / 8), 0.0f, d, 0);
-                if (b != NO_OBJECT) set.yardBarrels.push_back(b);
-            }
-            set.stockStart = factionStock(world, d, wood) + factionStock(world, d, stone) + factionStock(world, d, iron);
-            set.barrelsStart = (int)set.yardBarrels.size();
-            set.moved.assign(design.plan.pieces.size(), false);
+            set.stockStart = 0;
+            set.barrelsStart = 0;            set.moved.assign(design.plan.pieces.size(), false);
             set.bx = bx;
             set.bz = bz;            set.footprint = design.plan.w * design.plan.d;
             set.floors = design.floors;
@@ -1018,7 +1006,7 @@ int App::testCheck() {
             RaidSetRun& set = raidRun.sets[i];
             const int band = (int)i;
             rs.hold[band] = !raidTime;
-            if (KeptBase* kb = world.get<KeptBase>(set.keeper)) kb->building = !raidTime;
+            if (KeptBase* kb = world.get<KeptBase>(set.keeper)) kb->building = !raidTime && !set.outOn;
             // Stores carried in: once the floor a stockpile or barrel of the plan goes on is built, one from the yard is put there (a
             // stand-in for carrying it, a few each look); what the raiders took from the yard is not there to carry
             if (const KeptBase* kb = world.get<KeptBase>(set.keeper); kb && !raidTime) {
@@ -1048,8 +1036,8 @@ int App::testCheck() {
                             }
                         }
                     }
+                    if (from == NO_OBJECT) continue;   // nothing waiting for it yet (barrels come a day at a time)
                     set.moved[k] = true;
-                    if (from == NO_OBJECT) continue;
                     const ObjectId to = placeBuiltProp(world, terrain, p.kind, (float)tx + 0.5f, (float)tz + 0.5f, 0.0f, set.faction, p.level);
                     if (to == NO_OBJECT) {
                         set.moved[k] = false;
@@ -1070,6 +1058,54 @@ int App::testCheck() {
                     ++carried;
                     ++set.carriedIn;
                 }
+            }
+            // Each morning (the first too): one more barrel and RAID_DAILY_WOOD more wood. The barrel waits on the start foundation (or
+            // beside it, when that is full) till a barrel spot of the plan is built for it (carried in above); the wood goes into the
+            // faction's stockpiles that have room, else into a new one put down the same way
+            if (!raidTime && day > set.gifted && !set.outOn) {
+                set.gifted = day;
+                auto putDownNear = [&](PropKind kind) {
+                    for (int ring = 0; ring < 6; ++ring) {
+                        for (int dz = -ring; dz <= 2 + ring; ++dz) {
+                            for (int dx = -ring; dx <= 2 + ring; ++dx) {
+                                if (ring > 0 && dx > -ring && dx < 2 + ring && dz > -ring && dz < 2 + ring) continue;
+                                const float x = (float)(set.startX + dx) + 0.5f, z = (float)(set.startZ + dz) + 0.5f;
+                                if (propInTheWay(world, kind, x, z, 0.0f, 0, NO_OBJECT)) continue;
+                                const ObjectId e = placeBuiltProp(world, terrain, kind, x, z, 0.0f, set.faction, 0);
+                                if (e != NO_OBJECT) return e;
+                            }
+                        }
+                    }
+                    return NO_OBJECT;
+                };
+                if (const ObjectId b = putDownNear(PropKind::Barrel); b != NO_OBJECT) set.yardBarrels.push_back(b);
+                ++set.barrelsGiven;
+                int woodLeft = RAID_DAILY_WOOD;
+                auto fill = [&](ObjectId pile) {
+                    Storage* st = world.get<Storage>(pile);
+                    if (!st) return;
+                    for (ItemStack& slot : st->slots) {
+                        if (woodLeft <= 0) break;
+                        if (slot.count > 0 && slot.item != wood) continue;
+                        const int room = stackLimit(wood) - (slot.count > 0 ? slot.count : 0);
+                        const int n = std::min(room, woodLeft);
+                        if (n <= 0) continue;
+                        slot = ItemStack{ wood, (slot.count > 0 ? slot.count : 0) + n };
+                        woodLeft -= n;
+                    }
+                };
+                for (ObjectId e : world.view<Prop, Owner, Storage>()) {
+                    if (woodLeft <= 0) break;
+                    if (world.get<Owner>(e)->faction != set.faction || world.get<Prop>(e)->kind != PropKind::WoodStockpile || world.has<Blueprint>(e)) continue;
+                    fill(e);
+                }
+                while (woodLeft > 0) {
+                    const ObjectId pile = putDownNear(PropKind::WoodStockpile);
+                    if (pile == NO_OBJECT) break;
+                    set.yardPiles.push_back(pile);
+                    fill(pile);
+                }
+                set.woodGiven += RAID_DAILY_WOOD - woodLeft;
             }
             // Nobody sleeps in these tests: every hour is work
             for (ObjectId u : set.units) {
@@ -1214,44 +1250,56 @@ int App::testCheck() {
                 const KeptBase* kb = world.get<KeptBase>(set.keeper);
                 const RaidState::Haul& h = rs.hauls[set.faction];
                 set.itemsLeft = stock + barrels * RAID_BARREL_ITEMS;
-                char row[360];
+                // Lost: the barrels it was given that are gone (a barrel is RAID_BARREL_ITEMS items), and the stock raiders took home.
+                // Wood built with is not lost
+                set.lostItems = std::max(0, set.barrelsGiven - barrels) * RAID_BARREL_ITEMS + h.items;
+                char row[420];
                 std::snprintf(row, sizeof row,
-                              "d%d: items %d (barrels %d, stock %d); built %d of %d pieces, carried in %d; raiders took home %d barrels, %d stock, dropped %d; "
-                              "missing %d, laid %d, hardened %d, traps +%d shut %d; raiders up again %d",
-                              day - 1, set.itemsLeft, barrels, stock, kb ? kb->builtNow : 0, kb ? kb->keptPieces : 0, set.carriedIn, h.barrels, h.items,
-                              h.dropped, kb ? kb->missingNow : -1, kb ? kb->relaid : 0, kb ? kb->hardened : 0, kb ? kb->trapsAdded : 0, shut, set.respawns);
+                              "d%d: LOST %d; barrels %d of %d given, stock %d (wood given %d); built %d of %d pieces, carried in %d; raiders took home %d barrels, "
+                              "%d stock, dropped %d; missing %d, laid %d, hardened %d, traps +%d shut %d; raiders up again %d",
+                              day - 1, set.lostItems, barrels, set.barrelsGiven, stock, set.woodGiven, kb ? kb->builtNow : 0, kb ? kb->keptPieces : 0, set.carriedIn,
+                              h.barrels, h.items, h.dropped, kb ? kb->missingNow : -1, kb ? kb->relaid : 0, kb ? kb->hardened : 0, kb ? kb->trapsAdded : 0, shut,
+                              set.respawns);
                 if (raidDay(day - 1)) set.log.push_back(std::string(row) + (kb ? "; storeys built/plan/missing/given up: " + kb->status : std::string()));
-                if (set.itemsLeft == 0 && set.lostOn == 0 && day > 1) set.lostOn = day - 1;
+                if (barrels == 0 && set.lostOn == 0 && day > 1) set.lostOn = day - 1;
+                if (barrels == 0 && !set.outOn && day > 1) set.outOn = day - 1;   // every barrel gone in one night: out
             }
         }
         if (raidRun.sets.empty()) return -1;
         // The note: each set's design and its days
         std::string note = std::string(raidTime ? "RAID " : "BUILD ") + "hour " + std::to_string((int)hourNow) + ", day " + std::to_string(day) + "\n";
-        // The ranking: the most items left
+        // The ranking: the fewest items lost first; the one that lost the most loses the game
         std::vector<const RaidSetRun*> rank;
         for (const RaidSetRun& set : raidRun.sets) rank.push_back(&set);
-        std::stable_sort(rank.begin(), rank.end(), [](const RaidSetRun* a, const RaidSetRun* b) { return a->itemsLeft > b->itemsLeft; });
-        note += "  ranking (items left):";
-        for (const RaidSetRun* r : rank) {
-            note += std::string(" ") + ((CaseId)tests.current == RaidDefense ? defenseStrategies()[r->defense].name : attackStrategies()[r->attack].name) +
-                    " " + std::to_string(r->itemsLeft);
+        // Those still in first (by items lost, the fewest first), then those out (the later out, the better)
+        std::stable_sort(rank.begin(), rank.end(), [](const RaidSetRun* a, const RaidSetRun* b) {
+            if ((a->outOn == 0) != (b->outOn == 0)) return a->outOn == 0;
+            if (a->outOn != b->outOn) return a->outOn > b->outOn;
+            return a->lostItems < b->lostItems;
+        });
+        int outCount = 0;
+        for (const RaidSetRun& set : raidRun.sets) outCount += set.outOn ? 1 : 0;
+        note += "  " + std::to_string(outCount) + " of " + std::to_string(raidRun.sets.size()) + " out. Ranking (still in by items lost, then out by day):\n";
+        for (size_t k = 0; k < rank.size(); ++k) {
+            const RaidSetRun* r = rank[k];
+            note += "    " + std::to_string(k + 1) + ". " +
+                    ((CaseId)tests.current == RaidDefense ? defenseStrategies()[r->defense].name : attackStrategies()[r->attack].name) + " (" +
+                    factionName(r->faction) + "): lost " + std::to_string(r->lostItems) +
+                    (r->outOn ? ", OUT on day " + std::to_string(r->outOn) : std::string(", still in")) + "\n";
         }
-        note += "\n";
         for (const RaidSetRun& set : raidRun.sets) {
             const DefenseStrategy& ds = defenseStrategies()[set.defense];
             char head[300];
             std::snprintf(head, sizeof head, "  %-12s vs %-12s  %d floors, %d tiles (%.0f%% of the claim), %d bombs to the core, foundation check %d, %d pieces short; %s\n",
                           ds.name, attackStrategies()[set.attack].name, set.floors, set.footprint,
                           100.0 * set.footprint / (3.14159265 * CLAIM_RADIUS * CLAIM_RADIUS), set.bombsToCore, set.claimFit, set.piecesShort,
-                          set.lostOn ? ("all loot gone on day " + std::to_string(set.lostOn)).c_str() : "loot held");
+                          set.lostOn ? ("no barrels left on day " + std::to_string(set.lostOn)).c_str() : "barrels held");
             note += head;
             for (const std::string& r : set.log) note += "      " + r + "\n";
         }
         note += "raid: " + rs.last;
         s.note = note;
-        bool allEmpty = day > RAID_FIRST_DAY;
-        for (const RaidSetRun& set : raidRun.sets) allEmpty = allEmpty && set.itemsLeft == 0;
-        return day > RAID_LAST_DAY || allEmpty ? 1 : 0;
+        return day > RAID_LAST_DAY ? 1 : 0;
     }
     case BossUnitReach: {
         if (s.foes.empty()) return -1;
