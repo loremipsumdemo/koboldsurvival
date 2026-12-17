@@ -1586,7 +1586,7 @@ MISC_PROP_MAKES_SMELTED	Makes: Iron Ingots or Sulfur
 MISC_PROP_SKILL	Skill: {0}
 MISC_PROP_WORKERS	Up to {0} workers
 MISC_PROP_FUEL	Fuel: {0} hours left
-MISC_PROP_INVENTORY	Inventory: {0} slots
+MISC_PROP_INVENTORY	Inventory: {0}/{1} slots
 MISC_PROP_HOLDS_ONLY	Holds only {0}
 MISC_PROP_LOCKABLE	Lockable
 PROP_AIRSHIP	Airship

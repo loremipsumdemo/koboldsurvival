@@ -538,6 +538,34 @@ void raidSystem(World& w, Terrain& t, float dt) {
             // The bombers don't wait on one door for the whole band: each free one takes the nearest store still shut away from it
             // and bombs what is in the way (at most two on a piece), so many doors go at once and the carriers always have more to
             // fetch. One out of Bombs goes home for more.
+            // The doors to break, found once a look: every standing ground-floor door of the raided faction with loot within 12 tiles
+            // of it (behind it, or near), each with a spot to bomb it from. (Not by the way to each store: from open ground, stuckBlocker
+            // and stuckReachable give up looking and see no door.)
+            struct Shut {
+                Vec2 at;
+                ObjectId piece;
+                Vec2 spot;
+            };
+            std::vector<Shut> shut;
+            Vec2 bandHome{ 0.0f, 0.0f };
+            bool anyBomber = false;
+            for (ObjectId u : list) {
+                const RaidUnit* ru = w.get<RaidUnit>(u);
+                if (ru && !ru->carrier && bombsOn(w, u) > 0 && free(u) && !walkingNow(w, u)) anyBomber = true;
+            }
+            if (anyBomber && homeOf(w, list[0], bandHome)) {
+                for (ObjectId d : w.view<Prop, Owner, Transform>()) {
+                    if (w.get<Owner>(d)->faction != target || !propInfo(w.get<Prop>(d)->kind).door || storeyOf(w, d) != 0 || !raidable(w, d)) continue;
+                    const Transform* dt_ = w.get<Transform>(d);
+                    const Vec2 dp{ dt_->x, dt_->z };
+                    const std::vector<ObjectId> near = lootByDistance(w, f, target, dp, {}, 1);
+                    if (near.empty()) continue;
+                    const Transform* st = w.get<Transform>(near[0]);
+                    if (!st || std::hypot(st->x - dp.x, st->z - dp.z) > 12.0f) continue;
+                    const std::vector<Vec2> spots = bombSpotsFor(w, t, d, bandHome, f, target, false, 1);
+                    if (!spots.empty()) shut.push_back(Shut{ dp, d, spots[0] });
+                }
+            }
             std::map<ObjectId, int> onPiece;
             for (ObjectId u : list) {
                 const RaidUnit* ru = w.get<RaidUnit>(u);
@@ -549,18 +577,27 @@ void raidSystem(World& w, Terrain& t, float dt) {
                     if (homeOf(w, u, home) && std::hypot(at.x - home.x, at.z - home.z) > RAID_HOME_REACH) walkSoloTo(w, t, u, home, 0);
                     continue;
                 }
-                for (ObjectId s : lootByDistance(w, f, target, at, {}, 12)) {
-                    const Vec2 goal = groundGoal(w, t, s, at);
-                    if (stuckReachable(w, t, at, goal)) continue;   // open already: the carriers' to fetch
-                    const ObjectId piece = stuckBlocker(w, t, at, goal);
-                    if (piece == NO_OBJECT || !raidable(w, piece) || onPiece[piece] >= 2) continue;
-                    const std::vector<Vec2> spots = bombSpotsFor(w, t, piece, at, f, target, false, 1);
-                    if (spots.empty()) continue;
-                    orderPlantBomb(w, u, spots[0].x, spots[0].z, 0);
-                    ++onPiece[piece];
-                    break;
+                const Shut* best = nullptr;   // the nearest shut store this bomber can still help open (two at most on a piece)
+                for (const Shut& s : shut) {
+                    if (onPiece[s.piece] >= 2) continue;
+                    if (!best || std::hypot(s.spot.x - at.x, s.spot.z - at.z) < std::hypot(best->spot.x - at.x, best->spot.z - at.z)) best = &s;
+                }
+                if (best) {
+                    orderPlantBomb(w, u, best->spot.x, best->spot.z, 0);
+                    ++onPiece[best->piece];
                 }
             }
+            int bombersFree = 0, bombersWalking = 0, bombersBusy = 0, sentNow = 0;
+            for (ObjectId u : list) {
+                const RaidUnit* ru = w.get<RaidUnit>(u);
+                if (!ru || ru->carrier) continue;
+                if (w.has<PlantBomb>(u)) ++sentNow;
+                else if (!free(u)) ++bombersBusy;
+                else if (walkingNow(w, u)) ++bombersWalking;
+                else ++bombersFree;
+            }
+            rs.last += "bombers: " + std::to_string(sentNow) + " planting, " + std::to_string(bombersFree) + " free, " + std::to_string(bombersWalking) +
+                       " walking, " + std::to_string(bombersBusy) + " busy; doors to bomb " + std::to_string(shut.size()) + (anyBomber ? "" : " (none free)") + "; ";
         }
         // The loot nearest them, and the free raider nearest it; the piece in the way from that raider
         ObjectId target_ = NO_OBJECT;
