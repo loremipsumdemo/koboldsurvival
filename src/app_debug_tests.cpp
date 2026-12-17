@@ -18,6 +18,7 @@
 #include "factions.h"
 #include "felling.h"
 #include "bombs.h"
+#include "raid.h"
 #include "siege.h"
 #include "hostility.h"
 #include "inventory.h"
@@ -55,6 +56,7 @@ enum CaseId {
     SanityRecreation, SanityNight,
     BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, StabilityOverhang,
     BossWallReach, BossUnitReach,
+    RaidBreach,
     CaseCount
 };
 struct Case {
@@ -87,6 +89,7 @@ const Case CASES[CaseCount] = {
     { "stability.overhang", 10, 12, "a 10x3 house with a whole upper floor loses its walls past the 3rd column: the floor within 4 tiles of a wall stays (20), the rest falls (10)" },
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
+    { "raid.breach", 300, 12, "4 raiders with 2 bombs each, at war with a house whose door faces away: they pick the door, plant 4, it breaks" },
 };
 
 bool up(World& w, ObjectId e) {
@@ -393,6 +396,30 @@ void App::buildTestScene() {
         tests.state.foes.push_back(b);
         tests.state.ids.push_back(altar);
         spot(at.x - radius, at.z, 40.0f);
+        break;
+    }
+    case RaidBreach: {
+        // The raiders' base, and 40 tiles east a 5x5 house of another faction, its door on the far (east) side
+        world.resource<EveryoneAtWar>().on = true;
+        testBase(f, TEST_X, TEST_Z, 4, 0, false);
+        testSettle();
+        for (ObjectId u : tests.units) {
+            if (Inventory* inv = world.get<Inventory>(u)) addToInventory(*inv, bombItem(), 2);
+        }
+        const int g = testFaction(1);
+        const int x0 = (int)TEST_X + 40, z0 = (int)TEST_Z - 2;   // outside the raiders' claim (25), or its pieces count as theirs
+        placeFoundation(world, terrain, x0, z0, x0 + 4, z0 + 4, g);
+        finishAllBlueprints(world, terrain);
+        for (int z = z0; z <= z0 + 4; ++z) {
+            for (int x = x0; x <= x0 + 4; ++x) {
+                if (x != x0 && x != x0 + 4 && z != z0 && z != z0 + 4) continue;
+                const bool door = x == x0 + 4 && z == z0 + 2;
+                const ObjectId p = placePiece(world, terrain, door ? PropKind::WoodDoor : PropKind::WoodWall, x, z, g, BuildMaterial::Wood, 0, door ? 1 : 0);
+                if (door) tests.state.ids.push_back(p);
+            }
+        }
+        finishAllBlueprints(world, terrain);
+        spot((float)x0 + 2.5f, (float)z0 + 2.5f, 30.0f);
         break;
     }
     case BossUnitReach: {
@@ -802,6 +829,24 @@ int App::testCheck() {
         const bool wallOk = wallTook >= BOSS_WALL_SECONDS * 0.8 && wallTook <= BOSS_WALL_SECONDS * 1.3;
         const bool altarOk = altarTook >= ALTAR_HOLD_SECONDS * 0.8 && altarTook <= ALTAR_HOLD_SECONDS * 1.5;
         return edge && wallOk && altarOk ? 1 : -1;
+    }
+    case RaidBreach: {
+        if (s.ids.empty()) return -1;
+        const ObjectId door = s.ids[0];
+        int left = 0, planting = 0;
+        for (ObjectId u : tests.units) {
+            if (const Inventory* inv = world.get<Inventory>(u)) left += countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem());
+            planting += world.has<PlantBomb>(u) ? 1 : 0;
+        }
+        const int used = 8 - left;
+        if (used > 0) mark("first");
+        if (!world.has<Prop>(door)) mark("broken");
+        const Health* h = world.get<Health>(door);
+        std::snprintf(line, sizeof line, "first bomb at %.0f s, door broken at %.0f s; %d bombs used, %d on the way; door health %.0f; raid: %s",
+                      at("first"), at("broken"), used, planting, h ? h->value : 0.0, world.resource<RaidState>().last.c_str());
+        s.note = line;
+        if (at("broken") >= 0.0) return used == 4 ? 1 : -1;
+        return used > 4 ? -1 : 0;
     }
     case BossUnitReach: {
         if (s.foes.empty()) return -1;
