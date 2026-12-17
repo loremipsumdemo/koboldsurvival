@@ -957,7 +957,7 @@ struct App : AppSession {
             std::vector<int> perHour;
             int builtAtHour = 0, hour = -1;
             double nextLook = 0.0;
-            std::string note;
+            std::string note, why;
         };
         State state;
     };

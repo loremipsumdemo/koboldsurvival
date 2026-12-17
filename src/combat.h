@@ -102,6 +102,10 @@ struct BossTuning {
     float damage = BOSS_DAMAGE;
 };
 inline float bossHealth(World& w) { return w.resource<BossTuning>().health; }
+// A creature with this many times its usual health (the Debug Room's tests: a foe that lasts). Not saved.
+struct HealthScale {
+    float times = 1.0f;
+};
 inline float bossDamage(World& w) { return w.resource<BossTuning>().damage; }
 
 int maxHealthFor(const Stats& s);

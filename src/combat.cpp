@@ -574,9 +574,15 @@ static std::string elixirName() {
 
 // What numbersOf says for maxHp, without working out the rest (every unit asks it every step)
 static int maxHpOf(World& w, ObjectId e) {
-    if (const Mob* m = w.get<Mob>(e); m && mobInfo(m->kind).hp > 0) return mobInfo(m->kind).hp;
-    if (const Stats* s = w.get<Stats>(e)) return maxHealthFor(*s);
-    return maxHealthFor(statsOf(w, e));
+    const Mob* m = w.get<Mob>(e);
+    double hp = 0.0;
+    if (m && mobInfo(m->kind).hp > 0) hp = (double)mobInfo(m->kind).hp;
+    else if (const Stats* s = w.get<Stats>(e)) hp = (double)maxHealthFor(*s);
+    else hp = (double)maxHealthFor(statsOf(w, e));
+    // A boss has BossTuning's health on top of its own (kept every step, not only when it is spawned), and a HealthScale its own
+    if (m && isBossMob(m->kind)) hp *= (double)bossHealth(w);
+    if (const HealthScale* s = w.get<HealthScale>(e)) hp *= (double)s->times;
+    return std::max(1, (int)std::lround(hp));
 }
 
 void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
