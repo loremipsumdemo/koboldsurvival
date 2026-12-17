@@ -796,6 +796,12 @@ void App::buildTestScene() {
             if (slot != playerSlot() && paletteFactionId(slot) != g) raiders = paletteFactionId(slot);
         }
         world.resource<NoLockpicking>().factions.insert(raiders);
+        // The raiders work every hour (no Sleep or Recreation hours), so night doesn't lay them down in a heap at home
+        {
+            BehaviorGroups& bg = behaviorGroups(world, raiders);
+            bg.schedule.hours.fill((unsigned char)Activity::Work);
+            for (Schedule& gs : bg.groupSchedules) gs.hours.fill((unsigned char)Activity::Work);
+        }
         const int missed = buildPlanNow(world, terrain, design.plan, bx, bz, g, BuildMaterial::Wood);
 
         // In the town a barrel holds a little: 4 iron ingots (a stockpile, a full load)

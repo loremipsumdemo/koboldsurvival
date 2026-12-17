@@ -6,9 +6,9 @@
 // own, so what is in it weighs nothing on whoever pushes it. Attacking, or being attacked, makes them let go.
 inline constexpr float WHEELBARROW_AHEAD = 0.75f;   // how far in front of its pusher it is
 // A pulled one (props.txt flag "pulled", the Wagon) goes behind instead, this far, and slows whoever pulls it to
-// PULLED_SPEED of their pace, unless they are a large animal (largeAnimal)
+// PULLED_SPEED of their pace while anything is in it (an empty one not at all), unless they are a large animal (largeAnimal)
 inline constexpr float PULLED_BEHIND = 1.5f;
-inline constexpr float PULLED_SPEED = 0.1f;
+inline constexpr float PULLED_SPEED = 0.75f;   // at most a quarter slower than walking
 
 // On the unit pushing a Wheelbarrow, and the way it faces (a unit's yaw: atan2 of its step's x and z)
 struct Pushing {

@@ -71,7 +71,7 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
 - `work.passive`: campfire with fuel and raw food → cooked food in its output (cap 180).
 - `work.share`: hungry unit, ally with food → handed over (cap 60).
 - `work.stall`: stall with stock and a keeper, another faction's shopper → a sale, stock and money move (cap 180).
-- `work.wheelbarrow`, `work.wagon`: loaded barrow pushed to a store; wagon pulled at a tenth of the speed (cap 120).
+- `work.wheelbarrow`, `work.wagon`: loaded barrow pushed to a store; wagon pulled at three quarters of the speed (cap 120).
 - `work.taming`: animal in a taming cage → tamed in its time (aged near done; cap 60).
 
 ### 3. Building
