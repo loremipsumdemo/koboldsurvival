@@ -880,6 +880,8 @@ UILABEL_TASK	Task: {0}
 UILABEL_TASK_IDLE	Idle
 UILABEL_TASK_GUARDING_GATE	Gatekeeping
 UILABEL_TASK_GUARDING_POST	Guarding a Post
+UILABEL_TASK_HIDING	Hiding
+UILABEL_TASK_SLEEPING_GROUND	Sleeping on the ground
 UILABEL_TASK_PATROLLING	Patrolling the Perimeter
 UILABEL_TASK_OPENING_GATE	Opening the Gate
 UILABEL_TASK_SHUTTING_GATE	Shutting the Gate
@@ -973,7 +975,7 @@ UILABEL_BEHAVIOR_AUTO_HAUL_GROUND_TIP	Picks up items lying in your claim that on
 UILABEL_BEHAVIOR_SLEEP_TIP	From dusk (18:00) until dawn (06:00), goes to the nearest free bed and sleeps there until morning
 UILABEL_BEHAVIOR_AUTO_CONSTRUCT_TIP	Auto-Construct: builds your blueprints, from up to 5 tiles away. A blueprint still missing its material (Wood Logs, Iron Ingots or Dragon Crystals) gets it first: carried, or fetched from your stockpiles and stores. The material is held by the blueprint until building starts, and spent then. Carpentry makes it faster. A piece with a unit standing where it goes waits while the unit is asked to move, and the builder goes on to the next one.
 UILABEL_BEHAVIOR_CLEAR_JUNK	Clear Junk
-UILABEL_BEHAVIOR_CLEAR_JUNK_TIP	Clear Junk: clears the junk in your claim, the nearest first: Debris is worked clear, and a Boneheap is broken at once, leaving its bones and what it held on the ground for the haul tasks. Other props marked junk are broken too.
+UILABEL_BEHAVIOR_CLEAR_JUNK_TIP	Clear Junk: clears the junk in your claim, the nearest first: Debris is worked clear, and a Boneheap is broken at once, leaving its bones and what it held on the ground for the haul tasks. Other props marked junk are broken too. It also chops down the trees and clears the stumps your faction has marked with an X to make room for building.
 UILABEL_WAIT_NO_BLUEPRINT	no blueprint needs it
 UILABEL_WAIT_NO_LOGS	no building materials carried or in your stores
 UILABEL_WAIT_NO_STOCKPILE	no stockpile of yours with room for it
@@ -1122,10 +1124,21 @@ UILABEL_DEBUG_COMBAT_BEASTS	Beasts
 UILABEL_DEBUG_COMBAT_THREE	Three Sides
 UILABEL_DEBUG_COMBAT_BOWS	Bows
 UILABEL_DEBUG_COMBAT_WAR	War
+UILABEL_DEBUG_SCENE_SIEGE	Siege
+UILABEL_DEBUG_SCENE_TESTS	Tests
+UILABEL_DEBUG_SIEGE_MIXED	Mixed
+UILABEL_DEBUG_SIEGE_WALLS	Walls First
+UILABEL_DEBUG_SIEGE_BALANCED	Balanced
+UILABEL_DEBUG_SIEGE_BASE	Base First
+UILABEL_DEBUG_SIEGE_TREES	Trees (fell to build)
 UILABEL_DEBUG_START	Start
 UILABEL_DEBUG_PAUSE	Pause
 UILABEL_DEBUG_RESET	Reset
 UILABEL_DEBUG_SPEED	x{0}
+UILABEL_DEBUG_SPEED_AUTO	Auto x{0}
+UILABEL_DEBUG_TOUR_ALTARS	Altars
+UILABEL_DEBUG_TOUR_UNITS	Units
+UILABEL_DEBUG_TOUR_BOTH	Both
 UILABEL_DEBUG_SIDE	{0}: {1}/{2}
 UILABEL_DEBUG_RUN_TIME	{0} s run
 UILABEL_DEBUG_DECIDED	Decided at {0} s
@@ -1178,6 +1191,10 @@ UILABEL_CLIMB_UP	Climb Up
 UILABEL_CLIMB_DOWN	Climb Down
 MISC_BUILT	A {0} is finished
 MISC_DOOR_SMASHED	{0} smashes the {1}
+MISC_ALTAR_DESTROYED	{0} destroys the Altar of {1}
+MISC_VILLAGE_ALARM	{0} raise the alarm: foes inside the village
+MISC_VILLAGE_CALM	{0}: the village is safe again
+MISC_BOSS_OFFERED	{0} burns {1} in the Altar of {2}: it is {3}x as strong
 MISC_CANT_CLIMB	{0} can't climb here: it needs a finished Floor beside the Ladder
 MISC_CANT_CLIMB_WALL	{0} can't climb that wall from here
 MISC_FOUNDATION_TOO_SMALL	A new building's foundation must be at least 3 tiles on each side; after that, extend it any way you like
@@ -1483,6 +1500,7 @@ MISC_NO_FUEL	No fuel
 UILABEL_PASSIVE_HINT	Takes {0} as fuel: each burns for {1} in-game minutes and makes {2} in the output, with or without a worker. It pauses while the output is full. Right-click items to move them in or out.
 PROP_ALTAR	Altar
 PROP_DEBRIS	Debris
+PROP_STUMP	Stump
 MISC_NO_UPKEEP	No upkeep: no bones
 MISC_UPKEEP_LEFT	Upkeep: {0} min left
 PROP_FARM	Farm

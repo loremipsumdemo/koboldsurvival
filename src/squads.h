@@ -30,7 +30,7 @@ struct Citizen {
 
 // A citizen of yours that is Fortified: automated military. It stays at the claim like a citizen, but does none of the citizen tasks
 // (its behavior group is not applied): it has its own, eating and resting as any unit does, sleeping in the Sleep hours of the global
-// schedule (not its old group's own), building the Perimeter's pieces (walls, gates, slopes, towers, posts), and guarding the Perimeter of the Altar whose claim it is in (claims.h). Saved.
+// schedule (not its old group's own), building the Perimeter's pieces (walls, gates, slopes, towers, posts) and clearing the trees and stumps marked in their way (felling.h), all hands until the Perimeter is secure (a gate's keeper and a post's guard too), and guarding the Perimeter of the Altar whose claim it is in (claims.h). Saved.
 struct Fortified {};
 
 // In the World's resources: the squads' names (empty is the default name) and which squad the Squad tab shows

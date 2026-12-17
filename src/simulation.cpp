@@ -22,6 +22,9 @@
 #include "hostility.h"
 #include "need_behaviors.h"
 #include "profile.h"
+#include "siege.h"
+#include "alarm.h"
+#include "felling.h"
 
 namespace {
 SimEvents& events(World& w) { return w.resource<SimEvents>(); }
@@ -102,8 +105,11 @@ void simStep(World& w, Terrain& t, Rng& rng, GameState& gs, float dt, bool runni
     // Fighting first, so a unit that dies this frame is gone before the others move. One sound covers the
     // swings of the frame: a hit if any landed, otherwise a miss if any were missed or dodged.
     PROFILED("factionSystem", factionSystem(w, dt));
+    PROFILED("villageAlarmSystem", villageAlarmSystem(w, t, dt));
     PROFILED("defendSystem", defendSystem(w));
     PROFILED("combatSystem", combatSystem(w, t, rng, dt));
+    PROFILED("siegeSystem", siegeSystem(w, t, dt));
+    PROFILED("bossOfferingSystem", bossOfferingSystem(w, t, dt));
     PROFILED("patrolSpawnSystem", patrolSpawnSystem(w, t, dt));
     PROFILED("fleeSystem", fleeSystem(w, t, dt));
     // Behaviors after the fight, so a unit hit this frame can drink in the same frame
@@ -156,6 +162,7 @@ void simStep(World& w, Terrain& t, Rng& rng, GameState& gs, float dt, bool runni
     if (gs.claimDecayDue >= GAME_SECONDS_PER_REAL_SECOND) {
         PROFILED("claimDecaySystem", claimDecaySystem(w, gs.claimDecayDue));
         PROFILED("claimGrowthSystem", claimGrowthSystem(w, (float)(gs.claimDecayDue / GAME_SECONDS_PER_REAL_SECOND)));
+        PROFILED("fellingSystem", fellingSystem(w));
         PROFILED("npcBuilderSystem", npcBuilderSystem(w, t, rng, (float)(gs.claimDecayDue / GAME_SECONDS_PER_REAL_SECOND), gs.claimDecayDue));
         PROFILED("outdoorDecaySystem", outdoorDecaySystem(w, gs.claimDecayDue));
         gs.claimDecayDue = 0.0;

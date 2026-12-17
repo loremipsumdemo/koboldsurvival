@@ -64,6 +64,9 @@ set(SIM_SOURCES
     src/fontlist.cpp
     src/inventory.cpp
     src/combat.cpp
+    src/siege.cpp
+    src/alarm.cpp
+    src/felling.cpp
     src/encumbrance.cpp
     src/experience.cpp
     src/hostility.cpp
@@ -159,6 +162,8 @@ add_executable(koboldsurvival
     src/app_bench.cpp
     src/app_capture.cpp
     src/app_debug_room.cpp
+    src/app_debug_siege.cpp
+    src/app_debug_tests.cpp
     src/app_control.cpp
     src/app_debug_log.cpp
     src/app_build_test.cpp

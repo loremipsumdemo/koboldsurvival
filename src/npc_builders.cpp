@@ -1,3 +1,4 @@
+#include "felling.h"
 #include "profile.h"
 #include "npc_builders.h"
 #include <algorithm>
@@ -78,7 +79,9 @@ struct PerimeterDays {
     std::unordered_map<int, int> said;       // faction -> what was last said of its Perimeter: 1 secure, 2 exposed
 };
 
-constexpr double PERIMETER_LOOK_HOURS = 1.0;   // looked at once an in-game hour
+constexpr double PERIMETER_LOOK_HOURS = 1.0;   // looked at once an in-game hour once it is secure
+constexpr double PERIMETER_LOOK_HOURS_OPEN = 0.25;   // and every quarter hour while it is not: its builders finish what was laid well within
+                                                    // an hour (16 pieces), and stood idle waiting for more
 constexpr float PERIMETER_MIN_RADIUS = 10.0f;   // a claim this small or smaller has no Perimeter
 constexpr int PERIMETER_MOST_LAID = 24;         // pieces laid in one look
 constexpr float PERIMETER_EXPAND = 8.0f;        // a claim this much bigger than its finished ring gets another
@@ -299,16 +302,20 @@ ObjectId placeClearing(World& w, Terrain& t, const std::vector<Claim>& claims, i
         int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
         propTileRect(propInfo(kind), x, z, yaw, x0, z0, x1, z1);
         std::vector<ObjectId> away, nearby;
-        propsNear(w, x, z, (float)std::max(x1 - x0, z1 - z0) + 2.0f, nearby);
+        bool marked = false;
+        propsNear(w, x, z, (float)std::max(x1 - x0, z1 - z0) + 2.0f + propIndex(w).widestReach, nearby);
         for (ObjectId p : nearby) {
-            const Transform* pt = w.get<Transform>(p);
-            const int px = (int)std::floor(pt->x), pz = (int)std::floor(pt->z);
-            if (px >= x0 && px <= x1 && pz >= z0 && pz <= z1 && clearable(w, p, owner)) away.push_back(p);
+            // What the check found in the way: any prop whose footprint overlaps (a tree's is wider than its tile)
+            if (!propInTheWay(w, kind, x, z, yaw, 0, p)) continue;
+            // A tree or stump is marked for the citizens to clear (felling.h), and the piece waits for its ground
+            if (markedNotBroken(w.get<Prop>(p)->kind)) marked = markToFell(w, p, owner, true) || marked;
+            else if (clearable(w, p, owner)) away.push_back(p);
         }
         for (ObjectId p : away) {
             releasePropLinks(w, p);
             w.destroy(p);
         }
+        if (marked) return NO_OBJECT;
         if (!away.empty()) check = checkBuildSpot(w, t, kind, x, z, 0, owner, &claims, yaw);
     }
     return check == BuildCheck::Ok ? placeCostedProp(w, t, kind, x, z, yaw, owner) : NO_OBJECT;
@@ -438,7 +445,7 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
         if (c.camp || !factionCanClaim(c.owner) || isMobFaction(c.owner) || c.radius <= PERIMETER_MIN_RADIUS) continue;
         double& since = days.since[c.owner];
         since += hours;
-        if (since < PERIMETER_LOOK_HOURS || looked) continue;
+        if (since < (perimeterState(w, c.owner) == 1 ? PERIMETER_LOOK_HOURS : PERIMETER_LOOK_HOURS_OPEN) || looked) continue;
         since = 0.0;
         looked = true;
         PROFILE_SCOPE("perimeter: one claim");
@@ -588,16 +595,21 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
                     int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
                     propTileRect(propInfo(kind), x, z, yaw, x0, z0, x1, z1);
                     std::vector<ObjectId> away;
+                    bool marked = false;
                     for (ObjectId p : nearby) {
                         const Transform* pt = w.get<Transform>(p);
                         if (!pt || !w.has<Prop>(p)) continue;   // taken down since the list was made
-                        const int px = (int)std::floor(pt->x), pz = (int)std::floor(pt->z);
-                        if (px >= x0 && px <= x1 && pz >= z0 && pz <= z1 && clearable(w, p, c.owner)) away.push_back(p);
+                        // What the check found in the way: any prop whose footprint overlaps (a tree's is wider than its tile)
+                        if (!propInTheWay(w, kind, x, z, yaw, 0, p)) continue;
+                        // A tree or stump is marked for the citizens to clear (felling.h); the piece is laid once it is gone
+                        if (markedNotBroken(w.get<Prop>(p)->kind)) marked = markToFell(w, p, c.owner, true) || marked;
+                        else if (clearable(w, p, c.owner)) away.push_back(p);
                     }
                     for (ObjectId p : away) {
                         releasePropLinks(w, p);
                         w.destroy(p);
                     }
+                    if (marked) return false;
                     if (!away.empty()) check = checkBuildSpot(w, t, kind, x, z, 0, c.owner, &claims, yaw, &nearby);
                 }
                 if (check != BuildCheck::Ok) return false;
@@ -720,6 +732,12 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
         }
     }
 }
+}
+
+int perimeterState(World& w, int faction) {
+    const auto& said = w.resource<PerimeterDays>().said;
+    const auto it = said.find(faction);
+    return it == said.end() ? 0 : it->second;
 }
 
 bool npcNextMaterial(const NpcBuildCount& have, BuildMaterial& out) {
@@ -949,4 +967,65 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
             break;
         }
     }
+}
+
+std::vector<Vec2> layPerimeterWithGaps(World& w, Terrain& t, int faction, int gaps) {
+    std::vector<Vec2> out;
+    const Claim* claim = nullptr;
+    const std::vector<Claim>& claims = cachedClaims(w);
+    for (const Claim& c : claims) {
+        if (!c.camp && c.owner == faction) claim = &c;
+    }
+    if (!claim) return out;
+    const Claim c = *claim;
+    const PropKind wallKind = perimeterKind(true), gateKind = perimeterKind(false);
+    const std::vector<RingCell> ring = perimeterRing(c.radius);
+    float ax = 0.0f, az = 0.0f;
+    snapBuildSpot(wallKind, c.x, c.z, ax, az);
+    auto lay = [&](PropKind kind, float x, float z, float yaw) {
+        const ObjectId e = placeCostedProp(w, t, kind, x, z, yaw, faction);
+        if (e != NO_OBJECT) w.add(e, Material{ BuildMaterial::Wood });
+        return e != NO_OBJECT;
+    };
+    // The Gate: the two cells facing east beside each other nearest the middle of that side
+    const RingCell* g1 = nullptr;
+    const RingCell* g2 = nullptr;
+    for (const RingCell& a : ring) {
+        if (a.corner || a.dx != 1 || a.dz != 0) continue;
+        for (const RingCell& b : ring) {
+            if (b.corner || b.dx != 1 || b.dz != 0 || a.i != b.i || b.j != a.j + 1) continue;
+            if (!g1 || std::abs(a.j) < std::abs(g1->j)) {
+                g1 = &a;
+                g2 = &b;
+            }
+        }
+    }
+    if (g1) {
+        float x1 = 0.0f, z1 = 0.0f, x2 = 0.0f, z2 = 0.0f, gx = 0.0f, gz = 0.0f;
+        cellSpot(wallKind, ax, az, *g1, x1, z1);
+        cellSpot(wallKind, ax, az, *g2, x2, z2);
+        snapBuildSpot(gateKind, (x1 + x2) * 0.5f, (z1 + z2) * 0.5f, gx, gz);
+        lay(gateKind, gx, gz, facingYaw(1, 0));
+    }
+    // The walls, but for the gaps: every n-th cell that is not a corner nor the Gate's, spread round the ring
+    std::vector<size_t> walls;
+    for (size_t k = 0; k < ring.size(); ++k) {
+        if (&ring[k] != g1 && &ring[k] != g2) walls.push_back(k);
+    }
+    std::vector<size_t> skip;
+    for (int n = 0; n < gaps && !walls.empty(); ++n) {
+        size_t k = walls[(size_t)((n * 2 + 1) * walls.size() / (size_t)(2 * gaps))];
+        while (ring[k].corner && k + 1 < ring.size()) ++k;
+        skip.push_back(k);
+    }
+    for (size_t k : walls) {
+        float x = 0.0f, z = 0.0f;
+        cellSpot(wallKind, ax, az, ring[k], x, z);
+        if (std::find(skip.begin(), skip.end(), k) != skip.end()) {
+            out.push_back(Vec2{ x, z });
+            continue;
+        }
+        lay(wallKind, x, z, facingYaw(ring[k].dx, ring[k].dz));
+    }
+    return out;
 }

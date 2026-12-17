@@ -1,6 +1,8 @@
 #include "systems_internal.h"
 #include "npc_camps.h"
 #include "schedule.h"
+#include "alarm.h"
+#include "props.h"
 
 using namespace systems_detail;
 
@@ -29,7 +31,8 @@ void needsSystem(World& w, int hours, double gameSeconds) {
             }
             // Lying in a bed or bedroll: asleep, so hunger comes at half the rate
             const ObjectId bedNow = occupiedProp(w, e);
-            const bool asleep = bedNow != NO_OBJECT && w.has<Prop>(bedNow) && propInfo(w.get<Prop>(bedNow)->kind).sleeping;
+            const bool groundSleep = w.has<GroundSleep>(e);
+            const bool asleep = groundSleep || (bedNow != NO_OBJECT && w.has<Prop>(bedNow) && propInfo(w.get<Prop>(bedNow)->kind).sleeping);
             tickNeeds(*n, ticks, asleep);
             // Other factions' units never get hungrier than this, unless caged
             if (n->maxHunger > 0 && factionOf(w, e) != FACTION_PLAYER && !w.has<Commandable>(e) && !inPrisonerCage(w, e)) {
@@ -39,7 +42,8 @@ void needsSystem(World& w, int hours, double gameSeconds) {
 
             const ObjectId seat = occupiedProp(w, e);
             const Prop* sp = seat != NO_OBJECT ? w.get<Prop>(seat) : nullptr;
-            const double restGain = sp ? restedGainPerHour(sp->kind) : 0.0;
+            // Asleep on the ground (no bed was free): half a bedroll's rate
+            const double restGain = sp ? restedGainPerHour(sp->kind) : groundSleep ? restedGainPerHour(PropKind::Bedroll) * GROUND_SLEEP_SHARE : 0.0;
             double comfortGain = sp ? comfortGainPerHour(sp->kind) : 0.0;
             // Chatting with someone gives comfort too
             if (const Behaviors* bh = w.get<Behaviors>(e); bh && bh->busy && bh->began && bh->step.kind == BehaviorKind::Socialize) {

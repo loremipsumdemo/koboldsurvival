@@ -1,5 +1,8 @@
 #include "profile.h"
 #include "systems_internal.h"
+#include "alarm.h"
+#include "felling.h"
+#include "npc_builders.h"
 #include "inventory.h"
 #include "world_labels.h"
 #include "taming.h"
@@ -290,8 +293,9 @@ ObjectId restTarget(World& w, const std::vector<Claim>& claims, ObjectId u) {
     return best;
 }
 
-// The nearest piece of junk (Debris, a Boneheap: props.txt's junk flag) in the unit's own claim that nobody is already clearing
-ObjectId junkTarget(World& w, const std::vector<Claim>& claims, ObjectId u) {
+// The nearest piece of junk (Debris, a Boneheap: props.txt's junk flag) in the unit's own claim, or tree or stump its faction
+// marked to fell (felling.h), that nobody is already clearing
+ObjectId junkTarget(World& w, const std::vector<Claim>& claims, ObjectId u, bool inWayOnly) {
     PROFILE_SCOPE("auto: junkTarget");
     const Transform* ut = w.get<Transform>(u);
     if (!ut) return NO_OBJECT;
@@ -303,7 +307,11 @@ ObjectId junkTarget(World& w, const std::vector<Claim>& claims, ObjectId u) {
     }
     return nearestProp(w, *ut, [&](ObjectId p) {
         const PropInfo& info = propInfo(w.get<Prop>(p)->kind);
-        return info.junk && !w.has<Blueprint>(p) && inOwnClaim(w, claims, p, faction) && !lockShutFor(w, claims, p, u) && countIn(taken, p) == 0;
+        if (countIn(taken, p) > 0 || w.has<Blueprint>(p)) return false;
+        // A tree or stump its faction marked to clear away (felling.h), wherever it stands
+        if (const FellMark* m = w.get<FellMark>(p)) return m->faction == faction && (m->inWay || !inWayOnly);
+        if (inWayOnly) return false;
+        return info.junk && inOwnClaim(w, claims, p, faction) && !lockShutFor(w, claims, p, u);
     });
 }
 
@@ -806,22 +814,33 @@ bool startStep(World& w, Terrain& t, const std::vector<Claim>& claims, ObjectId 
         autoWalk(w, t, u, socialSpot(w, u, target), storeyOf(w, target));
         return true;
     }
-    if (isBuildTask(r.kind)) return startBuildStep(w, t, u, b, r);
-    if (r.kind == BehaviorKind::ClearJunk) {
-        r.why = BehaviorWait::None;
-        if (w.has<Mob>(u) || w.has<Carrying>(u) || w.has<Occupying>(u) || w.has<Fortified>(u)) return false;
-        const ObjectId junk = junkTarget(w, claims, u);
+    // Clearing what stands where its faction is laying a piece (a tree or stump marked in the way, felling.h) is part of building:
+    // a builder does that first, with its Clear Junk task, or the piece waits until all other building is done
+    auto clearJunk = [&](BehaviorRule& jr, bool inWayOnly) {
+        jr.why = BehaviorWait::None;
+        if (w.has<Mob>(u) || w.has<Carrying>(u) || w.has<Occupying>(u)) return false;
+        // A Fortified unit clears only what stands where its faction is laying a piece (felling.h), and once the Perimeter is secure,
+        // not while it holds a gate or a Guard Post
+        const bool guard = w.has<Fortified>(u);
+        if (guard && (w.has<GateKeeper>(u) || w.has<GuardPostDuty>(u)) && perimeterState(w, factionOf(w, u)) == 1) return false;
+        const ObjectId junk = junkTarget(w, claims, u, guard || inWayOnly);
         if (junk == NO_OBJECT) {
-            r.why = BehaviorWait::NoProp;
+            jr.why = BehaviorWait::NoProp;
             return false;
         }
         b.busy = true;
-        b.step = r;
+        b.step = jr;
         b.stepProp = junk;
         // Debris is worked clear; anything else that is junk is broken
-        autoGo(w, t, u, junk, propInfo(w.get<Prop>(junk)->kind).debris ? PropAction::Use : PropAction::Destroy);
+        autoGo(w, t, u, junk, propInfo(w.get<Prop>(junk)->kind).debris || w.has<FellMark>(junk) ? PropAction::Use : PropAction::Destroy);
         return true;
+    };
+    if (isBuildTask(r.kind)) {
+        if (BehaviorRule* jr = ruleOf(b, BehaviorKind::ClearJunk); jr && jr->on && jr->cooldown <= 0.0f && clearJunk(*jr, true)) return true;
+        return startBuildStep(w, t, u, b, r);
     }
+    if (r.kind == BehaviorKind::ClearJunk) return clearJunk(r, false);
+
     if (r.kind == BehaviorKind::AutoHaulStall) return startStallHaulStep(w, t, u, b, r);
     if (r.kind == BehaviorKind::ManStall) return startManStallStep(w, t, u, b, r);
     if (r.kind == BehaviorKind::DealWithDowned) return startDealStep(w, t, u, b, r);
@@ -863,10 +882,20 @@ bool startStep(World& w, Terrain& t, const std::vector<Claim>& claims, ObjectId 
         r.why = BehaviorWait::None;
         // A gate's keeper stays at its post through the night (it still rests when it needs to)
         if (activityOf(w, u) != Activity::Sleep || !w.has<Needs>(u) || w.has<Mob>(u) || w.has<OccupyBan>(u) || w.has<GateKeeper>(u)) return false;
+        if (tooScaredToSleep(w, u)) return false;   // its village on alarm, or a foe near
         const ObjectId bed = restTarget(w, claims, u);
         if (bed == NO_OBJECT) {
-            r.why = BehaviorWait::NoBed;
-            return false;
+            // No bed free: it lies down where it is, resting at half a bedroll's rate (alarm.h). Not on a walkway or upstairs.
+            if (storeyOf(w, u) != 0 || w.has<Occupying>(u)) {
+                r.why = BehaviorWait::NoBed;
+                return false;
+            }
+            b.busy = true;
+            b.step = r;
+            b.stepProp = NO_OBJECT;
+            w.remove<SoloMove>(u);
+            w.add(u, GroundSleep{});
+            return true;
         }
         b.busy = true;
         b.step = r;
@@ -879,7 +908,7 @@ bool startStep(World& w, Terrain& t, const std::vector<Claim>& claims, ObjectId 
         const Needs* n = w.get<Needs>(u);
         r.why = BehaviorWait::None;
         if (!n || w.has<Mob>(u) || percentOf(n->rested, n->maxRested) >= r.percent) return false;
-        if (w.has<OccupyBan>(u)) return false;
+        if (w.has<OccupyBan>(u) || tooScaredToSleep(w, u)) return false;
         const ObjectId bed = restTarget(w, claims, u);
         if (bed == NO_OBJECT) {
             r.why = BehaviorWait::NoBed;
@@ -1320,7 +1349,16 @@ void thinkUnits(World& w, Terrain& t, float stepDt, Rng& rng, unsigned thinkTick
                 b->recovered = 0.0f;
             }
         }
+        // Asleep on the ground only while its sleep step lasts (alarm.h)
+        if (w.has<GroundSleep>(u) && !(b->busy && b->step.kind == BehaviorKind::Sleep)) w.remove<GroundSleep>(u);
         const Combat* c = w.get<Combat>(u);
+        // Hiding from foes in its village (alarm.cpp walks it there): no other task till the alarm is over
+        if (w.has<Sheltering>(u) && !(c && c->target != NO_OBJECT)) {
+            if (b->busy) stopAutoStep(w, u, *b);
+            b->seeking = false;
+            b->wait = resume;
+            continue;
+        }
         if ((c && c->target != NO_OBJECT) || w.has<AttackOrder>(u) || w.has<Fleeing>(u)) {
             if (b->busy && !w.has<Fleeing>(u)) stopAutoStep(w, u, *b);
             if (b->seeking) w.remove<SoloMove>(u);
@@ -1682,11 +1720,19 @@ void thinkUnits(World& w, Terrain& t, float stepDt, Rng& rng, unsigned thinkTick
             if (BehaviorRule* r = stepRule(*b)) r->cooldown = SOCIAL_PAUSE_MIN + rng.unit() * (SOCIAL_PAUSE_MAX - SOCIAL_PAUSE_MIN);
             continue;
         }
-        // Asleep: up at dawn
+        // Asleep: up at dawn, or when too scared to sleep (alarm.h)
         if (b->busy && b->step.kind == BehaviorKind::Sleep) {
+            const bool scared = tooScaredToSleep(w, u);
+            if (w.has<GroundSleep>(u)) {
+                if (night && !scared) continue;
+                w.remove<GroundSleep>(u);
+                b->busy = false;
+                if (BehaviorRule* r = stepRule(*b)) r->cooldown = scared ? NO_BED_RETRY_SECONDS : BEHAVIOR_RETRY_SECONDS;
+                continue;
+            }
             const Occupying* oc = w.get<Occupying>(u);
             if (oc && oc->prop == b->stepProp) {
-                if (night) continue;
+                if (night && !scared) continue;
                 const ObjectId bed = oc->prop;
                 w.remove<Occupying>(u);
                 stepOffProp(w, t, u, bed);

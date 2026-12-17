@@ -195,6 +195,8 @@ struct PropInfo {
     bool burnsCorpses = false;
     bool byHand = false;
     bool debris = false;
+    bool fellable = false;   // a tree: when something a faction builds needs its ground, it is marked and chopped to a stump (felling.h)
+    bool stump = false;      // what a felled tree leaves (felling.h); Debris, so worked clear
     bool junk = false;   // Clear Junk (a citizen task) clears it: a Debris is worked clear, any other is broken (props.txt flag junk)
     bool sleeping = false;       // a Sleeping prop (a bed or bedroll): an occupant lies in it and sleeps
     bool resting = false;        // a Resting prop (a chair, bench or stool): an occupant sits

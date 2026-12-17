@@ -167,6 +167,10 @@ int defaultReputation(int a, int b);
 // A world resource: with on set, every two different factions (yours and the NPC factions alike; not the Factionless or
 // the wild animals, which keep their own rules) are at war, whatever the loop says. The Debug Room's Combat scene sets it,
 // so every side fights every other. Not saved.
+// Every faction at peace with every other (the Debug Room's Siege, where factions build side by side): mobs keep their own rules
+struct EveryoneAtPeace {
+    bool on = false;
+};
 struct EveryoneAtWar {
     bool on = false;
 };

@@ -47,6 +47,24 @@ function Test-KoboldWar {
     Send-Kobold "idle $Samples"
 }
 
+# The Tests scene's cases (docs/test-plan.md): `Test-Kobold felling` runs an area, `Test-Kobold felling.chop` one case, `Test-Kobold`
+# all of them, one after another in one game. Each case stops itself within 3 real minutes. Starts the game if none is open, and
+# never a second one; closes it again if it started it. Prints a PASS/FAIL line a case and how many passed.
+function Test-Kobold {
+    param([string]$Which = 'all', [string]$ExeDir = $script:KoboldExeDir)
+    $started = $false
+    if (-not $script:KoboldProcess -or $script:KoboldProcess.HasExited) {
+        if (Get-Process koboldsurvival -ErrorAction SilentlyContinue) { throw 'a game is already open: only one copy may run (close it, or drive it with Send-Kobold)' }
+        Start-KoboldGame -ExeDir $ExeDir | Out-Null
+        $started = $true
+    }
+    $list = Send-Kobold "test list" -TimeoutSeconds 60
+    $cases = @($list -split "`n" | Where-Object { $_ -match '^\s+(\S+)\s' } | ForEach-Object { ($_ -split '\s+')[1] } |
+        Where-Object { $Which -eq 'all' -or $_ -eq $Which -or $_ -like "$Which.*" })
+    $report = Send-Kobold "test $Which" -TimeoutSeconds ([Math]::Max(240, 200 * $cases.Count))
+    if ($started) { Send-Kobold 'quit' -TimeoutSeconds 20 | Out-Null }
+    $report
+}
 function Send-Kobold {
     param([Parameter(Mandatory)][string]$Command, [int]$TimeoutSeconds = 300)
     if (-not $script:KoboldControlDir) { throw 'Start-KoboldGame first' }

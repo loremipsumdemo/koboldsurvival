@@ -93,6 +93,17 @@ inline bool isRangedWeapon(int item) { return rangedProfileOf(item) != nullptr; 
 CombatNumbers deriveCombat(const Stats& s, const Equipment& worn, float buffAttack);
 CombatNumbers numbersOf(World& w, ObjectId e);
 
+// How strong bosses are: their health and their damage are multiplied by these. Set by balancing sieges in the Debug Room (a
+// boss that usually takes the Altar is made weaker, one that usually falls is made stronger: by its health first)
+constexpr float BOSS_HEALTH = 1.0f;
+constexpr float BOSS_DAMAGE = 1.0f;
+struct BossTuning {
+    float health = BOSS_HEALTH;
+    float damage = BOSS_DAMAGE;
+};
+inline float bossHealth(World& w) { return w.resource<BossTuning>().health; }
+inline float bossDamage(World& w) { return w.resource<BossTuning>().damage; }
+
 int maxHealthFor(const Stats& s);
 
 enum class Outcome { Miss, Dodge, Hit };

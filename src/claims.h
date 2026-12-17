@@ -11,6 +11,7 @@
 #include "terrain.h"
 
 constexpr double ALTAR_HEALTH = 10.0;
+constexpr float ALTAR_STRUCTURE_HP = 1000.0f;   // its structure (AltarStructure): only bosses wear it down (siege.h)
 constexpr double ALTAR_RECOVER_PER_HOUR = 1.0;
 constexpr double PROP_MEND_SHARE_PER_HOUR = 0.1;   // a prop below its health mends this share of it an hour inside an Altar's claim
 constexpr float CLAIM_RADIUS = 25.0f;

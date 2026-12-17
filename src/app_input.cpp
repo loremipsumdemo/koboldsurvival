@@ -1,5 +1,7 @@
 #include "app.h"
+#include <fstream>
 #include "building.h"
+#include <fstream>
 
 using namespace play;
 
@@ -10,6 +12,7 @@ void App::handleEvent() {
     }
     switch (e.type) {
     case SDL_EVENT_QUIT:
+        if (control.on) std::ofstream(control.dir + "/out.txt", std::ios::app) << "closed by its window\n";
         requestLeave(LeaveTo::Desktop);
         break;
     case SDL_EVENT_TEXT_INPUT:

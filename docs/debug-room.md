@@ -126,6 +126,71 @@ a walk left by a behavior that kept a fighter from closing in, fighters chasing 
 them, fighters jammed behind the front line on a blocked attack slot, the last of each side standing out of each
 other's notice (battle sight), and units at the back of a fighting group never joining in (a battle spreads).
 
+### Tests
+
+Short test cases, each set out exactly (pieces built, units placed with their roles, timers aged) so only the thing
+under test has to happen; checked once a game second and stopped as soon as it passes or can no longer pass, with a cap
+in game seconds and a hard cap of 3 real minutes (`app_debug_tests.cpp`; the plan for every area of the game is
+`docs/test-plan.md`). Run them on the control channel: `test list`, `test felling.chop`, `test felling` (an area) or
+`test all`, answered with one PASS/FAIL line a case and written to `control/tests.txt`; or `Test-Kobold felling`
+from `tools/kobold_control.ps1`. Each line ends with the NPC sanity watch's count.
+
+The **NPC sanity watch** runs in every live scene: an NPC unit whose village is on alarm, or that has a foe near it, and
+that goes on for 5 game seconds with something else (in a bed or seat, working a prop, a task other than Rescue or Deal
+With Downed; a guard or soldier standing idle in an alarm; a citizen not hiding in one) is flagged with what it was
+doing. `sanity` on the control channel lists them.
+
+### Siege
+
+Eight NPC factions build bases side by side on flat ground, at peace with each other (`EveryoneAtPeace`), each with a
+camp kit whose stockpiles hold 3,000 of each material and 64 units, every one with a Long Bow and 150 arrows. Each
+faction builds by a technique of its own, set through its Faction Rules:
+
+| Technique | Build order | Fortified | Military |
+| --- | --- | --- | --- |
+| `walls-first` (the game's default) | Perimeter first | 23% | 10% |
+| `walls-guards` | Perimeter first | 50% | 10% |
+| `walls-all-hands` | Perimeter first | 80% | 0% |
+| `walls-soldiers` | Perimeter first | 23% | 30% |
+| `balanced` | Balanced | 23% | 10% |
+| `balanced-guards` | Balanced | 50% | 10% |
+| `base-first` | Base first | 23% | 10% |
+| `base-soldiers` | Base first | 23% | 30% |
+
+Set-ups: `mixed` (every technique once, turned one place round the ring each round, so no technique keeps the same
+spot), or all `walls`, `balanced` or `base`, or `trees`: `mixed` in a wood of 100 trees round each Altar, out past its
+Perimeter. Every game hour each faction marks with an X (`FellMark`, `felling.h`) every tree and stump in its claim but
+one it keeps to harvest, and the builders mark whatever stands where a piece goes; its citizens' Clear Junk chops a
+marked tree down to a Stump (dropping logs) and clears the Stump, and a piece is laid once its ground is free. A stump
+left standing grows back into a tree after 24 game hours. The report adds each faction's trees and stumps, and how many
+are marked. Units keep their usual days: sleep, meals and free
+time. The auto speed is x16 the whole time.
+
+Once four factions have had a secure Perimeter (a whole ring, built, with a Gate), a boss is sent at every faction's
+Altar from outside its claim (a safety net calls it after eight game days). The siege is decided for each faction when
+its boss is down or its Altar is lost, and called as held after 600 game seconds.
+
+These are game rules (`siege.cpp`, `building.cpp`, `combat.cpp`), not room rules:
+
+- **Besieging.** A boss sent at an Altar marches straight at it and smashes any wall, gate or door in its way. It
+  fights only those right beside it, then strikes the Altar once there.
+- **Altars.** An Altar has a structure (`AltarStructure`) that only bosses damage. It lasts `ALTAR_HOLD_SECONDS` (30)
+  of one boss's strikes.
+- **Walls.** A boss breaks any wall, gate or door in `BOSS_WALL_SECONDS` (120) of strikes, however strong the piece.
+  A piece being smashed does not mend.
+- **Offerings.** A fallen boss, its items taken, carried into an Altar's fire makes the Altar stronger. Each one adds
+  another first structure's worth and heals it by as much, up to `ALTAR_MOST_STRENGTH` (10) times its first. Any
+  faction's unit can do it by carrying the corpse to its own Altar. An NPC faction sends its nearest free unit for each
+  boss fallen in or near its claim. The Siege runs 120 game seconds past the decision so offerings can be seen; the
+  table's altar column shows the strength (`x2`).- **Archers on walls.** An archer shoots between floors, so units on a Perimeter's walkway hit foes on the ground.
+- **Boss strength.** `BossTuning` (`BOSS_HEALTH`, `BOSS_DAMAGE` in `combat.h`) multiplies every boss's health and
+  damage. The Siege balances it: a boss that usually takes the Altar is made weaker, and one that usually falls is
+  made stronger.
+
+`siege` gives the table: each faction's technique, when its Perimeter was first secure, its pieces built and laid, its
+units, its boss's health and nearest approach, the Altar's structure, the walls it lost, its units downed in the
+siege, and the result. `events` gives the timeline (Perimeters secure or exposed, the bosses coming, Altars struck,
+bosses down, Altars lost).
 ### The idle recorder and the AI test
 
 While a fight runs, a fighter that neither moves nor strikes for over a second, while a foe still stands, is recorded
@@ -160,6 +225,8 @@ has answered.
 | `history [s]` | Each side's standing/active units and the frame rate every s game seconds, the lowest frame rate, and from when and at how many active units it was back at 60 |
 | `replay <seconds>` | The same fight again from the start, exactly, run to that time and paused |
 | `look <#id\|name>` | The camera on that unit |
+| `siege [health x\|damage x\|boss k\|round n]` | The Siege's table; or its bosses' health or damage multiplier (kept across Reset), boss kind (Gorlicorn, Griffin, Manticore), or round |
+| `events [n]` | The Siege's last n events |
 | `assist on\|off` | `on` also sends idle NPC fighters at the nearest foe; off (the default) leaves them to the game's AI |
 | `units` | Every unit and beast: side, state, health, place, whom it fights and how far off, its orders |
 | `hour <h>`, `view <n>`, `menus on\|off` | The hour, the camera on spot n, the menus |

@@ -495,6 +495,7 @@ int reputation(World& w, int a, int b) {
         return aggressive ? REP_MIN : 0;
     }
     if (w.resource<EveryoneAtWar>().on && a != FACTION_FACTIONLESS && b != FACTION_FACTIONLESS) return REP_MIN;
+    if (w.resource<EveryoneAtPeace>().on) return 0;
     // The Factionless are taken as the other faction's Factionless rule says. Between two Factionless units no faction
     // stands, so they are neutral.
     if (a == FACTION_FACTIONLESS || b == FACTION_FACTIONLESS) {

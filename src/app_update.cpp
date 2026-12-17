@@ -245,6 +245,7 @@ void App::updateCamera() {
     updateNoUnits();
     if (session.dialogueUnit == NO_OBJECT && !(editing && editor.editingName)) panWithKeys(dt, settings.edgeScroll && !leftDown && !middleDown);
     if (followUnit != NO_OBJECT && !followUnitCamera(world, cam, followUnit)) followUnit = NO_OBJECT;
+    if (debugRoom.active) siegeTour(dt);
     if (!editing && !bpEdit.active && !debugRoom.active) keepCameraLeashed(world, cam, cameraLeash, dt);
     PROFILED("floorView", updateFloorView());
     cam.updateClearance(terrain);

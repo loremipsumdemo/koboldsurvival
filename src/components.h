@@ -174,6 +174,24 @@ struct ChaseRoute {
     bool blocked = false;
 };
 
+// A boss sent at a faction's Altar (siege.cpp): it marches straight at it, smashing walls in its way, fights only those that
+// stand next to it, and strikes the Altar once it is there
+struct Besieging {
+    ObjectId altar = NO_OBJECT;
+    float marchIn = 0.0f;   // seconds to its next march order
+};
+
+// A unit of an NPC faction taking a fallen boss to its Altar (siege.cpp): it takes the corpse's items, then carries it there
+struct BossOffering {
+    ObjectId corpse = NO_OBJECT, altar = NO_OBJECT;
+    float left = 0.0f;   // seconds before it gives up
+};
+
+// An Altar's own structure, apart from its fuel (Health): only bosses can damage it (siege.cpp)
+struct AltarStructure {
+    float hp = 0.0f, max = 0.0f;
+};
+
 struct SoloMove {
     std::vector<Vec2> waypoints;
     size_t next = 0;

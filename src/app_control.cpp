@@ -1,3 +1,5 @@
+#include "alarm.h"
+#include "squads.h"
 #include "app.h"
 #include "airship.h"
 #include "combat.h"
@@ -17,7 +19,13 @@
 // control/in.txt is one command; the game runs it and appends to out.txt a line "> <command>", the answer, and a line
 // with a single "." when the answer is complete. Commands sent while one is still waiting (run, shot) wait their turn.
 //
-//   room <scene> [set-up]   open a Debug Room scene (objects, light, characters, buildings, combat) and set-up
+//   room <scene> [set-up]   open a Debug Room scene (objects, light, characters, buildings, combat, siege, tests) and set-up
+//   test [list | <name> | <area> | all]   run Tests-scene cases (app_debug_tests.cpp), answered when they have run
+//   sanity                  NPC units that went on with something else under threat, in the live scene
+//   siege [health x|damage x|boss k|round n]  the Siege's table, or its boss power, boss kind, or round (Reset rebuilds)
+//   events [n]              the Siege's last n events
+//   speed auto              the Siege's own speed (fast at night or while most are asleep or still); speed <n> sets it by hand
+//   tour altars|units|both  the Siege camera's tour (60 s each); moving the camera by hand stops it
 //                           (combat: squads, beasts, three, bows, war)
 //   start | pause | reset   a live scene's Start, Pause and Reset
 //   speed <n>               run a live scene n times faster than real time (1 to 16)
@@ -38,17 +46,35 @@
 //   quit                    close the game
 // Documented in docs/debug-room.md.
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <dbghelp.h>
+#pragma comment(lib, "dbghelp.lib")
 namespace {
-int debugSetUpNamed(const std::string& name) {
-    static const char* KEYS[] = { "squads", "beasts", "three", "bows", "war" };
-    for (int i = 0; i < 5; ++i) {
-        if (name == KEYS[i]) return i;
+// Under the control channel, a crash leaves control/crash.dmp (a minidump for the debugger) and a "crashed" line in
+// out.txt, so an unattended run can tell a crash from a close
+std::string crashDir;
+LONG WINAPI controlCrashed(EXCEPTION_POINTERS* info) {
+    const std::string dump = crashDir + "/crash.dmp";
+    HANDLE file = CreateFileA(dump.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file != INVALID_HANDLE_VALUE) {
+        MINIDUMP_EXCEPTION_INFORMATION mi{ GetCurrentThreadId(), info, FALSE };
+        MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, MiniDumpWithIndirectlyReferencedMemory, &mi, nullptr, nullptr);
+        CloseHandle(file);
     }
-    return -1;
+    char line[160];
+    std::snprintf(line, sizeof line, "crashed: exception 0x%08lX at %p (control/crash.dmp)\n", info->ExceptionRecord->ExceptionCode,
+                  info->ExceptionRecord->ExceptionAddress);
+    std::ofstream(crashDir + "/out.txt", std::ios::app) << line;
+    return EXCEPTION_CONTINUE_SEARCH;
 }
 }
+#endif
 
-int debugSceneNamed(const char* name);   // app_debug_room.cpp
+int debugSceneNamed(const char* name);                           // app_debug_room.cpp
+int debugSetUpNamed(int scene, const std::string& name);         // app_debug_room.cpp
 
 void App::controlStart() {
     const char* asked = std::getenv("KOBOLD_CONTROL");
@@ -60,6 +86,10 @@ void App::controlStart() {
     // Commands already in in.txt are from before: only what is appended from now on is run
     control.readTo = std::filesystem::exists(control.dir + "/in.txt", ec) ? (unsigned long long)std::filesystem::file_size(control.dir + "/in.txt", ec) : 0;
     std::ofstream(control.dir + "/out.txt", std::ios::trunc) << "ready\n.\n";
+#ifdef _WIN32
+    crashDir = control.dir;
+    SetUnhandledExceptionFilter(controlCrashed);
+#endif
 }
 
 void App::controlReply(const std::string& command, const std::string& answer) {
@@ -75,6 +105,9 @@ void App::controlFrame() {
             if (debugRoom.active && debugRoom.running) return;
             debugRoom.runUntil = -1.0;
             controlReply(control.waiting, debugRoomReport());
+        } else if (control.waiting.rfind("test", 0) == 0) {
+            if (tests.running) return;
+            controlReply(control.waiting, testSummary());
         } else if (control.waiting.rfind("shot", 0) == 0) {
             if (screenshotPending || ++control.waitFrames < 2) return;
             controlReply(control.waiting, "screenshots/" + capture.name + ".png");
@@ -116,20 +149,39 @@ std::string App::controlCommand(const std::string& line) {
         std::string sceneKey, setUpKey;
         words >> sceneKey >> setUpKey;
         const int scene = debugSceneNamed(sceneKey.c_str());
-        if (scene < 0) return "no scene called '" + sceneKey + "' (objects, light, characters, buildings, combat)";
-        const int setUp = setUpKey.empty() ? 0 : debugSetUpNamed(setUpKey);
-        if (setUp < 0) return "no set-up called '" + setUpKey + "' (squads, beasts, three, bows, war)";
+        if (scene < 0) return "no scene called '" + sceneKey + "' (objects, light, characters, buildings, combat, siege, tests)";
+        const int setUp = setUpKey.empty() ? 0 : debugSetUpNamed(scene, setUpKey);
+        if (setUp < 0) return "no set-up called '" + setUpKey + "' (combat: squads, beasts, three, bows, war; siege: mixed, walls, balanced, base)";
         const bool keepMenus = debugRoom.hideMenus;
         if (needRoom()) buildDebugScene(scene, setUp);
         else openDebugRoom(scene, setUp);
         debugRoom.hideMenus = keepMenus;
         return debugRoomReport();
     }
+    if (verb == "test") {
+        // test list; test <name>, test <area> (felling, perimeter, roles, alarm, sanity) or test all: answered once they have run
+        std::string which;
+        words >> which;
+        const std::string answer = testCommand(which);
+        if (answer.empty()) control.waiting = line;
+        return answer;
+    }
     if (verb == "quit") {
         running = false;
         return "closing";
     }
     if (!needRoom()) return "open a Debug Room scene first (room <scene>)";
+    if (verb == "siege") {
+        std::string what, value;
+        words >> what >> value;
+        return siegeCommand(what, value);
+    }
+    if (verb == "sanity") return sanityReport();
+    if (verb == "events") {
+        int n = 30;
+        words >> n;
+        return siegeEvents(std::max(1, n));
+    }
     if (verb == "start") {
         startDebugRun();
         return debugRoom.live ? "running" : "this scene does not run (only Combat does)";
@@ -143,10 +195,22 @@ std::string App::controlCommand(const std::string& line) {
         return debugRoomReport();
     }
     if (verb == "speed") {
-        int n = 1;
-        words >> n;
-        debugRoom.speed = std::clamp(n, 1, 16);
+        std::string word;
+        words >> word;
+        if (word == "auto") {
+            debugRoom.autoSpeed = true;
+            return "speed auto (Siege: fast while quiet, x1 otherwise)";
+        }
+        debugRoom.autoSpeed = false;
+        debugRoom.speed = std::clamp(std::atoi(word.c_str()), 1, 16);
         return "speed x" + std::to_string(debugRoom.speed);
+    }
+    if (verb == "tour") {
+        std::string word;
+        words >> word;
+        const int mode = word == "units" ? 1 : word == "both" ? 2 : 0;
+        siegeSetTour(mode);
+        return "camera tour: " + std::string(mode == 0 ? "altars" : mode == 1 ? "units" : "both");
     }
     if (verb == "run") {
         double seconds = 30.0;
@@ -229,6 +293,11 @@ std::string App::controlCommand(const std::string& line) {
             if (world.has<AttackOrder>(e)) orders += " attack-order";
             if (world.has<Commandable>(e)) orders += " yours";
             if (isPassive(world, e)) orders += " passive";
+            if (world.has<Fortified>(e)) orders += " guard";
+            else if (world.has<Citizen>(e)) orders += " citizen";
+            if (world.has<Sheltering>(e)) orders += " hiding";
+            if (world.has<GroundSleep>(e)) orders += " ground-sleep";
+            if (const Occupying* oc = world.get<Occupying>(e); oc && world.has<Prop>(oc->prop) && isBed(world.get<Prop>(oc->prop)->kind)) orders += " in-bed";
             std::snprintf(row, sizeof row, "%s #%u [%s] %s hp %d/%d at (%.1f, %.1f), fighting %s%s\n", nameOf(world, e).c_str(), (unsigned)e,
                           factionName(factionOf(world, e)).c_str(), state, n ? n->hp : 0, n ? n->maxHp : 0, at->x, at->z,
                           foeText.c_str(), orders.c_str());

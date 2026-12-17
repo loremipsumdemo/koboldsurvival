@@ -710,7 +710,7 @@ struct App : AppSession {
     GameState gs;
     Camera cam;
     MapChoice currentMap;
-    bool combatCollapsed = false, squadCollapsed = false;
+    bool combatCollapsed = true, squadCollapsed = true;   // the Information and Squad panels start folded, out of the way
     int factionTab = FACTION_TAB_SQUAD;
     bool selectMenuOpen = false;
     bool squadRenaming = false;
@@ -850,7 +850,7 @@ struct App : AppSession {
         bool active = false;
         int scene = 0;            // a DebugScene
         bool clockRuns = false;   // the hour goes by at DEBUG_ROOM_HOUR_SECONDS a game hour
-        bool folded = false;
+        bool folded = true;       // the panel starts folded to its title bar (+ opens it)
         bool hideMenus = false;   // only the world is drawn (F1, or the panel's Hide Menus); a click brings the menus back
         // The places in the scene worth a close look, the first where the camera starts. Next View (or V) goes round them.
         struct Spot {
@@ -883,8 +883,10 @@ struct App : AppSession {
         bool assist = false;
         int sideScroll = 0;    // the first side line shown, when they do not all fit the panel
         int sceneScroll = 0;   // the first scene shown in the panel's scene list
+        bool autoSpeed = true;   // the Siege picks its own speed: fast while quiet (night, most asleep or still), x1 otherwise
         bool timeOpen = true;  // the panel's Time and view section unfolded (folded by itself in a live scene)
         bool helpOpen = false; // the panel's help shown (its ? button)
+        float bossHealth = BOSS_HEALTH, bossDamage = BOSS_DAMAGE;   // the Siege's boss tuning (BossTuning), kept across Reset
     };
     DebugRoom debugRoom;
     void lookAtDebugSpot(int spot);
@@ -924,6 +926,63 @@ struct App : AppSession {
     bool debugRoomKeyDown();
     bool pressOnDebugRoom();
     bool wheelOnDebugRoom(float x, float y, float wheel);
+    // The Siege scene (app_debug_siege.cpp)
+    void buildSiegeScene(float cx, float cz);
+    void siegeStep();
+    void siegeEvent(const std::string& text);
+    std::string siegeReport();
+    void siegeTour(float realDt);
+    void siegeSetTour(int mode);   // 0 Altars, 1 units, 2 both; the camera tour starts again
+    std::string siegeEvents(int last);
+    // The Tests scene (app_debug_tests.cpp, docs/test-plan.md): short cases, each set out exactly, checked once a game second and
+    // stopped once it passes or can no longer pass (a cap in game seconds, and 3 real minutes at most)
+    struct TestRun {
+        bool running = false;    // a list of cases is being run
+        bool caseDone = false;   // the current case has stopped; the next is set out on the next frame
+        int current = 0;
+        std::vector<int> queue;
+        std::vector<std::string> results;
+        Uint64 realStart = 0;    // SDL_GetTicks when the current case was set out
+        double hour = 12.0;      // the hour the case's scene starts at
+        // The case's base: its faction, Altar, units and their roles
+        int faction = 0, guards = 0, military = 0;
+        float cx = 0.0f, cz = 0.0f;
+        std::vector<ObjectId> units;
+        // What the case keeps track of while it runs
+        struct State {
+            std::vector<ObjectId> ids, foes;
+            std::vector<Vec2> spots;
+            std::map<std::string, double> at;   // when each step was first seen (live seconds)
+            std::set<ObjectId> worked, keepersWorked;
+            std::vector<int> perHour;
+            int builtAtHour = 0, hour = -1;
+            double nextLook = 0.0;
+            std::string note;
+        };
+        State state;
+    };
+    TestRun tests;
+    // The NPC sanity watch: NPC units that went on with something else for a while under threat (their village on alarm, a foe near)
+    struct SanityWatch {
+        std::map<ObjectId, int> badFor;   // game seconds each has been at it
+        std::vector<std::string> flagged;
+        int flaggedCount = 0;
+        double nextLook = 0.0;
+    };
+    SanityWatch sanity;
+    void buildTestScene();
+    ObjectId toughBear(float x, float z);
+    void testBase(int faction, float x, float z, int units, int guards, bool bows, int military = 0);
+    void testSettle();
+    int testCheck();
+    void testStep();
+    void startNextTest();
+    void testFrame();
+    std::string testCommand(const std::string& which);
+    std::string testSummary();
+    void sanityTick();
+    std::string sanityReport();
+    std::string siegeCommand(const std::string& what, const std::string& value);
     void drawDebugRoomPanel();
     // Nothing but the world on screen: the Debug Room's Hide Menus, or a picture run
     bool menusHidden() const {
@@ -967,7 +1026,7 @@ struct App : AppSession {
     MapPickUi mapPick;
     std::unique_ptr<OverviewBuilder> mapPreview;
     std::unique_ptr<LayoutPlanner> layoutPlanner;
-    bool unitOpen = true;
+    bool unitOpen = false;   // the Unit Panel starts folded, out of the way
     UnitTab unitTab = UnitTab::Inventory;
     PanelPlace squadPlace, unitPlace, logPlace;
     bool panelLocked[PANEL_COUNT] = { true, true, true };

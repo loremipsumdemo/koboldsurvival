@@ -1,3 +1,4 @@
+#include "alarm.h"
 #include "gates.h"
 #include "tree_gen.h"
 #include "calendar.h"
@@ -55,7 +56,7 @@ Renderer::UnitPose Renderer::unitPose(World& w, ObjectId e) const {
     UnitPose p;
     const float bed = bedLift(w, e);
     p.carried = w.has<Carried>(e);
-    p.lying = p.carried || bed >= 0.0f || outCold(w, e) || w.has<PlayingDead>(e);
+    p.lying = p.carried || bed >= 0.0f || outCold(w, e) || w.has<PlayingDead>(e) || w.has<GroundSleep>(e);   // asleep on the ground (alarm.h)
     if (p.carried) p.lift = unitModel(w, e) ? CARRIED_MODEL_LIFT : CARRIED_LIFT;
     else if (bed >= 0.0f) p.lift = bed;
     else p.lift = unitHover(w, e);

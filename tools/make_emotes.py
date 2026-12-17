@@ -417,6 +417,30 @@ def cleaning(c):
     c.circ((170, 160, 148), 4, 11, 0.9)
 
 
+def alarm_bell(c):
+    # A big bell, swinging, with its ring: a village on alarm (drawn over its Altar)
+    c.line(DARK, 1.6, (16, 2.5), (16, 5))
+    c.ell(GOLD[2], 9, 4.5, 23, 13)
+    c.poly(GOLD[2], (9, 9), (23, 9), (26.5, 19.5), (5.5, 19.5))
+    c.ell(GOLD[0], 10, 5, 22, 12.5)
+    c.poly(GOLD[0], (10, 9), (22, 9), (25, 18.5), (7, 18.5))
+    c.poly(GOLD[1], (11.5, 8), (14.5, 7), (12, 17), (9, 17))
+    c.rect(GOLD[2], 4.5, 18, 27.5, 20.5, 1)
+    c.circ(DARK, 16, 21.5, 2)
+    c.line(RED[0], 1.4, (2.5, 8), (5, 11))
+    c.line(RED[0], 1.4, (2, 13), (5, 14))
+    c.line(RED[0], 1.4, (29.5, 8), (27, 11))
+    c.line(RED[0], 1.4, (30, 13), (27, 14))
+
+
+def fell_x(c):
+    # A red X: a tree or stump its faction means to clear away (felling.h)
+    c.line(DARK, 6.5, (8, 6), (24, 20))
+    c.line(DARK, 6.5, (24, 6), (8, 20))
+    c.line(RED[0], 4, (8, 6), (24, 20))
+    c.line(RED[0], 4, (24, 6), (8, 20))
+
+
 EMOTES = [
     (1, mining, STATUS), (2, woodcutting, STATUS), (3, cooking, STATUS), (4, encumbered, WARN), (5, sleeping, STATUS),
     (6, hungry, WARN), (7, lockpicking, STATUS), (8, locked_in, ALARM), (9, herbalism, STATUS), (10, unconscious, STATUS),
@@ -437,6 +461,8 @@ EMOTES = [
     (40, patrolling, STATUS),
     (41, gatekeeping, STATUS),
     (42, cleaning, STATUS),
+    (43, alarm_bell, ALARM),
+    (44, fell_x, ALARM),
 ]
 
 def main():
