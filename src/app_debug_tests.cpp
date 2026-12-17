@@ -22,6 +22,7 @@
 #include "recipes.h"
 #include "trap.h"
 #include "base_design.h"
+#include "chunk_source.h"
 #include "build_plan.h"
 #include "siege.h"
 #include "hostility.h"
@@ -94,8 +95,8 @@ const Case CASES[CaseCount] = {
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
     { "raid.breach", 300, 12, "4 raiders with 2 bombs each, at war with a house whose door faces away: they pick the door, plant 4, it breaks" },
-    { "raid.defense", 14600, 6, "8 defence strategies, each a faction of 10 builders that starts with one barrel and 1,000 wood on one foundation and gets one more barrel and 1,000 wood each morning, growing its base to keep them, against bands of 3 raiders on the same attack; builders 6 am to 2 am, raiders 2 to 6 am, every day till day 20; the side out of turn is penned out cold; the fewest items lost wins" },
-    { "raid.attack", 14600, 6, "8 attack strategies, each a band of 3 raiders against its own faction on the same defence; days as raid.defense" },
+    { "raid.defense", 21800, 6, "8 defence strategies, each a faction of 10 builders that starts with one barrel and 1,000 wood on one foundation and gets one more barrel and 1,000 wood each morning, growing its base to keep them, against bands of 3 raiders on the same attack; builders 6 am to 2 am, raiders 2 to 6 am, every day till day 20; the side out of turn is penned out cold; the fewest items lost wins" },
+    { "raid.attack", 21800, 6, "8 attack strategies, each a band of 3 raiders against its own faction on the same defence; days as raid.defense" },
 };
 
 bool up(World& w, ObjectId e) {
@@ -104,7 +105,12 @@ bool up(World& w, ObjectId e) {
 }
 
 // raid.defense and raid.attack (docs/raid-defense.md)
-constexpr int RAID_SETS = 8, RAID_DEFENDERS = 10, RAID_RAIDERS = 3, RAID_BOMBS = 4;
+constexpr int RAID_SETS = 10, RAID_DEFENDERS = 10, RAID_RAIDERS = 3, RAID_BOMBS = 4;
+// Each set's zones, in 5 columns and 2 rows of the 512-tile room: a RAID_BUILD_ZONE square building zone, the raiders' zone east of it
+// and open into it, the defenders' waiting zone south of it, apart
+constexpr int RAID_BUILD_ZONE = 64, RAID_RAIDER_ZONE_W = 32;
+static int raidZoneX(int i) { return 4 + (i % 5) * 101; }
+static int raidZoneZ(int i) { return 60 + (i / 5) * 256; }
 // A base grows from one barrel on one foundation: each morning one more barrel and RAID_DAILY_WOOD more wood (the first day's too).
 // The plan is drawn for RAID_PLAN_BARRELS barrels (every barrel of the run), and laid stage by stage as the wood allows
 constexpr int RAID_DAILY_WOOD = 1000, RAID_PLAN_BARRELS = 20, RAID_PLAN_PILES = 6;
@@ -124,7 +130,7 @@ struct RaidSetRun {
     int days = 0, lostOn = 0, respawns = 0, bombsGiven = 0;
     int stockStart = 0, barrelsStart = 0, claimFit = 0, piecesShort = 0, footprint = 0, floors = 1, bombsToCore = 0;
     int barrelsGiven = 0, woodGiven = 0, lostItems = 0;   // what it was given in all, and what of it is gone (the score: the fewest wins)
-    int outOn = 0;   // the day a raid left it no barrel at all: it is out of the game (no more barrels, wood or building)
+    int outOn = 0, given = 0;   // the day a raid left it no barrel at all: it is out of the game (no more barrels, wood or building)
     int startX = 0, startZ = 0;                            // the start foundation's corner (3 by 3): where new barrels wait for a spot
     std::vector<ObjectId> yardPiles, yardBarrels;          // stores not yet in a spot of the plan (on the start foundation, or beside it)
     std::vector<bool> moved;   // by plan piece: a store spot filled (carried in)
@@ -463,11 +469,35 @@ void App::buildTestScene() {
     }
     case RaidDefense:
     case RaidAttack: {
-        // 8 sets far apart: a defender faction with its Altar, 32 units (8 guard archers) and a base of its strategy's design inside the
-        // Altar's claim, holding 40 barrels and 10,000 building stock; and 30 tiles east of the base, a band of 3 raiders of one shared
-        // raider faction, sent against that defender only. raid.defense: a defence strategy per set, every band the same attack.
-        // raid.attack: an attack strategy per band, every set the same defence.
+        // RAID_SETS sets, each in its own three zones of ground, with nothing but black (no ground: not walkable, not seen through)
+        // round them: the defenders' building zone (their Altar and base), the raiders' zone beside it and open into it (they wait there
+        // out cold, and bring loot back there, where it is destroyed), and the defenders' waiting zone apart (penned there out cold during
+        // raids). raid.defense: a defence strategy per set, every band the same attack. raid.attack: an attack per band, the same defence.
         const bool defending = (CaseId)tests.current == RaidDefense;
+        {
+            std::vector<uint8_t> open((size_t)512 * 512, 0);
+            auto zone = [&](int x0, int z0, int w, int d) {
+                for (int z = z0; z < z0 + d; ++z) {
+                    for (int x = x0; x < x0 + w; ++x) {
+                        if (x >= 0 && z >= 0 && x < 512 && z < 512) open[(size_t)z * 512 + x] = 1;
+                    }
+                }
+            };
+            for (int i = 0; i < RAID_SETS; ++i) {
+                const int ox = raidZoneX(i), oz = raidZoneZ(i);
+                zone(ox, oz, RAID_BUILD_ZONE, RAID_BUILD_ZONE);                                            // building
+                zone(ox + RAID_BUILD_ZONE, oz + 8, RAID_RAIDER_ZONE_W, RAID_BUILD_ZONE - 16);              // raiders', open into it
+                zone(ox + 20, oz + RAID_BUILD_ZONE + 16, 24, 16);                                         // defenders' waiting, apart
+            }
+            terrain.open(zonedFlatSource(512, open));
+            renderer.uploadTerrain(terrain);
+            debugRoom.zoned = true;
+            for (int z = 0; z < 512; ++z) {
+                for (int x = 0; x < 512; ++x) {
+                    if (!open[(size_t)z * 512 + x]) terrain.setSightBlock(x, z, 64.0f);
+                }
+            }
+        }
         world.resource<EveryoneAtWar>().on = true;
         raidRun = RaidRun{};
         std::vector<int> factions;
@@ -480,8 +510,8 @@ void App::buildTestScene() {
             set.faction = factions[i];
             set.defense = defending ? i : RAID_BEST_DEFENSE;
             set.attack = defending ? RAID_BEST_ATTACK : i;
-            const float cx = 64.0f + 128.0f * (float)(i % 4), cz = 128.0f + 256.0f * (float)(i / 4);
-            const float ax = cx - 24.0f, az = cz;
+            const int ox = raidZoneX(i), oz = raidZoneZ(i);
+            const float ax = (float)ox + 12.0f, az = (float)oz + 0.5f * RAID_BUILD_ZONE;   // the Altar: west in the building zone
             const int d = set.faction;
             placeCampKit(world, terrain, d, ax, az, 0.0f, true, 0);
             world.resource<NpcOwnPlansOnly>().factions.insert(d);
@@ -520,7 +550,7 @@ void App::buildTestScene() {
             world.add(keeper, kb);
             set.keeper = keeper;
             set.altar = Vec2{ ax, az };
-            set.pen = Vec2{ ax, az + 70.0f };
+            set.pen = Vec2{ (float)ox + 22.0f, (float)(oz + RAID_BUILD_ZONE + 18) };   // the waiting zone
             // The defenders: builders only (citizens), no guards: the test is of the base, not of fighting
             for (int u = 0; u < RAID_DEFENDERS; ++u) {
                 const float r = 4.0f + 0.5f * std::sqrt((float)u) * 1.6f, b = (float)u * 2.3999632f;
@@ -528,9 +558,9 @@ void App::buildTestScene() {
                 if (e == NO_OBJECT) continue;
                 set.units.push_back(e);
             }
-            // The raiders: 3 who never fight, 4 Bombs each, home 30 tiles east of the base
-            set.home = Vec2{ (float)(bx + design.plan.w) + 30.0f, az };
-            set.raiderPen = Vec2{ set.home.x, az - 70.0f };
+            // The raiders: 3 who never fight, 4 Bombs each; their drop point in the middle of their zone, their pen at its corner
+            set.home = Vec2{ (float)(ox + RAID_BUILD_ZONE + RAID_RAIDER_ZONE_W / 2), az };
+            set.raiderPen = Vec2{ (float)(ox + RAID_BUILD_ZONE + 4), (float)(oz + 12) };
             for (int k = 0; k < RAID_RAIDERS; ++k) {
                 const ObjectId e = spawnUnit(world, terrain, rng, raiders, set.home.x, set.home.z - 1.5f + 1.5f * (float)k);
                 if (e == NO_OBJECT) continue;
@@ -1064,6 +1094,17 @@ int App::testCheck() {
             // faction's stockpiles that have room, else into a new one put down the same way
             if (!raidTime && day > set.gifted && !set.outOn) {
                 set.gifted = day;
+                // Out: the night's raid left it no barrel at all (looked at before the morning's barrel comes)
+                if (day > 1) {
+                    int have = 0;
+                    for (ObjectId e : world.view<Prop, Owner>()) {
+                        if (world.get<Owner>(e)->faction == set.faction && world.get<Prop>(e)->kind == PropKind::Barrel) ++have;
+                    }
+                    if (have == 0) set.outOn = day - 1;
+                }
+            }
+            if (!raidTime && day >= set.gifted && day > set.given && !set.outOn) {
+                set.given = day;
                 auto putDownNear = [&](PropKind kind) {
                     for (int ring = 0; ring < 6; ++ring) {
                         for (int dz = -ring; dz <= 2 + ring; ++dz) {
@@ -1262,7 +1303,6 @@ int App::testCheck() {
                               set.respawns);
                 if (raidDay(day - 1)) set.log.push_back(std::string(row) + (kb ? "; storeys built/plan/missing/given up: " + kb->status : std::string()));
                 if (barrels == 0 && set.lostOn == 0 && day > 1) set.lostOn = day - 1;
-                if (barrels == 0 && !set.outOn && day > 1) set.outOn = day - 1;   // every barrel gone in one night: out
             }
         }
         if (raidRun.sets.empty()) return -1;

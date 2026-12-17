@@ -391,6 +391,11 @@ void App::buildDebugScene(int scene, int variant) {
     // the same way each time
     rng.gen.seed(12345u + (unsigned)variant);
     world = World{};
+    if (debugRoom.zoned) {   // a raid test's zones: the flat room again
+        terrain.open(flatChunkSource(DEBUG_ROOM_AREA));
+        renderer.uploadTerrain(terrain);
+        debugRoom.zoned = false;
+    }
     // The ground keeps what the last scene's buildings did to it (closed tiles, floor decks): opened again, so nothing of it stays
     for (int z = 0; z < DEBUG_ROOM_AREA; ++z) {
         for (int x = 0; x < DEBUG_ROOM_AREA; ++x) {

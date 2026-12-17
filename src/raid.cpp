@@ -32,6 +32,8 @@ const std::vector<AttackStrategy>& attackStrategies() {
         { "probe_traps", false, false, false, false, true },
         { "together_two", false, false, true, true, false },
         { "all_tricks", false, false, true, true, true },
+        { "stores_together", false, true, true, false, false },   // the stores first, bombs in volleys
+        { "probe_two", false, false, false, true, true },         // trap probes, two pieces a bomb
     };
     return all;
 }
