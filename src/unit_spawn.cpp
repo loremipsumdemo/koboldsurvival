@@ -1,5 +1,6 @@
 #include "systems_internal.h"
 #include "build.h"
+#include "combat.h"
 
 using namespace systems_detail;
 
@@ -217,6 +218,7 @@ ObjectId spawnMob(World& w, const Terrain& t, Rng& rng, MobKind kind, int factio
     w.add(e, st);
     Needs n;
     n.maxHp = n.hp = m.hp > 0 ? m.hp : maxHealthFor(st);
+    if (isBossMob(kind)) n.maxHp = n.hp = std::max(1, (int)std::lround((double)n.maxHp * bossHealth(w)));
     w.add(e, n);
     Behaviors b;
     b.rules = mobBehaviors();

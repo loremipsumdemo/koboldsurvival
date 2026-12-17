@@ -43,6 +43,8 @@ enum class EmoteId : int {
     Patrolling = 40,
     Gatekeeping = 41,
     Cleaning = 42,
+    Alarm = 43,        // a village on alarm: shown big over its Altar (alarm.h)
+    Fell = 44,         // an X over a tree or stump its faction means to clear away (felling.h)
 };
 
 constexpr unsigned EMOTE_CYCLE_MS = 1000;

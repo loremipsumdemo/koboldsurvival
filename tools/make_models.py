@@ -188,6 +188,12 @@ def tree():
             ball(0.3, 1.5, 0.15, 1.3, 1.1, 1.3, LEAF), ball(-0.28, 1.35, -0.2, 1.2, 1.0, 1.2, LEAF), ball(0, 2.1, 0, 0.95, 0.9, 0.95, LEAF)]
 
 
+def stump():
+    # What a felled tree leaves (felling.h): a low trunk with spreading roots and a pale cut top, its rings in the middle
+    return [cone(0, -0.01, 0, 0.78, 0.2, 0.78, BARK), cyl(0, 0, 0, 0.5, 0.42, 0.5, BARK), cyl(0, 0.41, 0, 0.44, 0.03, 0.44, PALE_WOOD),
+            cyl(0, 0.425, 0, 0.2, 0.02, 0.2, WOOD)]
+
+
 def boulder():
     return [ball(0, 0, 0, 1.2, 0.8, 1.0, STONE), ball(0.38, 0, 0.32, 0.4, 0.28, 0.34, DARK_STONE), ball(-0.05, 0.62, -0.05, 0.6, 0.18, 0.5, GREEN)]
 
@@ -1263,7 +1269,7 @@ def stair_step(pal=WOOD_PAL):
 
 
 BUILDERS = {
-    'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree,
+    'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump,
     'Boulder': boulder, 'Mushroom': mushroom, 'Boneheap': bones, 'Stall': stall, 'LockedChest': locked_chest,
     'PrisonerCage': prisoner_cage, 'Chair': chair, 'Bench': bench, 'Stool': stool, 'Table': table, 'GameTable': game_table, 'EndTable': end_table,
     'RoundTable': round_table, 'ResearchTable': research_table, 'StandingTorch': standing_torch, 'WallTorch': wall_torch, 'Painting': wall_painting, 'WallBanner': wall_banner, 'AntlerMount': wall_antlers, 'CrossedSwords': wall_swords, 'SupportBeam': support_beam, 'GuardPost': guard_post,

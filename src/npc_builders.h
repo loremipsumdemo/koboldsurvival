@@ -1,7 +1,9 @@
 #pragma once
 #include <string>
+#include <vector>
 #include "build_plan.h"
 #include "ecs.h"
+#include "geometry.h"
 #include "rng.h"
 #include "terrain.h"
 
@@ -53,3 +55,9 @@ struct NpcBuildCount {
 bool npcNextMaterial(const NpcBuildCount& have, BuildMaterial& out);
 
 void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double gameSeconds);
+// What was last said of a faction's Perimeter: 0 nothing yet, 1 secure (a whole ring, built, with a Gate), 2 exposed
+int perimeterState(World& w, int faction);
+// For the Debug Room's tests (app_debug_tests.cpp): lays the faction's whole Perimeter ring as blueprints of wood, a Gate first as the
+// builders would, but leaves out gaps of its wall cells, spread round the ring. Returns where each gap's piece would stand. The
+// Debug Room finishes every blueprint after setting a scene out, so the ring stands built with those gaps.
+std::vector<Vec2> layPerimeterWithGaps(World& w, Terrain& t, int faction, int gaps);

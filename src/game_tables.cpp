@@ -78,7 +78,7 @@ const std::vector<Numbered> EMOTE_KEYS = {
     { "Lockpicking", 7 }, { "LockedIn", 8 }, { "Herbalism", 9 }, { "Unconscious", 10 }, { "PlayingDead", 12 },
     { "CuePutDown", 13 }, { "CueTalk", 14 }, { "NoUpkeep", 15 }, { "Decaying", 16 }, { "Hauling", 17 },
     { "Building", 18 },
-    { "Socializing", 19 }, { "Sitting", 20 }, { "Playing", 21 }, { "Dancing", 22 }, { "Carrying", 23 }, { "Crafting", 24 }, { "Smelting", 25 }, { "Training", 26 }, { "Strength", 27 }, { "Clearing", 28 }, { "Fighting", 29 }, { "Fleeing", 30 }, { "Defending", 31 }, { "Following", 32 }, { "Talking", 33 }, { "Looting", 34 }, { "Stall", 35 }, { "Dead", 36 }, { "Carried", 37 }, { "Sharing", 38 }, { "TaskFailed", 39 }, { "Patrolling", 40 }, { "Gatekeeping", 41 }, { "Cleaning", 42 },
+    { "Socializing", 19 }, { "Sitting", 20 }, { "Playing", 21 }, { "Dancing", 22 }, { "Carrying", 23 }, { "Crafting", 24 }, { "Smelting", 25 }, { "Training", 26 }, { "Strength", 27 }, { "Clearing", 28 }, { "Fighting", 29 }, { "Fleeing", 30 }, { "Defending", 31 }, { "Following", 32 }, { "Talking", 33 }, { "Looting", 34 }, { "Stall", 35 }, { "Dead", 36 }, { "Carried", 37 }, { "Sharing", 38 }, { "TaskFailed", 39 }, { "Patrolling", 40 }, { "Gatekeeping", 41 }, { "Cleaning", 42 }, { "Alarm", 43 }, { "Fell", 44 },
 };
 
 const std::vector<Numbered> ICON_KEYS = {
@@ -378,6 +378,8 @@ bool readPropFlags(const std::string& text, PropInfo& p, std::string& why) {
         else if (flag == "destroyed_by_hand") p.byHand = true;
         else if (flag == "debris") p.debris = true;
         else if (flag == "junk") p.junk = true;
+        else if (flag == "fellable") p.fellable = true;
+        else if (flag == "stump") p.stump = true;
         else if (flag == "sleeping") p.sleeping = true;
         else if (flag == "resting") p.resting = true;
         else if (flag == "cage") p.cage = true;

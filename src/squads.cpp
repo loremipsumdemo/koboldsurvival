@@ -152,6 +152,11 @@ void makeFortified(World& w, ObjectId u) {
     BehaviorRule build;
     build.kind = BehaviorKind::AutoConstruct;
     addBehavior(next, build, BEHAVIOR_TASKS_MAX);
+    // And clearing what stands where a piece is to go: the trees and stumps its faction marked in the way (felling.h; startStep keeps
+    // it to those)
+    BehaviorRule clear;
+    clear.kind = BehaviorKind::ClearJunk;
+    addBehavior(next, clear, BEHAVIOR_TASKS_MAX);
     if (b->busy) b->busy = false;
     w.remove<SoloMove>(u);
     b->rules = std::move(next);

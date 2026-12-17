@@ -51,6 +51,11 @@ using namespace play;
 // A new scene: add it to DebugScene and DEBUG_SCENE_KEYS, give it a language key, and set it out in buildDebugScene with setOut.
 // KOBOLD_CAPTURE=<scene key> takes pictures of a scene (app_capture.cpp). Documented in docs/debug-room.md.
 
+int siegeSetUpCount();   // app_debug_siege.cpp
+int siegeTourMode();
+const char* siegeSetUpKey(int i);
+const char* siegeSetUpLabel(int i);
+
 namespace {
 // Rows across the picture, each a step further back on the ground than the last, with as many things in each as fit
 // `step` apart along it from margin to margin. A level line across the picture is a straight line on flat ground, and
@@ -111,14 +116,15 @@ std::string fileKey(const std::string& s) {
     return out;
 }
 
-enum class DebugScene { Objects, Light, Characters, Buildings, Combat, Count };
+enum class DebugScene { Objects, Light, Characters, Buildings, Combat, Siege, Tests, Count };
 constexpr int DEBUG_SCENE_COUNT = (int)DebugScene::Count;
-constexpr const char* DEBUG_SCENE_KEYS[DEBUG_SCENE_COUNT] = { "objects", "light", "characters", "buildings", "combat" };
+constexpr const char* DEBUG_SCENE_KEYS[DEBUG_SCENE_COUNT] = { "objects", "light", "characters", "buildings", "combat", "siege", "tests" };
 constexpr const char* DEBUG_SCENE_LABELS[DEBUG_SCENE_COUNT] = { "UILABEL_DEBUG_SCENE_OBJECTS", "UILABEL_DEBUG_SCENE_LIGHT",
                                                                 "UILABEL_DEBUG_SCENE_CHARACTERS", "UILABEL_DEBUG_SCENE_BUILDINGS",
-                                                                "UILABEL_DEBUG_SCENE_COMBAT" };
+                                                                "UILABEL_DEBUG_SCENE_COMBAT", "UILABEL_DEBUG_SCENE_SIEGE",
+                                                                "UILABEL_DEBUG_SCENE_TESTS" };
 // The scenes that run the game (Start, Pause, Reset, Speed) rather than stand still
-bool sceneIsLive(int scene) { return scene == (int)DebugScene::Combat; }
+bool sceneIsLive(int scene) { return scene == (int)DebugScene::Combat || scene == (int)DebugScene::Siege || scene == (int)DebugScene::Tests; }
 // The Combat scene's set-ups: your squad against an NPC faction's, against wild beasts, all three at once, and your
 // squad with bows against an NPC faction's swords
 enum class CombatSetUp { Squads, Beasts, ThreeSides, Bows, War, Count };
@@ -127,6 +133,21 @@ constexpr const char* COMBAT_SETUP_KEYS[COMBAT_SETUPS] = { "squads", "beasts", "
 constexpr const char* COMBAT_SETUP_LABELS[COMBAT_SETUPS] = { "UILABEL_DEBUG_COMBAT_SQUADS", "UILABEL_DEBUG_COMBAT_BEASTS",
                                                              "UILABEL_DEBUG_COMBAT_THREE", "UILABEL_DEBUG_COMBAT_BOWS",
                                                              "UILABEL_DEBUG_COMBAT_WAR" };
+// Each live scene's set-ups (Siege's are in app_debug_siege.cpp)
+constexpr int MOST_SET_UPS = 6;
+int setUpCount(int scene) {
+    if (scene == (int)DebugScene::Combat) return COMBAT_SETUPS;
+    if (scene == (int)DebugScene::Siege) return siegeSetUpCount();
+    return 0;
+}
+const char* setUpKey(int scene, int i) {
+    if (scene == (int)DebugScene::Siege) return siegeSetUpKey(i);
+    return scene == (int)DebugScene::Combat ? COMBAT_SETUP_KEYS[std::clamp(i, 0, COMBAT_SETUPS - 1)] : "";
+}
+const char* setUpLabel(int scene, int i) {
+    if (scene == (int)DebugScene::Siege) return siegeSetUpLabel(i);
+    return COMBAT_SETUP_LABELS[std::clamp(i, 0, COMBAT_SETUPS - 1)];
+}
 // War: this many units for every faction, yours and each NPC faction (a stress test; KOBOLD_WAR_UNITS sets another number)
 constexpr int WAR_UNITS = 64;
 constexpr int PALETTE_SLOTS = 16;   // the colored factions on the loop (factions.h)
@@ -195,7 +216,7 @@ int fpsBackAt() {
     return -1;
 }   // a line is drawn through at most this many samples
 
-constexpr int DEBUG_ROOM_AREA = 256;               // tiles each way
+constexpr int DEBUG_ROOM_AREA = 512;               // tiles each way
 constexpr float DEBUG_VIEW_PITCH = 0.75f;   // the spots are seen from this far above level (radians)
 constexpr double DEBUG_ROOM_HOUR_SECONDS = 4.0;    // real seconds a game hour takes while the clock runs
 
@@ -221,8 +242,11 @@ struct DebugRoomLayout {
     Rect presets[4];
     Rect runClock, nextView, hideMenus, exit, help;
     // A live scene's: its set-ups, Start or Pause, Reset, Speed, and a line for each side and one for the time
-    Rect setUps[COMBAT_SETUPS];
+    Rect setUps[MOST_SET_UPS];
+    int setUpCount = 0;
     Rect startPause, reset, speed;
+    Rect tour[3];   // the Siege's camera tour: Altars, units, both
+    bool tourRow = false;
     Rect status;
     int statusShown = 0;   // side lines that fit (the time line is always shown under them)
     bool live = false;
@@ -260,13 +284,19 @@ DebugRoomLayout layoutDebugRoom(int W, int H, const App::DebugRoom& d) {
             L.fightHead = Rect{ x, y, inner, head };
             y += head;
             const float hw = (inner - gap) * 0.5f;
-            for (int i = 0; i < COMBAT_SETUPS; ++i) L.setUps[i] = Rect{ x + (float)(i % 2) * (hw + gap), y + (float)(i / 2) * (row + gap), hw, row };
-            y += (float)((COMBAT_SETUPS + 1) / 2) * (row + gap);
+            L.setUpCount = std::min(MOST_SET_UPS, setUpCount(d.scene));
+            for (int i = 0; i < L.setUpCount; ++i) L.setUps[i] = Rect{ x + (float)(i % 2) * (hw + gap), y + (float)(i / 2) * (row + gap), hw, row };
+            y += (float)((L.setUpCount + 1) / 2) * (row + gap);
             const float tw = (inner - 2.0f * gap) / 3.0f;
             L.startPause = Rect{ x, y, tw, row };
             L.reset = Rect{ x + tw + gap, y, tw, row };
             L.speed = Rect{ x + 2.0f * (tw + gap), y, tw, row };
             y += row + gap;
+            if (d.scene == (int)DebugScene::Siege) {
+                L.tourRow = true;
+                for (int i = 0; i < 3; ++i) L.tour[i] = Rect{ x + (float)i * (tw + gap), y, tw, row };
+                y += row + gap;
+            }
             // As many side lines as fit; the rest scroll
             const int fit = std::max(2, (int)(((float)H - below - y) / lineH));
             const int lines = std::min(statusLines, fit);
@@ -369,7 +399,7 @@ void App::buildDebugScene(int scene, int variant) {
     debugRoom.live = sceneIsLive(scene);
     debugRoom.running = false;
     debugRoom.started = false;
-    debugRoom.variant = std::clamp(variant, 0, COMBAT_SETUPS - 1);
+    debugRoom.variant = std::clamp(variant, 0, std::max(0, setUpCount(scene) - 1));
     debugRoom.liveSeconds = 0.0;
     debugRoom.sides.clear();
     debugRoom.sideScroll = 0;
@@ -742,6 +772,14 @@ void App::buildDebugScene(int scene, int variant) {
         spot("fight", ox, oz, std::max(24.0f, farthest * 1.6f));
         break;
     }
+    case DebugScene::Siege:
+        buildSiegeScene((float)DEBUG_ROOM_AREA * 0.5f, (float)DEBUG_ROOM_AREA * 0.5f);
+        break;
+    case DebugScene::Tests:
+        // The test case picked (app_debug_tests.cpp), set out exactly, at its own hour
+        buildTestScene();
+        hour = tests.hour;
+        break;
     case DebugScene::Count:
         break;
     }
@@ -907,12 +945,22 @@ void sendAtNearestFoe(World& world, bool npcsToo) {
 }
 
 void App::updateDebugRoom() {
+    testFrame();   // the next test case, once one has stopped
     if (debugRoom.clockRuns) gs.clockSeconds += (double)dt * SECONDS_PER_HOUR / DEBUG_ROOM_HOUR_SECONDS;
     ++framesSeen;
 }
 
 void App::debugRoomStep() {
+    if (debugRoom.scene == (int)DebugScene::Tests) {
+        testStep();
+        return;
+    }
     if (!debugRoom.live || !debugRoom.started || debugRoom.sides.empty() || debugRoom.decidedAt >= 0.0) return;
+    sanityTick();   // NPC units that go on with something else under threat (app_debug_tests.cpp)
+    if (debugRoom.scene == (int)DebugScene::Siege) {
+        siegeStep();
+        return;
+    }
     if (debugRoom.running && debugRoom.liveSeconds >= debugRoom.nextSeek) {
         sendAtNearestFoe(world, debugRoom.assist);
         debugRoom.nextSeek = debugRoom.liveSeconds + 1.0;
@@ -1388,10 +1436,11 @@ std::string App::debugIdleReport(int samples, const std::string& path) {
 // The fight so far, as text for the control channel: each side's standing, downed and dead, and how many of its
 // standing units have a foe in reach but nobody to fight (a sign the fighting is not working)
 std::string App::debugRoomReport() {
+    if (debugRoom.active && debugRoom.scene == (int)DebugScene::Siege) return siegeReport();
     if (!debugRoom.active) return "not in the Debug Room";
     char line[320];
     std::snprintf(line, sizeof line, "%s%s%s: %.1f s, %s", DEBUG_SCENE_KEYS[debugRoom.scene], debugRoom.live ? " " : "",
-                  debugRoom.live ? COMBAT_SETUP_KEYS[debugRoom.variant] : "", debugRoom.liveSeconds,
+                  debugRoom.live ? setUpKey(debugRoom.scene, debugRoom.variant) : "", debugRoom.liveSeconds,
                   debugRoom.running ? "running" : "paused");
     std::string out = line;
     for (const DebugRoom::Side& s : debugRoom.sides) {
@@ -1514,7 +1563,7 @@ bool App::pressOnDebugRoom() {
         }
     }
     if (L.live) {
-        for (int i = 0; i < COMBAT_SETUPS; ++i) {
+        for (int i = 0; i < L.setUpCount; ++i) {
             if (L.setUps[i].contains(x, y)) {
                 buildDebugScene(debugRoom.scene, i);
                 playSfx(Sfx::UiClick);
@@ -1533,9 +1582,23 @@ bool App::pressOnDebugRoom() {
             return true;
         }
         if (L.speed.contains(x, y)) {
-            int at = 0;
-            while (at < 3 && DEBUG_SPEEDS[at] != debugRoom.speed) ++at;
-            debugRoom.speed = DEBUG_SPEEDS[(at + 1) % 4];
+            // The Siege goes Auto, x1, x2, x4, x8, then Auto again; other scenes x1 to x8
+            const bool siegeScene = debugRoom.scene == (int)DebugScene::Siege;
+            if (siegeScene && debugRoom.autoSpeed) {
+                debugRoom.autoSpeed = false;
+                debugRoom.speed = 1;
+            } else {
+                int at = 0;
+                while (at < 3 && DEBUG_SPEEDS[at] != debugRoom.speed) ++at;
+                if (siegeScene && at == 3) debugRoom.autoSpeed = true;
+                else debugRoom.speed = DEBUG_SPEEDS[(at + 1) % 4];
+            }
+            playSfx(Sfx::UiClick);
+            return true;
+        }
+        for (int i = 0; i < 3; ++i) {
+            if (!L.tourRow || !L.tour[i].contains(x, y)) continue;
+            siegeSetTour(i);
             playSfx(Sfx::UiClick);
             return true;
         }
@@ -1628,12 +1691,17 @@ void App::drawDebugRoomPanel() {
         renderer.drawRect(Rect{ bar.x, knobY, bar.w, knobH }, gold);
     }
     if (L.live) {
-        for (int i = 0; i < COMBAT_SETUPS; ++i) {
-            renderer.drawToggleButton(L.setUps[i], renderer.fitListText(lang(COMBAT_SETUP_LABELS[i]), L.setUps[i].w - 4.0f * s), debugRoom.variant == i);
+        for (int i = 0; i < L.setUpCount; ++i) {
+            renderer.drawToggleButton(L.setUps[i], renderer.fitListText(lang(setUpLabel(debugRoom.scene, i)), L.setUps[i].w - 4.0f * s), debugRoom.variant == i);
         }
         renderer.drawButton(L.startPause, renderer.fitListText(lang(debugRoom.running ? "UILABEL_DEBUG_PAUSE" : "UILABEL_DEBUG_START"), L.startPause.w - 4.0f * s), true);
         renderer.drawButton(L.reset, renderer.fitListText(lang("UILABEL_DEBUG_RESET"), L.reset.w - 4.0f * s), true);
-        renderer.drawButton(L.speed, langf("UILABEL_DEBUG_SPEED", { std::to_string(debugRoom.speed) }), true);
+        const bool autoShown = debugRoom.autoSpeed && debugRoom.scene == (int)DebugScene::Siege;
+        renderer.drawButton(L.speed, renderer.fitListText(langf(autoShown ? "UILABEL_DEBUG_SPEED_AUTO" : "UILABEL_DEBUG_SPEED", { std::to_string(debugRoom.speed) }), L.speed.w - 4.0f * s), true);
+        if (L.tourRow) {
+            static const char* TOUR_LABELS[3] = { "UILABEL_DEBUG_TOUR_ALTARS", "UILABEL_DEBUG_TOUR_UNITS", "UILABEL_DEBUG_TOUR_BOTH" };
+            for (int i = 0; i < 3; ++i) renderer.drawToggleButton(L.tour[i], renderer.fitListText(lang(TOUR_LABELS[i]), L.tour[i].w - 4.0f * s), siegeTourMode() == i);
+        }
         // Each side's units standing, then the time run (and when the fight was decided)
         float sy = L.status.y;
         const float lineH = L.status.h / (float)std::max(1, L.statusShown + 1);
@@ -1684,6 +1752,17 @@ void App::drawDebugRoomPanel() {
 }
 
 // The scene a KOBOLD_CAPTURE value names (app_capture.cpp), or -1
+long long debugFramesSeen() { return framesSeen; }
+
+bool debugSceneIsSiege(int scene) { return scene == (int)DebugScene::Siege; }
+
+int debugSetUpNamed(int scene, const std::string& name) {
+    for (int i = 0; i < setUpCount(scene); ++i) {
+        if (name == setUpKey(scene, i)) return i;
+    }
+    return -1;
+}
+
 int debugSceneNamed(const char* name) {
     if (!name) return -1;
     for (int i = 0; i < DEBUG_SCENE_COUNT; ++i) {
@@ -1691,3 +1770,5 @@ int debugSceneNamed(const char* name) {
     }
     return -1;
 }
+
+int debugTestsScene() { return (int)DebugScene::Tests; }

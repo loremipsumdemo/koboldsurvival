@@ -1,3 +1,4 @@
+#include "alarm.h"
 #include "gates.h"
 #include "recipes.h"
 #include "systems_internal.h"
@@ -48,6 +49,8 @@ std::string taskNameOf(World& w, ObjectId u) {
         const Prop* p = w.get<Prop>(oc->prop);
         return lang(p && isSeat(p->kind) ? "UILABEL_TASK_SITTING" : "UILABEL_TASK_RESTING");
     }
+    if (w.has<GroundSleep>(u)) return lang("UILABEL_TASK_SLEEPING_GROUND");
+    if (w.has<Sheltering>(u)) return lang("UILABEL_TASK_HIDING");
     if (w.has<Carrying>(u) || w.has<CarryOrder>(u)) return lang("UILABEL_TASK_CARRYING");
     if (const PropOrder* po = w.get<PropOrder>(u); po && po->action == PropAction::Store) return lang("UILABEL_TASK_STORING");
     if (w.has<DefendOrder>(u)) return lang("UILABEL_TASK_DEFENDING");

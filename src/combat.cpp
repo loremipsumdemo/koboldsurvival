@@ -17,6 +17,8 @@
 #include "terrain.h"
 #include "useitem.h"
 #include "profile.h"
+#include "siege.h"
+#include "squads.h"
 
 namespace {
 const char* const ELIXIR = "Elixir of Might";
@@ -59,7 +61,7 @@ const Behaviors* behaviorsOf(World& w, ObjectId e) { return w.get<Behaviors>(e);
 CombatNumbers numbersOf(World& w, ObjectId e) {
     CombatNumbers n = deriveCombat(statsOf(w, e), wornOf(w, e), buffOf(w, e));
     if (const Mob* m = w.get<Mob>(e); m && mobInfo(m->kind).hp > 0) n.maxHp = mobInfo(m->kind).hp;
-    if (const Mob* m = w.get<Mob>(e); m && mobInfo(m->kind).category == MobCategory::Boss) n.attack *= BOSS_DAMAGE_FACTOR;
+    if (const Mob* m = w.get<Mob>(e); m && mobInfo(m->kind).category == MobCategory::Boss) n.attack *= BOSS_DAMAGE_FACTOR * bossDamage(w);
     if (hauntedUnit(w, e)) n.attack *= HAUNTED_ATTACK;
     if (const Behaviors* b = behaviorsOf(w, e); b && b->block) {
         n.blockChance = std::min(BLOCK_MODE_CAP, std::max(n.blockChance, BLOCK_CHANCE_BASE) * BLOCK_MODE_FACTOR);
@@ -93,6 +95,16 @@ float noticeFailChance(World& w, ObjectId p) { return isSneaking(w, p) ? SNEAK_N
 constexpr float SWITCH_TARGET_MARGIN = 0.5f;
 // A foe this far past its reach, or nearer, is one small step off: a fighter whose target is further turns to it at once
 constexpr float NEARLY_IN_REACH = 0.6f;
+
+// How far a foe is for fighting: an archer shoots between floors (from a Perimeter's walkway down to the ground), where for a
+// blow in hand nothing on another floor is in reach (flatGap)
+float combatGap(World& w, ObjectId a, ObjectId b, bool aRanged) {
+    if (!aRanged) return flatGap(w, a, b);
+    const Transform* ta = w.get<Transform>(a);
+    const Transform* tb = w.get<Transform>(b);
+    if (!ta || !tb) return 1e9f;
+    return std::hypot(ta->x - tb->x, ta->z - tb->z);
+}
 float noticeRangeOf(World& w, ObjectId p) { return AGGRO_RANGE * (isSneaking(w, p) ? SNEAK_NOTICE_RANGE : 1.0f); }
 constexpr float MAX_NOTICE_RANGE = AGGRO_RANGE * (SNEAK_NOTICE_RANGE > 1.0f ? SNEAK_NOTICE_RANGE : 1.0f) + 0.01f;
 // The cells units are sorted into to find who is near: no smaller than the furthest a unit notices, so the cells round
@@ -187,7 +199,9 @@ void onAttacked(World& w, ObjectId a, ObjectId d) {
         } else {
             // Its friends who see it stay angry at the attacker's faction until none of them are left in sight
             if (!factionsHostile(w, fu, fa)) provoke(w, u, fa);
-            if (c.target == NO_OBJECT && canStrike(w, u, a) && !w.has<Fleeing>(u)) {
+            // A citizen does not run to a fight it only saw: it is the guards' (it hides while its village is on alarm, alarm.h)
+            const bool citizen = w.has<Citizen>(u) && !w.has<Fortified>(u) && u != d;
+            if (c.target == NO_OBJECT && !citizen && canStrike(w, u, a) && !w.has<Fleeing>(u)) {
                 c.target = a;
                 if (resting) w.add(u, RousedByAttack{});
             }
@@ -628,8 +642,16 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
         // within reach is taken at once, so a fighter never stands chasing someone across the crowd while it is struck.
         ObjectId kept = NO_OBJECT;
         float keptGap = 0.0f;
+        const bool hRanged = reachOf(w, h) > ATTACK_REACH + 1.0f;
+        // A boss besieging an Altar fights only those in its way: right beside it
+        const bool besieger = w.has<Besieging>(h);
+        const float besiegeReach = reachOf(w, h) + SIEGE_FIGHT_REACH;
         if (hc.target != NO_OBJECT) {
-            const float gap = flatGap(w, h, hc.target);
+            const float gap = combatGap(w, h, hc.target, hRanged);
+            if (besieger && gap > besiegeReach) hc.target = NO_OBJECT;
+        }
+        if (hc.target != NO_OBJECT) {
+            const float gap = combatGap(w, h, hc.target, hRanged);
             if (targetable(w, hc.target) && gap <= leash && unitsHostile(w, h, hc.target) && canStrike(w, h, hc.target)) {
                 if (gap <= reachOf(w, h) + SWITCH_TARGET_MARGIN) continue;
                 kept = hc.target;
@@ -685,8 +707,8 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
             const ObjectId p = everyone[pi];
             if (standingAt[pi] < 0) standingAt[pi] = standing(p) ? 1 : 0;
             if (p == h || !standingAt[pi] || !unitsHostile(w, h, p) || !canStrike(w, h, p)) continue;
-            const float gap = flatGap(w, h, p);
-            if (gap > noticeRangeOf(w, p)) continue;
+            const float gap = combatGap(w, h, p, hRanged);
+            if (gap > noticeRangeOf(w, p) || (besieger && gap > besiegeReach)) continue;
             if (kept != NO_OBJECT && (p == kept || gap >= keptGap - SWITCH_TARGET_MARGIN)) continue;
             const bool inReach = kept != NO_OBJECT && gap <= reachOf(w, h) + NEARLY_IN_REACH;
             if ((inReach || rng.unit() < dt * (1.0f - noticeFailChance(w, p))) && canSee(w, t, h, p)) {
@@ -697,13 +719,13 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
             }
         }
         // In a battle with nobody near enough to notice: the nearest foe it can see further off, once a second
-        if (hc.target == NO_OBJECT && hc.battleLeft > 0.0f && (hc.battleLookIn -= dt) <= 0.0f) {
+        if (hc.target == NO_OBJECT && !besieger && hc.battleLeft > 0.0f && (hc.battleLookIn -= dt) <= 0.0f) {
             hc.battleLookIn = BATTLE_LOOK_SECONDS;
             ObjectId best = NO_OBJECT;
             float bestGap = 0.0f;
             for (ObjectId p : everyone) {
                 if (p == h || factionOf(w, p) == hFaction || !standing(p)) continue;
-                const float gap = flatGap(w, h, p);
+                const float gap = combatGap(w, h, p, hRanged);
                 if (gap > BATTLE_SIGHT_RANGE || (best != NO_OBJECT && gap >= bestGap)) continue;
                 if (!unitsHostile(w, h, p) || !canStrike(w, h, p) || !canSee(w, t, h, p)) continue;
                 best = p;
@@ -750,7 +772,8 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
         if (c.target == NO_OBJECT || c.swingLeft > 0.0f) continue;
         if (isBlocking(w, e)) continue;
         const ObjectId foe = c.target;
-        if (!targetable(w, foe) || flatGap(w, e, foe) > reachOf(w, e) || !canSee(w, t, e, foe) || !canStrike(w, e, foe)) continue;
+        const float reach = reachOf(w, e);
+        if (!targetable(w, foe) || combatGap(w, e, foe, reach > ATTACK_REACH + 1.0f) > reach || !canSee(w, t, e, foe) || !canStrike(w, e, foe)) continue;
         if (usesAttackSlot(w, e)) {
             const AttackSlot* held = w.get<AttackSlot>(e);
             if (!held || held->target != foe || held->slot < 0) continue;

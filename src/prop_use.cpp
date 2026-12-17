@@ -1,3 +1,4 @@
+#include "felling.h"
 #include "recipes.h"
 #include "systems_internal.h"
 #include "ghosts.h"
@@ -434,6 +435,14 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
                 pw.progress = 0.0;
                 pw.workers = 0;
             }
+            continue;
+        }
+        if (propInfo(propKind).fellable && w.has<FellMark>(prop)) {
+            // A tree marked to clear away (felling.h) is chopped down to a stump, not harvested
+            PropWork& pw = w.has<PropWork>(prop) ? *w.get<PropWork>(prop) : w.add(prop, PropWork{});
+            pw.workers = (int)workers.size();
+            pw.progress += gameSeconds / 3600.0 * (double)workers.size() / FELL_HOURS;
+            if (pw.progress >= 1.0) fellTree(w, prop, workers);
             continue;
         }
         if (propInfo(propKind).debris) {

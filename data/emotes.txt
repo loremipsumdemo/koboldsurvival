@@ -43,3 +43,5 @@ TaskFailed	task_failed.png	Task failed: a unit failed or gave up a task, for a s
 Patrolling	patrolling.png	Patrolling: a guard marching the perimeter route
 Gatekeeping	gatekeeping.png	Gatekeeping: a Fortified unit keeping a gate
 Cleaning	cleaning.png	Cleaning: a unit clearing junk
+Alarm	alarm.png	Alarm: over an Altar while its village is on alarm (foes inside)
+Fell	fell.png	Fell: an X over a tree or stump its faction means to clear away

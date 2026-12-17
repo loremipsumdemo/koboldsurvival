@@ -1,3 +1,5 @@
+#include "alarm.h"
+#include "felling.h"
 #include "renderer_internal.h"
 #include "prop_info.h"
 #include "airship.h"
@@ -158,6 +160,18 @@ void Renderer::drawPropEmotes(World& w, const Camera& cam, int winW, int winH) {
     const unsigned long long sinceHop = (unsigned long long)SDL_GetTicks() % EMOTE_HOP_EVERY_MS;
     const float hop = sinceHop < EMOTE_HOP_MS
         ? std::sin(PI * (float)sinceHop / (float)EMOTE_HOP_MS) * EMOTE_HOP_HEIGHT * s : 0.0f;
+    // An X over each tree or stump a faction marked to clear away (felling.h)
+    if (const TextTex* x = emoteTexture(EmoteId::Fell)) {
+        for (ObjectId e : w.view<FellMark, Transform>()) {
+            const Prop* p = w.get<Prop>(e);
+            const Transform* tr = w.get<Transform>(e);
+            if (!p || !withinOverlay(cam, tr->x, tr->y, tr->z)) continue;
+            float sx = 0.0f, sy = 0.0f;
+            if (!worldToScreen(vp, tr->x, propBaseY(w, e) + propTop(p->kind) + 0.1f, tr->z, winW, winH, sx, sy)) continue;
+            if (sx < -size || sx > winW + size || sy < 0.0f || sy - size > winH) continue;
+            drawFitted(*x, Rect{ sx - size * 0.5f, sy - 2.0f * s - size, size, size }, WHITE);
+        }
+    }
     std::vector<ObjectId> claimers = propsWhere(w, [](PropKind k) { return propInfo(k).claimsLand; });
     for (ObjectId e : claimers) {
         const PropKind kind = w.get<Prop>(e)->kind;
@@ -166,13 +180,18 @@ void Renderer::drawPropEmotes(World& w, const Camera& cam, int winW, int winH) {
         EmoteId emote = EmoteId::None;
         if (!altarHasUpkeep(w, e)) emote = EmoteId::NoUpkeep;
         if (propDecaying(w, e)) emote = EmoteId::Decaying;
+        // Its village on alarm (alarm.h): a big bell, over anything else
+        const Owner* owner = w.get<Owner>(e);
+        const bool alarm = owner && villageAlarm(w, owner->faction);
+        if (alarm) emote = EmoteId::Alarm;
         if (emote == EmoteId::None) continue;
+        const float shown = alarm ? size * ALARM_EMOTE_SCALE : size;
         float sx = 0.0f, sy = 0.0f;
         if (!worldToScreen(vp, tr->x, propBaseY(w, e) + propTop(kind) + 0.1f, tr->z, winW, winH, sx, sy)) continue;
         const float bottom = sy - 2.0f * s;
-        if (sx < -size || sx > winW + size || bottom < 0.0f || bottom - size > winH) continue;
+        if (sx < -shown || sx > winW + shown || bottom < 0.0f || bottom - shown > winH) continue;
         if (const TextTex* pic = emoteTexture(emote)) {
-            drawFitted(*pic, Rect{ sx - size * 0.5f, bottom - size - hop, size, size }, WHITE);
+            drawFitted(*pic, Rect{ sx - shown * 0.5f, bottom - shown - hop * (alarm ? ALARM_EMOTE_SCALE : 1.0f), shown, shown }, WHITE);
         }
     }
 }

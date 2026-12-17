@@ -1,5 +1,6 @@
 #include "build.h"
 #include "building.h"
+#include "claims.h"
 #include "prop_index.h"
 #include <algorithm>
 #include <cmath>
@@ -168,6 +169,15 @@ BuildCheck checkBuildSpot(World& w, const Terrain& t, PropKind kind, float x, fl
     return BuildCheck::Ok;
 }
 
+bool propInTheWay(World& w, PropKind kind, float x, float z, float yaw, int storey, ObjectId e) {
+    const Prop* p = w.get<Prop>(e);
+    const Transform* tr = w.get<Transform>(e);
+    if (!p || !tr) return false;
+    const PropInfo& other = propInfo(p->kind);
+    if (other.foundation || other.upperFloor || storeyOf(w, e) != storey) return false;
+    return footprintsOverlap(propInfo(kind).foot, x, z, yaw, other.foot, tr->x, tr->z, p->yaw);
+}
+
 bool buildAnywhere(const BuildPick& pick) {
     return pick.tool == BuildPick::Tool::Destroy || pick.adjusting() || pick.areaTool() || (pick.placing() && propInfo(pick.kind).buildAnywhere);
 }
@@ -248,7 +258,10 @@ ObjectId makeProp(World& w, PropKind kind, const Transform& at, float yaw) {
     }
     // A Perimeter Gate's lock is its shut state: it stands open until shut
     if (info.lockLevel > 0) w.add(e, Lock{ !(info.perimeter && !info.solid), info.lockLevel });
-    if (propInfo(kind).claimsLand) w.add(e, Health{});
+    if (propInfo(kind).claimsLand) {
+        w.add(e, Health{});
+        if (kind == PropKind::Altar) w.add(e, AltarStructure{ ALTAR_STRUCTURE_HP, ALTAR_STRUCTURE_HP });
+    }
     else if (info.health > 0.0) w.add(e, Health{ info.health, info.health });
     onPropSpawned(w, e);
     claimMakerAdded(w, e);

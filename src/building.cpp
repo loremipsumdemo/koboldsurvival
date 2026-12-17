@@ -1,6 +1,8 @@
 #include "patrons.h"
 #include "building.h"
+#include "siege.h"
 #include "gates.h"
+#include "npc_builders.h"
 #include "profile.h"
 #include "prop_index.h"
 #include <algorithm>
@@ -1790,7 +1792,9 @@ void doorSystem(World& w, float dt) {
         if (!c || !h || c->swingLeft > 0.0f) continue;
         const CombatNumbers n = numbersOf(w, u);
         c->swingLeft = n.swingTime;
-        h->value -= std::max(1.0, (double)n.attack);
+        // A boss smashes any piece in BOSS_WALL_SECONDS of strikes, however strong; anyone else by its attack
+        const Mob* mob = w.get<Mob>(u);
+        h->value -= mob && isBossMob(mob->kind) ? h->max * (double)n.swingTime / (double)BOSS_WALL_SECONDS : std::max(1.0, (double)n.attack);
         patronEvent(w, PatronEvent::Damage, factionOf(w, u), owner);
         queueSoundFrom(w, Sfx::Hit, at.door);
         if (h->value <= 0.0) {
@@ -1963,10 +1967,11 @@ bool startBuildStep(World& w, Terrain& t, ObjectId u, Behaviors& b, BehaviorRule
     Inventory* inv = w.get<Inventory>(u);
     if (!ut || w.has<Mob>(u)) return false;
     const int faction = factionOf(w, u);
-    // A Fortified unit builds only the Perimeter's pieces, and not while it holds a gate or a Guard Post (they come first). An order of yours to
-    // build one blueprint is not held to that.
+    // A Fortified unit builds only the Perimeter's pieces, and, once its Perimeter is secure, not while it holds a gate or a Guard Post
+    // (they come first then; until the ring is whole there is nothing to keep shut, and every hand builds it). An order of yours to build
+    // one blueprint is not held to that.
     const bool fortified = w.has<Fortified>(u);
-    if (only == NO_OBJECT && fortified && (w.has<GateKeeper>(u) || w.has<GuardPostDuty>(u))) return false;
+    if (only == NO_OBJECT && fortified && (w.has<GateKeeper>(u) || w.has<GuardPostDuty>(u)) && perimeterState(w, factionOf(w, u)) == 1) return false;
     // An NPC faction builds in the order its Build Priority rule says (Faction Rules): its Perimeter before anything else while any piece of it
     // waits to be built, or the base before the Perimeter
     bool perimeterOnly = fortified && only == NO_OBJECT, baseOnly = false;
