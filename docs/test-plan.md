@@ -122,6 +122,11 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
 - `sanity.recreation`, `sanity.night`: a bear arrives at 15:00 and at 23:00 → nobody plays, dances, sits, sleeps or works
   on while it is about; passes when the bear is down with nobody flagged (cap 180).
 
+### 7c. Bombs and stability (built; docs/bombs-and-raiding.md)
+- `bomb.door_four`, `bomb.wall_eight`, `bomb.area`, `bomb.plant`, `bomb.dodge`, `bomb.hurt`, `stability.overhang`: see
+  bombs-and-raiding.md, Stage 1. Every piece is laid built at once; the bombs are put down by the case (`placeBomb`) except in
+  bomb.plant.
+
 ### 8. Combat
 - `combat.duel`: two equal melee units → a result, deterministic with the same seed (cap 120).
 - `combat.bows`: archer with 10 arrows vs a dummy → 10 shots, arrows used up, switches to melee (cap 120).
@@ -131,8 +136,11 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
 - `combat.corpse`: a corpse → decays to bones in its time (aged; cap 60).
 
 ### 9. Bosses and the Siege
-- `boss.wall`: one boss beside one finished wall piece → piece breaks in 120 s ±5% (cap 180).
-- `boss.altar`: one boss at an altar → altar lost in 30 s of strikes (cap 90).
+- `boss.wall_reach` (built): a whole Perimeter laid built, Gate shut, nobody home, a Manticore sent at the Altar from the west →
+  it strikes a piece from its body's edge, stays on that piece and breaks it in 120 s (-20%/+30%), then takes the Altar's own
+  health in 30 s of strikes (cap 900). The camera follows the boss.
+- `boss.unit_reach` (built): a Manticore against 8 guards with swords → both sides land hits, the guards from its body's edge
+  (not its middle), it hits them from past a unit's reach (cap 120).
 - `boss.offering`: a boss corpse burned at an altar → strength ×(up to 10) (cap 60).
 - `boss.approach`: a boss outside a claim → reaches the altar and besieges it, path around the walls (cap 300).
 - `siege.waves`: start the waves directly on 2 secure factions → wave 1 spawns, wave 2 comes after the pause when a

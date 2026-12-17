@@ -1,4 +1,5 @@
 #include "profile.h"
+#include "bombs.h"
 #include "systems_internal.h"
 #include "alarm.h"
 #include "felling.h"
@@ -1359,7 +1360,7 @@ void thinkUnits(World& w, Terrain& t, float stepDt, Rng& rng, unsigned thinkTick
             b->wait = resume;
             continue;
         }
-        if ((c && c->target != NO_OBJECT) || w.has<AttackOrder>(u) || w.has<Fleeing>(u)) {
+        if ((c && c->target != NO_OBJECT) || w.has<AttackOrder>(u) || w.has<Fleeing>(u) || w.has<BombDodge>(u)) {
             if (b->busy && !w.has<Fleeing>(u)) stopAutoStep(w, u, *b);
             if (b->seeking) w.remove<SoloMove>(u);
             b->seeking = false;

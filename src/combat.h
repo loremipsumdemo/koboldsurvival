@@ -95,7 +95,8 @@ CombatNumbers numbersOf(World& w, ObjectId e);
 
 // How strong bosses are: their health and their damage are multiplied by these. Set by balancing sieges in the Debug Room (a
 // boss that usually takes the Altar is made weaker, one that usually falls is made stronger: by its health first)
-constexpr float BOSS_HEALTH = 1.0f;
+// 0.4: eight factions of 64 archers fell on average in wave 2.75 and 2.50 (target 3); at 0.6 in 1.75 to 2.50, at 1.0 in 1.6 to 1.9
+constexpr float BOSS_HEALTH = 0.4f;
 constexpr float BOSS_DAMAGE = 1.0f;
 struct BossTuning {
     float health = BOSS_HEALTH;

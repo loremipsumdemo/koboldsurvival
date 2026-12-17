@@ -5,6 +5,7 @@
 #include "combat.h"
 #include "inventory.h"
 #include "language.h"
+#include "patrons.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -42,11 +43,20 @@ void siegeSystem(World& w, Terrain& t, float dt) {
             if (!c || c->target != NO_OBJECT || c->swingLeft > 0.0f) continue;
             const CombatNumbers num = numbersOf(w, e);
             c->swingLeft = num.swingTime;
-            // A boss's strike takes its share of the Altar: ALTAR_HOLD_SECONDS of them, back to back, bring it down
-            wall->hp -= wall->max * num.swingTime / ALTAR_HOLD_SECONDS;
+            // A boss strikes the Altar as it does a wall, off the Altar's own health: ALTAR_HOLD_SECONDS of strikes back to back bring
+            // it down, times how much stronger offerings have made it (its structure over the first one)
+            const float strength = std::max(1.0f, wall->max / ALTAR_STRUCTURE_HP);
+            Health* ah = w.get<Health>(b.altar);
+            if (!ah) {
+                w.add(b.altar, Health{ ALTAR_HEALTH, ALTAR_HEALTH });
+                ah = w.get<Health>(b.altar);
+            }
+            ah->value -= ah->max * num.swingTime / (ALTAR_HOLD_SECONDS * strength);
+            wall->hp = (float)(wall->max * std::max(0.0, ah->value / ah->max));
+            patronEvent(w, PatronEvent::Damage, factionOf(w, e), ownerOf(w, b.altar));
             queueSoundFrom(w, Sfx::Hit, b.altar);
             queueHitSmoke(w, b.altar);
-            if (wall->hp <= 0.0f) {
+            if (ah->value <= 0.0) {
                 const int owner = ownerOf(w, b.altar);
                 queueLog(w, langf("MISC_ALTAR_DESTROYED", { nameOf(w, e), factionName(owner) }), LogKind::Claim, LogWho(false, e));
                 breakBuilding(w, b.altar);

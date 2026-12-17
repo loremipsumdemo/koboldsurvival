@@ -747,6 +747,18 @@ void applySteering(World& w, Terrain& t, const SteerFrame& s, ObjectId e, Vec2f 
         }
     }
     const float x0 = tr->x, z0 = tr->z;
+    // A big beast at a wall or a shut door it is smashing holds its place until the piece is down, so that its strikes go into
+    // one piece and not a few into each of a row it slides along (each mending meanwhile)
+    if (bodyRadius(w, e) > BODY_RADIUS && !player) {
+        if (AtDoor* at = w.get<AtDoor>(e); at && w.has<Prop>(at->door)) {
+            const PropInfo& di = propInfo(w.get<Prop>(at->door)->kind);
+            if (di.wallRule || di.solid || !doorLets(w, at->door, e)) {
+                at->since = 0.0f;
+                tr->y = t.standHeight(tr->x, tr->z);
+                return;
+            }
+        }
+    }
     // Standing still on the ground: the step below would test the spot it is on twice over and change nothing but its height
     if (velocity.first == 0.0f && velocity.second == 0.0f && !w.has<Upstairs>(e)) {
         tr->y = t.standHeight(tr->x, tr->z);

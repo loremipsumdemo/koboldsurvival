@@ -9,11 +9,12 @@ raiding behaviour, then NPC base designs built around being raided.
   toughness. New: a foundation tile has a wall's health (120), an upper floor tile a door's (60). Perimeter pieces stay 10x.
 - A bomb does BOMB_DAMAGE = DOOR_HEALTH / 4 = 15 to every piece in its blast: **4 bombs break a wooden door**, 8 a wooden wall or
   foundation tile. Iron and Dragon Crystal pieces take as many more as their toughness.
-- The blast: the 3x3 tiles round the bomb, on its own floor, the floor below and the floor above (27 cells). Units are not hurt (not
-  asked for; easy to add).
+- The blast: the 3x3 tiles round the bomb, on its own floor, the floor below and the floor above (27 cells). Every living thing in
+  it loses BOMB_UNIT_DAMAGE = 40 health. Anyone within BOMB_DODGE_RADIUS = 3.5 tiles of a lit bomb runs 5 tiles clear and waits
+  (BombDodge; no work is picked up meanwhile); units of yours under an order of yours stay put.
 - Fuse: BOMB_FUSE_SECONDS = 4 game seconds, flickering red faster as it runs down.
 
-## Stage 1: the bomb (being built)
+## Stage 1: the bomb (done; `test bomb`, `test stability` all pass)
 
 1. **Sulfur** (new item, tag `sulfur`): Ore sometimes gives it instead of Iron Ore (props.txt `alt_item`, 1 in 4).
 2. **Bomb** (new item): made at the Ammunition Workbench from 2 Sulfur and 1 Wood Log, 1 a batch.
@@ -25,9 +26,11 @@ raiding behaviour, then NPC base designs built around being raided.
 5. **Stability**: after anything breaks, every upper floor tile must be held up: a tile with a finished wall, door, ladder or stairs
    under it on the floor below, or within FLOOR_SPAN = 4 tiles of one through floor tiles of its own level. What is not held up
    falls, with everything standing on it and above it. A foundation tile that breaks takes what stands on it (as now).
-6. **Tests** (Tests scene, `test bomb`): bomb.door_four (a wooden door breaks on the 4th bomb, not the 3rd), bomb.wall_eight,
-   bomb.area (pieces in the 27 cells are hit, pieces 2 tiles off are not), bomb.place_check (refused on a taken spot),
-   stability.overhang (a wall under a floor's edge blown: the far tiles fall, the near ones stand).
+6. **Tests** (Tests scene, `test bomb`): bomb.door_four (a wooden door breaks on the 4th bomb, not the 3rd), bomb.wall_eight (on
+   the 8th), bomb.area (one bomb by a door: 3 wall/door pieces, 3 foundation and 3 floor tiles hit, nothing else), bomb.plant (a
+   unit of yours walks over and plants it), bomb.dodge (6 citizens round a lit bomb all get clear, none hurt), bomb.hurt (set off at
+   once: the 3 units in its 3x3 lose 40, one 3 tiles off nothing), stability.overhang (a 10x3 house loses its walls past the 3rd
+   column: the 20 floor tiles within 4 stay, the other 10 fall).
 
 ## Stage 2: NPC raiding (next)
 

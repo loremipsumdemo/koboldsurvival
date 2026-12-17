@@ -12,6 +12,7 @@
 #include "patrons.h"
 #include "prop_index.h"
 #include "spatial.h"
+#include "stuck.h"
 #include "combat.h"
 #include "systems.h"
 #include "sounds.h"
@@ -43,8 +44,9 @@ bool bombSpotFree(World& w, const Terrain& t, float x, float z, int storey) {
 Health* pieceHealth(World& w, ObjectId e) {
     if (Health* h = w.get<Health>(e)) return h;
     const PropInfo& info = propInfo(w.get<Prop>(e)->kind);
-    if (!info.foundation && !info.upperFloor) return nullptr;
-    const double hp = (info.foundation ? WALL_HEALTH : DOOR_HEALTH) * materialToughness(materialOf(w, e));
+    const double hp = info.foundation ? WALL_HEALTH * materialToughness(materialOf(w, e))
+                      : info.upperFloor ? DOOR_HEALTH * materialToughness(materialOf(w, e))
+                                        : pieceDefaultHealth(w, e);
     w.add(e, Health{ hp, hp });
     return w.get<Health>(e);
 }
@@ -120,6 +122,20 @@ int blastBomb(World& w, ObjectId bomb) {
         if (!w.has<Prop>(e)) continue;
         breakBuilding(w, e);
         ++count;
+    }
+    // Living things in the blast: hurt, whoever they are
+    for (ObjectId u : w.view<Entity, Needs, Transform>()) {
+        const Transform* ut = w.get<Transform>(u);
+        if (std::abs(tileOf(ut->x) - tileOf(at.x)) > BOMB_REACH_TILES || std::abs(tileOf(ut->z) - tileOf(at.z)) > BOMB_REACH_TILES) continue;
+        if (std::abs(storeyOf(w, u) - storey) > 1 || w.has<Corpse>(u)) continue;
+        Needs* n = w.get<Needs>(u);
+        const int before = n->hp;
+        n->hp = std::max(0, before - BOMB_UNIT_DAMAGE);
+        if (n->hp == before) continue;
+        n->changed |= NEEDS_HP_CHANGED;
+        queueFloatingNumber(w, FloatingNumber{ ut->x, ut->y, ut->z, before - n->hp, Tint::Red, 0.0f });
+        queueLog(w, langf("MISC_LOG_DAMAGE", { nameOf(w, u), std::to_string(before - n->hp) }), LogKind::Damage, LogWho(!w.has<Commandable>(u), u));
+        if (n->hp == 0) queueLog(w, langf("MISC_IS_DOWN", { nameOf(w, u) }), LogKind::Damage, LogWho(!w.has<Commandable>(u), u));
     }
     if (count > 0) collapseCheck(w);
     queueLog(w, lang("MISC_BOMB_BLAST"), LogKind::Seen);
@@ -201,4 +217,31 @@ void bombSystem(World& w, Terrain& t, float dt) {
         if (f.left <= 0.0f) blow.push_back(e);
     }
     for (ObjectId e : blow) blastBomb(w, e);
+    // Anyone near a lit Bomb runs clear of it and waits there; once it has gone off they go back to what they were at
+    for (ObjectId u : w.view<BombDodge>()) {
+        const ObjectId b = w.get<BombDodge>(u)->bomb;
+        if (!w.has<Fuse>(b) || !w.has<Prop>(b)) w.remove<BombDodge>(u);
+    }
+    for (ObjectId b : w.view<Fuse, Transform>()) {
+        const Transform bt = *w.get<Transform>(b);
+        const int bs = storeyOf(w, b);
+        for (ObjectId u : w.view<Entity, Transform>()) {
+            const Transform* ut = w.get<Transform>(u);
+            if (!ut || w.has<BombDodge>(u) || outCold(w, u) || w.has<Carried>(u) || w.has<Corpse>(u)) continue;
+            if (std::abs(storeyOf(w, u) - bs) > 1 || std::hypot(ut->x - bt.x, ut->z - bt.z) > BOMB_DODGE_RADIUS) continue;
+            if (w.has<Commandable>(u) && hasPlayerOrder(w, u)) continue;
+            const float away = std::atan2(ut->z - bt.z, ut->x - bt.x);
+            static const float TURNS[] = { 0.0f, 0.6f, -0.6f, 1.2f, -1.2f, 2.0f, -2.0f, 3.14159f };
+            for (float turn : TURNS) {
+                const float x = bt.x + std::cos(away + turn) * BOMB_DODGE_RUN, z = bt.z + std::sin(away + turn) * BOMB_DODGE_RUN;
+                if (!openTile(t, x, z)) continue;
+                if (Behaviors* bh = w.get<Behaviors>(u); bh && bh->busy) stopAutoStep(w, u, *bh);
+                if (Combat* c = w.get<Combat>(u)) c->target = NO_OBJECT;
+                w.remove<AttackOrder>(u);
+                walkSoloTo(w, t, u, Vec2{ std::floor(x) + 0.5f, std::floor(z) + 0.5f }, storeyOf(w, u));
+                w.add(u, BombDodge{ b });
+                break;
+            }
+        }
+    }
 }
