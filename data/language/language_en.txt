@@ -811,6 +811,8 @@ UILABEL_OUTPUT	Output
 MISC_OUTPUT_FULL	Output full: paused
 MISC_FOOD_TO_COOK	raw meat
 MISC_COOKED_FOOD	cooked meat
+MISC_ORE_TO_SMELT	ore to smelt
+MISC_SMELTED_ORE	what it smelts into
 MISC_ITEMS_GAINED	+{0}x {1}
 MISC_EFFECT_LABEL	{0} {1}
 MISC_ITEM_LOST	-{0}
@@ -1573,8 +1575,10 @@ MISC_PROP_USE_CRAFTING	Crafting: needs a worker
 MISC_PROP_USE_PASSIVE	Crafting: works on its own
 MISC_PROP_USES	Uses: {0}
 MISC_PROP_USES_RAW_MEAT	Uses: any raw meat
+MISC_PROP_USES_ORE	Uses: Iron Ore or Sulfur Ore
 MISC_PROP_MAKES	Makes: {0}
 MISC_PROP_MAKES_COOKED_MEAT	Makes: cooked meat
+MISC_PROP_MAKES_SMELTED	Makes: Iron Ingots or Sulfur
 MISC_PROP_SKILL	Skill: {0}
 MISC_PROP_WORKERS	Up to {0} workers
 MISC_PROP_FUEL	Fuel: {0} hours left
@@ -1979,9 +1983,11 @@ ITEM_161_DESC	A rough block of stone, broken from a boulder.
 ITEM_162_NAME	Dragon Crystal
 ITEM_162_DESC	A rare crystal that glows with a dragon's heat. The toughest thing to build with.
 ITEM_165_NAME	Sulfur
-ITEM_165_DESC	A yellow mineral sometimes found in ore. Two of it and a log make a Bomb.
+ITEM_165_DESC	A yellow mineral smelted from Sulfur Ore at a Forge. Two of it and a stone make a Bomb at a Bomb Machine.
 ITEM_166_NAME	Bomb
 ITEM_166_DESC	Use it to plant it beside a building: after a few seconds it blows up, damaging every building piece next to it, above and below. Four break a wooden door.
+ITEM_167_NAME	Sulfur Ore
+ITEM_167_DESC	Yellow-streaked rock that Ore sometimes gives. A Forge smelts it into Sulfur.
 UILABEL_EDITOR_KOBOLD	Kobold
 UILABEL_SPAWN_FACTION	Faction
 UILABEL_SPAWN_FACTION_TIP	What a unit, mob or built prop placed belongs to. A Factionless mob is a wild one.
@@ -2115,6 +2121,7 @@ PROP_RESEARCH_TABLE	Research Table
 PROP_WEAPON_BENCH	Weapon Workbench
 PROP_ARMOR_BENCH	Armor Workbench
 PROP_AMMO_BENCH	Ammunition Workbench
+PROP_BOMB_MACHINE	Bomb Machine
 FILTER_GIZMO	Gizmos
 FILTER_IRON	Iron Ingots
 FILTER_ORE	Ore

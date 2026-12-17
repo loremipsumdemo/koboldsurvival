@@ -17,8 +17,10 @@ raiding behaviour, then NPC base designs built around being raided.
 
 ## Stage 1: the bomb (done; `test bomb`, `test stability` all pass)
 
-1. **Sulfur** (new item, tag `sulfur`): Ore sometimes gives it instead of Iron Ore (props.txt `alt_item`, 1 in 4).
-2. **Bomb** (new item): made at the Ammunition Workbench from 2 Sulfur and 1 Wood Log, 1 a batch.
+1. **Sulfur Ore** (item 167, tags `ore, sulfur_ore`): Ore sometimes gives it instead of Iron Ore (props.txt `alt_item`, 1 in 4).
+   A Forge smelts it into **Sulfur** (tag `sulfur`): the Forge's input is `smeltable`, any item with a `smelts_into` in
+   itemdb.txt (Iron Ore into Iron Ingots, Sulfur Ore into Sulfur), each made into its own item.
+2. **Bomb** (item 166): made at the **Bomb Machine** (a crafting prop, Forging) from 2 Sulfur and 1 Stone, 1 a batch.
 3. **Using a Bomb** (the item menu's Use): the pointer places a Bomb prop with the same checks as placing a wall piece (a free
    spot, on the ground or a finished floor). The unit carrying it walks there and plants it (a PlantBomb order); the bomb leaves
    its inventory only when planted.

@@ -684,7 +684,7 @@ bool propAcceptsItem(PropKind kind, int item) {
     if (item <= 0) return false;
     if (info.claimsLand && isBones(item)) return true;   // kept for the Ghosts
     if (info.advanced) return stationTakesItem(kind, item);   // the ingredients of the recipes made at it
-    if (info.use == PropUse::PassiveCrafting && info.item == 0) return inputMatches(info, item);
+    if (info.use == PropUse::PassiveCrafting && info.item == 0 && info.input != INPUT_SMELTABLE) return inputMatches(info, item);
     if (info.use == PropUse::Crafting || info.use == PropUse::PassiveCrafting) return recipeOutput(kind, item) > 0;
     const ItemDef* def = findItem(item);
     switch (info.accepts) {
@@ -742,9 +742,10 @@ bool propTakesItem(World& w, ObjectId prop, int item) {
 int recipeOutput(PropKind kind, int input) {
     const PropInfo& info = propInfo(kind);
     if (input <= 0 || (info.use != PropUse::Crafting && info.use != PropUse::PassiveCrafting)) return 0;
-    if (info.input == INPUT_COOKABLE) {
+    if (inputByItem(info.input)) {
         const ItemDef* def = findItem(input);
-        return def && def->cooksInto > 0 && findItem(def->cooksInto) ? def->cooksInto : 0;
+        const int into = !def ? 0 : info.input == INPUT_COOKABLE ? def->cooksInto : def->smeltsInto;
+        return into > 0 && findItem(into) ? into : 0;
     }
     return input == info.input ? info.item : 0;
 }
@@ -775,14 +776,14 @@ static int nextPassiveInput(const Storage* st, PropKind kind) {
     const PropInfo& info = propInfo(kind);
     for (const ItemStack& s : st->slots) {
         if (s.count <= 0 || s.item <= 0) continue;
-        if (info.input == INPUT_COOKABLE ? recipeOutput(kind, s.item) > 0 : inputMatches(info, s.item)) return s.item;
+        if (inputByItem(info.input) ? recipeOutput(kind, s.item) > 0 : inputMatches(info, s.item)) return s.item;
     }
     return 0;
 }
 
 static int nextPassiveOutput(const Storage* st, const Fuel& fuel, PropKind kind) {
     const PropInfo& info = propInfo(kind);
-    if (info.input != INPUT_COOKABLE) return info.item;
+    if (!inputByItem(info.input)) return info.item;
     if (fuel.item > 0) {
         if (const int made = recipeOutput(kind, fuel.item); made > 0) return made;
     }
@@ -808,7 +809,7 @@ void passiveCraftSystem(World& w, double gameSeconds) {
         const PropKind kind = w.get<Prop>(e)->kind;
         const PropInfo& info = propInfo(kind);
         if (info.use != PropUse::PassiveCrafting) continue;
-        const bool cooks = info.input == INPUT_COOKABLE;
+        const bool cooks = inputByItem(info.input);   // each input makes its own item (cooked or smelted)
         Output& out = *w.get<Output>(e);
         Fuel& fuel = *w.get<Fuel>(e);
         Storage* st = w.get<Storage>(e);
@@ -825,7 +826,7 @@ void passiveCraftSystem(World& w, double gameSeconds) {
                     addToSlots(out.slots.data(), STORAGE_SLOTS, made, 1);
                     queueItemMove(w, NO_OBJECT, e, made, 1);
                     ++pw.made;
-                    queueSoundFrom(w, cooks ? Sfx::DoneCooking : Sfx::DoneForge, e);
+                    queueSoundFrom(w, info.input == INPUT_COOKABLE ? Sfx::DoneCooking : Sfx::DoneForge, e);
                 }
                 pw.progress = 0.0;
                 if (cooks && fuel.hours <= 1e-9) fuel.item = 0;

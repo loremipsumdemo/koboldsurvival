@@ -25,6 +25,7 @@
 #                       tagged arrow (the bows) or bolt (the crossbow), one for each shot.
 #                       The game asks for three items by tag, and each must be on one item: iron_ore, gold_coin and
 #                       common_bones (what a destroyed Boneheap prop leaves).
+#   smelts_into       : optional, the id of the item a Forge smelts this one into, e.g. Iron Ore into Iron Ingot
 #   cooks_into        : optional, the id of the item a campfire cooks this one into, e.g. Raw Bear Meat into Cooked
 #                       Bear Meat. A campfire takes any item that has one.
 # Sprites: data/item/<picture>.png, 64 x 64. To make the sprite for a new item, add its drawing to tools/make_items.py and
@@ -36,6 +37,7 @@ max_stack_size = 99
 name = Iron Ore
 picture = iron_ore.png
 description = Raw ore that can be smelted into iron ingots.
+smelts_into = 92
 weight = 1.0
 buy_value = 10
 sell_value = 5
@@ -2882,7 +2884,7 @@ type = item
 max_stack_size = 99
 name = Sulfur
 picture = sulfur.png
-description = A yellow mineral sometimes found in ore. Two of it and a log make a Bomb.
+description = A yellow mineral smelted from Sulfur Ore at a Forge. Two of it and a stone make a Bomb at a Bomb Machine.
 weight = 0.5
 buy_value = 12
 sell_value = 6
@@ -2912,3 +2914,22 @@ material =
 tier = 0
 equip_slot = 
 tags = bomb
+
+[167]
+type = item
+max_stack_size = 99
+name = Sulfur Ore
+picture = sulfur_ore.png
+description = Yellow-streaked rock that Ore sometimes gives. A Forge smelts it into Sulfur.
+smelts_into = 165
+weight = 1.0
+buy_value = 8
+sell_value = 4
+required_level = 1
+attack_value = 0
+defense_value = 0
+on_use = 
+material = 
+tier = 0
+equip_slot = 
+tags = ore, sulfur_ore

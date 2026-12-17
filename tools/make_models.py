@@ -452,6 +452,32 @@ def ammunition_workbench():
     return parts
 
 
+def bomb_machine():
+    """The Bomb Machine: an iron press on a stone-topped bench. A hopper of yellow Sulfur feeds a press whose crank handle stands on its
+    right; a mould under the press, and a tray of finished black Bombs on the bench's left. Nothing shares a plane: each part sits
+    0.01 to 0.02 into the one under it."""
+    sulfur = (214, 190, 58)
+    black = (38, 38, 44)
+    parts = workbench(DARK_STONE) + [
+        box(0.18, 0.71, 0.0, 0.5, 0.08, 0.5, IRON),                       # the press's base plate
+        box(-0.03, 0.78, 0.0, 0.08, 0.62, 0.08, IRON), box(0.39, 0.78, 0.0, 0.08, 0.62, 0.08, IRON),   # its two posts
+        box(0.18, 1.38, 0.0, 0.54, 0.1, 0.16, IRON),                      # the beam over them
+        cyl(0.18, 1.06, 0.0, 0.07, 0.33, 0.07, STEEL),                    # the screw down from the beam
+        cyl(0.18, 0.98, 0.0, 0.22, 0.09, 0.22, IRON),                     # the ram
+        cyl(0.18, 0.78, 0.0, 0.24, 0.07, 0.24, DARK_STONE),               # the mould under it
+        ball(0.18, 0.83, 0.0, 0.14, 0.1, 0.14, black),                    # a Bomb in the mould
+        cone(0.18, 1.47, 0.0, 0.34, 0.3, 0.34, IRON),                     # the hopper over the beam, upside down
+        cyl(0.18, 1.73, 0.0, 0.3, 0.06, 0.3, sulfur),                     # the Sulfur in it
+        rod((0.43, 1.43, 0.0), (0.62, 1.43, 0.0), 0.04, IRON, 'cylinder'),   # the crank's axle
+        rod((0.6, 1.43, 0.0), (0.6, 1.62, 0.08), 0.035, IRON),            # its arm
+        cyl(0.6, 1.6, 0.08, 0.05, 0.12, 0.05, DARK_WOOD),                 # its handle
+        box(-0.45, 0.71, 0.05, 0.42, 0.04, 0.36, DARK_WOOD)]              # the tray
+    for i, (dx, dz) in enumerate(((-0.57, -0.05), (-0.45, -0.05), (-0.33, -0.05), (-0.51, 0.1), (-0.39, 0.1), (-0.45, 0.2))):
+        parts.append(ball(dx, 0.74, dz, 0.11, 0.11, 0.11, black))
+    parts.append(box(-0.45, 0.71, -0.28, 0.3, 0.12, 0.12, (120, 84, 56)))   # a sack of stone at the tray's back
+    return parts
+
+
 def standing_torch():
     parts = [cyl(0, 0, 0, 0.06, 1.1, 0.06, DARK_WOOD), cyl(0, 1.05, 0, 0.2, 0.09, 0.2, IRON)]
     for i in range(3):
@@ -1301,7 +1327,7 @@ BUILDERS = {
     'RoundTable': round_table, 'ResearchTable': research_table, 'StandingTorch': standing_torch, 'WallTorch': wall_torch, 'Painting': wall_painting, 'WallBanner': wall_banner, 'AntlerMount': wall_antlers, 'CrossedSwords': wall_swords, 'SupportBeam': support_beam, 'GuardPost': guard_post,
     'TrainingDummy': training_dummy, 'RawFoodStorage': raw_food_storage, 'FoodStorage': food_storage, 'WeaponRack': weapon_rack,
     'ArmorStand': armor_stand, 'WaterTank': water_tank, 'WaterPump': water_pump, 'Forge': forge, 'Altar': altar, 'Debris': debris,
-    'Farm': farm, 'Turbine': turbine, 'Stove': stove, 'WeaponBench': weapon_workbench, 'ArmorBench': armor_workbench, 'AmmoBench': ammunition_workbench, 'Airship': airship, 'Foundation': foundation,
+    'Farm': farm, 'Turbine': turbine, 'Stove': stove, 'WeaponBench': weapon_workbench, 'ArmorBench': armor_workbench, 'AmmoBench': ammunition_workbench, 'BombMachine': bomb_machine, 'Airship': airship, 'Foundation': foundation,
     'WoodWall': wood_wall, 'WoodDoor': wood_door, 'PerimeterWall': perimeter_wall, 'PerimeterGate': perimeter_gate, 'Slope': slope, 'Watchtower': watchtower, 'Ladder': ladder, 'UpperFloor': upper_floor,
     'DragonCrystal': dragon_crystal, 'WoodStockpile': wood_stockpile, 'StoneStockpile': stone_stockpile,
     'IronStockpile': iron_stockpile, 'OreStockpile': ore_stockpile,

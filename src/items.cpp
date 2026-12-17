@@ -73,6 +73,7 @@ bool setField(ItemDef& item, const std::string& key, const std::string& val, std
     else if (key == "defense_value") return needInt(item.defenseValue);
     else if (key == "tier") return needInt(item.tier);
     else if (key == "cooks_into") return needInt(item.cooksInto);
+    else if (key == "smelts_into") return needInt(item.smeltsInto);
     else {
         err = "unknown key '" + key + "'" + where;
         return false;

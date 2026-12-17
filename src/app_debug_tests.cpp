@@ -23,6 +23,7 @@
 #include "recipes.h"
 #include "trap.h"
 #include "base_design.h"
+#include "game_tables.h"
 #include "schedule.h"
 #include "behavior_groups.h"
 #include "chunk_source.h"
@@ -63,7 +64,7 @@ enum CaseId {
     PerimeterGaps, PerimeterRate, RolesBuildFirst,
     AlarmOnOff, AlarmGuards, AlarmCitizensHide, AlarmStaysOn,
     SanityRecreation, SanityNight,
-    BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, StabilityOverhang,
+    BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, BombMake, StabilityOverhang,
     BossWallReach, BossUnitReach,
     RaidBreach, RaidDefense, RaidAttack,
     CaseCount
@@ -95,6 +96,7 @@ const Case CASES[CaseCount] = {
     { "bomb.plant", 60, 12, "a unit of yours carrying a Bomb is sent to plant it at a door: planted, the Bomb gone from it, the door hit" },
     { "bomb.dodge", 40, 12, "a lit bomb among 6 citizens at work: all get clear before it goes off, none hurt" },
     { "bomb.hurt", 10, 12, "a bomb set off at once beside 4 units: the 3 in its 3x3 lose 40 health, the one 3 tiles off none" },
+    { "bomb.make", 200, 12, "a Forge with 2 Iron Ore and 2 Sulfur Ore smelts 2 Iron Ingots and 2 Sulfur; a Bomb Machine set to Bombs with 4 Sulfur and 2 Stone makes a Bomb from 2 Sulfur and 1 Stone" },
     { "stability.overhang", 10, 12, "a 10x3 house with a whole upper floor loses its walls past the 3rd column: the floor within 4 tiles of a wall stays (20), the rest falls (10)" },
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
@@ -598,6 +600,25 @@ void App::buildTestScene() {
         const ObjectId cage = placeBuiltProp(world, terrain, PropKind::PrisonerCage, TEST_X - 8.0f, TEST_Z, 0.0f);
         tests.state.ids.push_back(cage);
         spot(TEST_X, TEST_Z, 40.0f);
+        break;
+    }
+    case BombMake: {
+        // A Forge given both ores, and a Bomb Machine set to Bombs with its ingredients in it
+        tests.faction = f;
+        const ObjectId forge = placeBuiltProp(world, terrain, PropKind::Forge, TEST_X, TEST_Z, 0.0f, f, 0);
+        PropKind machineKind{};
+        const ObjectId machine = propKindNamed("BombMachine", machineKind) ? placeBuiltProp(world, terrain, machineKind, TEST_X + 5.0f, TEST_Z, 0.0f, f, 0) : NO_OBJECT;
+        if (forge == NO_OBJECT || machine == NO_OBJECT) break;
+        Storage* fs = world.get<Storage>(forge);
+        Storage* ms = world.get<Storage>(machine);
+        if (!fs || !ms) break;
+        const int sulfurOre = 167, sulfur = 165, stone = 161, ironOre = 1;
+        addToSlots(fs->slots.data(), (int)fs->slots.size(), ironOre, 2);
+        addToSlots(fs->slots.data(), (int)fs->slots.size(), sulfurOre, 2);
+        addToSlots(ms->slots.data(), (int)ms->slots.size(), sulfur, 4);
+        addToSlots(ms->slots.data(), (int)ms->slots.size(), stone, 2);
+        setCraftOrder(world, machine, recipeNamed("Bombs"), 0);
+        tests.state.ids = { forge, machine };
         break;
     }
     case BombDoorFour:
@@ -1145,6 +1166,32 @@ int App::testCheck() {
             return fast ? 1 : -1;
         }
         return 0;
+    }
+    case BombMake: {
+        if (s.ids.size() < 2) return -1;
+        const ObjectId forge = s.ids[0], machine = s.ids[1];
+        const Output* fo = world.get<Output>(forge);
+        const Output* mo = world.get<Output>(machine);
+        const Storage* ms = world.get<Storage>(machine);
+        if (!fo || !mo || !ms) return -1;
+        // The machine's batch: made at once by hand (its worker is not what is tested), once, when nothing blocks it
+        if (!s.at.count("made")) {
+            const char* why = craftBlock(world, machine);
+            if (why) {
+                s.note = std::string("the Bomb Machine can't work: ") + why;
+                return -1;
+            }
+            finishCraft(world, machine, NO_OBJECT);
+            mark("made");
+        }
+        const int ingots = countInSlots(fo->slots.data(), STORAGE_SLOTS, 92), sulfur = countInSlots(fo->slots.data(), STORAGE_SLOTS, 165);
+        const int bombs = countInSlots(mo->slots.data(), STORAGE_SLOTS, bombItem());
+        const int sulfurLeft = countInSlots(ms->slots.data(), (int)ms->slots.size(), 165), stoneLeft = countInSlots(ms->slots.data(), (int)ms->slots.size(), 161);
+        std::snprintf(line, sizeof line, "Forge made %d Iron Ingots and %d Sulfur; the Bomb Machine made %d Bomb, %d Sulfur and %d Stone left in it", ingots, sulfur,
+                      bombs, sulfurLeft, stoneLeft);
+        s.note = line;
+        if (bombs != 1 || sulfurLeft != 2 || stoneLeft != 1) return -1;
+        return ingots >= 2 && sulfur >= 2 ? 1 : 0;
     }
     case BombDoorFour:
     case BombWallEight: {

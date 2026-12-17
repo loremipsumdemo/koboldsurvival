@@ -70,7 +70,7 @@ std::vector<Room> roomsOf(World& w, int faction) {
         if (k == PropKind::WaterPump) in.pump = true;
         if (k == PropKind::ResearchTable) in.study = true;
         if (k == PropKind::TrainingDummy) in.training = true;
-        if (info.key == "WeaponBench" || info.key == "ArmorBench" || info.key == "AmmoBench") in.bench = true;
+        if (info.key == "WeaponBench" || info.key == "ArmorBench" || info.key == "AmmoBench" || info.key == "BombMachine") in.bench = true;
         if (info.fire || k == PropKind::StandingTorch || info.key == "WallTorch") in.light = true;
     }
     if (bx0 > bx1) return out;

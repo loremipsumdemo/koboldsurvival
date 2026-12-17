@@ -452,7 +452,8 @@ bool readPropRow(const NamedColumns& cell, const Row& r, PropInfo& p, std::strin
     const std::string& input = cell(r, "input");
     if (input == "cookable") p.input = INPUT_COOKABLE;
     else if (input == "bones") p.input = INPUT_BONES;
-    else if (!readInt(input, p.input)) { why = "input must be a number, cookable or bones"; return false; }
+    else if (input == "smeltable") p.input = INPUT_SMELTABLE;
+    else if (!readInt(input, p.input)) { why = "input must be a number, cookable, smeltable or bones"; return false; }
     if (!readFloat(cell(r, "size"), p.size) || !readInt(cell(r, "item"), p.item) || !readInt(cell(r, "workers"), p.workers) ||
         !readInt(cell(r, "lock_level"), p.lockLevel) || !readDouble(cell(r, "fuel_hours"), p.fuelHours) ||
         !readInt(cell(r, "alt_item"), p.altItem) || !readInt(cell(r, "alt_one_in"), p.altOneIn) ||
