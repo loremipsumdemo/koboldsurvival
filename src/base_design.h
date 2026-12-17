@@ -32,6 +32,13 @@ struct DefenseStrategy {
     bool hardenBreaches = false;   // a piece found broken is rebuilt one material tougher (wood, stone, iron), while its stock lasts
     bool doorsFirst = true;        // broken doors are rebuilt before broken walls
     bool trapBreaches = false;     // a wall or door found broken gets a Trap on the tile inside it, once
+    // The shape: RINGS (walls round a core, the fields above), or one of small rooms each behind its own door (base_design.cpp;
+    // rings, doors and loot floors then unused)
+    // COMPOUND: rooms with their uses (a great hall, kitchen, forge, barracks, bedrooms, a bath, storerooms) round a courtyard that the
+    // Altar stands in, a gatehouse the way in (base_design.cpp)
+    enum Shape { RINGS, HALLS, COURTYARD, COURTYARD_LOW, MAZE, COMPOUND };
+    int shape = RINGS;
+    bool perimeter = false;   // a ring of Perimeter Walls round the base and its Altar, a Perimeter Gate on the raiders' side
 };
 const std::vector<DefenseStrategy>& defenseStrategies();
 
@@ -44,6 +51,8 @@ struct BaseDesign {
     int stockSpots = 0;     // stockpiles
     int floors = 1;
     int bombsToCore = 0;    // the fewest bombs that open a way from outside into the core's ground floor, in its material
+    int startX = -1, startZ = -1;   // where a base grown from nothing starts (a 3 by 3 foundation's corner, in the plan); -1: the middle
+    int altarX = -1, altarZ = -1;   // the Altar's tile in the plan, when the base is built round it; -1: the Altar stands west of it
 };
 
 // A base of this strategy whose core holds `stores` barrels, with room for `stockpiles` stockpiles on the core's ground floor. Its

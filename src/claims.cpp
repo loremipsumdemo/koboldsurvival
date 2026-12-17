@@ -348,6 +348,7 @@ Transform remainsAt(World& w, ObjectId e, int& storey) {
 void breakBuilding(World& w, ObjectId e, bool leaveDebris) {
     if (!w.has<Prop>(e) || !w.has<Transform>(e)) return;
     const PropKind kind = w.get<Prop>(e)->kind;
+    if (const Owner* o = w.get<Owner>(e); o && !propInfo(kind).debris) ++w.resource<BrokenTally>().brokenOf[o->faction];
     int storey = 0;
     const Transform at = remainsAt(w, e, storey);
     if (propInfo(kind).debris) {

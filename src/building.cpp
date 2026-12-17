@@ -1816,7 +1816,8 @@ void doorSystem(World& w, float dt) {
         const bool hostile = owner == FACTION_PLAYER ? hostileToPlayer(w, u) : factionsHostile(w, factionOf(w, u), owner);
         if (!hostile) continue;
         if (const Working* wk = w.get<Working>(u); wk && wk->prop == at.door) continue;
-        if (!wall && levelOf(statsOf(w, u), StatId::Lockpicking) >= l->level && !w.has<Mob>(u)) {
+        if (!wall && levelOf(statsOf(w, u), StatId::Lockpicking) >= l->level && !w.has<Mob>(u) &&
+            !w.resource<NoLockpicking>().factions.count(factionOf(w, u))) {
             tryStartUnlock(w, u, at.door);
             continue;
         }

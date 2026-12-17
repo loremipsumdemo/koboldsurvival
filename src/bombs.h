@@ -1,4 +1,5 @@
 #pragma once
+#include <unordered_map>
 #include "building.h"
 #include "ecs.h"
 #include "props.h"
@@ -10,7 +11,7 @@
 // bomb) is owned by the planter's faction, flickers red while its fuse burns, and then blows up:
 //  - BOMB_DAMAGE to every finished building piece in the blast: the 3x3 tiles round it, on the floor it stands on (the walls, doors
 //    and the like there, and the floor tile under it: a foundation or an upper floor), the floor below and the floor above. A piece
-//    at 0 breaks. A wooden door (DOOR_HEALTH) takes 4 bombs, a wooden wall or foundation tile 8; iron and crystal more.
+//    at 0 breaks. A wooden door (DOOR_HEALTH) takes 4 bombs, a wooden wall or foundation tile 40; iron and crystal more.
 //  - Then the building's floors are looked at again (collapseCheck): an upper floor tile no longer held up falls.
 // Units are not hurt.
 inline constexpr double BOMB_DAMAGE = DOOR_HEALTH / 4.0;

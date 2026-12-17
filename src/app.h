@@ -949,6 +949,9 @@ struct App : AppSession {
         double hour = 12.0;      // the hour the case's scene starts at
         bool plain = false;      // the case draws the cheapest way (plain units, no clouds, plain ground): what is drawn does not matter to it
         bool plainThemed = false;   // the plain look's default theme is set (once, as a plain test starts)
+        // Stats only (F3 in the Debug Room, or the control channel's `stats on`): a plain test draws no world, only its graph and a table
+        // of how each side is doing, and gives the frame to the simulation instead (as many steps as fit in STATS_ONLY_FRAME_MS)
+        bool statsOnly = false;
         // The case's base: its faction, Altar, units and their roles
         int faction = 0, guards = 0, military = 0;
         float cx = 0.0f, cz = 0.0f;
@@ -980,6 +983,10 @@ struct App : AppSession {
     void testBase(int faction, float x, float z, int units, int guards, bool bows, int military = 0);
     void testSettle();
     int testCheck();
+    void drawRaidGraph();   // the raid tests' live graph: each set's defenders' items kept and raiders' take, by game hour
+    void drawRaidStats();   // stats only: the graph full size and a table of each set
+    void drawRaidPanels(float x, float y, float w, float h);
+    bool statsOnlyNow() const { return tests.statsOnly && tests.running && tests.plain && debugRoom.active; }
     void testStep();
     void startNextTest();
     void testFrame();
@@ -1119,6 +1126,7 @@ struct App : AppSession {
     void fadeOutThen(std::function<void()> then);
     static constexpr float SIM_STEP_SECONDS = 1.0f / 60.0f;
     static constexpr int SIM_MOST_STEPS_PER_FRAME = 5;
+    static constexpr int STATS_ONLY_FRAME_MS = 100;   // stats only: the simulation's share of each frame (ten frames a second drawn)
     Uint64 fpsSince = 0;
     int fpsFrames = 0;
     std::string fpsText = "-- FPS";

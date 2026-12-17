@@ -7,14 +7,14 @@ their loot. This is the design, the rules that follow from the bomb numbers, and
 ## What a bomb can and cannot do (bombs.h)
 
 - 15 damage to every building piece in its 3x3 tiles, on its floor and the floors next to it. A wooden door (60) takes 4 bombs, a
-  wooden wall or foundation tile (120) 8. Stone takes 1.5x, iron 2x, crystal 3x. Perimeter pieces 10x (a wooden Perimeter Gate 40).
+  wooden wall or foundation tile (600, ten doors) 40. Stone takes 1.5x, iron 2x, crystal 3x. Perimeter pieces 10x (a wooden Perimeter Gate 40).
 - 40 damage to every living thing in its 3x3. Anyone within 3.5 tiles of a lit bomb runs clear: a bomb clears its own spot.
 - A bomb is put down on a free tile on the ground or a finished floor, beside what it is meant for.
 
 ## What follows for a good defence
 
-1. **Doors are the way in.** A door is half a wall, so raiders go for doors (the cheapest way: `stuckBlocker` weighs every piece by
-   its health). Every door is a weak point; every door the raiders must pass is a cost to them.
+1. **Doors are the way in.** A door is a tenth of a wall, so raiders go for doors (the cheapest way: `stuckBlocker` weighs every piece
+   by its health, 20 a door's worth). Every door is a weak point; every door the raiders must pass is a cost to them.
 2. **No two doors in one blast.** A bomb hits 3x3. Two doors within 2 tiles of each other (a door, then a second door right behind
    it) are opened by the same 4 bombs. Doors of successive walls must be at least 3 tiles apart, so each is a separate 4 bombs.
 3. **Corridors at least 2 tiles wide between walls.** A bomb against an inner wall reaches 1 tile out: with a 1-tile gap it also
@@ -22,7 +22,7 @@ their loot. This is the design, the rules that follow from the bomb numbers, and
 4. **Doors offset round the rings.** An outer door on the east, the next ring's on the west: raiders walk half the corridor (time
    under the guards' arrows), and they cannot line up the doors.
 5. **Walls thicker than doors are strong.** A raider takes a wall only when it is cheaper than the doors on the way: two doors in
-   a row (8 bombs) are still cheaper than one wooden wall (8) plus... so material matters: stone or iron walls with wooden doors still
+   a row (8 bombs) are far cheaper than one wooden wall (40), so material matters: stone or iron walls with wooden doors still
    leave doors the weak point, but every door costs 1.5x or 2x more in stone or iron.
 6. **Traps behind doors.** A Trap one tile inside a door holds the first raider through it (TRAP_HOLD_SECONDS) for the guards, then
    stays shut until a defender resets it.
@@ -39,16 +39,24 @@ reach of any blast outside.
 
 | Strategy | Layout | Rules |
 |---|---|---|
-| hall | the core only, a door on every side, no traps | rebuild doors first |
+| compound | rooms with their uses round a courtyard with the Altar in it: a great hall (tables, seats, torches) with a kitchen and a forge off it, barracks (8 beds), a gatehouse (the way in, a trap inside), and south a hallway cut by doors with bedrooms and a bath off it and a storeroom behind each, the loot spread over the storerooms; a Perimeter round it all, its Gate on the raiders' side | rebuild doors first |
+| compound_open | as compound, no Perimeter | rebuild doors first |
+| vault_walled | vault, and its Altar, inside a Perimeter | rebuild doors first |
 | keep | the core only, one door, a trap inside it | rebuild doors first |
 | vault | one ring round the core, offset doors, traps | rebuild doors first |
-| vault2 | two rings, loot on floors 1 to 3 | rebuild doors first |
-| tower | the core only, loot on floors 1 and 2 | rebuild doors first |
+| courtyard | four towers of 2 by 2 rooms at the corners of an open yard, a hallway room between each two, one way round (no loop), loot upstairs in the towers (a ladder in each) | rebuild doors first |
 | tower_ring | one ring, loot on floors 1 and 2 | rebuild doors first |
-| stone_vault | as vault, in stone (1.5x) | rebuild doors first |
+| deep_vault | two rings, one floor | rebuild doors first |
+| walls_first | as vault | walls rebuilt before doors; a trap inside a breach |
 | vault_adapts | as vault | a piece that broke is rebuilt one material tougher (wood, stone, iron) while the stock lasts; a trap goes on the tile inside it |
 
-The building stock is kept in stockpiles on the core's ground floor: what the faction rebuilds with is behind its walls too.
+**Rooms, not halls.** With a wall ten doors strong, what a raider pays to reach loot is the doors on its way, 4 bombs each. A
+big open area behind one door costs one door, however big. So halls, maze and courtyard cut the base into rooms of 3 by 3, each
+behind its own door, joined in a tree (one way to each room). Each door goes where it is farthest from every other door, so one
+blast opens one door. The loot is spread one barrel to a room, deepest rooms first, then a second barrel to each, and so on, and
+the stockpiles after the barrels. Every barrel past the first costs the raiders more doors.
+
+In the ring designs the building stock is kept in stockpiles on the core's ground floor: what the faction rebuilds with is behind its walls too.
 `planBombsToCore` scores each design by the fewest bombs that open a way to the core.
 
 **Building and keeping it up** (`keptBaseSystem`): while the faction may build, every 5 s each piece of its plan that is not
@@ -89,7 +97,7 @@ drops what it carries.
   is built, then is carried to it (the plan's order of spots is the strategy's choice of where loot goes).
 - **raid.defense**: a defence strategy per set, every band on `together_two`. **raid.attack**: an attack strategy per band, every
   set on the best defence so far.
-- **Every day, from day 1 to day 30**: the builders have 6 am to 2 am (20 hours), the raiders 2 to 6 am (4 hours: get in, take loot,
+- **Every day, from day 6 to day 30** (five days to build first: a compound of ~1,000 pieces takes 10 builders that long): the builders have 6 am to 2 am (20 hours), the raiders 2 to 6 am (4 hours: get in, take loot,
   bring it to their drop point, where it is destroyed).
 - **Out of the game**: a faction left with no barrel after a raid is out (no more barrels, wood or building). The test should be
   hard enough that at least half the factions are out by day 30; if fewer are, it is made harder (fewer builders, less wood, more
@@ -98,8 +106,22 @@ drops what it carries.
   those still in by items lost (fewest first), then those out, the later out the better.
 - **Out of turn, a side is penned**: moved to its waiting zone (builders) or the corner of its zone (raiders) and kept out cold with full health, so it does nothing and gets
   in nobody's way. Nobody sleeps. A raider downed in its hours is back at its drop point at once with full health and 4 Bombs. What raiders carry at 6 am they drop.
+- **The graph** (drawn in the game while the test runs, bottom left): two panels, a line per set in its faction's color, a point each game
+  hour. Left, the defenders' items kept: barrels (100 each) and wood in the base, plus wood spent on building. Right, the raiders'
+  take: items carried home (barrels 100 each) plus building pieces broken, by bombs or blows (`BrokenTally`, by the pieces' faction).
 - A line per set each morning: items lost, barrels, stock, pieces built, what was taken and dropped, pieces missing and laid,
   hardened, traps, and each storey's pieces built / blueprint / missing / given up.
+- **Rooms** (`rooms.h`): each morning's line counts the base's rooms by use: a room is finished floor closed all round by walls and
+  doors, with a door (or a ladder up into it); what stands in it says what it is (a Forge a forge, a Stove a kitchen, a Water Pump a
+  bath, beds a bedroom or barracks, stores a storeroom, tables and seats in a 5 by 5 or bigger a great hall, ...), and it is lit
+  when a torch or fire is in it or a Wall Torch faces into it.
+- **Raiders bomb their way in**: they never pick a lock (`NoLockpicking`: every unit can pick a level-1 door, which would make doors
+  free), and Perimeter Gates are shut through the raiders' hours (an NPC faction otherwise leaves its gates open).
+- **Stats only** (F3, or `Test-Kobold raid.defense -Stats`): no world is drawn, only how far the run is, the graph and a table of
+  every set (barrels kept, items lost, pieces built, what raiders took and broke, the day it went out), best first; the frame goes to
+  the simulation. The simulation is what takes the time (about 4 game days a real minute either way), so this is for reading the
+  numbers, not for speed. Each morning the standing is written to `control/raid-progress.txt` too, so a run closed early still
+  leaves what it found.
 - **Drawn plain** (`tests.plain`): units as squares of their faction's color, models as gray shapes, no textures, effects, clouds or
   labels, always noon's light, at x64 and half resolution. 30 days take about 7 real minutes (the raid tests may run 15).
 
