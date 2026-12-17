@@ -18,7 +18,7 @@ const std::vector<DefenseStrategy>& defenseStrategies() {
         { "vault2", 2, 1, 3, 1, BuildMaterial::Wood, true, false, true, false },
         { "tower", 0, 1, 2, 1, BuildMaterial::Wood, true, false, true, false },
         { "tower_ring", 1, 1, 2, 1, BuildMaterial::Wood, true, false, true, false },
-        { "stone_vault", 1, 1, 1, 0, BuildMaterial::Stone, true, false, true, false },
+        { "deep_vault", 2, 1, 1, 0, BuildMaterial::Wood, true, false, true, false },   // two rings, one floor (only wood is given)
         { "vault_adapts", 1, 1, 1, 0, BuildMaterial::Wood, true, true, true, true },
     };
     return all;
@@ -50,8 +50,9 @@ BaseDesign designRaidBase(const DefenseStrategy& s, int stores, int stockpiles) 
     const int perLevel = (stores + levels - 1) / levels;
     // The core's block of spots (an aisle of one tile round it). Cell 0 is the ladder's on every floor but the top, when there are
     // upper floors; the ground floor's other cells hold the stockpiles, then the ground floor's barrels.
-    const int groundItems = (s.lootFrom == 0 ? perLevel : 0) + stockpiles + (upper ? 1 : 0);
-    const int cells = std::max(groundItems, perLevel + (upper ? 1 : 0));
+    const int ladderCells = !upper ? 0 : top >= 2 ? 2 : 1;   // the cells the ladders take (they alternate between two)
+    const int groundItems = (s.lootFrom == 0 ? perLevel : 0) + stockpiles + ladderCells;
+    const int cells = std::max(groundItems, perLevel + ladderCells);
     int cols = upper ? std::min(BASE_MAX_INSIDE - 2, std::max(2, (int)std::ceil(std::sqrt((double)cells))))
                      : std::max(2, (int)std::ceil(std::sqrt((double)cells * 1.4)));
     const int rows = std::max(2, (cells + cols - 1) / cols);
@@ -95,25 +96,28 @@ BaseDesign designRaidBase(const DefenseStrategy& s, int stores, int stockpiles) 
         }
         out.doors += (int)doors.size();
     }
-    // The core's upper floors: a floor over the whole core (its walls too) and walls round it on each, no doors
+    // The core's upper floors: a floor over the whole core (its walls too) and walls round it on each, no doors. The ladders go up
+    // from cell 0 and cell 1 of the block in turn (one can't stand on the hole the one below comes up through), and each floor is left
+    // open over the ladder that climbs to it (a ladder can't stand under a floor)
     const int cx0 = margin, cz0 = margin, cx1 = W - 1 - margin, cz1 = D - 1 - margin;
+    const int bx0 = margin + 2, bz0 = margin + 2;
     for (int level = 1; level <= top; ++level) {
+        const int holeX = bx0 + (level - 1) % 2, holeZ = bz0;   // the ladder on the floor below, at cell (level - 1) % 2
         for (int z = cz0; z <= cz1; ++z) {
             for (int x = cx0; x <= cx1; ++x) {
-                plan.pieces.push_back(piece(PropKind::UpperFloor, x, z, level - 1));   // laid on the floor below: this floor
+                if (!(x == holeX && z == holeZ)) plan.pieces.push_back(piece(PropKind::UpperFloor, x, z, level - 1));   // this floor
                 if (x == cx0 || x == cx1 || z == cz0 || z == cz1) plan.pieces.push_back(piece(PropKind::WoodWall, x, z, level));
             }
         }
     }
-    // The block's cells, in order
-    const int bx0 = margin + 2, bz0 = margin + 2;
+    // The block's cells, in order (cols is at least 2, so cells 0 and 1 are side by side in the first row)
     auto cell = [&](int i) { return std::pair<int, int>{ bx0 + i % cols, bz0 + i / cols }; };
     int next = 0;
-    if (upper) {
-        const auto [lx, lz] = cell(0);
-        for (int level = 0; level < top; ++level) plan.pieces.push_back(piece(PropKind::Ladder, lx, lz, level));
-        next = 1;
+    for (int level = 0; level < top; ++level) {
+        const auto [lx, lz] = cell(level % 2);
+        plan.pieces.push_back(piece(PropKind::Ladder, lx, lz, level));
     }
+    next = ladderCells;
     // Stockpiles on the ground floor; what they hold is set when the base is stocked
     static const PropKind STOCK[] = { PropKind::WoodStockpile, PropKind::StoneStockpile, PropKind::IronStockpile };
     for (int i = 0; i < stockpiles; ++i) {
@@ -124,7 +128,7 @@ BaseDesign designRaidBase(const DefenseStrategy& s, int stores, int stockpiles) 
     // The barrels, floor by floor
     int left = stores;
     for (int level = s.lootFrom; level <= top && left > 0; ++level) {
-        int i = level == 0 ? next : (upper ? 1 : 0);
+        int i = level == 0 ? next : ladderCells;
         for (int k = 0; k < perLevel && left > 0; ++k, ++i, --left) {
             const auto [x, z] = cell(i);
             plan.pieces.push_back(piece(PropKind::Barrel, x, z, level));
@@ -203,6 +207,19 @@ ObjectId standing(World& w, const PlanPiece& p, int x, int z) {
     return groundPieceAt(w, tx, tz, p.level);
 }
 
+// The order a base goes up in, as stages: the foundation (0); the ground floor's walls and doors (1, 2, by the rule); then storey by
+// storey, the walls and ladder standing on it (3 + 2L) before the floor over them (4 + 2L), which they hold up (an upper floor with
+// nothing finished under it within FLOOR_SPAN falls in at once); Traps last (90)
+int pieceRank(const KeptBase& kb, const PlanPiece& p) {
+    const PropInfo& info = propInfo(p.kind);
+    if (info.foundation) return 0;
+    if (info.trap) return 90;
+    if (info.upperFloor) return 4 + 2 * p.level;
+    if (p.level > 0 || info.ladder) return 3 + 2 * p.level;
+    if (info.door) return kb.design.strategy.doorsFirst ? 1 : 2;
+    return kb.design.strategy.doorsFirst ? 2 : 1;
+}
+
 BuildMaterial tougher(BuildMaterial m) {
     switch (m) {
     case BuildMaterial::Wood: return BuildMaterial::Stone;
@@ -242,13 +259,7 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
                 continue;
             }
             if (kb.tries[i] >= BASE_TRIES) continue;
-            int rank = 4;
-            if (info.foundation) rank = 0;
-            else if (info.trap) rank = 90;
-            else if (p.level > 0 || info.upperFloor || info.ladder) rank = 3 + 2 * p.level + (info.upperFloor ? 0 : 1);
-            else if (info.door) rank = kb.design.strategy.doorsFirst ? 1 : 2;
-            else if (info.wallRule) rank = kb.design.strategy.doorsFirst ? 2 : 1;
-            gone.push_back({ rank, i });
+            gone.push_back({ pieceRank(kb, p), i });
         }
         kb.missingNow = (int)gone.size();
         kb.builtNow = built;
@@ -285,9 +296,30 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
             continue;
         }
         std::sort(gone.begin(), gone.end());
+        // The stage being built: the lowest with a piece missing or not yet finished. Nothing of a later stage is laid till it is done
+        // (or has been stuck BASE_STAGE_LOOKS looks: then the next goes ahead too, so one unreachable piece can't hold up the rest)
+        int stage = gone.empty() ? 1000 : gone.front().first;
+        for (size_t i = 0; i < pieces.size(); ++i) {
+            if (!keptPiece(pieces[i].kind)) continue;
+            const ObjectId there = standing(w, pieces[i], kb.x, kb.z);
+            if (there != NO_OBJECT && w.has<Blueprint>(there)) stage = std::min(stage, pieceRank(kb, pieces[i]));
+        }
+        if (stage != kb.stage) {
+            kb.stage = stage;
+            kb.stageLooks = 0;
+        }
+        int upTo = stage;
+        if (++kb.stageLooks > BASE_STAGE_LOOKS) {
+            for (const auto& g : gone) {
+                if (g.first > stage) {
+                    upTo = g.first;
+                    break;
+                }
+            }
+        }
         int laid = 0;
         for (const auto& [rank, i] : gone) {
-            if (laid >= BASE_RELAY_PER_LOOK) break;
+            if (laid >= BASE_RELAY_PER_LOOK || rank > upTo) break;
             const PlanPiece& p = pieces[i];
             const PropInfo& info = propInfo(p.kind);
             const int tx = kb.x + (int)std::floor(p.x), tz = kb.z + (int)std::floor(p.z);
