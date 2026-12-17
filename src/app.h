@@ -850,6 +850,7 @@ struct App : AppSession {
     // The Debug Room (app_debug_room.cpp): test scenes on flat ground with the game stopped, picked from its panel
     struct DebugRoom {
         bool active = false;
+        bool zoned = false;       // the ground is a test's zones (zonedFlatSource), not the flat room: made flat again for the next scene
         int scene = 0;            // a DebugScene
         bool clockRuns = false;   // the hour goes by at DEBUG_ROOM_HOUR_SECONDS a game hour
         bool folded = true;       // the panel starts folded to its title bar (+ opens it)

@@ -9,3 +9,5 @@ enum class Biome : uint8_t {
     Count,
     None = 255
 };
+// Not a ground type: a tile with no ground at all, for test zones (zonedFlatSource), drawn black. Never painted or saved
+constexpr uint8_t BIOME_VOID = 254;

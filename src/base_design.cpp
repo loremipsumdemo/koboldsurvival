@@ -20,6 +20,8 @@ const std::vector<DefenseStrategy>& defenseStrategies() {
         { "tower_ring", 1, 1, 2, 1, BuildMaterial::Wood, true, false, true, false },
         { "deep_vault", 2, 1, 1, 0, BuildMaterial::Wood, true, false, true, false },   // two rings, one floor (only wood is given)
         { "vault_adapts", 1, 1, 1, 0, BuildMaterial::Wood, true, true, true, true },
+        { "deep_tower", 2, 1, 2, 1, BuildMaterial::Wood, true, false, true, false },   // two rings round a two-floor loot tower
+        { "walls_first", 1, 1, 1, 0, BuildMaterial::Wood, true, false, false, true },  // a vault that shuts its walls before its door
     };
     return all;
 }

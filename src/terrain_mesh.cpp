@@ -17,6 +17,7 @@ Rgb bandColor(float h) {
 }
 
 Rgb biomeColor(Biome b) {
+    if ((uint8_t)b == BIOME_VOID) return { 0.0f, 0.0f, 0.0f };   // no ground: black
     switch (b) {
         case Biome::Sand:        return { 0.69f, 0.64f, 0.47f };
         case Biome::Grass:       return { 0.47f, 0.38f, 0.27f };

@@ -76,23 +76,33 @@ drops what it carries.
 
 ## The tests: raid.defense and raid.attack
 
-- **8 sets** far apart in the Debug Room (512 tiles). Each: a defender faction with its Altar (kept fuelled by the test: an unfuelled
-  Altar wears away in 48 hours and its claim's props lose their owner) and 10 builders (citizens, no guards: the test is of the base,
-  not of fighting), 10,000 building stock (6,000 wood, 3,000 stone, 1,000 iron) and 40 barrels of loot waiting in a yard west of the
-  Altar, and a band of 3 raiders of one shared raider faction whose drop point is 30 tiles east of the base, sent against that set only.
+- **10 sets, each in its own three zones** of ground, in 5 columns and 2 rows of the Debug Room; everything else is no ground at all
+  (`zonedFlatSource`: drawn black, not walkable, not seen through), so no set's units meet, see or get in the way of another's:
+  - the **building zone** (64 by 64): the defenders' Altar (kept fuelled by the test: an unfuelled Altar wears away in 48 hours and
+    its claim's props lose their owner) and base, and 10 builders (citizens, no guards: the test is of the base, not of fighting);
+  - the **raiders' zone** (32 by 48) east of it and open into it: 3 raiders of one shared raider faction wait there out cold out of
+    turn, and bring loot to their drop point in its middle, where it is destroyed;
+  - the **defenders' waiting zone** (24 by 16) south of it and apart: the builders are penned there out cold during raids.
+- **The base grows from one barrel.** A faction starts with one barrel and 1,000 wood in a stockpile on a finished 3 by 3 foundation,
+  and nothing else. Each morning it is given one more barrel and 1,000 more wood. Its strategy's plan is drawn for 20 barrels and
+  6 stockpiles and laid stage by stage as the wood allows; a new barrel waits on the start foundation till a barrel spot of the plan
+  is built, then is carried to it (the plan's order of spots is the strategy's choice of where loot goes).
 - **raid.defense**: a defence strategy per set, every band on `together_two`. **raid.attack**: an attack strategy per band, every
-  set on `vault2`. (The "best" each side uses is a guess until the tests have measured it.)
-- **Every day, from day 1 to day 20**: the builders have 6 am to 2 am (20 hours: build, mend, reset traps; as each floor a
-  stockpile or barrel goes on is finished, one is carried in from the yard, a stand-in for hauling it), the raiders 2 to 6 am (4
-  hours: get in, take loot, bring it to their drop point, where it is destroyed). What is still in the yard can be stolen.
-- **Out of turn, a side is penned**: moved to its own square of ground far from the base (builders south of their Altar, raiders
-  north of their drop point) and kept out cold with full health, so it does nothing and gets in nobody's way. Nobody sleeps. A raider
-  downed in its hours is back at its drop point at once with full health and 4 Bombs. What raiders carry at 6 am they drop.
-- **Score: items left** after day 20 (stock items, and 100 for each barrel), the most wins; the run ends sooner if no set has
-  anything left. A line per set each morning: items, pieces built, what was taken and dropped, pieces missing and laid, hardened,
-  traps, and each storey's pieces built / blueprint / missing / given up.
+  set on the best defence so far.
+- **Every day, from day 1 to day 30**: the builders have 6 am to 2 am (20 hours), the raiders 2 to 6 am (4 hours: get in, take loot,
+  bring it to their drop point, where it is destroyed).
+- **Out of the game**: a faction left with no barrel after a raid is out (no more barrels, wood or building). The test should be
+  hard enough that at least half the factions are out by day 30; if fewer are, it is made harder (fewer builders, less wood, more
+  raiders), if all are out early, easier.
+- **Score: items lost**: barrels gone (100 items each) plus the stock raiders took home; wood built with is not lost. Ranking:
+  those still in by items lost (fewest first), then those out, the later out the better.
+- **Out of turn, a side is penned**: moved to its waiting zone (builders) or the corner of its zone (raiders) and kept out cold with full health, so it does nothing and gets
+  in nobody's way. Nobody sleeps. A raider downed in its hours is back at its drop point at once with full health and 4 Bombs. What raiders carry at 6 am they drop.
+- A line per set each morning: items lost, barrels, stock, pieces built, what was taken and dropped, pieces missing and laid,
+  hardened, traps, and each storey's pieces built / blueprint / missing / given up.
 - **Drawn plain** (`tests.plain`): units as squares of their faction's color, models as gray shapes, no textures, effects, clouds or
-  labels, always noon's light, at x64 and half resolution. 20 days take about 4.5 real minutes (the raid tests may run 15).
+  labels, always noon's light, at x64 and half resolution. 30 days take about 7 real minutes (the raid tests may run 15).
+
 ## Problems to watch, and how they are met
 
 - **Raiders stuck on a spot they cannot reach** (a door inside a building): bomb spots must be walkable from the raiders
