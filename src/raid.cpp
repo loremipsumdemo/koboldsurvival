@@ -441,7 +441,23 @@ void raidSystem(World& w, Terrain& t, float dt) {
                     taken.push_back(s);
                     ++sent;
                 }
-                rs.last += who + ": way open, " + std::to_string(sent) + " sent; ";
+                // What its raiders are at: on the way to a store (the nearest one's distance from it), carrying loot home, held by a Trap
+                int stealing = 0, carrying = 0, held = 0;
+                float nearest = 1e9f;
+                for (ObjectId u : list) {
+                    if (const RaidSteal* st = w.get<RaidSteal>(u)) {
+                        ++stealing;
+                        const Transform* a = w.get<Transform>(u);
+                        const Transform* b = w.get<Transform>(st->store);
+                        if (a && b) nearest = std::min(nearest, std::hypot(a->x - b->x, a->z - b->z));
+                    }
+                    carrying += w.has<RaidCarry>(u) ? 1 : 0;
+                    held += w.has<TrapHeld>(u) ? 1 : 0;
+                }
+                char state[160];
+                std::snprintf(state, sizeof state, " (of %d: %d on the way to a store, nearest %.1f from it, %d carrying home, %d held by Traps)", (int)list.size(),
+                              stealing, stealing ? nearest : 0.0f, carrying, held);
+                rs.last += who + ": way open, " + std::to_string(sent) + " sent" + state + "; ";
                 continue;
             }
             if (!raidable(w, target_)) target_ = NO_OBJECT;

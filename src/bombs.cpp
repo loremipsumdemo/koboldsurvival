@@ -123,6 +123,8 @@ int blastBomb(World& w, ObjectId bomb) {
         Health* h = pieceHealth(w, e);
         if (!h) continue;
         h->value -= BOMB_DAMAGE;
+        if (BombStruck* bs = w.get<BombStruck>(e)) bs->hours = BOMB_NO_MEND_HOURS;
+        else w.add(e, BombStruck{});
         queueHitSmoke(w, e);
         if (const Owner* o = w.get<Owner>(e); o && owner >= 0 && o->faction != owner) patronEvent(w, PatronEvent::Damage, owner, o->faction);
         if (h->value <= 0.0) broken.push_back(e);

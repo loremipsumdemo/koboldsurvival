@@ -23,6 +23,8 @@
 #include "recipes.h"
 #include "trap.h"
 #include "base_design.h"
+#include "schedule.h"
+#include "behavior_groups.h"
 #include "chunk_source.h"
 #include "build_plan.h"
 #include "siege.h"
@@ -97,7 +99,7 @@ const Case CASES[CaseCount] = {
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
     { "raid.breach", 300, 12, "4 raiders with 2 bombs each, at war with a house whose door faces away: they pick the door, plant 4, it breaks" },
-    { "raid.defense", 21800, 12, "16 base designs from the tournament pool, each a faction of 3 builders that starts with one barrel, 100 wood and 20 stone on one foundation and gets the same again each morning, growing its base to keep them, against bands of 3 raiders on the same attack; builders noon to midnight, raiders (40 Bombs each, refilled at home) midnight to noon, every day till day 20; the side out of turn is penned out cold; the fewest items missed wins, and designs doing 50% worse than the average are replaced" },
+    { "raid.defense", 21800, 0, "16 base designs from the tournament pool, each a faction of 3 builders that starts with one barrel, 100 wood and 20 stone on one foundation and gets the same again each morning, growing its base to keep them, against bands of 3 raiders on the same attack; the first 48 hours all building, then turns of 12 hours each, raiders (40 Bombs each, refilled at home) then builders, till day 20; everyone works every hour (no sleep, no free time); a run where no raider has taken anything by day 5 is stopped as broken; the side out of turn is penned out cold; the fewest items missed wins, and designs doing 50% worse than the average are replaced" },
     { "raid.attack", 21800, 6, "An attack strategy per set, each a band of 3 raiders against its own faction on the same defence; days as raid.defense" },
 };
 
@@ -126,7 +128,10 @@ static bool inRaidZones(int i, float x, float z) {
 // goes is the design's choice (its StonePlan). The plan is drawn for RAID_PLAN_BARRELS barrels, and laid stage by stage
 constexpr int RAID_DAILY_WOOD = 100, RAID_DAILY_STONE = RAID_DAILY_WOOD / 5, RAID_PLAN_BARRELS = 20, RAID_PLAN_PILES = 6;
 constexpr double RAID_FROM_HOUR = 0.0, RAID_TO_HOUR = 12.0;   // the raiders' hours: midnight to noon; the builders have the other 12
-constexpr int RAID_FIRST_DAY = 6, RAID_LAST_DAY = 20;   // five days to build, then a raid every night till day 20
+// The run starts at midnight: a day runs from noon to noon and its raid is its last 12 hours, so the first 48 hours (day 0's morning and
+// all of day 1) are building, and from hour 48 the sides take turns of 12 hours. RAID_STEAL_BY_DAY: by the end of its raid (the 4th)
+// some raider must have taken something, else the run is stopped as broken (raiders who can't steal test nothing)
+constexpr int RAID_FIRST_DAY = 2, RAID_LAST_DAY = 20, RAID_STEAL_BY_DAY = 5;
 constexpr int RAID_BARREL_ITEMS = 100;   // a barrel of loot counts as this many items (a raider's load of stock)
 constexpr int RAID_SPEED = 64;
 constexpr double RAID_REAL_MOST_MS = 900000.0;   // the raid tests' 30 days: up to 15 real minutes, drawn plain (tests.plain)
@@ -168,6 +173,7 @@ struct RaidRun {
     int progressDay = 0;   // the last morning the progress file was written
     std::string stopped;   // why the run was stopped as useless: a unit out of its set's zones, an Altar lost or out of its zone
     bool poolSaved = false;   // the tournament's next generation written (once, at the end)
+    bool stealChecked = false;   // RAID_STEAL_BY_DAY looked at
     std::string midRaid;      // what each band was doing 4 hours into the last raid (RaidState::last), for the progress file
     std::string poolNote;
 };
@@ -870,6 +876,12 @@ void App::buildTestScene() {
                 const ObjectId e = spawnUnit(world, terrain, rng, d, ax - 2.0f + r * std::cos(b), az + r * std::sin(b));
                 if (e == NO_OBJECT) continue;
                 set.units.push_back(e);
+            }
+            // Everyone works every hour: the faction's schedule (and any group's) all Work, no Sleep or Recreation hours
+            {
+                BehaviorGroups& g = behaviorGroups(world, d);
+                g.schedule.hours.fill((unsigned char)Activity::Work);
+                for (Schedule& gs : g.groupSchedules) gs.hours.fill((unsigned char)Activity::Work);
             }
             // The raiders: 3 who never fight, 4 Bombs each; their drop point in the middle of their zone, their pen at its corner
             set.home = Vec2{ (float)(ox + RAID_BUILD_ZONE + RAID_RAIDER_ZONE_W / 2), az };
@@ -1682,7 +1694,20 @@ int App::testCheck() {
         // The graph's points, once a game hour from the start (an hour skipped by a long frame repeats the point)
         if (const int hourIn = (int)(t / GAME_HOUR_LIVE); hourIn > raidRun.sampledHour) {
             raidRun.sampledHour = hourIn;
-            if (raidTime && (int)hourNow == (int)RAID_FROM_HOUR + 4) raidRun.midRaid = rs.last;
+            // By the end of day RAID_STEAL_BY_DAY's raid, some raider has taken something somewhere, or the raiders can't steal and the run
+            // tests nothing: stopped as broken
+            if (!raidRun.stealChecked && day > RAID_STEAL_BY_DAY && raidRun.stopped.empty()) {
+                raidRun.stealChecked = true;
+                int taken = 0;
+                for (const RaidSetRun& s : raidRun.sets) {
+                    const RaidState::Haul& h = rs.hauls[s.faction];
+                    taken += h.items + h.barrels;
+                }
+                if (taken == 0) {
+                    raidRun.stopped = "unbalanced or broken: by the end of day " + std::to_string(RAID_STEAL_BY_DAY) + " (" +
+                                      std::to_string(RAID_STEAL_BY_DAY - RAID_FIRST_DAY + 1) + " raids) no raider has taken anything from any base";
+                }
+            }            if (raidTime && (int)hourNow == (int)RAID_FROM_HOUR + 4) raidRun.midRaid = rs.last;
             // Every unit of a set in its own zones, every Altar where it was put: otherwise the run tells nothing, and stops
             for (size_t i = 0; i < raidRun.sets.size() && raidRun.stopped.empty(); ++i) {
                 const RaidSetRun& s = raidRun.sets[i];

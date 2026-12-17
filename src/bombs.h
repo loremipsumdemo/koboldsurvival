@@ -24,6 +24,12 @@ inline constexpr float BOMB_DODGE_RADIUS = 3.5f;  // a unit or beast this near a
 inline constexpr float BOMB_DODGE_RUN = 5.0f;     // ...to this far from it, and waits there till it has gone off
 
 // Running from a lit Bomb (bombs.cpp): no work is picked up meanwhile. Units of yours under an order of yours stay put. Not saved.
+// A piece a Bomb hurt: it does not mend by itself (claims.cpp) for BOMB_NO_MEND_HOURS game hours after the last one, so a siege
+// adds up. Not saved.
+inline constexpr double BOMB_NO_MEND_HOURS = 1.0;
+struct BombStruck {
+    double hours = BOMB_NO_MEND_HOURS;
+};
 struct BombDodge {
     ObjectId bomb = NO_OBJECT;
 };

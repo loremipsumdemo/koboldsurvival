@@ -101,7 +101,10 @@ drops what it carries.
 - **raid.defense**: a design per set from the tournament's pool (docs/raid-tournament.md), every band on `together_two`; at the end
   designs doing 50% worse than the average (and a barrel worse) are dropped and replaced. **raid.attack**: an attack strategy per band, every
   set on the best defence so far.
-- **Every day, from day 6 to day 20** (five days to build first): the builders have noon to midnight (12 hours), the raiders midnight to noon (12 hours, 40 Bombs each, filled up again whenever they get home: get in, take loot,
+- **The first 48 hours are all building**, then the sides take turns of 12 hours, raiders first, till day 20 (the run starts at
+  midnight; a day's raid is midnight to noon). Everyone works every hour: the test factions' schedules are all Work, no sleep and no
+  free time. If no raider anywhere has taken anything by the end of day 5 (4 raids), the run is stopped as broken. The raiders have
+  40 Bombs each, filled up again whenever they get home (get in, take loot,
   bring it to their drop point, where it is destroyed).
 - **Out of the game**: a faction left with no barrel after a raid is out (no more barrels, wood or building). The test should be
   hard enough that at least half the factions are out by day 20; if fewer are, it is made harder (fewer builders, less wood, more
@@ -111,7 +114,8 @@ drops what it carries.
 - **Out of turn, a side is penned**: moved to its waiting zone (builders) or the corner of its zone (raiders) and kept out cold with full health, so it does nothing and gets
   in nobody's way. Nobody sleeps. A raider downed in its hours is back at its drop point at once with full health and its Bombs. What raiders carry at noon they drop.
 - **Sieges**: with nothing on the way to the loot that one wave can break, a band works on the cheapest piece anyway (100 Bombs at most),
-  wave after wave. A piece mends a tenth of its health an hour, so a band out-bombs it: a Perimeter has to earn its score.
+  wave after wave. A piece mends a tenth of its health an hour, but not for an hour after a Bomb hurt it (bombs.h BombStruck), so a
+  siege adds up: a Perimeter has to earn its score.
 - **Every room has a way out**: a design is checked as it is made (a walk from outside, through doors and up ladders, to every floor
   tile); a shut-in room gets a wall made a door, and a run with tiles still shut in says so.
 - **The graph** (drawn in the game while the test runs, bottom left): two panels, a line per set in its faction's color, a point each game
