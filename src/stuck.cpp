@@ -357,7 +357,7 @@ bool breakStep(World& w, Terrain& t, ObjectId u, Stuck& st, float d, bool moving
     if (w.has<Combat>(u)) hit = std::max(1.0, (double)numbersOf(w, u).attack);
     h->value -= hit;
     if (const Owner* ow = w.get<Owner>(target)) patronEvent(w, PatronEvent::Damage, factionOf(w, u), ow->faction);
-    queueSoundFrom(w, Sfx::Hit, target);
+    queueSoundFrom(w, pieceHitSound(w, target), target);
     queueHitSmoke(w, target);
     if (h->value > 0.0) return false;
     const PropInfo& info = propInfo(w.get<Prop>(target)->kind);

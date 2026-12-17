@@ -43,4 +43,6 @@ recipe WoodArrows     AmmoBench 130 10 1.0 0 88:1
 recipe BoneArrows     AmmoBench 131 10 1.5 1 88:1,161:1
 recipe CrossbowBolts  AmmoBench 133 10 1.5 1 88:1,92:1
 recipe FireArrows     AmmoBench 132 10 2.0 2 88:1,92:1
-recipe Bombs          AmmoBench 166 1  1.0 0 165:2,88:1
+
+# Bombs, at the Bomb Machine (165 Sulfur, smelted from Sulfur Ore at a Forge; 161 Stone)
+recipe Bombs          BombMachine 166 1  1.0 0 165:2,161:1

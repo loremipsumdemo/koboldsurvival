@@ -11,8 +11,8 @@
 //  - With loot in reach (a store of a hostile faction: a barrel, a stockpile), the piece to break is the one on the cheapest way to
 //    it from the raider nearest it (stuckBlocker: by health, so doors first), or the one on the straight way by the band's plan.
 //    The bomb goes on a spot that raider can walk to, beside the piece (the plan may prefer a spot whose blast hits two pieces).
-//    Once the way is open, its free raiders go for a store each (RaidSteal) and carry the loot home (RaidCarry): a barrel whole, or
-//    up to RAID_CARRY_ITEMS from a stockpile. At home it is theirs (counted, and gone). One downed drops what it carries.
+//    Once the way is open, its free raiders go for a store each (RaidSteal) and carry the loot home (RaidCarry): what is in a barrel
+//    (an empty one whole), or up to RAID_CARRY_ITEMS from a stockpile; a carrier with a Wagon brings it to the Wagon (RaidWagonHome). At home it is theirs (counted, and gone). One downed drops what it carries.
 //  - With none, the cheapest hostile wall, door or Perimeter piece near them (RAID_MOST_BOMBS at most), even one that takes more Bombs
 //    than they carry: they lay siege to it, wave after wave.
 //  - Raiders go in waves: they gather at home until every one is up, home and carrying Bombs, then go together; the wave is over
@@ -46,7 +46,21 @@ struct RaidUnit {
     int strategy = 0;
     bool hasHome = false;
     float homeX = 0.0f, homeZ = 0.0f;
+    bool carrier = false;   // carries loot only, never Bombs: ready at home without any, and goes for stores once a way is open
+    ObjectId wagon = NO_OBJECT;   // a carrier's Wagon (wheelbarrow.h): see RaidWagonHome
 };
+// A carrier with a Wagon pulls it to the road outside the store it is sent to (within RAID_WAGON_PARK of it), leaves it there, and
+// carries the loot out to it instead of home; once it holds RAID_WAGON_LOAD items it pulls it home (RaidWagonHome), where the load is
+// theirs, and is free again. Pulling one goes at PULLED_SPEED.
+inline constexpr float RAID_WAGON_PARK = 14.0f;
+inline constexpr int RAID_WAGON_LOAD = 160;
+struct RaidWagonHome {};
+// On a Wagon: the faction its load was taken from
+struct RaidWagonLoad {
+    int from = -1;
+};
+// On a barrel the raiders emptied: no longer loot (a barrel with nothing stored in it is loot whole, carried off)
+struct RaidEmptied {};
 // An order: walk to a store of a hostile faction and take its loot. Not saved.
 struct RaidSteal {
     ObjectId store = NO_OBJECT;
@@ -74,6 +88,7 @@ struct RaidState {
     std::map<int, bool> hold;      // by band: kept home
     std::map<int, float> probe;    // by band: seconds since the one going in first set off
     int waves = 0;
+    int wagonLoads = 0;   // full Wagons brought home
     struct Haul {
         int barrels = 0, items = 0, dropped = 0;
     };

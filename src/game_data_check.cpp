@@ -14,6 +14,7 @@ std::vector<std::string> gameDataProblems() {
     for (const ItemDef& d : itemDatabase()) {
         const std::string who = "item " + std::to_string(d.id);
         needItem(d.cooksInto, who + "'s cooks_into");
+        needItem(d.smeltsInto, who + "'s smelts_into");
         std::vector<UseEffect> effects;
         std::string err;
         if (!d.onUse.empty() && !parseUseScript(d.onUse, effects, err)) out.push_back(who + " has a bad on_use: " + err);

@@ -165,7 +165,7 @@ void App::reportPropArrivals(const std::vector<PropArrival>& arrivals) {
             const char* why = craftBlock(world, a.prop);
             refuse(lang(why ? why : "MISC_CRAFT_MISSING"));
         } else if (info.use == PropUse::Crafting && a.craft == WorkStart::NoInput) {
-            refuse(langf("MISC_CRAFT_NEEDS", { info.input == INPUT_COOKABLE ? std::string(lang("MISC_FOOD_TO_COOK"))
+            refuse(langf("MISC_CRAFT_NEEDS", { info.input == INPUT_COOKABLE ? std::string(lang("MISC_FOOD_TO_COOK")) : info.input == INPUT_SMELTABLE ? std::string(lang("MISC_ORE_TO_SMELT"))
                                                                                  : itemNameOf(info.input) }));
         }
     }

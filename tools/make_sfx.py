@@ -463,6 +463,36 @@ def hit():
     return mix((0.0, thud(145.0, 0.19, 65.0, 0.05)), (0.0, filt(fall(noise(0.09), 0.016), 2300.0, 0.7, 'bp'), 0.95), (0.0, wood(480.0, 0.06, 0.012), 0.25))
 
 
+def explosion():
+    # A Bomb going off: a sharp crack, a deep boom that rolls away, and debris pattering down after it
+    boom = fall(osc(70.0, 1.4, 28.0), 0.38)
+    rumble = fall(filt(noise(1.6), 320.0, 0.7), 0.45)
+    blast = fall(filt(noise(0.25), 1800.0, 0.6, 'bp'), 0.03)
+    debris = fall(crackle(1.2, 70.0, 2800.0), 0.5)
+    return mix((0.0, blast, 0.9), (0.0, boom), (0.01, rumble, 0.9), (0.18, debris, 0.35))
+
+
+def hit_wood():
+    # A wooden building piece struck: a heavy hollow knock and a splinter
+    return mix((0.0, wood(260.0, 0.22, 0.05)), (0.0, thud(110.0, 0.18, 60.0, 0.05), 0.6), (0.02, crackle(0.14, 90.0, 3400.0), 0.4))
+
+
+def hit_stone():
+    # A stone building piece struck: a gritty crack and chips falling
+    return mix((0.0, stone(0.2, 1100.0, 0.04)), (0.0, thud(90.0, 0.16, 55.0, 0.04), 0.55), (0.1, stone(0.05, 2600.0, 0.01), 0.3),
+               (0.17, stone(0.04, 3100.0, 0.008), 0.2))
+
+
+def hit_metal():
+    # An iron building piece struck: a dull clang that rings a little
+    return mix((0.0, metal(900.0, 0.45, 0.11)), (0.0, thud(120.0, 0.15, 70.0, 0.04), 0.5))
+
+
+def hit_crystal():
+    # A Dragon Crystal piece struck: a glassy chime with a bright edge
+    return mix((0.0, bell(1900.0, 0.6, 0.18)), (0.0, bell(2870.0, 0.45, 0.12), 0.5), (0.0, tick(5200.0, 0.03, 0.004), 0.4))
+
+
 def miss():
     return swish(800.0, 2900.0, 0.19, 1.3)
 
@@ -596,6 +626,11 @@ SOUNDS = {
     'DanceStep': (dance_step, -24),
     'MotivationChime': (motivation_chime, -8),
     'TaskFailed': (task_failed, -12),
+    'Explosion': (explosion, -3),
+    'HitWood': (hit_wood, -10),
+    'HitStone': (hit_stone, -10),
+    'HitMetal': (hit_metal, -11),
+    'HitCrystal': (hit_crystal, -13),
 }
 
 # Key: (longest it may be in seconds, highest peak it may have in dB), for the sounds with a job that demands it.

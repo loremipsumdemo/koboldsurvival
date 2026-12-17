@@ -79,10 +79,12 @@ std::vector<std::string> propInfoLines(World& w, ObjectId e) {
         if (info.use == PropUse::Crafting) out.push_back(lang("MISC_PROP_USE_CRAFTING"));
         if (info.use == PropUse::PassiveCrafting) out.push_back(lang("MISC_PROP_USE_PASSIVE"));
         if (info.input == INPUT_COOKABLE) out.push_back(lang("MISC_PROP_USES_RAW_MEAT"));
+        else if (info.input == INPUT_SMELTABLE) out.push_back(lang("MISC_PROP_USES_ORE"));
         else if (info.input == INPUT_BONES) out.push_back(langf("MISC_PROP_USES", { lang("MISC_ANY_BONES") }));
         else if (info.input > 0) out.push_back(langf("MISC_PROP_USES", { itemNameOf(info.input) }));
         if (info.item > 0) out.push_back(langf("MISC_PROP_MAKES", { itemNameOf(info.item) }));
         else if (info.input == INPUT_COOKABLE) out.push_back(lang("MISC_PROP_MAKES_COOKED_MEAT"));
+        else if (info.input == INPUT_SMELTABLE) out.push_back(lang("MISC_PROP_MAKES_SMELTED"));
         if (isWorkProp(info.use) && info.stat != StatId::None) out.push_back(langf("MISC_PROP_SKILL", { statName(info.stat) }));
         if (isWorkProp(info.use) && info.workers > 1) out.push_back(langf("MISC_PROP_WORKERS", { std::to_string(info.workers) }));
         const Fuel* fuel = w.get<Fuel>(e);

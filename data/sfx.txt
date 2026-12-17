@@ -62,3 +62,8 @@ Recovers	recovers.mp3	effects	Units: an Unconscious unit woke up in a bed or bed
 DanceStep	dance_step.mp3	effects	Units: a dancer's foot lands at the bottom of a hop (very light)
 MotivationChime	motivation_chime.mp3	effects	Faction: Motivation rose up to its threshold
 TaskFailed	task_failed.mp3	effects	Units: one of your units failed or gave up a task
+Explosion	explosion.mp3	effects	Bombs: a Bomb goes off
+HitWood	hit_wood.mp3	effects	Building: a wooden piece takes damage (a Bomb, a boss, a unit breaking in)
+HitStone	hit_stone.mp3	effects	Building: a stone piece takes damage
+HitMetal	hit_metal.mp3	effects	Building: an iron piece takes damage
+HitCrystal	hit_crystal.mp3	effects	Building: a Dragon Crystal piece takes damage

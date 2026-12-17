@@ -5,8 +5,8 @@
 #include "props.h"
 #include "terrain.h"
 
-// Bombs (docs/bombs-and-raiding.md). The Bomb item (tag bomb) is made at the Ammunition Workbench from Sulfur, which Ore sometimes
-// gives. Using one picks a spot with the checks placing a prop has (a free spot, on the ground or a finished floor); the unit
+// Bombs (docs/bombs-and-raiding.md). The Bomb item (tag bomb) is made at a Bomb Machine from 2 Sulfur and 1 Stone. Sulfur is smelted
+// at a Forge from Sulfur Ore, which Ore sometimes gives (1 in 4). Using one picks a spot with the checks placing a prop has (a free spot, on the ground or a finished floor); the unit
 // carrying it walks there and plants it (PlantBomb), and the item leaves its inventory then. The planted Bomb (props.txt flag
 // bomb) is owned by the planter's faction, flickers red while its fuse burns, and then blows up:
 //  - BOMB_DAMAGE to every finished building piece in the blast: the 3x3 tiles round it, on the floor it stands on (the walls, doors

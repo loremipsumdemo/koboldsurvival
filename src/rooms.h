@@ -4,7 +4,7 @@
 // ladder or stairs coming up into it. What it is for comes from what stands in it:
 //  - a Forge: a forge; a Stove: a kitchen; a Water Pump: a bath;
 //  - beds or bedrolls: a bedroom (one or two) or barracks (three or more);
-//  - a crafting bench (weapons, armor, ammo): a workshop; a Research Table: a study; a Training Dummy: a training room;
+//  - a crafting bench (weapons, armor, ammo, a Bomb Machine): a workshop; a Research Table: a study; a Training Dummy: a training room;
 //  - barrels, stockpiles and other stores only: a storeroom;
 //  - a table and seats, at least 5 by 5: a great hall;
 //  - nothing of these: a hall (at least 5 by 5), a hallway (one tile wide), or an empty room.

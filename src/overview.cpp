@@ -29,6 +29,7 @@ Colour TileColour(Biome biome, float height) {
     case Biome::Scree:        return {0.49f, 0.47f, 0.44f};
     case Biome::Floodplain:   return {0.59f, 0.54f, 0.41f};
     case Biome::CliffRock:   return {0.36f, 0.34f, 0.33f};
+    case Biome::Road:        return {0.74f, 0.63f, 0.43f};
     default: break;
     }
     if (biome == Biome::None && height > 0.0f) return {0.42f, 0.44f, 0.34f};

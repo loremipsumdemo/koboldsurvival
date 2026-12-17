@@ -22,6 +22,7 @@ struct ItemDef {
     std::string onUse;
     std::vector<std::string> tags;
     int cooksInto = 0;
+    int smeltsInto = 0;   // what a Forge smelts it into (0: nothing)
     std::string picture;   // its file in data/item; picture in itemdb.txt, else its material and name (leather_cap.png)
 };
 

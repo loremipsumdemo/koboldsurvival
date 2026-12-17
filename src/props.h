@@ -147,6 +147,9 @@ enum class PropAction { Inventory, Use, Occupy, Place, Unlock, Store, Lock, Dest
 
 constexpr int INPUT_COOKABLE = -1;
 constexpr int INPUT_BONES = -2;   // any bones (the Altar's upkeep)
+constexpr int INPUT_SMELTABLE = -3;   // any item with a smelts_into (the Forge: Iron Ore into Iron Ingots, Sulfur Ore into Sulfur)
+// An input that is any item of a kind, each turned into its own item (its cooks_into or smelts_into)
+inline bool inputByItem(int input) { return input == INPUT_COOKABLE || input == INPUT_SMELTABLE; }
 
 struct Footprint {
     float halfW = 0.5f;

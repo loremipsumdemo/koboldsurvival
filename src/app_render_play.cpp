@@ -148,10 +148,11 @@ void App::drawStoragePanel() {
         if (sinfo.use == PropUse::Crafting) {
             hint = langf("UILABEL_CRAFT_HINT", { propNameOf(world, session.storageProp) });
         } else if (sinfo.use == PropUse::PassiveCrafting) {
-            if (sinfo.input == INPUT_COOKABLE) {
-                hint = langf("UILABEL_PASSIVE_HINT", { lang("MISC_FOOD_TO_COOK"),
+            if (inputByItem(sinfo.input)) {
+                const bool smelts = sinfo.input == INPUT_SMELTABLE;
+                hint = langf("UILABEL_PASSIVE_HINT", { lang(smelts ? "MISC_ORE_TO_SMELT" : "MISC_FOOD_TO_COOK"),
                                                        std::to_string((int)std::lround(sinfo.fuelHours * 60.0)),
-                                                       lang("MISC_COOKED_FOOD") });
+                                                       lang(smelts ? "MISC_SMELTED_ORE" : "MISC_COOKED_FOOD") });
             } else if (sinfo.item == 0) hint = langf("UILABEL_UPKEEP_HINT", { sinfo.input == INPUT_BONES ? std::string(lang("MISC_ANY_BONES")) : itemNameOf(sinfo.input) });
             else hint = langf("UILABEL_PASSIVE_HINT", { itemNameOf(sinfo.input),
                                                    std::to_string((int)std::lround(sinfo.fuelHours * 60.0)),

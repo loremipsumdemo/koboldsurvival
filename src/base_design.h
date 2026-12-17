@@ -82,6 +82,22 @@ struct BaseDesign {
     int doorsAdded = 0, shutIn = 0;
 };
 
+// A sprawling base for raid tests (raid.tunnel), the same for a seed: a main tunnel from its way in (a door at its south end) forks
+// into a west and an east arm; 32 rooms line them, each its own size (3 to 7 tiles inside each way), 1 to 4 storeys, reached by a
+// door in the tunnel's wall, a corridor or only through the room beside it, many with a door to the next room as well, and each one
+// a kind: store, vault (barrels all round, a locked chest, a Trap in the middle), armory, barracks, workshop, hall, pantry
+// (stockpiles) or decoy (nothing downstairs, barrels upstairs). Upper storeys mostly hold barrels.
+BaseDesign designTunnelBase(unsigned seed);
+// A whole town for raid tests (raid.city), the same for a seed, laid out round the land: boulders scattered and heaped over it,
+// round clearings cut in them, roads 3 tiles wide winding from clearing to clearing (from the way in at the south edge), and 64
+// buildings fitted beside the roads where there is room, each its own footprint from 5 by 5 up to 20 by 20 tiles, most of them L, T, U or cross
+// shaped, its door facing the road; the bigger ones split by inner walls with doors; 1-3 storeys; each a kind as in the tunnel base.
+// `roads` gets the plan's road tiles (not pieces: ground to paint as Road), `boulders` the tiles of the Boulders left standing.
+BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads, std::vector<std::pair<int, int>>& boulders);
+// Puts a plan down finished at once, stage by stage (foundation, each floor's pieces, the floor over them): walls, doors, ladders,
+// upper floors, Traps and barrels; for test scenes. The pieces it could not place.
+int buildPlanNow(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int faction, BuildMaterial material);
+
 // A base of this strategy whose core holds `stores` barrels, with room for `stockpiles` stockpiles on the core's ground floor. Its
 // corner is the plan's (0, 0); its first door faces +x (east).
 BaseDesign designRaidBase(const DefenseStrategy& s, int stores, int stockpiles);

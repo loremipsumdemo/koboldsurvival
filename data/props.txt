@@ -8,7 +8,8 @@
 #   use        none, storage, occupy, resource, crafting or passive (works by itself from fuel)
 #   stat       the skill that works it, or none
 #   item       id of the item it makes (data/itemdb.txt). 0 for none
-#   input      id of the item it takes, cookable for any item with a cooks_into, or bones for any bones. 0 for none
+#   input      id of the item it takes, cookable for any item with a cooks_into, smeltable for any with a smelts_into (each
+#              made into its own item), or bones for any bones. 0 for none
 #   workers    how many can work it at once
 #   lock_level Lockpicking needed for its lock. 0 for no lock
 #   accepts    what it stores: any, raw_food, food, weapon, armor, water, wood (Wood Logs), stone, gizmo, iron (Iron Ingots) or ore
@@ -91,7 +92,7 @@ Altar	PROP_ALTAR	altar.glb	1.2	passive	none	0	bones	0	0	any	4	0	0	1	0	0	none	Ite
 Wagon	PROP_WAGON	wagon.glb	1.5	occupy	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	scatter,wheelbarrow,pulled	8	40	400	0	vehicles
 Bed	PROP_BED	bed.glb	1.4	occupy	none	0	0	0	0	any	1	0	0	1	10	20	none	ItemMove	Sleeping	sleeping,scatter	4	20	12	0	furniture
 Barrel	PROP_BARREL	barrel.glb	0.7	storage	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	scatter	3	15	32	0	storage
-Ore	PROP_ORE	ore.glb	1.0	resource	Mining	1	0	3	0	any	1	165	4	4	0	0	WorkMining	DoneOre	Mining	scatter,random_yaw	0	0	12	0	nature
+Ore	PROP_ORE	ore.glb	1.0	resource	Mining	1	0	3	0	any	1	167	4	4	0	0	WorkMining	DoneOre	Mining	scatter,random_yaw	0	0	12	0	nature
 Tree	PROP_TREE	tree.glb	3.0	resource	Woodcutting	88	0	3	0	any	1	0	0	4	0	0	WorkWoodcutting	DoneTree	Woodcutting	scatter,random_yaw,fellable	0	0	12	0	nature
 Boulder	PROP_BOULDER	boulder.glb	1.2	resource	Mining	161	0	3	0	any	1	0	0	4	0	0	WorkMining	DoneOre	Mining	scatter,random_yaw	0	0	12	0	nature
 Mushroom	PROP_MUSHROOM	mushroom.glb	0.6	resource	Herbalism	125	0	3	0	any	1	126	10	8	0	0	WorkHerbalism	DoneMushroom	Herbalism	scatter,random_yaw	0	0	12	0	nature
@@ -127,7 +128,7 @@ WaterPump	PROP_WATER_PUMP	water_pump.glb	1.4	crafting	Strength	91	0	1	0	any	1	0	
 # Fire origins (the fire: flag) are measured on the model, so when a 3D model is made or replaced, set its fire origin from the new model and
 # record how it was found here. Forge: forge.glb (x -1.57..1.57, y -0.04..2.46, z -0.63..1.33, drawn at k = 1.6/3.14 about the middle of its base, z middle 0.35):
 # the firebox's coal bed is at x 0, y 0.43, z 0.08 in the model, which is x 0, y 0.24, z -0.14 from the base's middle here.
-Forge	PROP_FORGE	forge.glb	1.6	passive	Smelting	92	1	0	0	any	1	0	0	1	0	0	ForgeBurning	ItemMove	Smelting	scatter,fire:0:0.24:-0.14:0.26	8	40	12	0	crafting
+Forge	PROP_FORGE	forge.glb	1.6	passive	Smelting	0	smeltable	0	0	any	1	0	0	1	0	0	ForgeBurning	ItemMove	Smelting	scatter,fire:0:0.24:-0.14:0.26	8	40	12	0	crafting
 Debris	PROP_DEBRIS	debris.glb	1.0	resource	Strength	0	0	3	0	any	1	0	0	4	0	0	none	ItemMove	Clearing	debris,random_yaw,junk	0	0	12	0	nature
 Stump	PROP_STUMP	stump.glb	1.0	resource	Strength	0	0	3	0	any	1	0	0	4	0	0	none	ItemMove	Clearing	debris,stump,random_yaw	0	0	12	0	nature
 Bomb	PROP_BOMB	bomb.glb	0.6	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	bomb,build_anywhere	0	0	12	0	nature
@@ -137,6 +138,7 @@ Stove	PROP_STOVE	stove.glb	1.2	crafting	Cooking	0	cookable	1	0	any	1	0	0	10	0	0	
 WeaponBench	PROP_WEAPON_BENCH	weapon_workbench.glb	1.5	crafting	Forging	0	0	1	0	any	1	0	0	1	0	0	ForgeBurning	ItemMove	Crafting	built,advanced	4	40	12	0	crafting
 ArmorBench	PROP_ARMOR_BENCH	armor_workbench.glb	1.5	crafting	Forging	0	0	1	0	any	1	0	0	1	0	0	ForgeBurning	ItemMove	Crafting	built,advanced	4	40	12	0	crafting
 AmmoBench	PROP_AMMO_BENCH	ammunition_workbench.glb	1.5	crafting	Carpentry	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	Crafting	built,advanced	4	40	12	0	crafting
+BombMachine	PROP_BOMB_MACHINE	bomb_machine.glb	1.4	crafting	Forging	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	Crafting	built,advanced	6	60	12	0	crafting
 Airship	PROP_AIRSHIP	airship.glb	4.0	occupy	none	0	0	4	0	any	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere,airship	20	100	12	0	vehicles
 Wheelbarrow	PROP_WHEELBARROW	wheelbarrow.glb	1.3	occupy	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere,wheelbarrow	4	20	100	0	vehicles
 Foundation	PROP_FOUNDATION	foundation_wood.glb	1.0	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,foundation	1	0.5	12	0	settlement
@@ -156,3 +158,4 @@ Slope	PROP_SLOPE	slope_wood.glb	3.0	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemM
 Watchtower	PROP_WATCHTOWER	watchtower_wood.glb	5.0	occupy	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	built,exterior,watchtower,tiles:2:2	12	60	12	0	settlement
 GuardPost	PROP_GUARD_POST	guard_post.glb	1.7	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,exterior	3	12	12	0	settlement
 TamingCage	PROP_TAMING_CAGE	taming_cage.glb	1.8	occupy	none	0	0	0	15	any	1	0	0	1	0	0	none	ItemMove	none	built,cage,taming	8	40	12	0	cages
+RaiderBarrel	PROP_RAIDER_BARREL	barrel.glb	1.0	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	none	3	15	32	0	storage
