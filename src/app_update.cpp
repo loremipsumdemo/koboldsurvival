@@ -240,18 +240,24 @@ void App::autosaveTick() {
 
 void App::updateCamera() {
     if (screen != Screen::Playing) return;
-    if (!editing && !bpEdit.active) selectReturningMilitary(world, cameraLeash);
+    if (!editing && !bpEdit.active && !debugRoom.active) selectReturningMilitary(world, cameraLeash);
     updateNoUnits();
     if (session.dialogueUnit == NO_OBJECT && !(editing && editor.editingName)) panWithKeys(dt, settings.edgeScroll && !leftDown && !middleDown);
     if (followUnit != NO_OBJECT && !followUnitCamera(world, cam, followUnit)) followUnit = NO_OBJECT;
-    if (!editing && !bpEdit.active) keepCameraLeashed(world, cam, cameraLeash, dt);
+    if (!editing && !bpEdit.active && !debugRoom.active) keepCameraLeashed(world, cam, cameraLeash, dt);
     PROFILED("floorView", updateFloorView());
     cam.updateClearance(terrain);
     if (terrain.streamed()) PROFILED("terrain.stream", terrain.stream(streamFocuses(world, cam), streamRadiusFor(viewDistanceTiles(settings)), STREAM_LOADS_PER_FRAME));
 }
 
 void App::stepSimulation() {
-    if (screen != Screen::Playing || session.paused || editing) return;
+    if (screen != Screen::Playing || editing) return;
+    // The Debug Room never runs the game: only its clock goes by, when asked to
+    if (debugRoom.active) {
+        updateDebugRoom();
+        return;
+    }
+    if (session.paused) return;
     if (bpEdit.active) {
         PROFILED("blueprintEditor", updateBlueprintEditor());
         return;

@@ -868,9 +868,29 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
             drawGlyph(unitGlyph(w, e), tr->x, tr->y + pose.lift, tr->z, unitHeight(w, e), WHITE);
         }
     }
+    // A unit holding a torch carries a fire in its hand, out to the side and a little ahead of it. Gathered before the models are drawn,
+    // as every fire is a light on them.
+    for (ObjectId u : w.view<Equipment, Transform>()) {
+        const Equipment* q = w.get<Equipment>(u);
+        if (!isTorchItem(q->items[GearSlot::MainHand]) && !isTorchItem(q->items[GearSlot::OffHand])) continue;
+        const Transform* tr = w.get<Transform>(u);
+        const Needs* nd = w.get<Needs>(u);
+        if ((nd && nd->hp <= 0) || !withinDetail(cam, tr->x, tr->y, tr->z) || pickHidden(w, u)) continue;
+        const auto facing = unitFacing_.find(u);
+        const float fy = facing != unitFacing_.end() ? facing->second.yaw : std::atan2(billX_ - tr->x, billZ_ - tr->z);
+        const float side = isTorchItem(q->items[GearSlot::MainHand]) ? 1.0f : -1.0f;   // the main hand is the right
+        const float hand = std::max(1.0f, unitHeight(w, u)) * 0.62f;
+        FireSpot f{ tr->x + std::sin(fy) * 0.28f + std::cos(fy) * 0.3f * side, tr->y + unitHover(w, u) + hand,
+                    tr->z + std::cos(fy) * 0.28f - std::sin(fy) * 0.3f * side, 0.16f, (float)(u % 97u) * 0.37f };
+        f.floorY = tr->y;
+        fires_.push_back(f);
+    }
+    gatherPointLights();
     PROFILE_LAP(lap, "world: model draws");
     passTimerBegin(modelTimer_);
+    modelsLit_ = true;
     drawModelInstances();
+    modelsLit_ = false;
     passTimerEnd(modelTimer_);
 
     // The ground, then the sky where there is none, the sea floor and the water
@@ -910,28 +930,14 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
         glUseProgram(glyphProgram_);
         glUniformMatrix4fv(uMVPGlyph_, 1, GL_FALSE, viewProj_.m);
     }
-    // A unit holding a torch carries a fire in its hand, out to the side and a little ahead of it
-    for (ObjectId u : w.view<Equipment, Transform>()) {
-        const Equipment* q = w.get<Equipment>(u);
-        if (!isTorchItem(q->items[GearSlot::MainHand]) && !isTorchItem(q->items[GearSlot::OffHand])) continue;
-        const Transform* tr = w.get<Transform>(u);
-        const Needs* nd = w.get<Needs>(u);
-        if ((nd && nd->hp <= 0) || !withinDetail(cam, tr->x, tr->y, tr->z) || pickHidden(w, u)) continue;
-        const auto facing = unitFacing_.find(u);
-        const float fy = facing != unitFacing_.end() ? facing->second.yaw : std::atan2(billX_ - tr->x, billZ_ - tr->z);
-        const float side = isTorchItem(q->items[GearSlot::MainHand]) ? 1.0f : -1.0f;   // the main hand is the right
-        const float hand = std::max(1.0f, unitHeight(w, u)) * 0.62f;
-        FireSpot f{ tr->x + std::sin(fy) * 0.28f + std::cos(fy) * 0.3f * side, tr->y + unitHover(w, u) + hand,
-                    tr->z + std::cos(fy) * 0.28f - std::sin(fy) * 0.3f * side, 0.16f, (float)(u % 97u) * 0.37f };
-        f.floorY = tr->y;
-        fires_.push_back(f);
-    }
     passTimerBegin(fireTimer_);
     drawFires(cam);
     passTimerEnd(fireTimer_);
     drawBuildPreview(t);
     drawNavmesh(w, t, cam);
     drawClouds(cam);
+    // The world is all drawn: it becomes the finished picture, which the save's picture is taken from and the rings are drawn into
+    resolveScene();
     grabScene();
     glUseProgram(glyphProgram_);
     glUniformMatrix4fv(uMVPGlyph_, 1, GL_FALSE, viewProj_.m);
@@ -957,18 +963,21 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
     glBindVertexArray(0);
 }
 
-// Where the world is drawn. At a render scale under 100 that is a picture smaller than the window, which presentScene
-// stretches over the window before anything measured in window pixels is drawn.
+// Where the world is drawn: a half-float picture the size of the window times the render scale, which resolveScene turns into the
+// finished picture and presentScene stretches over the window before anything measured in window pixels is drawn. If the card can't
+// make it, the world is drawn straight onto the window as it used to be.
 void Renderer::beginScene(int winW, int winH) {
     sceneActive_ = false;
+    sceneResolved_ = false;
     const int percent = std::clamp(renderScale_, 25, 100);
-    if (percent < 100 && winW > 0 && winH > 0) {
+    if (winW > 0 && winH > 0 && !sceneFailed_) {
         const int w = std::max(1, (winW * percent + 50) / 100), h = std::max(1, (winH * percent + 50) / 100);
         if (w != sceneW_ || h != sceneH_ || !sceneFbo_) {
             releaseScene();
             GLint texture = 0;
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
-            sceneTex_ = makeTexture2D(w, h, GL_RGBA8, GL_RGBA, nullptr, GL_LINEAR, GL_CLAMP_TO_EDGE);
+            sceneTex_ = makeTexture2D(w, h, GL_RGBA16F, GL_RGBA, nullptr, GL_LINEAR, GL_CLAMP_TO_EDGE);
+            ldrTex_ = makeTexture2D(w, h, GL_RGBA8, GL_RGBA, nullptr, GL_LINEAR, GL_CLAMP_TO_EDGE);
             glBindTexture(GL_TEXTURE_2D, (GLuint)texture);
             glGenRenderbuffers(1, &sceneDepth_);
             glBindRenderbuffer(GL_RENDERBUFFER, sceneDepth_);
@@ -978,13 +987,20 @@ void Renderer::beginScene(int winW, int winH) {
             glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo_);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneTex_, 0);
             glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, sceneDepth_);
-            const bool whole = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+            bool whole = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+            glGenFramebuffers(1, &ldrFbo_);
+            glBindFramebuffer(GL_FRAMEBUFFER, ldrFbo_);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ldrTex_, 0);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, sceneDepth_);
+            whole = whole && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             if (whole) {
                 sceneW_ = w;
                 sceneH_ = h;
             } else {
+                SDL_Log("The card could not make the half-float picture the world is drawn into; drawing it straight to the window");
                 releaseScene();
+                sceneFailed_ = true;
             }
         }
         if (sceneFbo_) {
@@ -1001,11 +1017,13 @@ void Renderer::beginScene(int winW, int winH) {
 
 void Renderer::presentScene() {
     if (!sceneActive_) return;
+    resolveScene();
     sceneActive_ = false;
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, sceneFbo_);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, ldrFbo_);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glDisable(GL_SCISSOR_TEST);
-    glBlitFramebuffer(0, 0, sceneW_, sceneH_, 0, 0, sceneWinW_, sceneWinH_, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    glBlitFramebuffer(0, 0, sceneW_, sceneH_, 0, 0, sceneWinW_, sceneWinH_, GL_COLOR_BUFFER_BIT,
+                      sceneW_ == sceneWinW_ && sceneH_ == sceneWinH_ ? GL_NEAREST : GL_LINEAR);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, sceneWinW_, sceneWinH_);
     drawFrameTop(heldDragging_, heldBox_, heldHud_, sceneWinW_, sceneWinH_);
@@ -1015,8 +1033,10 @@ void Renderer::presentScene() {
 void Renderer::releaseScene() {
     if (sceneFbo_) glDeleteFramebuffers(1, &sceneFbo_);
     if (sceneTex_) glDeleteTextures(1, &sceneTex_);
+    if (ldrFbo_) glDeleteFramebuffers(1, &ldrFbo_);
+    if (ldrTex_) glDeleteTextures(1, &ldrTex_);
     if (sceneDepth_) glDeleteRenderbuffers(1, &sceneDepth_);
-    sceneFbo_ = sceneTex_ = sceneDepth_ = 0;
+    sceneFbo_ = sceneTex_ = sceneDepth_ = ldrFbo_ = ldrTex_ = 0;
     sceneW_ = sceneH_ = 0;
     sceneActive_ = false;
 }
@@ -1469,10 +1489,11 @@ void Renderer::drawFires(const Camera& cam) {
             f.x + reach, gy + 0.03f, f.z + reach, 1.0f, 1.0f,
             f.x - reach, gy + 0.03f, f.z + reach, 0.0f, 1.0f
         };
-        quad(ground, RGBA{ 1.0f, 0.62f, 0.28f, (0.10f + 0.45f * dark) * flicker * (1.0f + 0.5f * e) });
+        // The fire's real light is on the ground and everything round it (gatherPointLights); this only warms the spot right under it
+        quad(ground, RGBA{ 1.0f, 0.62f, 0.28f, (0.04f + 0.12f * dark) * flicker * (1.0f + 0.5f * e) });
         // The glow round the fire itself
         const float halo = f.size * 4.5f * (1.0f + 0.6f * e);
-        glyph(f.x, f.y + f.size * 0.4f - halo * 0.5f, f.z, halo, RGBA{ 1.0f, 0.55f, 0.2f, (0.12f + 0.3f * dark + 0.3f * e) * flicker });
+        glyph(f.x, f.y + f.size * 0.4f - halo * 0.5f, f.z, halo, RGBA{ 1.0f, 0.55f, 0.2f, (0.06f + 0.14f * dark + 0.15f * e) * flicker });
         // The flames: each rises from the fire's foot, drifting in, shrinking and reddening as it goes
         const int FLAMES = 9 + (int)(10.0f * e);
         for (int i = 0; i < FLAMES; ++i) {
@@ -1492,6 +1513,8 @@ void Renderer::drawFires(const Camera& cam) {
     if (!quads.empty() && glowProgram_) {
         glUseProgram(glowProgram_);
         glUniformMatrix4fv(uMVPGlow_, 1, GL_FALSE, viewProj_.m);
+        // Drawn into the half-float scene, the flames are brighter than white, and so they glow
+        glUniform1f(glGetUniformLocation(glowProgram_, "uBoost"), sceneActive_ ? 1.5f : 1.0f);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, glow_.tex);
         glBindVertexArray(glowVao_);

@@ -235,6 +235,9 @@ void App::performAction(Action action, int param) {
     case Action::BuildingBlueprints:
         fadeOutThen([this] { openBlueprintEditor(); });
         return;
+    case Action::DebugRoom:
+        fadeOutThen([this] { openDebugRoom(0); });
+        return;
     case Action::Language:
         settingsUi.tab = SettingsTab::Language;
         [[fallthrough]];

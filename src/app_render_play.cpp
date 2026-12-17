@@ -283,6 +283,13 @@ void App::drawTalkOrTrade() {
 
 void App::drawPlayingScreen() {
     updateWorldMapView();
+    if (menusHidden()) {
+        // Only the world: no names over heads, no panels, no pause bar, no text of any kind
+        renderer.drawFrame(world, terrain, cam, sel, {}, winW, winH);
+        renderer.beginUi(winW, winH);
+        renderer.endUi();
+        return;
+    }
     PROFILED("draw: world", renderer.drawFrame(world, terrain, cam, sel, hud, winW, winH));
     renderer.drawPivotRing(cam, terrain, pivotAlpha, winW, winH);
     if (formationDrag) {
@@ -348,6 +355,7 @@ void App::drawPlayingScreen() {
     drawCraftWindow();
     drawDeveloper();
     drawBlueprintPanel();
+    drawDebugRoomPanel();
     drawPlanPopup();
     drawGhosts();
     drawBehaviorGroups();
@@ -358,7 +366,7 @@ void App::drawPlayingScreen() {
     drawMaterialAsk();
     drawCancelAsk();
     drawTalkOrTrade();
-    if (session.paused && !editing && !bpEdit.active) renderer.drawPauseBar(true);
+    if (session.paused && !editing && !bpEdit.active && !debugRoom.active) renderer.drawPauseBar(true);
     drawFloorBanner();
     drawFormMenu();
     if (editing) {

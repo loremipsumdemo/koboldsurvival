@@ -403,6 +403,7 @@ bool App::mouseDownOnPopups() {
     if (pressOnCraftWindow()) return true;
     if (pressOnDeveloper()) return true;
     if (pressOnBlueprint()) return true;
+    if (pressOnDebugRoom()) return true;
     if (pressOnGhosts()) return true;
     if (pressOnBehaviorGroups()) return true;
     if (pressOnStoreFilter()) return true;

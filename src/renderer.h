@@ -645,9 +645,31 @@ private:
         std::unordered_set<long long> floors;  // by levelKey: upper floors
     };
     BuildingTiles buildingTiles_;
+    // The world is drawn into sceneTex_ in half floats, so lights can go past white, and resolveScene turns it into what the screen
+    // shows (ldrTex_): the glow of bright light (bloom), the tone curve, the color grade. Both share sceneDepth_, so what is drawn
+    // after the resolve (the selection rings) is still hidden behind things.
     GLuint sceneFbo_ = 0, sceneTex_ = 0, sceneDepth_ = 0;
+    GLuint ldrFbo_ = 0, ldrTex_ = 0;
     int sceneW_ = 0, sceneH_ = 0, sceneWinW_ = 0, sceneWinH_ = 0;
     bool sceneActive_ = false;
+    bool sceneResolved_ = false;
+    bool sceneFailed_ = false;   // the card could not make the scene's pictures: the world is drawn straight to the window
+    static constexpr int BLOOM_LEVELS = 5;
+    GLuint bloomFbo_[BLOOM_LEVELS] = {}, bloomTex_[BLOOM_LEVELS] = {};
+    int bloomW_[BLOOM_LEVELS] = {}, bloomH_[BLOOM_LEVELS] = {};
+    GLuint postVao_ = 0, bloomDownProgram_ = 0, bloomUpProgram_ = 0, toneProgram_ = 0;
+    void initPost();
+    void releasePost();
+    void resolveScene();
+    // The lights of the frame: the sky's (from frameSky_) and the fires' (from fires_), set on a program that has the lighting code
+    static constexpr int MAX_POINT_LIGHTS = 32;
+    int pointLightCount_ = 0;
+    float pointLightPos_[MAX_POINT_LIGHTS * 4] = {};   // x, y, z, reach
+    float pointLightCol_[MAX_POINT_LIGHTS * 4] = {};   // r, g, b, unused
+    void gatherPointLights();
+    void setLightUniforms(GLuint program) const;
+    bool modelsLit_ = false;   // the world's models are lit; the blueprint and party previews are not
+    GLint uLitInst_ = -1;
     bool heldDragging_ = false;
     float heldBox_[4] = {};
     std::vector<HudEntry> heldHud_;

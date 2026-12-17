@@ -88,6 +88,8 @@ From the title screen:
 
 Both editors save with Ctrl+S and undo with Ctrl+Z.
 
+**Debug Room** opens test scenes on flat ground with the game stopped (every object, a light test, characters, buildings), with controls for the time of day. It is for checking graphics: see [docs/debug-room.md](docs/debug-room.md).
+
 **Scenario Editor** sets how a new game starts (unit counts, camps, supplies, standings and faction rules). **Building Blueprints** draws building plans, which NPC factions build and you can lay out from the Build tab. New Game then asks for a map, an optional level, a scenario and your party.
 
 These files are saved in the `MAP` folder beside the exe. Their formats are described in [MAP/README.md](MAP/README.md) and the READMEs in its subfolders.

@@ -164,6 +164,7 @@ void App::leave(LeaveTo to) {
     closePanel();
     screen = Screen::Title;
     gameActive = false;
+    debugRoom = DebugRoom{};
     refreshSaves();
 }
 

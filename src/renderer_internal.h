@@ -49,6 +49,9 @@ inline constexpr float CARRIED_LIFT = 0.55f;
 inline constexpr float CARRIED_MODEL_LIFT = 0.95f;
 inline constexpr float ITEM_GLYPH_H = GLYPH_H * 0.5f;
 
+// The lighting code the ground and the models share (renderer_post.cpp): the moon, and the fires near the camera
+extern const char* const LIGHTS_GLSL;
+
 // How an item on the ground shows it is an item: it floats up and down over a round shadow, and a white shine crosses it
 // every few seconds. Each item is at its own point in these loops, except that items sharing a tile float as one pile.
 // This is only how it is drawn: its place does not change.

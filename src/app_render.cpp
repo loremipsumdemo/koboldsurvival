@@ -357,7 +357,7 @@ void App::drawFrameOverlays() {
                                        percentPrompt.error, mouseX, mouseY);
         }
     }
-    if (noticeSec > 0.0f) renderer.drawNotice(notice, winW, winH);
+    if (noticeSec > 0.0f && !menusHidden()) renderer.drawNotice(notice, winW, winH);
     ++fpsFrames;
     if (const Uint64 at = SDL_GetTicks(); at - fpsSince >= 500) {
         fpsText = std::to_string((int)std::lround(fpsFrames * 1000.0 / (double)(at - fpsSince))) + " FPS";
@@ -394,7 +394,7 @@ void App::drawFrameOverlays() {
         fpsSince = at;
         fpsFrames = 0;
     }
-    if (settings.showFps) {
+    if (settings.showFps && !menusHidden()) {
         const float pad = 4.0f, tw = renderer.uiTextWidth(fpsText), th = renderer.uiTextHeight(fpsText);
         const float bx = 6.0f, by = (float)winH - th - 2.0f * pad - 6.0f;
         renderer.drawRect(Rect{ bx, by, tw + 2.0f * pad, th + 2.0f * pad }, RGBA{ 0.0f, 0.0f, 0.0f, 0.85f });
@@ -404,8 +404,9 @@ void App::drawFrameOverlays() {
 
     if (screenshotPending) {
         screenshotPending = false;
-        const std::string saved = saveScreenshot(window);
-        showNotice(saved.empty() ? std::string(lang("MISC_SCREENSHOT_FAILED")) : langf("MISC_SCREENSHOT_SAVED", { saved }));
+        const std::string saved = saveScreenshot(window, capture.name);
+        // A picture run's screenshots follow one another, and none of them should show the notice of the one before
+        if (!capture.on && !capture.quit) showNotice(saved.empty() ? std::string(lang("MISC_SCREENSHOT_FAILED")) : langf("MISC_SCREENSHOT_SAVED", { saved }));
     }
 }
 

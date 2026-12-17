@@ -43,6 +43,9 @@ struct SkyLight {
     float fog = 1.0f;
     Vec3 ambientLight{0.0f, 0.0f, 0.0f};
     Vec3 sunLight{0.0f, 0.0f, 0.0f};
+    // The moon's light at night: a cool, dim light from straight across the sky from the sun
+    Vec3 moonDir{0.0f, 1.0f, 0.0f};
+    Vec3 moonLight{0.0f, 0.0f, 0.0f};
     Vec3 rockRgb{0.46f, 0.43f, 0.39f};
     float rockSlope = 0.45f;
     float waterOpacity = 1.0f;

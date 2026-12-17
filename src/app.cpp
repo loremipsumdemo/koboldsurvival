@@ -164,6 +164,7 @@ constexpr double HITCH_LOG_MS = 25.0;
 
 void App::run() {
     benchStart();
+    captureStart();
     while (running) {
         beginFrame();
 
@@ -179,6 +180,7 @@ void App::run() {
         PROFILED("frame: updateHover", updateHover());
         const Uint64 tUpdate1 = SDL_GetPerformanceCounter();
         benchFrame();
+        captureFrame();
         debugLogFrame();
         PROFILED("frame: render", render());
         const Uint64 tRender1 = SDL_GetPerformanceCounter();
@@ -221,7 +223,7 @@ void App::run() {
             lastTicks = SDL_GetTicksNS();
         }
         PROFILE_FRAME_END();
-        if (bench.quit) running = false;
+        if (bench.quit || capture.quit) running = false;
         if (!bench.on) limitFrameRate(frameStart, settings.fpsLimit);
     }
 }

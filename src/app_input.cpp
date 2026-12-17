@@ -153,6 +153,7 @@ void App::onKeyDown() {
         return;
     }
     if (screen == Screen::Playing && bpEdit.active && blueprintKeyDown()) return;
+    if (screen == Screen::Playing && debugRoom.active && debugRoomKeyDown()) return;
     if (planPopupKey()) return;
     // A count being typed into the spawn list (the Developer panel's, or the level editor's)
     if (screen == Screen::Playing && !editing && devSpawn.open && spawnPickerKey(devSpawn)) return;
@@ -663,6 +664,11 @@ void App::onMouseButtonDown() {
         return;
     }
 
+    // The Debug Room with its menus hidden: a left or right click brings them back (the middle button still turns the camera)
+    if (debugRoom.active && debugRoom.hideMenus && e.button.button != SDL_BUTTON_MIDDLE) {
+        debugRoom.hideMenus = false;
+        return;
+    }
 if (mouseDownOnPopups()) return;
 if (mouseDownOnPanels()) return;
 

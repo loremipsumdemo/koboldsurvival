@@ -37,6 +37,7 @@ struct Skeleton {
 struct Model {
     GLuint vao = 0, vbo = 0, ebo = 0;
     GLuint skinVbo = 0;   // a skinned model's joints and weights, 8 floats a vertex (4 joint numbers, then 4 weights)
+    GLuint normalVbo = 0; // which way the surface faces at each vertex, 3 floats a vertex (instanced drawing reads it as attribute 12)
     std::shared_ptr<const Skeleton> skeleton;
     bool hasPivot = false;   // a skinned model stands on its root joint's place, not the middle of its box (its spear and tail stick out)
     float pivotX = 0.0f, pivotZ = 0.0f;
