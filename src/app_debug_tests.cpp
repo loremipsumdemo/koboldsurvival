@@ -17,6 +17,8 @@
 #include "combat.h"
 #include "factions.h"
 #include "felling.h"
+#include "bombs.h"
+#include "siege.h"
 #include "hostility.h"
 #include "inventory.h"
 #include "items.h"
@@ -51,29 +53,38 @@ enum CaseId {
     PerimeterGaps, PerimeterRate, RolesBuildFirst,
     AlarmOnOff, AlarmGuards, AlarmCitizensHide, AlarmStaysOn,
     SanityRecreation, SanityNight,
+    BombDoorFour, BombWallEight, BombArea, BombPlant, StabilityOverhang,
+    BossWallReach, BossUnitReach,
     CaseCount
 };
 struct Case {
     const char* name;
     double cap;    // live seconds (a game hour is GAME_HOUR_LIVE of them)
-    double hour;   // the hour the scene starts at
+    double hour;   // the hour the scene starts at: noon, unless the case is about night, sleep or free time
     const char* what;
 };
 const Case CASES[CaseCount] = {
-    { "felling.chop", 240, 9, "one tree marked: felled to a stump, the stump cleared" },
-    { "felling.claim_sweep", 90, 9, "20 trees in a claim: all but one marked at the hourly look" },
-    { "felling.regrow", 120, 9, "an unmarked stump felled 23.5 game hours ago: a tree again at the next hourly look" },
-    { "felling.in_way", 900, 9, "a finished ring with one gap and trees beside it: the trees in the way are felled, the gap built" },
-    { "felling.guards_chop", 900, 9, "only guards, a tree on the one gap: the guards fell it and close the ring" },
-    { "perimeter.gaps", 900, 9, "a finished ring with 6 gaps: laid every quarter hour and built until secure" },
-    { "perimeter.rate", 1500, 6, "an empty claim, 24 units, walls-all-hands: the whole ring, pieces built per game hour" },
-    { "roles.build_first", 900, 9, "8 guards and 8 citizens, a ring with 6 gaps: every guard builds until it is secure" },
-    { "alarm.on_off", 300, 10, "a bear in the village: alarm on, the bear downed, alarm off" },
-    { "alarm.guards", 300, 10, "a bear inside a whole ring: guards target it, hit it and down it" },
-    { "alarm.citizens_hide", 120, 10, "a bear in the village: the citizens hide within 15 s" },
-    { "alarm.stays_on", 120, 10, "the alarm's end rules: caged counts gone, inside the edge keeps it on, beyond it does not" },
+    { "felling.chop", 240, 12, "one tree marked: felled to a stump, the stump cleared" },
+    { "felling.claim_sweep", 90, 12, "20 trees in a claim: all but one marked at the hourly look" },
+    { "felling.regrow", 120, 12, "an unmarked stump felled 23.5 game hours ago: a tree again at the next hourly look" },
+    { "felling.in_way", 900, 12, "a finished ring with one gap and trees beside it: the trees in the way are felled, the gap built" },
+    { "felling.guards_chop", 900, 12, "only guards, a tree on the one gap: the guards fell it and close the ring" },
+    { "perimeter.gaps", 900, 12, "a finished ring with 6 gaps: laid every quarter hour and built until secure" },
+    { "perimeter.rate", 1500, 12, "an empty claim, 24 units, walls-all-hands: the whole ring, pieces built per game hour" },
+    { "roles.build_first", 900, 12, "8 guards and 8 citizens, a ring with 6 gaps: every guard builds until it is secure" },
+    { "alarm.on_off", 300, 12, "a bear in the village: alarm on, the bear downed, alarm off" },
+    { "alarm.guards", 300, 12, "a bear inside a whole ring: guards target it, hit it and down it" },
+    { "alarm.citizens_hide", 120, 12, "a bear in the village: the citizens hide within 15 s" },
+    { "alarm.stays_on", 120, 12, "the alarm's end rules: caged counts gone, inside the edge keeps it on, beyond it does not" },
     { "sanity.recreation", 180, 15, "a bear arrives in free time: nobody plays, dances or sits on while it is about" },
     { "sanity.night", 180, 23, "a bear arrives at night: nobody sleeps on or works on while it is about" },
+    { "bomb.door_four", 120, 12, "bombs one after another at a wooden door: it stands after 3, breaks on the 4th" },
+    { "bomb.wall_eight", 200, 12, "bombs one after another at a wooden wall: it stands after 7, breaks on the 8th" },
+    { "bomb.area", 30, 12, "one bomb by a door of a house with an upper floor: the 9 pieces in its 3x3x3 are hit, nothing else" },
+    { "bomb.plant", 60, 12, "a unit of yours carrying a Bomb is sent to plant it at a door: planted, the Bomb gone from it, the door hit" },
+    { "stability.overhang", 10, 12, "a 10x3 house with a whole upper floor loses its walls past the 3rd column: floor within 4 tiles stays, beyond falls" },
+    { "boss.wall_reach", 600, 12, "a boss at a built Perimeter: it strikes the wall from the front of its body, breaks in, strikes the Altar" },
+    { "boss.unit_reach", 120, 12, "a boss against 8 swordsmen: it strikes from its body's edge, they strike its edge, not its middle" },
 };
 
 bool up(World& w, ObjectId e) {
@@ -264,6 +275,70 @@ void App::buildTestScene() {
         const ObjectId cage = placeBuiltProp(world, terrain, PropKind::PrisonerCage, TEST_X - 8.0f, TEST_Z, 0.0f);
         tests.state.ids.push_back(cage);
         spot(TEST_X, TEST_Z, 40.0f);
+        break;
+    }
+    case BombDoorFour:
+    case BombWallEight:
+    case BombArea:
+    case BombPlant: {
+        // A 5x5 wooden house, walls round it, a door in the middle of its east side, an upper floor over it all (bomb.area)
+        const int x0 = (int)TEST_X, z0 = (int)TEST_Z;
+        placeFoundation(world, terrain, x0, z0, x0 + 4, z0 + 4, f);
+        for (int z = z0; z <= z0 + 4; ++z) {
+            for (int x = x0; x <= x0 + 4; ++x) {
+                if (x != x0 && x != x0 + 4 && z != z0 && z != z0 + 4) continue;
+                const bool door = x == x0 + 4 && z == z0 + 2;
+                const ObjectId p = placePiece(world, terrain, door ? PropKind::WoodDoor : PropKind::WoodWall, x, z, f, BuildMaterial::Wood, 0, door ? 1 : 0);
+                if (door) tests.state.ids.push_back(p);
+                if (id == BombWallEight && x == x0 + 2 && z == z0 + 4) tests.state.ids.insert(tests.state.ids.begin(), p);
+            }
+        }
+        if (id == BombArea) {
+            for (int z = z0; z <= z0 + 4; ++z) {
+                for (int x = x0; x <= x0 + 4; ++x) placePiece(world, terrain, PropKind::UpperFloor, x, z, f, BuildMaterial::Wood, 0);
+            }
+        }
+        // Where the bombs go: just outside the door, or the wall in the middle of the south side
+        tests.state.spots.push_back(id == BombWallEight ? Vec2{ (float)x0 + 2.5f, (float)z0 + 5.5f } : Vec2{ (float)x0 + 5.5f, (float)z0 + 2.5f });
+        if (id == BombPlant) {
+            const ObjectId u = spawnUnit(world, terrain, rng, FACTION_PLAYER, (float)x0 + 14.0f, (float)z0 + 2.5f);
+            if (Inventory* inv = world.get<Inventory>(u)) addToInventory(*inv, bombItem(), 1);
+            tests.units.push_back(u);
+        }
+        spot((float)x0 + 2.5f, (float)z0 + 2.5f, 16.0f);
+        break;
+    }
+    case StabilityOverhang: {
+        const int x0 = (int)TEST_X, z0 = (int)TEST_Z;
+        placeFoundation(world, terrain, x0, z0, x0 + 9, z0 + 2, f);
+        for (int z = z0; z <= z0 + 2; ++z) {
+            for (int x = x0; x <= x0 + 9; ++x) {
+                if (x == x0 || x == x0 + 9 || z == z0 || z == z0 + 2) placePiece(world, terrain, PropKind::WoodWall, x, z, f, BuildMaterial::Wood, 0);
+                placePiece(world, terrain, PropKind::UpperFloor, x, z, f, BuildMaterial::Wood, 0);
+            }
+        }
+        spot((float)x0 + 5.0f, (float)z0 + 1.5f, 18.0f);
+        break;
+    }
+    case BossWallReach:
+        testBase(f, TEST_X, TEST_Z, 0, 0, false);
+        testSettle();
+        layPerimeterWithGaps(world, terrain, f, 0);
+        spot(TEST_X, TEST_Z, 60.0f);
+        break;
+    case BossUnitReach: {
+        testBase(f, TEST_X, TEST_Z, 8, 0, false);
+        testSettle();
+        int shortSword = 0;
+        for (const ItemDef& d : itemDatabase()) {
+            if (d.name == "Short Sword" && shortSword == 0) shortSword = d.id;
+        }
+        for (ObjectId u : tests.units) {
+            if (Equipment* q = world.get<Equipment>(u)) q->items[GearSlot::MainHand] = shortSword;
+        }
+        const ObjectId b = spawnMob(world, terrain, rng, MobKind::Manticore, -1, TEST_X + 14.0f, TEST_Z);
+        tests.state.foes.push_back(b);
+        spot(TEST_X + 7.0f, TEST_Z, 30.0f);
         break;
     }
     case SanityRecreation:

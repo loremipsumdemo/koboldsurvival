@@ -25,6 +25,7 @@
 #include "siege.h"
 #include "alarm.h"
 #include "felling.h"
+#include "bombs.h"
 
 namespace {
 SimEvents& events(World& w) { return w.resource<SimEvents>(); }
@@ -73,8 +74,14 @@ void queueUnitLabel(World& w, ObjectId unit, const std::string& text, bool red) 
     events(w).labels.push_back(TradeLabel{ unit, text, 0.0f, red });
 }
 
-void queuePuff(World& w, float x, float y, float z) {
-    events(w).puffs.push_back(Puff{ x, y, z, 0.0f });
+void queuePuff(World& w, float x, float y, float z, PuffKind kind) {
+    events(w).puffs.push_back(Puff{ x, y, z, 0.0f, kind });
+}
+
+void queueHitSmoke(World& w, ObjectId e) {
+    const Transform* tr = w.get<Transform>(e);
+    if (!tr) return;
+    events(w).puffs.push_back(Puff{ tr->x, tr->y, tr->z, 0.0f, PuffKind::Hit, e });
 }
 
 void queueItemMove(World& w, ObjectId from, ObjectId to, int item, int count) {
@@ -125,6 +132,7 @@ void simStep(World& w, Terrain& t, Rng& rng, GameState& gs, float dt, bool runni
     PROFILED("behaviorGroupSystem", behaviorGroupSystem(w));
     PROFILED("automationSystem", automationSystem(w, t, dt, rng));
     PROFILED("buildingSystem", buildingSystem(w, t, dt));
+    PROFILED("bombSystem", bombSystem(w, t, dt));
     PROFILED("tamingSystem", tamingSystem(w, dt * GAME_SECONDS_PER_REAL_SECOND));
     PROFILED("dealJobSystem", dealJobSystem(w, t, dt));
     PROFILED("craftJobSystem", craftJobSystem(w, t, dt));

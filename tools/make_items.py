@@ -21,12 +21,13 @@ How a drawing is chosen: the script reads data/itemdb.txt and looks at each item
 To add an item: add it to data/itemdb.txt, write a function, and add its name to GEAR or PLAIN (a new animal goes in MEAT
 and BONES), then run this script. An item with no drawing stops the script with an error that names it.
 
-Running this overwrites the sprite of every item in itemdb.txt, including any replaced by hand. A preview of them all,
+Running this overwrites the sprite of every item in itemdb.txt, including any replaced by hand; name items to write only\nthose (python tools/make_items.py Sulfur Bomb). A preview of them all,
 with their ids, is written to out/art_preview/items.png. make_emotes.py borrows the helpers and colors in this file.
 """
 import math
 import os
 import re
+import sys
 from PIL import Image, ImageDraw, ImageFilter
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1720,6 +1721,26 @@ def gizmo(c):
     c.line(STEEL[1], 0.6, (19, 8.6), (21, 4.1), (23, 8.6), (25, 4.1), (27, 8.6), (29, 4.1))
 
 
+def sulfur(c):
+    # Yellow crystal lumps on a grey bit of rock
+    c.poly((112, 104, 100), (4, 26), (7, 19), (15, 17), (25, 19), (29, 26), (18, 29))
+    for pts, col in ((((6, 22), (10, 9), (15, 21)), (214, 186, 40)), (((12, 21), (17, 5), (22, 20)), (236, 210, 64)),
+                     (((19, 22), (24, 11), (28, 23)), (200, 170, 34))):
+        c.poly(col, *pts)
+    c.poly((252, 238, 140), (17, 5), (15.5, 13), (18, 12))
+    c.poly((246, 226, 110), (10, 9), (9, 15), (11, 14))
+
+
+def bomb(c):
+    # A round black bomb with a lit fuse
+    c.circ((40, 40, 46), 15, 19, 10)
+    c.circ((78, 78, 88), 11.5, 15.5, 3.2)
+    c.rect((96, 90, 84), 18, 6.5, 23, 10.5, 1)
+    c.line((150, 116, 70), 1.1, (21, 7), (23.5, 4), (26.5, 3.5))
+    star(c, (255, 170, 40), 27, 3.2, 3.0, inner=0.45, n=6)
+    c.circ((255, 240, 160), 27, 3.2, 1.0)
+
+
 PLAIN = {
     'Gizmo': gizmo, 'Torch': torch,
     'Iron Ore': ore, 'Oak Log': oak_log, 'Healing Herb': healing_herb, 'Gold Coin': gold_coin, 'Wolf Pelt': wolf_pelt,
@@ -1728,7 +1749,7 @@ PLAIN = {
     'Smoked Fish': smoked_fish, 'Honey Cake': honey_cake, 'Mutton Pie': pie, 'Stew Bowl': stew, 'Roast Boar Leg': roast_leg,
     'Trail Ration': ration, 'Wood Log': wood_log, 'Water': water, 'Iron Ingot': ingot, 'Mushroom': plain_mushroom,
     'Poison Mushroom': poison_mushroom, 'Bones': bones_generic, 'Stone': stone,
-    'Dragon Crystal': dragon_crystal,
+    'Dragon Crystal': dragon_crystal, 'Sulfur': sulfur, 'Bomb': bomb,
 }
 
 
@@ -1769,6 +1790,16 @@ def draw_item(c, name, material):
 
 
 def main():
+    # With names given (python tools/make_items.py Sulfur Bomb), only those sprites are written; the preview is skipped
+    only = set(sys.argv[1:])
+    if only:
+        for n, name, material, picture in read_items():
+            if name in only:
+                c = C()
+                draw_item(c, name, material)
+                finish(c).save(os.path.join(OUT, picture))
+                print('wrote', picture)
+        return
     items = read_items()
     cols = 16
     CELL = 72

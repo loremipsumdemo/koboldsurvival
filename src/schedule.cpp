@@ -8,6 +8,8 @@
 #include "components.h"
 #include "squads.h"
 #include "factions.h"
+#include "hostility.h"
+#include "npc_builders.h"
 
 Schedule defaultSchedule() {
     Schedule s;
@@ -147,7 +149,15 @@ bool scheduleAllows(World& w, ObjectId u, BehaviorKind kind) {
     default: break;
     }
     switch (taskCategory(kind)) {
-    case TaskCategory::Building: case TaskCategory::Hauling: case TaskCategory::Harvesting: case TaskCategory::Movement:
+    case TaskCategory::Building: {
+        // An NPC faction whose Perimeter is exposed (npc_builders.h) builds on through its free time, not only in work hours: a
+        // village with gaps in its walls does not stop to play. It still sleeps.
+        const Activity now = activityOf(w, u);
+        if (now == Activity::Work) return true;
+        const int faction = factionOf(w, u);
+        return now == Activity::Recreation && faction != FACTION_PLAYER && perimeterState(w, faction) == 2;
+    }
+    case TaskCategory::Hauling: case TaskCategory::Harvesting: case TaskCategory::Movement:
         return activityOf(w, u) == Activity::Work;
     default: return true;
     }

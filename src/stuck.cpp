@@ -1,4 +1,5 @@
 #include "patrons.h"
+#include "world_labels.h"
 #include "stuck.h"
 #include <algorithm>
 #include <cmath>
@@ -355,6 +356,7 @@ bool breakStep(World& w, Terrain& t, ObjectId u, Stuck& st, float d, bool moving
     h->value -= hit;
     if (const Owner* ow = w.get<Owner>(target)) patronEvent(w, PatronEvent::Damage, factionOf(w, u), ow->faction);
     queueSoundFrom(w, Sfx::Hit, target);
+    queueHitSmoke(w, target);
     if (h->value > 0.0) return false;
     const PropInfo& info = propInfo(w.get<Prop>(target)->kind);
     queueLog(w, langf("MISC_DOOR_SMASHED", { nameOf(w, u), lang(info.nameKey) }), LogKind::Seen, LogWho(false, u));

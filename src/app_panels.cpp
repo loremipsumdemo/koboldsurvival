@@ -1,4 +1,5 @@
 #include "building.h"
+#include "bombs.h"
 #include "app.h"
 
 using namespace play;
@@ -229,7 +230,7 @@ std::vector<std::string> App::menuLabels() {
     if (!itemMenu.open || !inv || itemMenu.slot < 0 || itemMenu.slot >= INVENTORY_SLOTS) return labels;
     const ItemDef* def = findItem(inv->slots[itemMenu.slot].item);
     if (!def) return labels;
-    if (def->typeId == "consumable" && !def->onUse.empty()) labels.push_back(lang("UILABEL_USE"));
+    if ((def->typeId == "consumable" && !def->onUse.empty()) || def->id == bombItem()) labels.push_back(lang("UILABEL_USE"));
     labels.push_back(lang("UILABEL_DROP"));
     return labels;
 }
@@ -238,6 +239,17 @@ void App::useSlot(ObjectId unit, int slot) {
     const Inventory* inv = world.get<Inventory>(unit);
     if (!inv || slot < 0 || slot >= INVENTORY_SLOTS) return;
     const std::string itemName = itemNameOf(inv->slots[slot].item);
+    if (inv->slots[slot].item == bombItem() && inv->slots[slot].count > 0) {
+        // A Bomb: the spot to plant it is picked as a prop's is, and the unit walks there and plants it (bombs.h)
+        if (!world.has<Commandable>(unit)) {
+            refuse(lang("MISC_BOMB_NO_UNIT"));
+            return;
+        }
+        session.buildPick = BuildPick::place(bombKind());
+        session.bombUnit = unit;
+        showNotice(lang("MISC_BOMB_PLACE_HINT"));
+        return;
+    }
     switch (useStackInSlot(world, unit, slot)) {
     case UseResult::Used:
         showNotice(langf("MISC_USED", { itemName }));
@@ -572,4 +584,14 @@ bool App::pointerOverPanels(int W, int H) {
 UnitPanelLayout App::squadPanelLayout(int W, int H) {
     return layoutUnitPanel(W, H, (int)ownUnitList().size(), unitPanelRow, squadCollapsed, squadPlace, factionTab,
                            reputationFactionCount(), factionScroll[std::clamp(factionSub, 0, 2)], factionSub);
+}
+
+bool App::bombPlacing() {
+    if (session.bombUnit == NO_OBJECT || !session.buildPick.placing() || session.buildPick.kind != bombKind()) return false;
+    if (!world.has<Entity>(session.bombUnit) || outCold(world, session.bombUnit)) {
+        session.bombUnit = NO_OBJECT;
+        session.buildPick = {};
+        return false;
+    }
+    return true;
 }

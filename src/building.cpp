@@ -1165,59 +1165,89 @@ PieceCheck checkPiece(World& w, PropKind kind, int x, int z, int owner, int leve
 }
 
 void collapseCheck(World& w) {
-    const BuildingMap& m = cachedBuildingMap(w);   // nothing is taken away until it has been read through
-    std::unordered_set<long long> seen;
-    std::vector<ObjectId> doomed;
-    std::vector<std::pair<ObjectId, int>> drop;   // props on fallen floors, and the floor they were on
-    bool fell = false;
-    for (const auto& [k, fe] : m.foundation) {
-        if (seen.count(k)) continue;
-        const std::vector<long long> tiles = buildingTiles(m, keyX(k), keyZ(k));
-        seen.insert(tiles.begin(), tiles.end());
-        const std::unordered_set<long long> in(tiles.begin(), tiles.end());
-        for (int level = 1; level <= STOREY_MAX; ++level) {
-            bool finishedFloor = false, any = false;
-            int standing = 0;
-            for (long long tk : tiles) {
-                const ObjectId fl = mapGet(m.floor, levelKey(keyX(tk), keyZ(tk), level));
-                if (fl != NO_OBJECT) {
+    // Floor by floor up each building: an upper floor tile is held up by a finished wall, door, ladder or stairs under it on the floor
+    // below, or by such a tile of its own floor at most FLOOR_SPAN tiles away across floor tiles. One that is not falls in, with
+    // everything on it and above it on that tile. Then it is looked at again, as what stood on it held up the floors above.
+    for (int pass = 0; pass < STOREY_MAX + 1; ++pass) {
+        const BuildingMap& m = cachedBuildingMap(w);   // nothing is taken away until it has been read through
+        std::unordered_set<long long> seen;
+        std::unordered_set<long long> fallen;   // levelKey of each fallen floor tile: what is on it at that level and above goes
+        for (const auto& [k, fe] : m.foundation) {
+            if (seen.count(k)) continue;
+            const std::vector<long long> tiles = buildingTiles(m, keyX(k), keyZ(k));
+            seen.insert(tiles.begin(), tiles.end());
+            for (int level = 1; level <= STOREY_MAX; ++level) {
+                std::unordered_map<long long, int> reach;   // floor tile -> tiles from a held-up one (-1: not reached)
+                std::vector<long long> frontier;
+                bool any = false;
+                for (long long tk : tiles) {
+                    const ObjectId fl = mapGet(m.floor, levelKey(keyX(tk), keyZ(tk), level));
+                    if (fl == NO_OBJECT) continue;
                     any = true;
-                    finishedFloor = finishedFloor || !w.has<Blueprint>(fl);
+                    const ObjectId p = mapGet(m.piece, levelKey(keyX(tk), keyZ(tk), level - 1));
+                    const bool holds = p != NO_OBJECT && !w.has<Blueprint>(p) &&
+                                       (isWallOrDoor(w, p) || propInfo(w.get<Prop>(p)->kind).ladder || propInfo(w.get<Prop>(p)->kind).stairs);
+                    reach[tk] = holds ? 0 : -1;
+                    if (holds) frontier.push_back(tk);
                 }
-                const ObjectId p = mapGet(m.piece, levelKey(keyX(tk), keyZ(tk), level - 1));
-                if (isWallOrDoor(w, p) && !w.has<Blueprint>(p)) ++standing;
+                if (!any) break;
+                for (size_t i = 0; i < frontier.size(); ++i) {
+                    const long long tk = frontier[i];
+                    const int d = reach[tk];
+                    if (d >= FLOOR_SPAN) continue;
+                    const int x = keyX(tk), z = keyZ(tk);
+                    for (const auto& [dx, dz] : { std::pair{ 1, 0 }, std::pair{ -1, 0 }, std::pair{ 0, 1 }, std::pair{ 0, -1 } }) {
+                        const auto it = reach.find(tileKey(x + dx, z + dz));
+                        if (it == reach.end() || it->second >= 0) continue;
+                        it->second = d + 1;
+                        frontier.push_back(it->first);
+                    }
+                }
+                bool fell = false;
+                for (const auto& [tk, d] : reach) {
+                    if (d >= 0) continue;
+                    fallen.insert(levelKey(keyX(tk), keyZ(tk), level));
+                    fell = true;
+                }
+                if (fell) break;   // the floors above are looked at on the next pass, with these gone
             }
-            if (!any) break;
-            if (standing > 0 || !finishedFloor) continue;
-            // Nothing holds this floor up: it and everything above it on this building fall in
-            for (ObjectId e : w.view<Prop, Transform>()) {
-                const Transform* tr = w.get<Transform>(e);
-                const int s = storeyOf(w, e);
-                if (s < level || !in.count(tileKey(tileOf(tr->x), tileOf(tr->z)))) continue;
-                if (isBuildingPiece(w.get<Prop>(e)->kind)) doomed.push_back(e);
-                else drop.push_back({ e, s });
-            }
-            // What lay on those floors falls too
-            for (ObjectId e : w.view<GroundItem, Transform>()) {
-                const Transform* tr = w.get<Transform>(e);
-                const int s = storeyOf(w, e);
-                if (s >= level && in.count(tileKey(tileOf(tr->x), tileOf(tr->z)))) drop.push_back({ e, s });
-            }
-            fell = true;
-            break;
         }
+        if (fallen.empty()) return;
+        auto under = [&](float x, float z, int s) {
+            for (int level = 1; level <= s; ++level) {
+                if (fallen.count(levelKey(tileOf(x), tileOf(z), level))) return true;
+            }
+            return false;
+        };
+        std::vector<ObjectId> doomed;
+        std::vector<std::pair<ObjectId, int>> drop;   // props on fallen floors, and the floor they were on
+        int x0 = 1 << 30, z0 = 1 << 30, x1 = -(1 << 30), z1 = -(1 << 30);
+        for (ObjectId e : w.view<Prop, Transform>()) {
+            const Transform* tr = w.get<Transform>(e);
+            const int s = storeyOf(w, e);
+            if (s < 1 || !under(tr->x, tr->z, s)) continue;
+            if (isBuildingPiece(w.get<Prop>(e)->kind)) doomed.push_back(e);
+            else drop.push_back({ e, s });
+            x0 = std::min(x0, tileOf(tr->x)), z0 = std::min(z0, tileOf(tr->z)), x1 = std::max(x1, tileOf(tr->x)), z1 = std::max(z1, tileOf(tr->z));
+        }
+        // What lay on those floors falls too
+        for (ObjectId e : w.view<GroundItem, Transform>()) {
+            const Transform* tr = w.get<Transform>(e);
+            const int s = storeyOf(w, e);
+            if (s >= 1 && under(tr->x, tr->z, s)) drop.push_back({ e, s });
+        }
+        for (ObjectId e : doomed) {
+            releasePropLinks(w, e);
+            w.destroy(e);
+        }
+        for (const auto& [e, s] : drop) {
+            if (Transform* tr = w.get<Transform>(e)) tr->y -= storeyBaseHeight(s);
+            w.remove<Storey>(e);
+        }
+        if (x1 >= x0) buildingTilesChanged(w, x0, z0, x1, z1);
+        queueLog(w, lang("MISC_FLOORS_COLLAPSE"), LogKind::Seen);
     }
-    for (ObjectId e : doomed) {
-        releasePropLinks(w, e);
-        w.destroy(e);
-    }
-    for (const auto& [e, s] : drop) {
-        if (Transform* tr = w.get<Transform>(e)) tr->y -= storeyBaseHeight(s);
-        w.remove<Storey>(e);
-    }
-    if (fell) queueLog(w, lang("MISC_FLOORS_COLLAPSE"), LogKind::Seen);
 }
-
 bool evacuateBuilding(World& w, Terrain& t, const std::vector<long long>& tiles) {
     const std::unordered_set<long long> in(tiles.begin(), tiles.end());
     bool inside = false;
@@ -1441,6 +1471,9 @@ bool finishBlueprint(World& w, Terrain& t, ObjectId prop) {
     if (info->wallRule) {
         w.add(prop, Health{ WALL_HEALTH * tough, WALL_HEALTH * tough });
     }
+    // Floors can be blown up (bombs.h): a foundation tile is as strong as a wall, an upper floor tile as a door
+    if (info->foundation) w.add(prop, Health{ WALL_HEALTH * tough, WALL_HEALTH * tough });
+    if (info->upperFloor) w.add(prop, Health{ DOOR_HEALTH * tough, DOOR_HEALTH * tough });
     if (info->perimeter) {
         // Ten times as strong as a wall or door; a gate is built open (its Lock is locked when it is shut)
         const double hp = (info->solid ? WALL_HEALTH : DOOR_HEALTH) * tough * PERIMETER_STRENGTH;
@@ -1797,6 +1830,7 @@ void doorSystem(World& w, float dt) {
         h->value -= mob && isBossMob(mob->kind) ? h->max * (double)n.swingTime / (double)BOSS_WALL_SECONDS : std::max(1.0, (double)n.attack);
         patronEvent(w, PatronEvent::Damage, factionOf(w, u), owner);
         queueSoundFrom(w, Sfx::Hit, at.door);
+        queueHitSmoke(w, at.door);
         if (h->value <= 0.0) {
             queueLog(w, langf("MISC_DOOR_SMASHED", { nameOf(w, u), info ? lang(info->nameKey) : std::string() }), LogKind::Seen, LogWho(false, u));
             const ObjectId door = at.door;

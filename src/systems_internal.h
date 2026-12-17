@@ -25,6 +25,7 @@
 #include "building.h"
 #include "stuck.h"
 #include "prop_index.h"
+#include "bombs.h"
 
 namespace systems_detail {
 inline constexpr float UNIT_CLEARANCE = 0.2f;
@@ -66,6 +67,7 @@ inline void clearOrdersButFight(World& w, ObjectId u) {
     w.remove<SoloMove>(u);
     cancelPickup(w, u);
     w.remove<TalkOrder>(u);
+    w.remove<PlantBomb>(u);
     endPropTasks(w, u);
 }
 
@@ -77,7 +79,8 @@ inline void clearOrders(World& w, ObjectId u) {
 // An order of yours that is not a walk, a prop or a carry. Add new order components here, in endPropTasks and in clearOrders.
 inline bool hasPlayerOrder(World& w, ObjectId u) {
     return w.has<AttackOrder>(u) || w.has<FollowOrder>(u) || w.has<DefendOrder>(u) || w.has<PickupOrder>(u) ||
-           w.has<PickupChain>(u) || w.has<LootOrder>(u) || w.has<TalkOrder>(u) || w.has<ConstructOrder>(u);
+           w.has<PickupChain>(u) || w.has<LootOrder>(u) || w.has<TalkOrder>(u) || w.has<ConstructOrder>(u) ||
+           w.has<PlantBomb>(u);
 }
 
 void lootOrderSystem(World& w, CarryEvents& ev);

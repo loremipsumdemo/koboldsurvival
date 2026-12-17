@@ -21,13 +21,23 @@ struct TradeLabel {
     bool red = false;
 };
 
-// A puff of smoke at a spot (the Wandering Trader coming and going)
+// A puff at a spot: smoke (the Wandering Trader coming and going), a little dark smoke on something struck (a wall, door or Altar
+// taking damage: at most one a HIT_SMOKE_GAP real seconds on each), or a Bomb's blast (fire, sparks, then smoke)
+enum class PuffKind { Smoke, Hit, Blast };
 constexpr float PUFF_LIFE = 1.4f;
+constexpr float HIT_SMOKE_LIFE = 1.0f;
+constexpr float HIT_SMOKE_GAP = 0.8f;
+constexpr float BLAST_LIFE = 2.4f;
 struct Puff {
     float x = 0.0f, y = 0.0f, z = 0.0f;
     float age = 0.0f;
+    PuffKind kind = PuffKind::Smoke;
+    ObjectId on = NO_OBJECT;   // a Hit puff: what was struck
 };
-void queuePuff(World& w, float x, float y, float z);
+inline float puffLife(const Puff& p) { return p.kind == PuffKind::Hit ? HIT_SMOKE_LIFE : p.kind == PuffKind::Blast ? BLAST_LIFE : PUFF_LIFE; }
+void queuePuff(World& w, float x, float y, float z, PuffKind kind = PuffKind::Smoke);
+// Dark smoke over something taking damage (a prop: its middle, a bit up)
+void queueHitSmoke(World& w, ObjectId e);
 
 void queueUnitLabel(World& w, ObjectId unit, const std::string& text, bool red = false);
 void queueFloatingNumber(World& w, const FloatingNumber& number);

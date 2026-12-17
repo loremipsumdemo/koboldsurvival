@@ -45,6 +45,7 @@ struct PlaySession {
     bool paused = false;
     bool autoPaused = false;
     BuildPick buildPick;
+    ObjectId bombUnit = NO_OBJECT;   // planting a Bomb (bombs.h): the unit of yours that carries it, while the spot is picked
     // A foundation being dragged out from this tile, and the tile last painted with a piece
     bool foundationDrag = false;
     bool floorDrag = false;   // upper floors being dragged out, from dragTileX, dragTileZ

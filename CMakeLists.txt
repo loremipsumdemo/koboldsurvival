@@ -67,6 +67,7 @@ set(SIM_SOURCES
     src/siege.cpp
     src/alarm.cpp
     src/felling.cpp
+    src/bombs.cpp
     src/encumbrance.cpp
     src/experience.cpp
     src/hostility.cpp

@@ -99,11 +99,13 @@ constexpr float NEARLY_IN_REACH = 0.6f;
 // How far a foe is for fighting: an archer shoots between floors (from a Perimeter's walkway down to the ground), where for a
 // blow in hand nothing on another floor is in reach (flatGap)
 float combatGap(World& w, ObjectId a, ObjectId b, bool aRanged) {
-    if (!aRanged) return flatGap(w, a, b);
+    // To the edge of a big beast's body, not its middle
+    const float body = bodyRadius(w, b) - BODY_RADIUS;
+    if (!aRanged) return std::max(0.0f, flatGap(w, a, b) - body);
     const Transform* ta = w.get<Transform>(a);
     const Transform* tb = w.get<Transform>(b);
     if (!ta || !tb) return 1e9f;
-    return std::hypot(ta->x - tb->x, ta->z - tb->z);
+    return std::max(0.0f, std::hypot(ta->x - tb->x, ta->z - tb->z) - body);
 }
 float noticeRangeOf(World& w, ObjectId p) { return AGGRO_RANGE * (isSneaking(w, p) ? SNEAK_NOTICE_RANGE : 1.0f); }
 constexpr float MAX_NOTICE_RANGE = AGGRO_RANGE * (SNEAK_NOTICE_RANGE > 1.0f ? SNEAK_NOTICE_RANGE : 1.0f) + 0.01f;
@@ -303,7 +305,7 @@ void strike(World& w, Rng& rng, ObjectId a, ObjectId d) {
     }
 }
 
-bool usesAttackSlot(World& w, ObjectId e) { return reachOf(w, e) <= ATTACK_REACH; }
+
 
 // Gives melee fighters their places around their targets. Whoever has a place keeps it; the nearest get the free ones.
 void assignAttackSlots(World& w, const Terrain& t, const std::vector<ObjectId>& everyone, const std::function<bool(ObjectId)>& standing, float dt) {
@@ -535,9 +537,28 @@ bool isSneaking(World& w, ObjectId e) {
     return b && b->sneak;
 }
 
+float bodyRadius(World& w, ObjectId e) {
+    const Mob* m = w.get<Mob>(e);
+    if (!m) return BODY_RADIUS;
+    const MobInfo& info = mobInfo(m->kind);
+    if (info.model.empty() || info.model == "none") return BODY_RADIUS;
+    return std::max(BODY_RADIUS, info.modelHeight * BODY_RADIUS_PER_HEIGHT);
+}
+
+// A big beast strikes from where it stands, at the edge of its reach; only those of a unit's size take a place round their foe
+bool usesAttackSlot(World& w, ObjectId e) { return !rangedNow(w, e) && bodyRadius(w, e) <= BODY_RADIUS && !(w.has<Mob>(e) && isBossMob(w.get<Mob>(e)->kind)); }
+
+bool rangedNow(World& w, ObjectId e) {
+    const RangedProfile* rp = rangedOf(w, e);
+    return rp && ammoSlotFor(w, e, *rp) >= 0;
+}
+
 float reachOf(World& w, ObjectId e) {
     if (const RangedProfile* rp = rangedOf(w, e); rp && ammoSlotFor(w, e, *rp) >= 0) return rp->range;
-    return ATTACK_REACH;
+    // From the edge of its body: a big beast strikes what is in front of it, not what is under its middle
+    float reach = ATTACK_REACH + (bodyRadius(w, e) - BODY_RADIUS);
+    if (const Mob* m = w.get<Mob>(e); m && isBossMob(m->kind)) reach += BOSS_EXTRA_REACH;
+    return reach;
 }
 
 Equipment randomHostileGear(Rng& rng) {
@@ -648,7 +669,7 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
         // within reach is taken at once, so a fighter never stands chasing someone across the crowd while it is struck.
         ObjectId kept = NO_OBJECT;
         float keptGap = 0.0f;
-        const bool hRanged = reachOf(w, h) > ATTACK_REACH + 1.0f;
+        const bool hRanged = rangedNow(w, h);
         // A boss besieging an Altar fights only those in its way: right beside it
         const bool besieger = w.has<Besieging>(h);
         const float besiegeReach = reachOf(w, h) + SIEGE_FIGHT_REACH;
@@ -756,7 +777,7 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
             w.remove<AttackOrder>(p);
             pc.target = NO_OBJECT;
         }
-        if (pc.target != NO_OBJECT && targetable(w, pc.target) && flatGap(w, p, pc.target) <= reachOf(w, p) &&
+        if (pc.target != NO_OBJECT && targetable(w, pc.target) && combatGap(w, p, pc.target, rangedNow(w, p)) <= reachOf(w, p) &&
             canSee(w, t, p, pc.target) && canStrike(w, p, pc.target)) {
             continue;
         }
@@ -779,7 +800,7 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
         if (isBlocking(w, e)) continue;
         const ObjectId foe = c.target;
         const float reach = reachOf(w, e);
-        if (!targetable(w, foe) || combatGap(w, e, foe, reach > ATTACK_REACH + 1.0f) > reach || !canSee(w, t, e, foe) || !canStrike(w, e, foe)) continue;
+        if (!targetable(w, foe) || combatGap(w, e, foe, rangedNow(w, e)) > reach || !canSee(w, t, e, foe) || !canStrike(w, e, foe)) continue;
         if (usesAttackSlot(w, e)) {
             const AttackSlot* held = w.get<AttackSlot>(e);
             if (!held || held->target != foe || held->slot < 0) continue;

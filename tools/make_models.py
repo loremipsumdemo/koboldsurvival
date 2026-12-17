@@ -194,6 +194,15 @@ def stump():
             cyl(0, 0.425, 0, 0.2, 0.02, 0.2, WOOD)]
 
 
+def bomb():
+    # A planted Bomb (src/bombs.h): a black ball on the ground, an iron cap and a short fuse with a spark at its end. The game
+    # flickers it red while the fuse burns.
+    black = (38, 38, 44)
+    return [ball(0, 0.0, 0, 0.5, 0.5, 0.5, black), ball(-0.09, 0.3, -0.09, 0.12, 0.1, 0.12, (90, 90, 100)),
+            cyl(0, 0.44, 0, 0.14, 0.1, 0.14, IRON), rod((0, 0.52, 0), (0.08, 0.66, 0.04), 0.035, PALE_WOOD, 'cylinder'),
+            ball(0.09, 0.65, 0.045, 0.08, 0.08, 0.08, FLAME_CORE)]
+
+
 def boulder():
     return [ball(0, 0, 0, 1.2, 0.8, 1.0, STONE), ball(0.38, 0, 0.32, 0.4, 0.28, 0.34, DARK_STONE), ball(-0.05, 0.62, -0.05, 0.6, 0.18, 0.5, GREEN)]
 
@@ -1269,7 +1278,7 @@ def stair_step(pal=WOOD_PAL):
 
 
 BUILDERS = {
-    'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump,
+    'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump, 'Bomb': bomb,
     'Boulder': boulder, 'Mushroom': mushroom, 'Boneheap': bones, 'Stall': stall, 'LockedChest': locked_chest,
     'PrisonerCage': prisoner_cage, 'Chair': chair, 'Bench': bench, 'Stool': stool, 'Table': table, 'GameTable': game_table, 'EndTable': end_table,
     'RoundTable': round_table, 'ResearchTable': research_table, 'StandingTorch': standing_torch, 'WallTorch': wall_torch, 'Painting': wall_painting, 'WallBanner': wall_banner, 'AntlerMount': wall_antlers, 'CrossedSwords': wall_swords, 'SupportBeam': support_beam, 'GuardPost': guard_post,

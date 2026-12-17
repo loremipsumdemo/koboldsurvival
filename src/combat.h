@@ -133,6 +133,17 @@ bool isPassive(World& w, ObjectId e);
 bool isBlocking(World& w, ObjectId e);
 bool isSneaking(World& w, ObjectId e);
 float reachOf(World& w, ObjectId e);
+// How far a creature's body reaches out from its middle, in tiles: 0.5 for a unit or a beast drawn by a picture; a beast drawn by a
+// model (the bosses: 9.6 high, about 5 tiles across) BODY_RADIUS_PER_HEIGHT of its model's height. A melee reach is counted from the
+// edge of the striker's body, plus BOSS_EXTRA_REACH for a boss, and to the edge of the one struck (combatGap).
+inline constexpr float BODY_RADIUS = 0.5f;
+inline constexpr float BODY_RADIUS_PER_HEIGHT = 0.25f;
+inline constexpr float BOSS_EXTRA_REACH = 1.0f;
+float bodyRadius(World& w, ObjectId e);
+// Whether it fights at range now (a ranged weapon with ammunition)
+bool rangedNow(World& w, ObjectId e);
+// Whether it takes one of the places round its foe to strike from (a melee fighter of a unit's size)
+bool usesAttackSlot(World& w, ObjectId e);
 
 Equipment randomHostileGear(Rng& rng);
 
