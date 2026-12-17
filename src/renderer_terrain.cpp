@@ -509,7 +509,8 @@ void Renderer::setSurfaceUniforms(const SurfaceUniforms& u) const {
     glUniform2fv(u.cloudHeight, 1, F.cloudHeight);
     glUniform2fv(u.cloudOpacity, 1, F.cloudOpacity);
     glUniform1f(u.cloudCover, F.cloudCover);
-    glUniform1f(u.bands, surfaceBands_ ? GROUND_DETAIL_END : NO_BAND);
+    // The plain look: no ground texture at any distance, only each tile's own color
+    glUniform1f(u.bands, plainUnits_ ? 0.0f : surfaceBands_ ? GROUND_DETAIL_END : NO_BAND);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, noiseTex_);
     glActiveTexture(GL_TEXTURE0);
@@ -1230,7 +1231,8 @@ void Renderer::drawTerrain(const Terrain& t, const Camera& cam) {
     glUniform1f(seaShader_.glitter, hasTheme_ ? (float)theme_.waterGlitter / 100.0f : 0.0f);
     glUniform1f(seaShader_.glow, hasTheme_ ? (float)theme_.waterGlow / 100.0f : 0.0f);
     glUniform1f(seaShader_.mapSize, seaEnd);
-    if (surfaceBands_) glUniform2f(seaShader_.evenOut, WATER_EVEN_START, WATER_EVEN_END);
+    if (plainUnits_) glUniform2f(seaShader_.evenOut, 0.0f, 0.01f);   // the plain look: no ripples, the tile's average
+    else if (surfaceBands_) glUniform2f(seaShader_.evenOut, WATER_EVEN_START, WATER_EVEN_END);
     else glUniform2f(seaShader_.evenOut, NO_BAND, 2.0f * NO_BAND);
     setSurfaceUniforms(seaShader_.common);
     glUniform4fv(seaShader_.tileShift, 1, frame.waterShift);

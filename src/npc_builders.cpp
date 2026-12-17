@@ -443,6 +443,7 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
     bool looked = false;
     for (const Claim& c : claims) {
         if (c.camp || !factionCanClaim(c.owner) || isMobFaction(c.owner) || c.radius <= PERIMETER_MIN_RADIUS) continue;
+        if (w.resource<NpcOwnPlansOnly>().factions.count(c.owner)) continue;
         double& since = days.since[c.owner];
         since += hours;
         if (since < (perimeterState(w, c.owner) == 1 ? PERIMETER_LOOK_HOURS : PERIMETER_LOOK_HOURS_OPEN) || looked) continue;
@@ -890,7 +891,7 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
     std::vector<BuildingCluster> clusters;
     for (const Claim& c : claims) {
         if (!npcAltarClaim(c)) continue;
-        if (building.count(c.owner)) continue;
+        if (building.count(c.owner) || w.resource<NpcOwnPlansOnly>().factions.count(c.owner)) continue;
         // Perimeter first: no new building is begun while its Perimeter is not whole (once it has a home to build it from)
         if (factionRules(w, c.owner).buildOrder == BuildOrder::PerimeterFirst && c.radius > PERIMETER_MIN_RADIUS &&
             w.resource<PerimeterDays>().said[c.owner] == 2) {

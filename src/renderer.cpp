@@ -192,6 +192,7 @@ in vec3 vNormal;
 uniform sampler2D uTex;
 uniform sampler2D uGrain;   // a building material's gray texture around 0.5, tiling; on unit 1
 uniform float uGrainOn;     // 1 for building pieces, 0 for everything else
+uniform float uPlain;       // 1: shapes only, flat gray (no colors from the texture, no grain): the cheapest look (setPlainUnits)
 uniform float uGrainTile;   // world units one copy of the texture covers
 uniform vec4 uTint;
 uniform float uLit;         // 1: lit by the world's light (the world's models); 0: drawn as it is (the previews)
@@ -205,8 +206,9 @@ const char* MODEL_INST_FS_TAIL = R"(
 void main() {
     vec4 c = texture(uTex, vUV);
     if (c.a < 0.1) discard;
+    if (uPlain > 0.5) c.rgb = vec3(0.72);
     c.rgb = clamp(hueTurn(c.rgb, vHue), 0.0, 1.0);
-    if (uGrainOn > 0.0) {
+    if (uGrainOn > 0.0 && uPlain < 0.5) {
         // Laid on in world space along the face's own plane, so it runs on from one tile's piece into the next.
         // The face's facing comes from how the position changes across the pixel: the models have no normals here.
         // Only which way it faces most is asked of it, so its length does not matter
@@ -625,6 +627,7 @@ bool Renderer::initGl() {
         uTintInst_ = glGetUniformLocation(modelInstProgram_, "uTint");
         uLitInst_ = glGetUniformLocation(modelInstProgram_, "uLit");
         uGrainOnInst_ = glGetUniformLocation(modelInstProgram_, "uGrainOn");
+    uPlainInst_ = glGetUniformLocation(modelInstProgram_, "uPlain");
         uSkinOnInst_ = glGetUniformLocation(modelInstProgram_, "uSkinOn");
         glUseProgram(modelInstProgram_);
         glUniform1i(glGetUniformLocation(modelInstProgram_, "uGrain"), 1);

@@ -392,8 +392,8 @@ void App::buildDebugScene(int scene, int variant) {
     rng.gen.seed(12345u + (unsigned)variant);
     world = World{};
     // The ground keeps what the last scene's buildings did to it (closed tiles, floor decks): opened again, so nothing of it stays
-    for (int z = 0; z < 192; ++z) {
-        for (int x = 0; x < 192; ++x) {
+    for (int z = 0; z < DEBUG_ROOM_AREA; ++z) {
+        for (int x = 0; x < DEBUG_ROOM_AREA; ++x) {
             terrain.setBlocked(x, z, false);
             terrain.setDeck(x, z, false);
             terrain.setSightBlock(x, z, 0.0f);

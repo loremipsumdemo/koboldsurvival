@@ -946,6 +946,8 @@ struct App : AppSession {
         std::vector<std::string> results;
         Uint64 realStart = 0;    // SDL_GetTicks when the current case was set out
         double hour = 12.0;      // the hour the case's scene starts at
+        bool plain = false;      // the case draws the cheapest way (plain units, no clouds, plain ground): what is drawn does not matter to it
+        bool plainThemed = false;   // the plain look's default theme is set (once, as a plain test starts)
         // The case's base: its faction, Altar, units and their roles
         int faction = 0, guards = 0, military = 0;
         float cx = 0.0f, cz = 0.0f;

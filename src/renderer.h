@@ -79,6 +79,11 @@ public:
     void setDayMinutes(float m) { dayMinutes_ = m; }
     // From the Graphics settings: the clouds overhead, their shadows on the ground, and ground and water tiles laid so
     // they don't repeat (off: one plain repeating tile, the cheapest)
+    // The cheapest look, for long tests where what is drawn does not matter (the Debug Room's raid tests): units are flat squares of
+    // their faction's color (a beast pink), not posed models, and every model is its shape in flat gray, no colors or grain; no glow,
+    // flames, fire light, clouds, ground items, names, emotes, puffs or floating numbers
+    void setPlainUnits(bool on) { plainUnits_ = on; }
+    bool plainUnits() const { return plainUnits_; }
     void setGraphicsOptions(bool clouds, bool cloudShadows, bool variedSurfaces) {
         cloudsOn_ = clouds;
         cloudShadowsOn_ = cloudShadows;
@@ -630,6 +635,7 @@ private:
     GLuint noiseTex_ = 0;
     uint32_t surfaceSeed_ = 0;
     bool cloudsOn_ = true, cloudShadowsOn_ = true, variedSurfaces_ = true;
+    bool plainUnits_ = false;
     bool surfaceBands_ = true;
     int renderScale_ = 100;
     int detailRange_ = 256;
@@ -790,6 +796,7 @@ private:
     GLuint modelInstProgram_ = 0;
     GLint uVPInst_ = -1;
     GLint uGrainOnInst_ = -1;
+    GLint uPlainInst_ = -1;
     GLint uSkinOnInst_ = -1;
     // The pose of every skinned copy queued this frame: a row of BONE_TEXELS texels each (a joint's matrix is four), sent to the card
     // with the copies

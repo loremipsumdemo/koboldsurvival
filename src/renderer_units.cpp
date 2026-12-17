@@ -603,6 +603,7 @@ void Renderer::drawModelInstances() {
     // A building piece's material texture goes on unit 1, bound only when it changes
     GLuint surfaceBound = 0;
     glUniform1f(uGrainOnInst_, 0.0f);
+    glUniform1f(uPlainInst_, plainUnits_ ? 1.0f : 0.0f);
     size_t first = 0;
     for (const auto& o : instOrder_) {
         auto& q = instQueues_[o.second];

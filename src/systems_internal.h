@@ -84,7 +84,7 @@ inline void clearOrders(World& w, ObjectId u) {
 inline bool hasPlayerOrder(World& w, ObjectId u) {
     return w.has<AttackOrder>(u) || w.has<FollowOrder>(u) || w.has<DefendOrder>(u) || w.has<PickupOrder>(u) ||
            w.has<PickupChain>(u) || w.has<LootOrder>(u) || w.has<TalkOrder>(u) || w.has<ConstructOrder>(u) ||
-           w.has<PlantBomb>(u) || w.has<ResetTrap>(u) || w.has<RaidSteal>(u);
+           w.has<PlantBomb>(u) || w.has<ResetTrap>(u) || w.has<RaidSteal>(u) || w.has<RaidCarry>(u);
 }
 
 void lootOrderSystem(World& w, CarryEvents& ev);

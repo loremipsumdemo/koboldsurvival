@@ -1,4 +1,5 @@
 #pragma once
+#include <vector>
 #include "ecs.h"
 #include "props.h"
 #include "terrain.h"
@@ -20,7 +21,7 @@ inline constexpr float TRAP_LOOK_SECONDS = 1.0f;
 struct TrapState {
     bool shut = false;
 };
-// Held by a Trap
+// Held by a Trap (or, with no trap, held where it is for a while by the game: the Debug Room's raid tests pen defenders so)
 struct TrapHeld {
     ObjectId trap = NO_OBJECT;
     float left = 0.0f;
@@ -33,6 +34,8 @@ struct ResetTrap {
 };
 struct TrapLook {
     float left = 0.0f;
+    unsigned long long props = ~0ULL, blueprints = ~0ULL;   // the revisions the list was made at
+    std::vector<ObjectId> traps;
 };
 
 PropKind trapKind();
