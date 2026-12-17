@@ -92,8 +92,9 @@ BaseDesign designTunnelBase(unsigned seed);
 // round clearings cut in them, roads 3 tiles wide winding from clearing to clearing (from the way in at the south edge), and 64
 // buildings fitted beside the roads where there is room, each its own footprint from 5 by 5 up to 20 by 20 tiles, most of them L, T, U or cross
 // shaped, its door facing the road; the bigger ones split by inner walls with doors; 1-3 storeys; each a kind as in the tunnel base.
-// `roads` gets the plan's road tiles (not pieces: ground to paint as Road), `boulders` the tiles of the Boulders left standing.
-BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads, std::vector<std::pair<int, int>>& boulders);
+// `roads` gets the plan's road tiles (not pieces: ground to paint as Road), `boulders` and `trees` the tiles of the Boulders and Trees left standing (scattered, a few in clumps: the land the town is laid round).
+BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads, std::vector<std::pair<int, int>>& boulders,
+                          std::vector<std::pair<int, int>>& trees);
 // Puts a plan down finished at once, stage by stage (foundation, each floor's pieces, the floor over them): walls, doors, ladders,
 // upper floors, Traps and barrels; for test scenes. The pieces it could not place.
 int buildPlanNow(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int faction, BuildMaterial material);

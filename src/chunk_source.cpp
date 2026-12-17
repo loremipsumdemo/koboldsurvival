@@ -69,7 +69,7 @@ public:
                         road = road || v == 2;
                     }
                 }
-                if (boulders > 0 && !road) out.heights[(size_t)j * CHUNK_CORNERS + i] = 0.45f + 0.25f * (float)boulders;
+                (void)road;   // (boulders are Boulder props on rock ground now, no mounds)
             }
         }
         return true;
