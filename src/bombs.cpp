@@ -114,13 +114,24 @@ int blastBomb(World& w, ObjectId bomb) {
     const Transform at = *tr;
     const int storey = storeyOf(w, bomb);
     const int owner = w.has<Owner>(bomb) ? w.get<Owner>(bomb)->faction : -1;
-    queueSoundFrom(w, Sfx::Explosion, bomb);
+    // The explosion sounds of what the blast hits most: wood, stone, iron or Dragon Crystal (wood when it hits nothing built)
+    const std::vector<ObjectId> hit = blastPieces(w, tileOf(at.x), tileOf(at.z), storey);
+    int byMaterial[4] = { 0, 0, 0, 0 };   // wood, stone, metal, crystal
+    for (ObjectId e : hit) {
+        const Sfx s = pieceHitSound(w, e);
+        ++byMaterial[s == Sfx::HitStone ? 1 : s == Sfx::HitMetal ? 2 : s == Sfx::HitCrystal ? 3 : 0];
+    }
+    int most = 0;
+    for (int m = 1; m < 4; ++m)
+        if (byMaterial[m] > byMaterial[most]) most = m;
+    static const Sfx BOOMS[4] = { Sfx::ExplosionWoodA, Sfx::ExplosionStoneA, Sfx::ExplosionMetalA, Sfx::ExplosionCrystalA };
+    queueSoundFrom(w, BOOMS[most], bomb);
     releasePropLinks(w, bomb);
     w.destroy(bomb);
     queuePuff(w, at.x, at.y, at.z, PuffKind::Blast);
     std::vector<ObjectId> broken;
     std::vector<Sfx> sounded;   // one hit sound for each material the blast reaches
-    for (ObjectId e : blastPieces(w, tileOf(at.x), tileOf(at.z), storey)) {
+    for (ObjectId e : hit) {
         Health* h = pieceHealth(w, e);
         if (!h) continue;
         if (const Sfx s = pieceHitSound(w, e); std::find(sounded.begin(), sounded.end(), s) == sounded.end()) {

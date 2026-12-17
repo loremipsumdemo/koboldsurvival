@@ -463,15 +463,6 @@ def hit():
     return mix((0.0, thud(145.0, 0.19, 65.0, 0.05)), (0.0, filt(fall(noise(0.09), 0.016), 2300.0, 0.7, 'bp'), 0.95), (0.0, wood(480.0, 0.06, 0.012), 0.25))
 
 
-def explosion():
-    # A Bomb going off: a sharp crack, a deep boom that rolls away, and debris pattering down after it
-    boom = fall(osc(70.0, 1.4, 28.0), 0.38)
-    rumble = fall(filt(noise(1.6), 320.0, 0.7), 0.45)
-    blast = fall(filt(noise(0.25), 1800.0, 0.6, 'bp'), 0.03)
-    debris = fall(crackle(1.2, 70.0, 2800.0), 0.5)
-    return mix((0.0, blast, 0.9), (0.0, boom), (0.01, rumble, 0.9), (0.18, debris, 0.35))
-
-
 def hit_wood():
     # A wooden building piece struck: a heavy hollow knock and a splinter
     return mix((0.0, wood(260.0, 0.22, 0.05)), (0.0, thud(110.0, 0.18, 60.0, 0.05), 0.6), (0.02, crackle(0.14, 90.0, 3400.0), 0.4))
@@ -626,12 +617,14 @@ SOUNDS = {
     'DanceStep': (dance_step, -24),
     'MotivationChime': (motivation_chime, -8),
     'TaskFailed': (task_failed, -12),
-    'Explosion': (explosion, -3),
     'HitWood': (hit_wood, -10),
     'HitStone': (hit_stone, -10),
     'HitMetal': (hit_metal, -11),
     'HitCrystal': (hit_crystal, -13),
 }
+
+# Keys in data/sfx.txt whose files are recordings, made outside this script (a Bomb's explosions: a base and a material layer mixed)
+RECORDED = {f'Explosion{m}{v}' for m in ('Wood', 'Stone', 'Metal', 'Crystal') for v in 'AB'}
 
 # Key: (longest it may be in seconds, highest peak it may have in dB), for the sounds with a job that demands it.
 LIMITS = {
@@ -735,7 +728,7 @@ def main():
     global random
     if not shutil.which('ffmpeg'):
         sys.exit('make_sfx needs ffmpeg on the PATH')
-    files = read_table()
+    files = {k: v for k, v in read_table().items() if k not in RECORDED}
     if set(files) != set(SOUNDS):
         sys.exit(f'data/sfx.txt and SOUNDS disagree: only in the table {sorted(set(files) - set(SOUNDS))}, '
                  f'only in SOUNDS {sorted(set(SOUNDS) - set(files))}')

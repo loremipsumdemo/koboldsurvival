@@ -62,7 +62,14 @@ Recovers	recovers.mp3	effects	Units: an Unconscious unit woke up in a bed or bed
 DanceStep	dance_step.mp3	effects	Units: a dancer's foot lands at the bottom of a hop (very light)
 MotivationChime	motivation_chime.mp3	effects	Faction: Motivation rose up to its threshold
 TaskFailed	task_failed.mp3	effects	Units: one of your units failed or gave up a task
-Explosion	explosion.mp3	effects	Bombs: a Bomb goes off
+ExplosionWoodA	explosion_wood_a.mp3	effects	Bombs: a Bomb goes off, most of what it hit wood (recorded; A or B by the millisecond)
+ExplosionWoodB	explosion_wood_b.mp3	effects	Bombs: a Bomb goes off, most of what it hit wood (recorded; A or B by the millisecond)
+ExplosionStoneA	explosion_stone_a.mp3	effects	Bombs: a Bomb goes off, most of what it hit stone (recorded; A or B by the millisecond)
+ExplosionStoneB	explosion_stone_b.mp3	effects	Bombs: a Bomb goes off, most of what it hit stone (recorded; A or B by the millisecond)
+ExplosionMetalA	explosion_metal_a.mp3	effects	Bombs: a Bomb goes off, most of what it hit metal (recorded; A or B by the millisecond)
+ExplosionMetalB	explosion_metal_b.mp3	effects	Bombs: a Bomb goes off, most of what it hit metal (recorded; A or B by the millisecond)
+ExplosionCrystalA	explosion_crystal_a.mp3	effects	Bombs: a Bomb goes off, most of what it hit crystal (recorded; A or B by the millisecond)
+ExplosionCrystalB	explosion_crystal_b.mp3	effects	Bombs: a Bomb goes off, most of what it hit crystal (recorded; A or B by the millisecond)
 HitWood	hit_wood.mp3	effects	Building: a wooden piece takes damage (a Bomb, a boss, a unit breaking in)
 HitStone	hit_stone.mp3	effects	Building: a stone piece takes damage
 HitMetal	hit_metal.mp3	effects	Building: an iron piece takes damage
