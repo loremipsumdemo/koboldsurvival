@@ -26,6 +26,8 @@
 #include "stuck.h"
 #include "prop_index.h"
 #include "bombs.h"
+#include "trap.h"
+#include "raid.h"
 
 namespace systems_detail {
 inline constexpr float UNIT_CLEARANCE = 0.2f;
@@ -68,6 +70,8 @@ inline void clearOrdersButFight(World& w, ObjectId u) {
     cancelPickup(w, u);
     w.remove<TalkOrder>(u);
     w.remove<PlantBomb>(u);
+    w.remove<ResetTrap>(u);
+    w.remove<RaidSteal>(u);
     endPropTasks(w, u);
 }
 
@@ -80,7 +84,7 @@ inline void clearOrders(World& w, ObjectId u) {
 inline bool hasPlayerOrder(World& w, ObjectId u) {
     return w.has<AttackOrder>(u) || w.has<FollowOrder>(u) || w.has<DefendOrder>(u) || w.has<PickupOrder>(u) ||
            w.has<PickupChain>(u) || w.has<LootOrder>(u) || w.has<TalkOrder>(u) || w.has<ConstructOrder>(u) ||
-           w.has<PlantBomb>(u);
+           w.has<PlantBomb>(u) || w.has<ResetTrap>(u) || w.has<RaidSteal>(u);
 }
 
 void lootOrderSystem(World& w, CarryEvents& ev);

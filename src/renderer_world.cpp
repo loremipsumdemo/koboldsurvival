@@ -1,5 +1,6 @@
 #include "motivation.h"
 #include "bombs.h"
+#include "trap.h"
 #include "factions.h"
 #include "prop_visual.h"
 #include "renderer_internal.h"
@@ -517,6 +518,8 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
         const Blueprint* planBp = w.get<Blueprint>(e);
         drawingGhost = planBp && planBp->ghost;
         propTint_ = w.has<Condemned>(e) ? condemnedTint : RGBA{ 0.0f, 0.0f, 0.0f, 0.0f };
+        // A shut Trap (trap.h) is darkened till it is reset
+        if (const TrapState* ts = w.get<TrapState>(e); ts && ts->shut) propTint_ = RGBA{ 0.05f, 0.05f, 0.08f, 0.55f };
         // A lit Bomb flickers red, faster as its fuse burns down (bombs.h)
         if (const Fuse* fuse = w.get<Fuse>(e)) {
             const float left = std::max(0.0f, fuse->left);

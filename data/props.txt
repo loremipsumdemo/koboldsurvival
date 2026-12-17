@@ -45,6 +45,7 @@
 #                                down (Clear Junk), leaving logs and the prop with flag stump (src/felling.h)
 #                stump           what a felled tree leaves: Debris, worked clear by Clear Junk
 #                bomb            a planted Bomb (src/bombs.h): its fuse burns, then it blows up the building pieces round it
+#                trap            a Trap (src/trap.h): snaps shut on a foe of its owner's that steps on it and holds it, then stays shut till reset
 #                junk            Clear Junk, a citizen task, clears it: Debris is worked clear, any other prop is broken
 #                sleeping        a Sleeping prop, a bed or bedroll: an occupant lies in it and sleeps (needs rested above 0)
 #                resting         a Resting prop, a chair, bench or stool: an occupant sits. A unit in a Sleeping or Resting prop gets up
@@ -97,6 +98,7 @@ Mushroom	PROP_MUSHROOM	mushroom.glb	0.6	resource	Herbalism	125	0	3	0	any	1	126	1
 Boneheap	PROP_BONEHEAP	boneheap.glb	1.2	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	scatter,destroyed_by_hand,random_yaw,junk	0	0	12	0	nature
 Stall	PROP_STALL	stall.glb	2.0	storage	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,stall	6	30	1000	1000	storage
 LockedChest	PROP_LOCKED_CHEST	locked_chest.glb	0.9	storage	none	0	0	0	5	any	1	0	0	1	0	0	none	ItemMove	none	scatter	5	25	32	0	storage
+Trap	PROP_TRAP	trap.glb	0.7	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,trap	2	20	12	0	cages
 PrisonerCage	PROP_PRISONER_CAGE	prisoner_cage.glb	1.8	occupy	none	0	0	0	15	any	1	0	0	1	0	0	none	ItemMove	none	scatter,cage	8	40	12	0	cages
 Chair	PROP_CHAIR	chair.glb	0.9	occupy	none	0	0	0	0	any	1	0	0	1	0	10	none	ItemMove	Sitting	scatter,resting	2	10	12	0	furniture
 Bench	PROP_BENCH	bench.glb	1.5	occupy	none	0	0	0	0	any	1	0	0	1	0	10	none	ItemMove	Sitting	scatter,resting	3	15	12	0	furniture

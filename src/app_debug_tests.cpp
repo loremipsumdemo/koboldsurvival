@@ -19,6 +19,9 @@
 #include "felling.h"
 #include "bombs.h"
 #include "raid.h"
+#include "trap.h"
+#include "base_design.h"
+#include "build_plan.h"
 #include "siege.h"
 #include "hostility.h"
 #include "inventory.h"
@@ -56,7 +59,7 @@ enum CaseId {
     SanityRecreation, SanityNight,
     BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, StabilityOverhang,
     BossWallReach, BossUnitReach,
-    RaidBreach,
+    RaidBreach, RaidDuel,
     CaseCount
 };
 struct Case {
@@ -90,6 +93,7 @@ const Case CASES[CaseCount] = {
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
     { "raid.breach", 300, 12, "4 raiders with 2 bombs each, at war with a house whose door faces away: they pick the door, plant 4, it breaks" },
+    { "raid.duel", 2400, 12, "8 guard archers keep 40 barrels in a Vault they designed (2 rings, offset doors, traps); 8 raiders who never fight bomb their way in, back at their Altar with full health and 4 bombs when downed" },
 };
 
 bool up(World& w, ObjectId e) {
@@ -420,6 +424,70 @@ void App::buildTestScene() {
         }
         finishAllBlueprints(world, terrain);
         spot((float)x0 + 2.5f, (float)z0 + 2.5f, 30.0f);
+        break;
+    }
+    case RaidDuel: {
+        // The defenders: 8 guard archers round their Altar, and 10 tiles east of it a Vault of their own design holding 40 barrels
+        world.resource<EveryoneAtWar>().on = true;
+        testBase(f, TEST_X, TEST_Z, 8, 8, true);
+        testSettle();
+        const BaseDesign d = designRaidBase(BaseKind::Vault, 40, BuildMaterial::Wood);
+        const int vx = (int)TEST_X + 8, vz = (int)TEST_Z - d.plan.d / 2;
+        // A claim grown to take the whole Vault (a foundation is laid only inside its owner's claim)
+        for (const Claim& c : claimsOf(world)) {
+            if (c.owner == f && !c.camp && c.altar != NO_OBJECT) world.add(c.altar, ClaimGrowth{ 6 });
+        }
+        invalidateClaims(world);
+        const int footCheck = (int)checkFoundation(world, terrain, vx, vz, vx + d.plan.w - 1, vz + d.plan.d - 1, f);
+        placePlanInstant(world, terrain, d.plan, vx, vz, f, BuildMaterial::Wood);
+        int barrels = 0, traps = 0, found = 0, walls = 0, doors = 0, others = 0;
+        for (ObjectId e : world.view<Prop, Transform>()) {
+            const Transform* tr = world.get<Transform>(e);
+            if (tr->x < vx || tr->x > vx + d.plan.w || tr->z < vz || tr->z > vz + d.plan.d) continue;
+            const PropInfo& info = propInfo(world.get<Prop>(e)->kind);
+            if (info.foundation) ++found;
+            else if (info.door) ++doors;
+            else if (info.wallRule) ++walls;
+            else if (!world.has<Owner>(e) || world.get<Owner>(e)->faction != f) ++others;
+        }
+        int planWalls = 0, planDoors = 0;
+        for (const PlanPiece& p : d.plan.pieces) {
+            if (propInfo(p.kind).door) ++planDoors;
+            else if (propInfo(p.kind).wallRule) ++planWalls;
+        }
+        for (ObjectId e : world.view<Prop, Owner, Transform>()) {
+            if (world.get<Owner>(e)->faction != f) continue;
+            const Transform* tr = world.get<Transform>(e);
+            if (tr->x < vx || tr->x > vx + d.plan.w || tr->z < vz || tr->z > vz + d.plan.d) continue;
+            const PropKind k = world.get<Prop>(e)->kind;
+            if (k == PropKind::Barrel) {
+                tests.state.ids.push_back(e);
+                ++barrels;
+            }
+            if (propInfo(k).trap) ++traps;
+        }
+        // The raiders: an Altar 30 tiles east of the Vault, 8 units who never fight, 4 Bombs each
+        const int r = testFaction(1);
+        const float rx = (float)(vx + d.plan.w + 30), rz = TEST_Z;
+        const CampKit kit = placeCampKit(world, terrain, r, rx, rz, 0.0f, true, 0);
+        for (int i = 0; i < 8; ++i) {
+            const ObjectId e = spawnUnit(world, terrain, rng, r, rx - 4.0f, rz - 4.0f + (float)i);
+            if (e == NO_OBJECT) continue;
+            if (Behaviors* b = world.get<Behaviors>(e)) b->passive = true;
+            world.add(e, RaidUnit{});
+            if (Inventory* inv = world.get<Inventory>(e)) addToInventory(*inv, bombItem(), 4);
+            tests.state.foes.push_back(e);
+        }
+        debugRoom.sides.push_back({ r, factionName(r), 8 });
+        tests.state.spots.push_back(Vec2{ kit.x, kit.z });
+        char line[400];
+        std::snprintf(line, sizeof line,
+                      "vault %dx%d: %d rings, %d doors, %d traps placed, %d barrels placed, %d bombs to the core; placed: foundation pieces %d, walls %d of %d, doors %d of %d, others in the box %d (%s), foundation check %d",
+                      d.plan.w, d.plan.d, d.rings, d.doors, traps, barrels, d.bombsToCore, found, walls, planWalls, doors, planDoors, others,
+                      planProblem(d.plan).c_str(), footCheck);
+        tests.state.why = line;
+        if (walls < planWalls || doors < planDoors) tests.state.note = "BAD SCENE";
+        spot((float)vx + d.plan.w * 0.5f, (float)vz + d.plan.d * 0.5f, 40.0f);
         break;
     }
     case BossUnitReach: {
@@ -847,6 +915,111 @@ int App::testCheck() {
         s.note = line;
         if (at("broken") >= 0.0) return used == 4 ? 1 : -1;
         return used > 4 ? -1 : 0;
+    }
+    case RaidDuel: {
+        // Raiders downed go back to their Altar with full health and 4 Bombs; one out of Bombs walks home for more
+        const Vec2 home = s.spots.empty() ? Vec2{ 0.0f, 0.0f } : s.spots[0];
+        int downed = 0, held = 0, bombs = 0;
+        double& respawns = s.at["respawns"];
+        // Downed, on either side: carried home to its Altar at once, out of the fight, and up again RESPAWN seconds later with full
+        // health (a raider with 4 Bombs)
+        constexpr double RESPAWN = 30.0;
+        std::vector<ObjectId> everyone = s.foes;
+        everyone.insert(everyone.end(), tests.units.begin(), tests.units.end());
+        int defendersDown = 0;
+        for (ObjectId u : everyone) {
+            if (!world.has<Entity>(u)) continue;
+            const bool raider = world.has<RaidUnit>(u);
+            const std::string key = "down" + std::to_string(u);
+            if (outCold(world, u) || world.has<Carried>(u)) {
+                if (!raider) ++defendersDown;
+                if (const Carried* cd = world.get<Carried>(u)) putDown(world, cd->by);
+                if (!s.at.count(key)) {
+                    s.at[key] = t;
+                    world.remove<PlantBomb>(u);
+                    world.remove<RaidSteal>(u);
+                    world.remove<SoloMove>(u);
+                    placeUnitsRoundAltar(world, terrain, factionOf(world, u), { u });
+                    if (!world.has<Unconscious>(u)) world.add(u, Unconscious{});
+                    world.remove<Corpse>(u);
+                }
+                if (Unconscious* un = world.get<Unconscious>(u)) {
+                    un->dying = 0.0f;
+                    un->conscious = 0.0f;
+                }
+                if (t - s.at[key] < RESPAWN) continue;
+            } else if (!s.at.count(key)) {
+                continue;
+            } else if (t - s.at[key] < RESPAWN) {
+                // Woke by itself before its time: down again till then
+                world.add(u, Unconscious{});
+                continue;
+            }
+            s.at.erase(key);
+            world.remove<Unconscious>(u);
+            world.remove<Corpse>(u);
+            if (Needs* n = world.get<Needs>(u)) {
+                n->hp = n->maxHp;
+                n->changed |= NEEDS_HP_CHANGED;
+            }
+            if (raider) {
+                if (Inventory* inv = world.get<Inventory>(u)) {
+                    const int have = countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem());
+                    if (have < 4) addToInventory(*inv, bombItem(), 4 - have);
+                }
+                respawns += 1.0;
+            } else {
+                s.at["defenderRespawns"] += 1.0;
+            }
+        }
+        for (ObjectId u : s.foes) {
+            if (!world.has<Entity>(u) || outCold(world, u)) {
+                ++downed;
+                continue;
+            }
+            const Transform* tr = world.get<Transform>(u);
+            if (world.has<TrapHeld>(u)) ++held;
+            Inventory* inv = world.get<Inventory>(u);
+            const int have = inv ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem()) : 0;
+            bombs += have;
+            if (have == 0 && inv && tr) {
+                if (std::hypot(tr->x - home.x, tr->z - home.z) < 4.0f) {
+                    addToInventory(*inv, bombItem(), 4);
+                    s.at["restocks"] += 1.0;
+                } else if (!world.has<RaidSteal>(u) && !world.has<SoloMove>(u) && !world.has<TrapHeld>(u)) {
+                    walkSoloTo(world, terrain, u, home, 0);
+                }
+            }
+        }
+        int left = 0;
+        for (ObjectId b : s.ids) left += world.has<Prop>(b) ? 1 : 0;
+        const int stolen = (int)s.ids.size() - left;
+        if (stolen > 0) mark("firstStolen");
+        if (left == 0) mark("allStolen");
+        int fuses = 0, shut = 0, doors = 0, walls = 0;
+        for (ObjectId e : world.view<Fuse>()) (void)e, ++fuses;
+        for (ObjectId e : world.view<Prop, Owner>()) {
+            if (world.get<Owner>(e)->faction != tests.faction) continue;
+            const PropInfo& info = propInfo(world.get<Prop>(e)->kind);
+            if (info.trap && trapShut(world, e)) ++shut;
+            if (info.door) ++doors;
+            else if (info.wallRule) ++walls;
+        }
+        double& bombsSeen = s.at["bombsLit"];
+        double& lastFuses = s.at["fusesNow"];
+        if (fuses > lastFuses) bombsSeen += fuses - lastFuses;
+        lastFuses = fuses;
+        if (bombsSeen > 0) mark("firstBomb");
+        std::snprintf(line, sizeof line,
+                      "%d of %d barrels left (first stolen %.0f s, all %.0f s); bombs lit %.0f (first %.0f s); doors %d walls %d standing; traps shut %d, raiders held %d; "
+                      "raiders down %d, respawns %.0f, restocks %.0f, raiders' bombs %d; waves %d; defenders down %d, respawns %.0f | %s | raid: %s",
+                      left, (int)s.ids.size(), at("firstStolen"), at("allStolen"), bombsSeen, at("firstBomb"), doors, walls, shut, held, downed, respawns,
+                      s.at["restocks"], bombs, world.resource<RaidState>().waves, defendersDown, s.at["defenderRespawns"], s.why.c_str(),
+                      world.resource<RaidState>().last.c_str());
+        s.note = line;
+        if (s.why.find("walls 0 of") != std::string::npos) return -1;   // the Vault was not built: nothing tested
+        if (left == 0) return 1;
+        return 0;
     }
     case BossUnitReach: {
         if (s.foes.empty()) return -1;

@@ -533,18 +533,18 @@ ObjectId placePlanFoundation(World& w, const Terrain& t, const std::vector<PlanR
     return first;
 }
 
-void placePlanInstant(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int owner) {
+void placePlanInstant(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int owner, BuildMaterial material) {
     const int stages = planStageCount(plan);
     for (int stage = 0; stage < stages; ++stage) {
         if (stage == 0) {
-            placePlanFoundation(w, t, plan, x, z, owner, BuildMaterial::Wood);
+            placePlanFoundation(w, t, plan, x, z, owner, material);
         } else {
             // A piece that needs one before it (a wall for a floor's edge) is tried again after the rest
             std::vector<const PlanPiece*> todo = planStagePieces(plan, stage);
             for (int pass = 0; pass < 3 && !todo.empty(); ++pass) {
                 std::vector<const PlanPiece*> again;
                 for (const PlanPiece* p : todo) {
-                    if (placePlanPiece(w, t, *p, x, z, owner, BuildMaterial::Wood) == NO_OBJECT) again.push_back(p);
+                    if (placePlanPiece(w, t, *p, x, z, owner, material) == NO_OBJECT) again.push_back(p);
                 }
                 finishAllBlueprints(w, t);
                 todo.swap(again);

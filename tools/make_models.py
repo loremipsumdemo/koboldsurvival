@@ -203,6 +203,23 @@ def bomb():
             ball(0.09, 0.65, 0.045, 0.08, 0.08, 0.08, FLAME_CORE)]
 
 
+def trap():
+    # A Trap (src/trap.h): a flat iron jaw trap, open, on the ground. A round plate in the middle (the trigger), two half-ring
+    # jaws laid open to either side with a row of teeth along each, and a short chain to a stake.
+    dark = (58, 60, 68)
+    parts = [cyl(0, 0.0, 0, 0.36, 0.05, 0.36, dark), cyl(0, 0.05, 0, 0.2, 0.03, 0.2, (150, 120, 70))]
+    for side in (-1, 1):
+        for k in range(7):
+            a = math.pi * (k / 6.0)
+            x, z = side * (0.3 + 0.12 * math.sin(a)), 0.42 * math.cos(a)
+            parts.append(box(x, 0.02, z, 0.08, 0.05, 0.13, IRON, yaw=a if side > 0 else -a))
+            if k % 2 == 1:
+                parts.append(box(x - side * 0.05, 0.07, z, 0.03, 0.08, 0.03, (190, 194, 204)))
+    parts.append(rod((0.0, 0.03, -0.38), (0.0, 0.03, -0.62), 0.04, dark, 'cylinder'))
+    parts.append(cyl(0.0, 0.0, -0.66, 0.06, 0.16, 0.06, PALE_WOOD))
+    return parts
+
+
 def boulder():
     return [ball(0, 0, 0, 1.2, 0.8, 1.0, STONE), ball(0.38, 0, 0.32, 0.4, 0.28, 0.34, DARK_STONE), ball(-0.05, 0.62, -0.05, 0.6, 0.18, 0.5, GREEN)]
 
@@ -1278,7 +1295,7 @@ def stair_step(pal=WOOD_PAL):
 
 
 BUILDERS = {
-    'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump, 'Bomb': bomb,
+    'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump, 'Bomb': bomb, 'Trap': trap,
     'Boulder': boulder, 'Mushroom': mushroom, 'Boneheap': bones, 'Stall': stall, 'LockedChest': locked_chest,
     'PrisonerCage': prisoner_cage, 'Chair': chair, 'Bench': bench, 'Stool': stool, 'Table': table, 'GameTable': game_table, 'EndTable': end_table,
     'RoundTable': round_table, 'ResearchTable': research_table, 'StandingTorch': standing_torch, 'WallTorch': wall_torch, 'Painting': wall_painting, 'WallBanner': wall_banner, 'AntlerMount': wall_antlers, 'CrossedSwords': wall_swords, 'SupportBeam': support_beam, 'GuardPost': guard_post,
