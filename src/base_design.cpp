@@ -1903,8 +1903,10 @@ BaseDesign designTunnelBase(unsigned seed) {
     out.bombsToCore = planBombsToCore(plan, BuildMaterial::Wood);
     return out;
 }
-BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads, std::vector<std::pair<int, int>>& boulders) {
+BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads, std::vector<std::pair<int, int>>& boulders,
+                          std::vector<std::pair<int, int>>& trees) {
     boulders.clear();
+    trees.clear();
     BaseDesign out;
     out.strategy.name = "city";
     out.strategy.shape = DefenseStrategy::ROOMS;
@@ -2299,18 +2301,18 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
             turnSeats();
         }
     };
-    // The land: boulders all over it, round clearings in them, roads winding from clearing to clearing (joined like a tree, from the
+    // The land: boulders and trees scattered over it (not thick: one tile in about 100, and some clumps), round clearings in them, roads winding from clearing to clearing (joined like a tree, from the
     // way in at the south edge), and the buildings put wherever one fits beside a road, facing it
     constexpr int S = 240, MARGIN = 1;
-    std::vector<uint8_t> land((size_t)S * S, 0);   // 0 open, 1 boulder, 2 road, 3 a building or the alley round it
+    std::vector<uint8_t> land((size_t)S * S, 0);   // 0 open, 1 a boulder or tree, 2 road, 3 a building or the alley round it
     auto cell = [&](int x, int z) -> uint8_t& { return land[(size_t)z * S + x]; };
     auto inLand = [&](int x, int z) { return x >= 0 && z >= 0 && x < S && z < S; };
-    for (int k = 0; k < S * S / 30; ++k) cell(roll(0, S - 1), roll(0, S - 1)) = 1;
-    for (int k = 0; k < 60; ++k) {   // heaps of them
+    for (int k = 0; k < S * S / 100; ++k) cell(roll(0, S - 1), roll(0, S - 1)) = 1;
+    for (int k = 0; k < 24; ++k) {   // clumps of them
         const int cx = roll(0, S - 1), cz = roll(0, S - 1), r = roll(2, 5);
         for (int z = cz - r; z <= cz + r; ++z)
             for (int x = cx - r; x <= cx + r; ++x)
-                if (inLand(x, z) && (x - cx) * (x - cx) + (z - cz) * (z - cz) <= r * r && roll(0, 2) == 0) cell(x, z) = 1;
+                if (inLand(x, z) && (x - cx) * (x - cx) + (z - cz) * (z - cz) <= r * r && roll(0, 3) == 0) cell(x, z) = 1;
     }
     std::vector<std::pair<int, int>> nodes{ { S / 2, S - 4 } };   // the way in first
     std::vector<int> radius{ 10 };
@@ -2409,7 +2411,7 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
     for (int z = 0; z < S; ++z) {
         for (int x = 0; x < S; ++x) {
             if (cell(x, z) == 2) road.insert({ x, z });
-            if (cell(x, z) == 1) boulders.push_back({ x, z });
+            if (cell(x, z) == 1) (roll(0, 2) == 0 ? boulders : trees).push_back({ x, z });   // a third boulders, the rest trees
         }
     }    // Shift into the plan's tiles
     int mx = INT32_MAX, mz = INT32_MAX, Mx = INT32_MIN, Mz = INT32_MIN;
@@ -2422,6 +2424,7 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
     for (const auto& [k, x, z, level] : pieces) grow(x, z);
     for (const Tile& t : road) grow(t.first, t.second);
     for (const Tile& t : boulders) grow(t.first, t.second);
+    for (const Tile& t : trees) grow(t.first, t.second);
     plan.w = Mx - mx + 1;
     plan.d = Mz - mz + 1;
     plan.floors = storeysMost;
@@ -2435,6 +2438,7 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
     roads.clear();
     for (const Tile& t : road) roads.push_back({ t.first - mx, t.second - mz });
     for (Tile& t : boulders) t = { t.first - mx, t.second - mz };
+    for (Tile& t : trees) t = { t.first - mx, t.second - mz };
     return out;
 }
 int buildPlanNow(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int faction, BuildMaterial material) {

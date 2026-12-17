@@ -443,7 +443,9 @@ void raidSystem(World& w, Terrain& t, float dt) {
     }
     rs.last.clear();
     std::vector<RaidState::Target> next;
-    // Waves: a band of RaidUnits stays home until all are ready (and it is not on hold), then all go
+    // Waves: a band of RaidUnits stays home until all are ready (and it is not on hold), then all go. A big band never has every
+    // one home at once (they crowd the spot, a few are still walking back), so it goes once three quarters are ready and it has
+    // gathered 10 s (a third of a game hour), or after 30 s with anyone ready; the rest catch up
     for (auto& [band, list] : bands) {
         std::vector<ObjectId> all;
         for (ObjectId u : w.view<RaidUnit, Entity>()) {
@@ -478,8 +480,12 @@ void raidSystem(World& w, Terrain& t, float dt) {
                     walkSoloTo(w, t, u, home, 0);
                 }
             }
-            if (!held && ready == (int)all.size()) {
+            float& gathered = rs.gathering[band];
+            gathered = held ? 0.0f : gathered + RAID_LOOK_SECONDS;   // (this runs once a look, not each step)
+            const int n = (int)all.size();
+            if (!held && ready > 0 && (ready == n || (ready * 4 >= n * 3 && gathered >= 10.0f) || gathered >= 30.0f)) {
                 out = true;
+                gathered = 0.0f;
                 ++rs.waves;
                 rs.probe.erase(band);
                 for (ObjectId u : all) w.get<RaidUnit>(u)->inWave = true;

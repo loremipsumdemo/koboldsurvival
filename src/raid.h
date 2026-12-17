@@ -87,6 +87,7 @@ struct RaidState {
     std::map<int, bool> waveOut;   // by band: out on a wave, not gathering at home
     std::map<int, bool> hold;      // by band: kept home
     std::map<int, float> probe;    // by band: seconds since the one going in first set off
+    std::map<int, float> gathering;   // by band: seconds it has been gathering at home for its next wave
     int waves = 0;
     int wagonLoads = 0;   // full Wagons brought home
     struct Haul {

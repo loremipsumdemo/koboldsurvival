@@ -6,6 +6,7 @@
 // Also here: the NPC sanity watch, run in every live scene. An NPC unit whose village is on alarm or that has a foe near it, and that
 // goes on with something else (a craft, a haul, a dance, a bed) for SANITY_GRACE game seconds, is flagged with what it was doing.
 // The tests only set out and measure: any fix goes into the simulation, so real games get it.
+#include "debug_log.h"
 #include "app.h"
 #include "alarm.h"
 #include "behavior.h"
@@ -139,8 +140,8 @@ constexpr double RAID_FROM_HOUR = 0.0, RAID_TO_HOUR = 12.0;   // the raiders' ho
 constexpr int RAID_FIRST_DAY = 2, RAID_LAST_DAY = 20, RAID_STEAL_BY_DAY = 5;
 constexpr int RAID_BARREL_ITEMS = 100;   // a barrel of loot counts as this many items (a raider's load of stock)
 constexpr int RAID_SPEED = 64;
-// raid.city is for watching: it plays at x1 (the Debug Room's speed buttons still change it), with no real-time limit to speak of
-constexpr bool RAID_CITY_WATCH = true;
+// raid.city is for watching: it plays at x4 (the Debug Room's speed buttons still change it), with no real-time limit to speak of
+constexpr bool RAID_CITY_WATCH = true;   // raid.city at x4, to be watched
 constexpr double RAID_REAL_MOST_MS = 900000.0;   // the raid tests' 30 days: up to 15 real minutes, drawn plain (tests.plain)
 constexpr int RAID_BEST_DEFENSE = 2, RAID_BEST_ATTACK = 6;    // what the other side uses: the best so far (vault won the zoned 30-day run)
 struct RaidSetRun {
@@ -770,8 +771,8 @@ void App::buildTestScene() {
         // The base: one faction's, nobody home, no Altar (nothing mends); the raiders' home 30 tiles south of its way in. The town
         // gets ground of its own with its roads painted on
         const bool city = (CaseId)id == RaidCity;
-        std::vector<std::pair<int, int>> roads, boulders;
-        const BaseDesign design = city ? designCityBase(7, roads, boulders) : designTunnelBase(7);
+        std::vector<std::pair<int, int>> roads, boulders, trees;
+        const BaseDesign design = city ? designCityBase(7, roads, boulders, trees) : designTunnelBase(7);
         const int bx = city ? 256 - design.plan.w / 2 : 200, bz = city ? 40 : 120;
         if (city) {
             std::vector<uint8_t> open((size_t)RAID_WORLD * RAID_WORLD, 1);
@@ -779,12 +780,31 @@ void App::buildTestScene() {
                 const int gx = bx + x, gz = bz + z;
                 if (gx >= 0 && gz >= 0 && gx < RAID_WORLD && gz < RAID_WORLD) open[(size_t)gz * RAID_WORLD + gx] = 2;
             }
-            for (const auto& [x, z] : boulders) {   // boulders: grey ground nobody walks on, no props to draw or check
+            for (const auto& [x, z] : boulders) {   // boulders: rock ground nobody walks on, a Boulder standing on each tile
                 const int gx = bx + x, gz = bz + z;
                 if (gx >= 0 && gz >= 0 && gx < RAID_WORLD && gz < RAID_WORLD) open[(size_t)gz * RAID_WORLD + gx] = 3;
             }
             terrain.open(zonedFlatSource(RAID_WORLD, open));
             renderer.uploadTerrain(terrain);
+            {
+                PropKind boulder{}, tree{};
+                propKindNamed("Boulder", boulder);
+                propKindNamed("Tree", tree);
+                unsigned spin = 12345u;
+                for (const auto& [x, z] : trees) {   // trees stand on ordinary ground (the prop is in the way, the ground is not)
+                    const float gx = (float)(bx + x) + 0.5f, gz = (float)(bz + z) + 0.5f;
+                    if (gx < 0.0f || gz < 0.0f || gx >= (float)RAID_WORLD || gz >= (float)RAID_WORLD) continue;
+                    spin = spin * 1103515245u + 12345u;
+                    makeProp(world, tree, Transform{ gx, terrain.heightAt(gx, gz), gz }, (float)(spin >> 16) / 65536.0f * 6.2831853f);
+                }
+                for (const auto& [x, z] : boulders) {
+                    const float gx = (float)(bx + x) + 0.5f, gz = (float)(bz + z) + 0.5f;
+                    if (gx < 0.0f || gz < 0.0f || gx >= (float)RAID_WORLD || gz >= (float)RAID_WORLD) continue;
+                    spin = spin * 1103515245u + 12345u;
+                    makeProp(world, boulder, Transform{ gx, terrain.heightAt(gx, gz), gz }, (float)(spin >> 16) / 65536.0f * 6.2831853f);
+                }
+                debuglog::line("test", "raid.city: %d Boulders, %d Trees", (int)boulders.size(), (int)trees.size());
+            }
             debugRoom.zoned = true;
         }
         world.resource<EveryoneAtWar>().on = true;
@@ -1514,7 +1534,7 @@ int App::testCheck() {
         const Vec2 home = s.spots[0];
         // Nobody sleeps or starves: every hour is raiding. Bombers home get their 8 Bombs back
         for (ObjectId u : tests.units) {
-            if (Needs* n = world.get<Needs>(u)) n->rested = n->maxRested, n->hunger = n->maxHunger;
+            if (Needs* n = world.get<Needs>(u)) n->rested = n->maxRested, n->hunger = n->maxHunger, n->comfort = n->maxComfort;
             const RaidUnit* ru = world.get<RaidUnit>(u);
             const Transform* tr = world.get<Transform>(u);
             Inventory* inv = world.get<Inventory>(u);
@@ -1558,6 +1578,11 @@ int App::testCheck() {
         std::snprintf(line, sizeof line, "day %d: %d of %d barrels and %d of %d items (%d stockpiles) taken (barrels/items by day:%s); %d pieces, %d storeys; %d Bombs planted, %d given at home; doors standing %d of %d, walls %d; set-up missed %d pieces",
                       day, taken, (int)s.at["barrels"], items, (int)s.at["stock"], (int)s.at["piles"], days.c_str(), (int)s.at["pieces"], (int)s.at["storeys"], planted, (int)s.at["bombsGiven"], doors, (int)s.at["doors"], walls, (int)s.at["missed"]);
         s.note = std::string(line) + "; barrels emptied " + std::to_string(emptied) + ", Wagon loads home " + std::to_string(rs.wagonLoads) + " (in Wagons now " + std::to_string(wagonItems) + " items; wagoners pulling " + std::to_string(pulling) + ", going home " + std::to_string(goingHome) + ", to a store " + std::to_string(wagonSteal) + ", carrying " + std::to_string(wagonCarry) + ", idle " + std::to_string(wagonIdle) + ")" + ", raiders " + std::to_string(tests.units.size()) + ", buildings " + std::to_string((int)s.at["buildings"]) + "; raid: " + rs.last;
+        // Each game hour, a line in the log (Debug logging on) to follow a long watched run by: how far, and what the bands are doing
+        if (const int hour = (int)(t / GAME_HOUR_LIVE); hour > (int)s.at["loggedHour"]) {
+            s.at["loggedHour"] = hour;
+            debuglog::line("test", "raid hour %d: %s; %s", hour, s.note.substr(0, 600).c_str(), rs.last.substr(0, 400).c_str());
+        }
         if (day > 5 && taken + items == 0) return -1;   // nothing by day 5: broken
         if (day > 10 || (taken >= (int)s.at["barrels"] && items >= (int)s.at["stock"])) return 1;
         return 0;
@@ -2320,7 +2345,7 @@ void App::startNextTest() {
     debugRoom.autoSpeed = false;
     tests.plain = tests.current == RaidDefense || tests.current == RaidAttack || tests.current == RaidTunnel || tests.current == RaidCity;
     debugRoom.speed = tests.plain ? RAID_SPEED : TEST_SPEED;
-    if (RAID_CITY_WATCH && tests.current == RaidCity) debugRoom.speed = 1;
+    if (RAID_CITY_WATCH && tests.current == RaidCity) debugRoom.speed = 4;
     debugRoom.started = true;
     debugRoom.running = true;
     debugRoom.runUntil = -1.0;
