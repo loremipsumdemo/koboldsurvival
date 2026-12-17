@@ -43,6 +43,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <sstream>
 
 int debugTestsScene();   // app_debug_room.cpp
 
@@ -96,7 +97,7 @@ const Case CASES[CaseCount] = {
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
     { "raid.breach", 300, 12, "4 raiders with 2 bombs each, at war with a house whose door faces away: they pick the door, plant 4, it breaks" },
-    { "raid.defense", 21800, 6, "10 defence strategies (rings, rooms off hallways, a courtyard of towers), each a faction of 10 builders that starts with one barrel and 1,000 wood on one foundation and gets one more barrel and 1,000 wood each morning, growing its base to keep them, against bands of 3 raiders on the same attack; builders 6 am to 2 am, raiders 2 to 6 am, every day till day 30; the side out of turn is penned out cold; the fewest items lost wins" },
+    { "raid.defense", 21800, 6, "16 base designs from the tournament pool, each a faction of 3 builders that starts with one barrel, 100 wood and 20 stone on one foundation and gets the same again each morning, growing its base to keep them, against bands of 3 raiders on the same attack; builders 6 am to 2 am, raiders 2 to 6 am, every day till day 20; the side out of turn is penned out cold; the fewest items missed wins, and the bottom 4 designs are replaced" },
     { "raid.attack", 21800, 6, "An attack strategy per set, each a band of 3 raiders against its own faction on the same defence; days as raid.defense" },
 };
 
@@ -105,13 +106,14 @@ bool up(World& w, ObjectId e) {
     return w.has<Entity>(e) && !outCold(w, e) && !inPrisonerCage(w, e) && (!n || n->hp > 0);
 }
 
-// raid.defense and raid.attack (docs/raid-defense.md)
-constexpr int RAID_SETS = 10, RAID_DEFENDERS = 10, RAID_RAIDERS = 3, RAID_BOMBS = 4;
-// Each set's zones, in 5 columns and 2 rows of the 512-tile room: a RAID_BUILD_ZONE square building zone, the raiders' zone east of it
-// and open into it, the defenders' waiting zone south of it, apart
+// raid.defense and raid.attack (docs/raid-defense.md, docs/raid-tournament.md)
+constexpr int RAID_SETS = 16, RAID_DEFENDERS = 3, RAID_RAIDERS = 3, RAID_BOMBS = 4;
+// Each set's zones, in 4 columns and 4 rows of the RAID_WORLD-tile room: a RAID_BUILD_ZONE square building zone, the raiders' zone east
+// of it and open into it, the defenders' waiting zone south of it, apart
+constexpr int RAID_WORLD = 512, RAID_COLUMNS = 4;
 constexpr int RAID_BUILD_ZONE = 64, RAID_RAIDER_ZONE_W = 32;
-static int raidZoneX(int i) { return 4 + (i % 5) * 101; }
-static int raidZoneZ(int i) { return 60 + (i / 5) * 256; }
+static int raidZoneX(int i) { return 4 + (i % RAID_COLUMNS) * 101; }
+static int raidZoneZ(int i) { return 60 + (i / RAID_COLUMNS) * 120; }
 // Whether a spot is in one of set i's three zones: its building zone, its raiders' zone, its defenders' waiting zone (as laid out
 // in the test's set-up)
 static bool inRaidZones(int i, float x, float z) {
@@ -119,24 +121,27 @@ static bool inRaidZones(int i, float x, float z) {
     auto in = [&](float x0, float z0, float w, float d) { return x >= x0 && z >= z0 && x <= x0 + w && z <= z0 + d; };
     return in(ox, oz, B, B) || in(ox + B, oz + 8.0f, (float)RAID_RAIDER_ZONE_W, B - 16.0f) || in(ox + 20.0f, oz + B + 16.0f, 24.0f, 16.0f);
 }
-// A base grows from one barrel on one foundation: each morning one more barrel and RAID_DAILY_WOOD more wood (the first day's too).
-// The plan is drawn for RAID_PLAN_BARRELS barrels (every barrel of the run), and laid stage by stage as the wood allows
-constexpr int RAID_DAILY_WOOD = 1000, RAID_PLAN_BARRELS = 20, RAID_PLAN_PILES = 6;
+// A base grows from one barrel on one foundation: each morning one more barrel, RAID_DAILY_WOOD more wood and RAID_DAILY_STONE more stone
+// (the first day's too). Wood is about what 3 builders lay in a day, so the stone (a fifth of it, twice as strong) is short, and where it
+// goes is the design's choice (its StonePlan). The plan is drawn for RAID_PLAN_BARRELS barrels, and laid stage by stage
+constexpr int RAID_DAILY_WOOD = 100, RAID_DAILY_STONE = RAID_DAILY_WOOD / 5, RAID_PLAN_BARRELS = 20, RAID_PLAN_PILES = 6;
 constexpr double RAID_FROM_HOUR = 2.0, RAID_TO_HOUR = 6.0;   // the raiders' hours: the last four before daylight; the builders have the other 20
-constexpr int RAID_FIRST_DAY = 6, RAID_LAST_DAY = 30;   // five days to build, then a raid every night till day 30
+constexpr int RAID_FIRST_DAY = 6, RAID_LAST_DAY = 20;   // five days to build, then a raid every night till day 20
 constexpr int RAID_BARREL_ITEMS = 100;   // a barrel of loot counts as this many items (a raider's load of stock)
 constexpr int RAID_SPEED = 64;
 constexpr double RAID_REAL_MOST_MS = 900000.0;   // the raid tests' 30 days: up to 15 real minutes, drawn plain (tests.plain)
 constexpr int RAID_BEST_DEFENSE = 2, RAID_BEST_ATTACK = 6;    // what the other side uses: the best so far (vault won the zoned 30-day run)
 struct RaidSetRun {
     int faction = -1, defense = 0, attack = 0;
+    DefenseStrategy strategy;   // its base's design (raid.defense: from the tournament's pool, poolIndex)
+    int poolIndex = -1, stoneGiven = 0, missedNow = 0;
     std::vector<ObjectId> units, raiders;
     ObjectId keeper = NO_OBJECT, altarProp = NO_OBJECT;
     int zoneX = 0, zoneZ = 0;   // the building zone's corner (RAID_BUILD_ZONE square)
     std::string altarTrouble;   // the first thing found wrong with its Altar: not placed, gone, another owner's, out of its zone
     // Warnings: things that may spoil its result without making it useless (the first time each is seen), and what is counted
     std::vector<std::string> warnings;
-    int stallHours = 0, lastBuilt = -1, idleRaids = 0, takenAtDusk = 0, brokenAtDusk = 0;
+    int stallHours = 0, lastBuilt = -1, idleRaids = 0, takenAtDusk = 0, brokenAtDusk = 0, repens = 0;
     bool warnedStall = false, warnedOwner = false, warnedWood = false;
     Vec2 altar{ 0.0f, 0.0f }, home{ 0.0f, 0.0f }, pen{ 0.0f, 0.0f }, raiderPen{ 0.0f, 0.0f };   // pens: where a side is kept out cold out of turn
     std::vector<Vec2> homeSpots;
@@ -162,8 +167,160 @@ struct RaidRun {
     int sampledHour = -1;
     int progressDay = 0;   // the last morning the progress file was written
     std::string stopped;   // why the run was stopped as useless: a unit out of its set's zones, an Altar lost or out of its zone
+    bool poolSaved = false;   // the tournament's next generation written (once, at the end)
+    std::string poolNote;
 };
 RaidRun raidRun;
+
+// The raid tournament's pool (docs/raid-tournament.md): this generation's designs and their scores so far, kept in control/raid-pool.txt
+// beside the game. Missed: the items a base was given over the run that it does not have at the end (taken by raiders, or never given
+// because it went out), averaged over its runs; then broken pieces; then its plan's pieces. The fewest first.
+struct PoolDesign {
+    DefenseStrategy strategy;
+    int id = 0, born = 1, runs = 0, pieces = 0;
+    double missedSum = 0.0, brokenSum = 0.0;
+    double missed() const { return runs ? missedSum / runs : 0.0; }
+    double broken() const { return runs ? brokenSum / runs : 0.0; }
+};
+struct RaidPool {
+    int generation = 1, nextId = 1;
+    uint32_t seed = 20261217u;
+    std::vector<PoolDesign> designs;
+};
+// Each generation: the bottom 4 dropped; 3 changed copies of the best 6, 1 new
+constexpr int RAID_POOL_DROP = 4, RAID_POOL_NEW = 1, RAID_POOL_PARENTS = 6;
+RaidPool raidPool;
+
+std::string raidPoolPath(const std::string& dir) { return (dir.empty() ? std::string("control") : dir) + "/raid-pool.txt"; }
+
+// The pool as written last, or the first generation (the hand designs, then random ones) when there is none or it can't be read
+RaidPool loadRaidPool(const std::string& dir) {
+    RaidPool pool;
+    std::ifstream in(raidPoolPath(dir));
+    std::string line;
+    while (in && std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        std::istringstream words(line);
+        std::string head;
+        words >> head;
+        if (head == "generation") {
+            std::string k;
+            words >> pool.generation >> k >> pool.nextId >> k >> pool.seed;
+        } else if (head == "design") {
+            PoolDesign d;
+            std::string bar;
+            words >> d.id >> d.born >> d.runs >> d.missedSum >> d.brokenSum >> d.pieces >> bar;
+            std::string genes;
+            std::getline(words, genes);
+            if (bar == "|" && parseStrategy(genes, d.strategy)) pool.designs.push_back(d);
+        }
+    }
+    if ((int)pool.designs.size() >= RAID_SETS) {
+        pool.designs.resize(RAID_SETS);
+        return pool;
+    }
+    pool = RaidPool{};
+    for (const DefenseStrategy& s : defenseStrategies()) {
+        PoolDesign d;
+        d.strategy = s;
+        d.id = pool.nextId++;
+        pool.designs.push_back(d);
+    }
+    while ((int)pool.designs.size() < RAID_SETS) {
+        PoolDesign d;
+        d.strategy = randomStrategy(pool.seed);
+        d.id = pool.nextId++;
+        pool.designs.push_back(d);
+    }
+    return pool;
+}
+
+void saveRaidPool(const std::string& dir, const RaidPool& pool) {
+    std::ofstream out(raidPoolPath(dir), std::ios::trunc);
+    out << "# The raid tournament's pool (docs/raid-tournament.md): the designs of the next run and their scores so far. One a line: id,\n"
+           "# generation born, runs, missed (sum), broken pieces (sum), plan pieces | its genes. Delete the file to start again.\n";
+    out << "generation " << pool.generation << " next " << pool.nextId << " seed " << pool.seed << "\n";
+    for (const PoolDesign& d : pool.designs) {
+        out << "design " << d.id << " " << d.born << " " << d.runs << " " << (long long)std::llround(d.missedSum) << " " << (long long)std::llround(d.brokenSum)
+            << " " << d.pieces << " | " << strategyText(d.strategy) << "\n";
+    }
+}
+
+// The pool ranked, best first
+std::vector<size_t> rankRaidPool(const RaidPool& pool) {
+    std::vector<size_t> order;
+    for (size_t i = 0; i < pool.designs.size(); ++i) order.push_back(i);
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+        const PoolDesign &x = pool.designs[a], &y = pool.designs[b];
+        if (std::abs(x.missed() - y.missed()) > 0.5) return x.missed() < y.missed();
+        if (std::abs(x.broken() - y.broken()) > 0.05) return x.broken() < y.broken();
+        return x.pieces < y.pieces;
+    });
+    return order;
+}
+
+// The end of a raid.defense run: each design's numbers added to the pool, the pool ranked (its averages), a line per design added to
+// control/raid-history.txt, the bottom RAID_POOL_DROP dropped and replaced (changed copies of the best RAID_POOL_PARENTS, the better the more often,
+// and RAID_POOL_NEW new ones; none the same as a design already in), and the next generation written. Returns a note of it.
+std::string finishRaidGeneration(const std::string& dir) {
+    for (const RaidSetRun& s : raidRun.sets) {
+        if (s.poolIndex < 0 || s.poolIndex >= (int)raidPool.designs.size()) continue;
+        PoolDesign& d = raidPool.designs[(size_t)s.poolIndex];
+        ++d.runs;
+        d.missedSum += s.missedNow;
+        d.brokenSum += s.brokenNow;
+        d.pieces = s.planPieces;
+    }
+    const std::vector<size_t> order = rankRaidPool(raidPool);
+    std::string note = "  Tournament generation " + std::to_string(raidPool.generation) + ", ranked by items missed (the average of its runs), then pieces broken, then plan pieces:\n";
+    std::ofstream hist((dir.empty() ? std::string("control") : dir) + "/raid-history.txt", std::ios::app);
+    hist << "generation " << raidPool.generation << "\n";
+    for (size_t k = 0; k < order.size(); ++k) {
+        const PoolDesign& d = raidPool.designs[order[k]];
+        char row[200];
+        std::snprintf(row, sizeof row, "  %2d. #%-3d %-22s missed %6.0f, broken %5.1f, %4d pieces, %d run%s%s", (int)k + 1, d.id, d.strategy.name.c_str(), d.missed(),
+                      d.broken(), d.pieces, d.runs, d.runs == 1 ? "" : "s", (int)k >= RAID_SETS - RAID_POOL_DROP ? ", dropped" : "");
+        note += std::string("  ") + row + "\n";
+        hist << row << " | " << strategyText(d.strategy) << "\n";
+    }
+    std::vector<PoolDesign> next;
+    for (size_t k = 0; k < order.size() && (int)next.size() < RAID_SETS - RAID_POOL_DROP; ++k) next.push_back(raidPool.designs[order[k]]);
+    const int parents = std::min(RAID_POOL_PARENTS, (int)next.size());
+    auto genes = [](const DefenseStrategy& s) {
+        DefenseStrategy t = s;
+        t.name.clear();
+        return strategyText(t);
+    };
+    for (int made = 0; (int)next.size() < RAID_SETS; ++made) {
+        PoolDesign d;
+        for (int tries = 0; tries < 20; ++tries) {
+            if (made < RAID_POOL_DROP - RAID_POOL_NEW && parents > 0) {
+                // A parent, the k-th best with weight parents - k
+                raidPool.seed = raidPool.seed * 1664525u + 1013904223u;
+                int pick = (int)((raidPool.seed >> 8) % (uint32_t)(parents * (parents + 1) / 2)), k = 0;
+                while (pick >= parents - k) pick -= parents - k, ++k;
+                d.strategy = mutateStrategy(next[(size_t)k].strategy, raidPool.seed);
+            } else {
+                d.strategy = randomStrategy(raidPool.seed);
+            }
+            bool same = false;
+            for (const PoolDesign& o : next) same = same || genes(o.strategy) == genes(d.strategy);
+            if (!same) break;
+        }
+        d.id = raidPool.nextId++;
+        d.born = raidPool.generation + 1;
+        bool taken = false;
+        for (const PoolDesign& o : next) taken = taken || o.strategy.name == d.strategy.name;
+        if (taken) d.strategy.name += "#" + std::to_string(d.id);
+        note += "    new: #" + std::to_string(d.id) + " " + d.strategy.name + (made < RAID_POOL_DROP - RAID_POOL_NEW ? " (a changed copy)" : " (random)") + "\n";
+        next.push_back(d);
+    }
+    raidPool.designs = next;
+    ++raidPool.generation;
+    saveRaidPool(dir, raidPool);
+    return note + "  Generation " + std::to_string(raidPool.generation) + " written to " + raidPoolPath(dir) + "\n";
+}
+
 int testFaction(int n) {
     int slot = 2 * n + 2;
     if (slot == playerSlot()) ++slot;
@@ -257,6 +414,7 @@ void App::buildTestScene() {
     tests.state = TestRun::State{};
     tests.units.clear();
     tests.hour = CASES[id].hour;
+    setTestFactions(0);   // a raid test sets its own again
     world.resource<EveryoneAtPeace>().on = false;
     invalidateClaims(world);   // the claims cache can outlive the last scene's world (its revisions start over)
     const int f = testFaction(0);
@@ -496,27 +654,29 @@ void App::buildTestScene() {
         // out cold, and bring loot back there, where it is destroyed), and the defenders' waiting zone apart (penned there out cold during
         // raids). raid.defense: a defence strategy per set, every band the same attack. raid.attack: an attack per band, the same defence.
         const bool defending = (CaseId)tests.current == RaidDefense;
+        const int sets = defending ? RAID_SETS : std::min(RAID_SETS, (int)attackStrategies().size());
+        if (defending) raidPool = loadRaidPool(control.dir);
         {
-            std::vector<uint8_t> open((size_t)512 * 512, 0);
+            std::vector<uint8_t> open((size_t)RAID_WORLD * RAID_WORLD, 0);
             auto zone = [&](int x0, int z0, int w, int d) {
                 for (int z = z0; z < z0 + d; ++z) {
                     for (int x = x0; x < x0 + w; ++x) {
-                        if (x >= 0 && z >= 0 && x < 512 && z < 512) open[(size_t)z * 512 + x] = 1;
+                        if (x >= 0 && z >= 0 && x < RAID_WORLD && z < RAID_WORLD) open[(size_t)z * RAID_WORLD + x] = 1;
                     }
                 }
             };
-            for (int i = 0; i < RAID_SETS; ++i) {
+            for (int i = 0; i < sets; ++i) {
                 const int ox = raidZoneX(i), oz = raidZoneZ(i);
                 zone(ox, oz, RAID_BUILD_ZONE, RAID_BUILD_ZONE);                                            // building
                 zone(ox + RAID_BUILD_ZONE, oz + 8, RAID_RAIDER_ZONE_W, RAID_BUILD_ZONE - 16);              // raiders', open into it
                 zone(ox + 20, oz + RAID_BUILD_ZONE + 16, 24, 16);                                         // defenders' waiting, apart
             }
-            terrain.open(zonedFlatSource(512, open));
+            terrain.open(zonedFlatSource(RAID_WORLD, open));
             renderer.uploadTerrain(terrain);
             debugRoom.zoned = true;
-            for (int z = 0; z < 512; ++z) {
-                for (int x = 0; x < 512; ++x) {
-                    if (!open[(size_t)z * 512 + x]) terrain.setSightBlock(x, z, 64.0f);
+            for (int z = 0; z < RAID_WORLD; ++z) {
+                for (int x = 0; x < RAID_WORLD; ++x) {
+                    if (!open[(size_t)z * RAID_WORLD + x]) terrain.setSightBlock(x, z, 64.0f);
                 }
             }
         }
@@ -524,21 +684,26 @@ void App::buildTestScene() {
         world.resource<BrokenTally>() = BrokenTally{};
         world.resource<NoLockpicking>() = NoLockpicking{};
         raidRun = RaidRun{};
+        // A test faction for each set (the 15 colored NPC factions are too few for 32), a colored one for every band of raiders
+        setTestFactions(sets);
         std::vector<int> factions;
-        for (int slot = 0; slot < PALETTE_COUNT; ++slot) {
-            if (slot != playerSlot()) factions.push_back(paletteFactionId(slot));
+        for (int k = 0; k < sets; ++k) factions.push_back(TEST_FACTION_FIRST_ID + k);
+        int raiders = -1;
+        for (int slot = 0; slot < PALETTE_COUNT && raiders < 0; ++slot) {
+            if (slot != playerSlot()) raiders = paletteFactionId(slot);
         }
-        const int raiders = factions[RAID_SETS];
         world.resource<NoLockpicking>().factions.insert(raiders);   // they bomb their way in: what is measured is what bombs cost
-        for (int i = 0; i < RAID_SETS; ++i) {
+        for (int i = 0; i < sets; ++i) {
             RaidSetRun set;
             set.faction = factions[i];
             set.defense = defending ? i : RAID_BEST_DEFENSE;
             set.attack = defending ? RAID_BEST_ATTACK : i;
+            set.strategy = defending ? raidPool.designs[(size_t)i].strategy : defenseStrategies()[RAID_BEST_DEFENSE];
+            set.poolIndex = defending ? i : -1;
             const int ox = raidZoneX(i), oz = raidZoneZ(i);
             const int d = set.faction;
             // The base as it will be (for every barrel of the run, with stockpiles for the wood), laid by its keeper stage by stage
-            const DefenseStrategy& ds = defenseStrategies()[set.defense];
+            const DefenseStrategy& ds = set.strategy;
             BaseDesign design = designRaidBase(ds, RAID_PLAN_BARRELS, RAID_PLAN_PILES);
             // The Altar: in the middle of the building zone when the base is built round it, else west in it with the base east of it
             const bool roundAltar = design.altarX >= 0;
@@ -555,7 +720,7 @@ void App::buildTestScene() {
             setFactionRules(world, d, rules);
             invalidateClaims(world);
             for (PlanPiece& p : design.plan.pieces) {
-                if (p.kind == PropKind::StoneStockpile || p.kind == PropKind::IronStockpile) p.kind = PropKind::WoodStockpile;   // only wood is given
+                if (p.kind == PropKind::IronStockpile) p.kind = PropKind::WoodStockpile;   // wood and stone are given, no iron
             }
             const int bx = roundAltar ? (int)ax - design.altarX : (int)ax + 2, bz = roundAltar ? (int)az - design.altarZ : (int)az - design.plan.d / 2;
             set.claimFit = (int)checkFoundation(world, terrain, bx, bz, bx + design.plan.w - 1, bz + design.plan.d - 1, d);
@@ -640,7 +805,7 @@ void App::buildTestScene() {
             debugRoom.sides.push_back({ d, factionName(d), RAID_DEFENDERS });
             raidRun.sets.push_back(set);
         }
-        debugRoom.sides.push_back({ raiders, factionName(raiders), RAID_SETS * RAID_RAIDERS });
+        debugRoom.sides.push_back({ raiders, factionName(raiders), sets * RAID_RAIDERS });
         settleFactionHomes(world, terrain);
         settleClaimOwnership(world);
         for (const RaidSetRun& set : raidRun.sets) {
@@ -1096,7 +1261,10 @@ int App::testCheck() {
             RaidSetRun& set = raidRun.sets[i];
             const int band = (int)i;
             rs.hold[band] = !raidTime;
-            if (KeptBase* kb = world.get<KeptBase>(set.keeper)) kb->building = !raidTime && !set.outOn;
+            if (KeptBase* kb = world.get<KeptBase>(set.keeper)) {
+                kb->building = !raidTime && !set.outOn;
+                kb->upgrading = kb->building && hourNow >= 6.0 && hourNow < 20.0;   // rebuilding in stone: done well before the raiders' hours
+            }
             // Stores carried in: once the floor a stockpile or barrel of the plan goes on is built, one from the yard is put there (a
             // stand-in for carrying it, a few each look); what the raiders took from the yard is not there to carry
             if (const KeptBase* kb = world.get<KeptBase>(set.keeper); kb && !raidTime) {
@@ -1181,32 +1349,37 @@ int App::testCheck() {
                 };
                 if (const ObjectId b = putDownNear(PropKind::Barrel); b != NO_OBJECT) set.yardBarrels.push_back(b);
                 ++set.barrelsGiven;
-                int woodLeft = RAID_DAILY_WOOD;
-                auto fill = [&](ObjectId pile) {
-                    Storage* st = world.get<Storage>(pile);
-                    if (!st) return;
-                    for (ItemStack& slot : st->slots) {
-                        if (woodLeft <= 0) break;
-                        if (slot.count > 0 && slot.item != wood) continue;
-                        const int room = stackLimit(wood) - (slot.count > 0 ? slot.count : 0);
-                        const int n = std::min(room, woodLeft);
-                        if (n <= 0) continue;
-                        slot = ItemStack{ wood, (slot.count > 0 ? slot.count : 0) + n };
-                        woodLeft -= n;
+                // Wood and stone: into its stockpiles of the kind that have room, else into a new one put down the same way
+                auto give = [&](int item, PropKind pileKind, int amount) {
+                    int left = amount;
+                    auto fill = [&](ObjectId pile) {
+                        Storage* st = world.get<Storage>(pile);
+                        if (!st) return;
+                        for (ItemStack& slot : st->slots) {
+                            if (left <= 0) break;
+                            if (slot.count > 0 && slot.item != item) continue;
+                            const int room = stackLimit(item) - (slot.count > 0 ? slot.count : 0);
+                            const int n = std::min(room, left);
+                            if (n <= 0) continue;
+                            slot = ItemStack{ item, (slot.count > 0 ? slot.count : 0) + n };
+                            left -= n;
+                        }
+                    };
+                    for (ObjectId e : world.view<Prop, Owner, Storage>()) {
+                        if (left <= 0) break;
+                        if (world.get<Owner>(e)->faction != set.faction || world.get<Prop>(e)->kind != pileKind || world.has<Blueprint>(e)) continue;
+                        fill(e);
                     }
+                    while (left > 0) {
+                        const ObjectId pile = putDownNear(pileKind);
+                        if (pile == NO_OBJECT) break;
+                        set.yardPiles.push_back(pile);
+                        fill(pile);
+                    }
+                    return amount - left;
                 };
-                for (ObjectId e : world.view<Prop, Owner, Storage>()) {
-                    if (woodLeft <= 0) break;
-                    if (world.get<Owner>(e)->faction != set.faction || world.get<Prop>(e)->kind != PropKind::WoodStockpile || world.has<Blueprint>(e)) continue;
-                    fill(e);
-                }
-                while (woodLeft > 0) {
-                    const ObjectId pile = putDownNear(PropKind::WoodStockpile);
-                    if (pile == NO_OBJECT) break;
-                    set.yardPiles.push_back(pile);
-                    fill(pile);
-                }
-                set.woodGiven += RAID_DAILY_WOOD - woodLeft;
+                set.woodGiven += give(wood, PropKind::WoodStockpile, RAID_DAILY_WOOD);
+                set.stoneGiven += give(stone, PropKind::StoneStockpile, RAID_DAILY_STONE);
             }
             // Nobody sleeps in these tests: every hour is work
             for (ObjectId u : set.units) {
@@ -1323,9 +1496,39 @@ int App::testCheck() {
                 for (size_t k = 0; k < set.units.size(); ++k) {
                     const ObjectId u = set.units[k];
                     if (!world.has<Entity>(u)) continue;
+                    // Off any floor or work it was on: down on the ground of the pen
+                    if (const Carried* cd = world.get<Carried>(u)) putDown(world, cd->by);
+                    world.remove<Working>(u);
+                    world.remove<Storey>(u);
+                    world.remove<Upstairs>(u);
                     penAt(u, set.pen, k);
                     keepOut(u);
                     world.add(u, TrapHeld{ NO_OBJECT, (float)((RAID_TO_HOUR - RAID_FROM_HOUR) * GAME_HOUR_LIVE + 10.0) });
+                }
+            }
+            // Penned builders stay penned, out cold, the whole night: one found out of the waiting zone is put back (and the first
+            // time, what it was doing is noted)
+            if (raidTime && set.penned) {
+                const float px0 = set.pen.x - 2.0f, pz0 = set.pen.z - 2.0f;
+                for (size_t k = 0; k < set.units.size(); ++k) {
+                    const ObjectId u = set.units[k];
+                    const Transform* tr = world.get<Transform>(u);
+                    if (!tr || !world.has<Entity>(u)) continue;
+                    const bool inPen = tr->x >= px0 && tr->z >= pz0 && tr->x <= px0 + 20.0f && tr->z <= pz0 + 14.0f;
+                    if (inPen && outCold(world, u)) continue;
+                    if (set.repens++ == 0) {
+                        char why[220];
+                        std::snprintf(why, sizeof why, "day %d hour %d: a builder (unit %u) got loose from its pen: at %.0f, %.0f, storey %d, %s%s%s; put back", day,
+                                      (int)hourNow, (unsigned)u, tr->x, tr->z, storeyOf(world, u), outCold(world, u) ? "out cold" : "awake",
+                                      world.has<Carried>(u) ? ", carried" : "", world.has<Working>(u) ? ", working" : "");
+                        set.warnings.push_back(why);
+                    }
+                    if (const Carried* cd = world.get<Carried>(u)) putDown(world, cd->by);
+                    world.remove<Working>(u);
+                    world.remove<Storey>(u);
+                    world.remove<Upstairs>(u);
+                    penAt(u, set.pen, k);
+                    keepOut(u);
                 }
             }
             if (!raidTime && set.penned) {
@@ -1374,11 +1577,11 @@ int App::testCheck() {
                 // Lost: the barrels it was given that are gone (a barrel is RAID_BARREL_ITEMS items), and the stock raiders took home.
                 // Wood built with is not lost
                 set.lostItems = std::max(0, set.barrelsGiven - barrels) * RAID_BARREL_ITEMS + h.items;
-                char row[420];
+                char row[520];
                 std::snprintf(row, sizeof row,
-                              "d%d: LOST %d; barrels %d of %d given, stock %d (wood given %d); built %d of %d pieces, carried in %d; raiders took home %d barrels, "
+                              "d%d: LOST %d; barrels %d of %d given, stock %d (wood given %d, stone %d; stone laid %d, rebuilt in stone %d); built %d of %d pieces, carried in %d; raiders took home %d barrels, "
                               "%d stock, dropped %d; missing %d, laid %d, hardened %d, traps +%d shut %d; raiders up again %d",
-                              day - 1, set.lostItems, barrels, set.barrelsGiven, stock, set.woodGiven, kb ? kb->builtNow : 0, kb ? kb->keptPieces : 0, set.carriedIn,
+                              day - 1, set.lostItems, barrels, set.barrelsGiven, stock, set.woodGiven, set.stoneGiven, kb ? kb->stoneLaid : 0, kb ? kb->upgraded : 0, kb ? kb->builtNow : 0, kb ? kb->keptPieces : 0, set.carriedIn,
                               h.barrels, h.items, h.dropped, kb ? kb->missingNow : -1, kb ? kb->relaid : 0, kb ? kb->hardened : 0, kb ? kb->trapsAdded : 0, shut,
                               set.respawns);
                 if (raidDay(day - 1) || day == RAID_FIRST_DAY) {
@@ -1395,14 +1598,14 @@ int App::testCheck() {
             for (size_t i = 0; i < raidRun.sets.size() && raidRun.stopped.empty(); ++i) {
                 const RaidSetRun& s = raidRun.sets[i];
                 if (!s.altarTrouble.empty()) {
-                    raidRun.stopped = defenseStrategies()[s.defense].name + std::string(" (") + factionName(s.faction) + "): " + s.altarTrouble;
+                    raidRun.stopped = s.strategy.name + " (" + factionName(s.faction) + "): " + s.altarTrouble;
                     break;
                 }
                 const Transform* at = world.get<Transform>(s.altarProp);
                 if (at && !(at->x >= s.zoneX && at->z >= s.zoneZ && at->x <= s.zoneX + RAID_BUILD_ZONE && at->z <= s.zoneZ + RAID_BUILD_ZONE)) {
                     char why[160];
                     std::snprintf(why, sizeof why, "its Altar is at %.0f, %.0f, out of its building zone", at->x, at->z);
-                    raidRun.stopped = defenseStrategies()[s.defense].name + std::string(" (") + factionName(s.faction) + "): " + why;
+                    raidRun.stopped = s.strategy.name + " (" + factionName(s.faction) + "): " + why;
                     break;
                 }
                 // Out of turn, a side stays in its pen: builders in their waiting zone through the raiders' hours, raiders in their own
@@ -1422,7 +1625,7 @@ int App::testCheck() {
                         char why[200];
                         std::snprintf(why, sizeof why, "a %s (unit %u) is out of its pen at %.0f, %.0f in the other side's hours (day %d, hour %d)",
                                       builder ? "builder" : "raider", (unsigned)u, tr->x, tr->z, day, (int)hourNow);
-                        raidRun.stopped = defenseStrategies()[s.defense].name + std::string(" (") + factionName(s.faction) + "): " + why;
+                        raidRun.stopped = s.strategy.name + " (" + factionName(s.faction) + "): " + why;
                         break;
                     }
                 }
@@ -1430,7 +1633,7 @@ int App::testCheck() {
                 for (ObjectId u : s.units) {
                     if (!raidRun.stopped.empty()) break;
                     if (world.has<Entity>(u) && !world.has<Corpse>(u)) continue;
-                    raidRun.stopped = defenseStrategies()[s.defense].name + std::string(" (") + factionName(s.faction) + "): a builder (unit " +
+                    raidRun.stopped = s.strategy.name + " (" + factionName(s.faction) + "): a builder (unit " +
                                       std::to_string(u) + ") died on day " + std::to_string(day);
                 }
                 for (int side = 0; side < 2 && raidRun.stopped.empty(); ++side) {
@@ -1440,7 +1643,7 @@ int App::testCheck() {
                         char why[200];
                         std::snprintf(why, sizeof why, "a %s (unit %u) is at %.0f, %.0f, outside its set's zones (day %d, hour %d)", side == 0 ? "builder" : "raider",
                                       (unsigned)u, tr->x, tr->z, day, (int)hourNow);
-                        raidRun.stopped = defenseStrategies()[s.defense].name + std::string(" (") + factionName(s.faction) + "): " + why;
+                        raidRun.stopped = s.strategy.name + " (" + factionName(s.faction) + "): " + why;
                         break;
                     }
                 }
@@ -1451,11 +1654,15 @@ int App::testCheck() {
                 for (ObjectId e : world.view<Prop, Owner>()) {
                     if (world.get<Owner>(e)->faction == set.faction && world.get<Prop>(e)->kind == PropKind::Barrel) ++barrels;
                 }
-                const int stock = factionStock(world, set.faction, wood);
+                const int stock = factionStock(world, set.faction, wood) + factionStock(world, set.faction, stone);
                 const RaidState::Haul& h = rs.hauls[set.faction];
                 const auto broke = tally.brokenOf.find(set.faction);
                 const int broken = broke == tally.brokenOf.end() ? 0 : broke->second;
-                const int spent = std::max(0, set.woodGiven - stock - h.items);
+                const int spent = std::max(0, set.woodGiven + set.stoneGiven - stock - h.items);
+                // Missed: of all a base still in would have been given by now (a barrel, the wood and the stone each morning), what it does
+                // not have: taken, or never given because it went out. Built with is had. The tournament's score: the fewest first
+                const int dayValue = RAID_BARREL_ITEMS + RAID_DAILY_WOOD + RAID_DAILY_STONE;
+                set.missedNow = std::max(0, std::min(day, RAID_LAST_DAY + 1) * dayValue - (barrels * RAID_BARREL_ITEMS + set.woodGiven + set.stoneGiven - h.items));
                 const KeptBase* kb = world.get<KeptBase>(set.keeper);
                 set.barrelsNow = barrels;
                 set.lostNow = std::max(0, set.barrelsGiven - barrels) * RAID_BARREL_ITEMS + h.items;
@@ -1475,7 +1682,7 @@ int App::testCheck() {
                     }
                 }
                 // More wood spent than it was given (wood from somewhere else, or counted twice)
-                if (set.woodGiven - stock - h.items < -5 && !set.warnedWood) {
+                if (set.woodGiven + set.stoneGiven - stock - h.items < -5 && !set.warnedWood) {
                     set.warnedWood = true;
                     set.warnings.push_back("day " + std::to_string(day) + ": wood does not add up: given " + std::to_string(set.woodGiven) + ", in stock " +
                                            std::to_string(stock) + ", taken " + std::to_string(h.items));
@@ -1528,7 +1735,7 @@ int App::testCheck() {
                 const bool defend = (CaseId)tests.current == RaidDefense;
                 char row[240];
                 std::snprintf(row, sizeof row, "%2d. %-14s barrels %2d of %2d, lost %5d, built %4d of %4d, raiders took %5d + broke %4d pieces, %s\n", ++rank,
-                              defend ? defenseStrategies()[s->defense].name : attackStrategies()[s->attack].name, s->barrelsNow, s->barrelsGiven, s->lostNow,
+                              (defend ? s->strategy.name : std::string(attackStrategies()[s->attack].name)).c_str(), s->barrelsNow, s->barrelsGiven, s->lostNow,
                               s->builtNow, s->planPieces, s->takenNow, s->brokenNow, s->outOn ? ("OUT day " + std::to_string(s->outOn)).c_str() : "in");
                 out << row;
                 if (!s->altarTrouble.empty()) out << "    Altar trouble: " << s->altarTrouble << "\n";
@@ -1554,15 +1761,15 @@ int App::testCheck() {
         for (size_t k = 0; k < rank.size(); ++k) {
             const RaidSetRun* r = rank[k];
             note += "    " + std::to_string(k + 1) + ". " +
-                    ((CaseId)tests.current == RaidDefense ? defenseStrategies()[r->defense].name : attackStrategies()[r->attack].name) + " (" +
+                    ((CaseId)tests.current == RaidDefense ? r->strategy.name : std::string(attackStrategies()[r->attack].name)) + " (" +
                     factionName(r->faction) + "): lost " + std::to_string(r->lostItems) +
                     (r->outOn ? ", OUT on day " + std::to_string(r->outOn) : std::string(", still in")) + "\n";
         }
         for (const RaidSetRun& set : raidRun.sets) {
-            const DefenseStrategy& ds = defenseStrategies()[set.defense];
+            const DefenseStrategy& ds = set.strategy;
             char head[300];
             std::snprintf(head, sizeof head, "  %-12s vs %-12s  %d floors, %d tiles (%.0f%% of the claim), %d bombs to the core, foundation check %d, %d pieces short; %s\n",
-                          ds.name, attackStrategies()[set.attack].name, set.floors, set.footprint,
+                          ds.name.c_str(), attackStrategies()[set.attack].name, set.floors, set.footprint,
                           100.0 * set.footprint / (3.14159265 * CLAIM_RADIUS * CLAIM_RADIUS), set.bombsToCore, set.claimFit, set.piecesShort,
                           set.lostOn ? ("no barrels left on day " + std::to_string(set.lostOn)).c_str() : "barrels held");
             note += head;
@@ -1573,6 +1780,12 @@ int App::testCheck() {
         }
         note += "raid: " + rs.last;
         if (!raidRun.stopped.empty()) note = "STOPPED, the run is no use: " + raidRun.stopped + "\n" + note;
+        // The run done: the tournament's next generation (raid.defense)
+        if (raidRun.stopped.empty() && day > RAID_LAST_DAY && (CaseId)tests.current == RaidDefense && !raidRun.poolSaved) {
+            raidRun.poolSaved = true;
+            raidRun.poolNote = finishRaidGeneration(control.dir);
+        }
+        note += raidRun.poolNote;
         s.note = note;
         if (!raidRun.stopped.empty()) return -1;
         return day > RAID_LAST_DAY ? 1 : 0;
@@ -1810,7 +2023,7 @@ void App::drawRaidPanels(float x, float y, float w, float h) {
         renderer.drawUiText(title, x0 + pad, y + pad, theme::TEXT);
         float legendW = 0.0f;
         for (const RaidSetRun& s : raidRun.sets) {
-            const char* name = defending ? defenseStrategies()[s.defense].name : attackStrategies()[s.attack].name;
+            const std::string name = defending ? s.strategy.name : std::string(attackStrategies()[s.attack].name);
             legendW = std::max(legendW, renderer.uiTextWidth(name));
         }
         const float gx = x0 + pad, gy = y + 2.0f * pad + th, gw = panelW - 3.0f * pad - legendW, gh = h - 3.0f * pad - 2.0f * th;
@@ -1827,17 +2040,26 @@ void App::drawRaidPanels(float x, float y, float w, float h) {
         }
         renderer.drawUiText(std::to_string((int)most), gx + 2.0f, gy + 2.0f, RGBA{ 0.7f, 0.7f, 0.7f, 1.0f });
         float ly = gy;
-        for (const RaidSetRun& s : raidRun.sets) {
+        // Sets with the same numbers (every set is given the same, and a base the raiders never get into keeps it all) would draw one
+        // line over another, leaving the last one's color: each line is moved a little off the next, so equal lines show as a band of
+        // every set's color
+        const float fan = std::min(2.0f, 0.12f * gh / (float)std::max<size_t>(1, raidRun.sets.size()));
+        for (size_t si = 0; si < raidRun.sets.size(); ++si) {
+            const RaidSetRun& s = raidRun.sets[si];
             const FactionColor fc = factionColor(s.faction);
             const RGBA c{ fc.r, fc.g, fc.b, 1.0f };
             const std::vector<float>& line = kept ? s.keptLine : s.takenLine;
+            const float off = fan * ((float)si - 0.5f * (float)(raidRun.sets.size() - 1));
             for (size_t k = 1; k < line.size(); ++k) {
                 const float xa = gx + gw * (float)(k - 1) / hoursAll, xb = gx + gw * (float)k / hoursAll;
-                renderer.drawLine2D(xa, gy + gh * (1.0f - line[k - 1] / most), xb, gy + gh * (1.0f - line[k] / most), 2.0f, c);
+                renderer.drawLine2D(xa, gy + gh * (1.0f - line[k - 1] / most) + off, xb, gy + gh * (1.0f - line[k] / most) + off, std::max(1.0f, fan), c);
             }
-            const char* name = defending ? defenseStrategies()[s.defense].name : attackStrategies()[s.attack].name;
-            renderer.drawUiText(name, gx + gw + pad, ly, c);
-            ly += std::min(th, gh / (float)raidRun.sets.size());
+            // The legend: only while every name has a line of its own (32 don't fit; the table names them)
+            if (th * (float)raidRun.sets.size() <= gh + th) {
+                const std::string name = defending ? s.strategy.name : std::string(attackStrategies()[s.attack].name);
+                renderer.drawUiText(name, gx + gw + pad, ly, c);
+                ly += th;
+            }
         }
     };
     panel(x, "UILABEL_DEBUG_RAID_KEPT", true);
@@ -1865,7 +2087,7 @@ void App::drawRaidStats() {
     renderer.drawUiText(head, m, m, theme::TEXT);
     renderer.drawUiText(lang("UILABEL_DEBUG_RAID_STATS_ONLY"), m, m + 1.4f * renderer.uiTextHeight(head), RGBA{ 0.7f, 0.7f, 0.7f, 1.0f });
     const float top = m + 3.0f * renderer.uiTextHeight(head);
-    const float graphH = std::max(160.0f, 0.45f * (float)winH);
+    const float graphH = std::max(140.0f, (raidRun.sets.size() > 12 ? 0.3f : 0.45f) * (float)winH);
     drawRaidPanels(m, top, (float)winW - 2.0f * m, graphH);
     // The table: best first (still in by items lost, then out, the later the better)
     std::vector<const RaidSetRun*> order;
@@ -1878,20 +2100,200 @@ void App::drawRaidStats() {
     const char* cols[] = { "UILABEL_DEBUG_RAID_COL_STRATEGY", "UILABEL_DEBUG_RAID_COL_BARRELS", "UILABEL_DEBUG_RAID_COL_LOST", "UILABEL_DEBUG_RAID_COL_BUILT",
                            "UILABEL_DEBUG_RAID_COL_TAKEN", "UILABEL_DEBUG_RAID_COL_BROKEN", "UILABEL_DEBUG_RAID_COL_OUT" };
     const int COLS = 7;
-    const float tableW = (float)winW - 2.0f * m, colW = tableW / (float)COLS;
-    float y = top + graphH + m;
+    const float y0 = top + graphH + m;
     const float rowH = 1.3f * renderer.uiTextHeight(head);
-    renderer.drawRect(Rect{ m, y - 4.0f, tableW, rowH * (float)(order.size() + 1) + 8.0f }, RGBA{ 0.0f, 0.0f, 0.0f, 0.85f });
-    for (int c = 0; c < COLS; ++c) renderer.drawUiText(lang(cols[c]), m + 6.0f + colW * (float)c, y, RGBA{ 0.8f, 0.8f, 0.6f, 1.0f });
-    for (const RaidSetRun* s : order) {
-        y += rowH;
-        if (y + rowH > (float)winH) break;
+    // As many tables side by side as it takes for every row to fit under the graph (32 sets: two)
+    const int fit = std::max(1, (int)(((float)winH - y0 - 8.0f) / rowH) - 1);
+    const int tables = std::clamp(((int)order.size() + fit - 1) / fit, 1, 3), perTable = ((int)order.size() + tables - 1) / tables;
+    const float tableW = ((float)winW - 2.0f * m - (float)(tables - 1) * m) / (float)tables, colW = tableW / (float)COLS;
+    for (int k = 0; k < tables; ++k) {
+        const float tx = m + (float)k * (tableW + m);
+        const int rows = std::min(perTable, (int)order.size() - k * perTable);
+        renderer.drawRect(Rect{ tx, y0 - 4.0f, tableW, rowH * (float)(rows + 1) + 8.0f }, RGBA{ 0.0f, 0.0f, 0.0f, 0.85f });
+        for (int c = 0; c < COLS; ++c) renderer.drawUiText(lang(cols[c]), tx + 6.0f + colW * (float)c, y0, RGBA{ 0.8f, 0.8f, 0.6f, 1.0f });
+    }
+    for (size_t r = 0; r < order.size(); ++r) {
+        const RaidSetRun* s = order[r];
+        const int k = (int)r / perTable;
+        const float tx = m + (float)k * (tableW + m), y = y0 + rowH * (float)((int)r % perTable + 1);
+        if (y + rowH > (float)winH) continue;
         const FactionColor fc = factionColor(s->faction);
         const RGBA c{ fc.r, fc.g, fc.b, 1.0f };
-        const std::string cells[] = { defending ? defenseStrategies()[s->defense].name : attackStrategies()[s->attack].name,
+        const std::string cells[] = { defending ? s->strategy.name : std::string(attackStrategies()[s->attack].name),
                                       std::to_string(s->barrelsNow) + " / " + std::to_string(s->barrelsGiven), std::to_string(s->lostNow),
                                       std::to_string(s->builtNow) + " / " + std::to_string(s->planPieces), std::to_string(s->takenNow),
                                       std::to_string(s->brokenNow), s->outOn ? std::to_string(s->outOn) : std::string("-") };
-        for (int k = 0; k < COLS; ++k) renderer.drawUiText(cells[k], m + 6.0f + colW * (float)k, y, k == 0 ? c : theme::TEXT);
+        for (int col = 0; col < COLS; ++col) renderer.drawUiText(cells[col], tx + 6.0f + colW * (float)col, y, col == 0 ? c : theme::TEXT);
     }
+    // The Designs button, and the plans over the right half when it is on
+    if (tests.showDesigns) drawRaidDesigns();
+    const Rect b = raidDesignsButton();
+    renderer.drawRect(b, tests.showDesigns ? RGBA{ 0.35f, 0.45f, 0.25f, 1.0f } : RGBA{ 0.2f, 0.22f, 0.28f, 1.0f });
+    const std::string label = lang(tests.showDesigns ? "UILABEL_DEBUG_RAID_DESIGNS_HIDE" : "UILABEL_DEBUG_RAID_DESIGNS");
+    renderer.drawUiText(label, b.x + 0.5f * (b.w - renderer.uiTextWidth(label)), b.y + 0.5f * (b.h - renderer.uiTextHeight(label)), theme::TEXT);
+}
+
+Rect App::raidDesignsButton() {
+    const std::string a = lang("UILABEL_DEBUG_RAID_DESIGNS"), b = lang("UILABEL_DEBUG_RAID_DESIGNS_HIDE");
+    const float w = std::max(renderer.uiTextWidth(a), renderer.uiTextWidth(b)) + 24.0f, h = renderer.uiTextHeight(a) + 12.0f;
+    return Rect{ (float)winW - 12.0f - w, 12.0f, w, h };
+}
+
+constexpr uint64_t RAID_DESIGN_CYCLE_MS = 5000, RAID_DESIGN_HOLD_MS = 20000;
+
+Rect App::raidDesignsPanel() {
+    const float m = 12.0f, top = m + 3.0f * renderer.uiTextHeight("Ag");
+    return Rect{ 0.5f * (float)winW, top, 0.5f * (float)winW - m, (float)winH - top - m };
+}
+
+std::vector<Rect> App::raidDesignChips() {
+    std::vector<Rect> out;
+    const Rect p = raidDesignsPanel();
+    const int n = (int)raidRun.sets.size(), cols = 4;
+    const float h = renderer.uiTextHeight("Ag") + 6.0f, w = (p.w - 8.0f) / (float)cols;
+    for (int i = 0; i < n; ++i) out.push_back(Rect{ p.x + 4.0f + w * (float)(i % cols), p.y + 4.0f + h * (float)(i / cols), w - 4.0f, h - 2.0f });
+    return out;
+}
+
+Rect App::raidDesignView() {
+    const Rect p = raidDesignsPanel();
+    const std::vector<Rect> chips = raidDesignChips();
+    const float th = renderer.uiTextHeight("Ag");
+    const float top = (chips.empty() ? p.y : chips.back().y + chips.back().h) + 8.0f + 2.0f * (th + 4.0f) + th + 12.0f;
+    return Rect{ p.x + 8.0f, top, p.w - 16.0f, std::max(1.0f, p.y + p.h - top - 8.0f) };
+}
+
+// One set's base in a small 3D view (every floor, each piece a box colored by kind; stone where its stone plan puts stone first),
+// with a name for every set above it to pick another. It moves on to the next every RAID_DESIGN_CYCLE_MS, unless one was picked or
+// the view moved in the last RAID_DESIGN_HOLD_MS.
+void App::drawRaidDesigns() {
+    if (raidRun.sets.empty()) return;
+    const int n = (int)raidRun.sets.size();
+    const uint64_t now = SDL_GetTicks();
+    if (tests.designShownAt == 0) tests.designShownAt = now;
+    if (now - tests.designPickedAt >= RAID_DESIGN_HOLD_MS && now - tests.designShownAt >= RAID_DESIGN_CYCLE_MS) {
+        tests.designShown = (tests.designShown + 1) % n;
+        tests.designShownAt = now;
+        tests.viewPanX = tests.viewPanY = 0.0f;
+    }
+    tests.designShown = std::clamp(tests.designShown, 0, n - 1);
+    const Rect panel = raidDesignsPanel();
+    renderer.drawRect(panel, RGBA{ 0.03f, 0.03f, 0.05f, 0.96f });
+    const float th = renderer.uiTextHeight("Ag");
+    const std::vector<Rect> chips = raidDesignChips();
+    for (int i = 0; i < n; ++i) {
+        const RaidSetRun& s = raidRun.sets[(size_t)i];
+        const FactionColor fc = factionColor(s.faction);
+        renderer.drawRect(chips[(size_t)i], i == tests.designShown ? RGBA{ 0.3f, 0.32f, 0.4f, 1.0f } : RGBA{ 0.12f, 0.12f, 0.15f, 1.0f });
+        renderer.drawUiText(s.strategy.name, chips[(size_t)i].x + 4.0f, chips[(size_t)i].y + 2.0f, RGBA{ fc.r, fc.g, fc.b, 1.0f });
+    }
+    const RGBA WOOD{ 0.62f, 0.42f, 0.22f, 1.0f }, STONE{ 0.62f, 0.66f, 0.74f, 1.0f }, DOOR{ 0.95f, 0.55f, 0.1f, 1.0f }, LOOT{ 0.95f, 0.85f, 0.2f, 1.0f },
+        PILE{ 0.3f, 0.75f, 0.3f, 1.0f }, LADDER{ 0.7f, 0.4f, 0.85f, 1.0f }, TRAP{ 0.9f, 0.2f, 0.2f, 1.0f }, PERIM{ 0.92f, 0.92f, 0.92f, 1.0f },
+        GATE{ 0.3f, 0.85f, 0.95f, 1.0f }, GROUND{ 0.25f, 0.25f, 0.28f, 1.0f }, FLOOR{ 0.45f, 0.4f, 0.35f, 0.55f };
+    float kx = panel.x + 8.0f, ky = (chips.empty() ? panel.y : chips.back().y + chips.back().h) + 8.0f;
+    const std::pair<const char*, RGBA> key[] = { { "UILABEL_DEBUG_RAID_KEY_WOOD", WOOD }, { "UILABEL_DEBUG_RAID_KEY_STONE", STONE },
+                                                 { "UILABEL_DEBUG_RAID_KEY_DOOR", DOOR },  { "UILABEL_DEBUG_RAID_KEY_LOOT", LOOT },
+                                                 { "UILABEL_DEBUG_RAID_KEY_PILE", PILE },  { "UILABEL_DEBUG_RAID_KEY_LADDER", LADDER },
+                                                 { "UILABEL_DEBUG_RAID_KEY_TRAP", TRAP },  { "UILABEL_DEBUG_RAID_KEY_PERIMETER", PERIM },
+                                                 { "UILABEL_DEBUG_RAID_KEY_GATE", GATE } };
+    for (const auto& [k, c] : key) {
+        const std::string word = lang(k);
+        const float ww = th + 4.0f + renderer.uiTextWidth(word) + 12.0f;
+        if (kx + ww > panel.x + panel.w) kx = panel.x + 8.0f, ky += th + 4.0f;
+        renderer.drawRect(Rect{ kx, ky + 2.0f, th - 4.0f, th - 4.0f }, c);
+        renderer.drawUiText(word, kx + th, ky, theme::TEXT);
+        kx += ww;
+    }
+    const Rect view = raidDesignView();
+    const RaidSetRun& s = raidRun.sets[(size_t)tests.designShown];
+    const FactionColor fc = factionColor(s.faction);
+    const float ny = view.y - th - 6.0f;
+    renderer.drawUiText(s.strategy.name, view.x, ny, RGBA{ fc.r, fc.g, fc.b, 1.0f });
+    const KeptBase* kb = world.get<KeptBase>(s.keeper);
+    if (!kb) return;
+    const BaseDesign& d = kb->design;
+    int floors = 1;
+    float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f;
+    for (const PlanPiece& p : d.plan.pieces) {
+        floors = std::max(floors, p.level + 1);
+        x0 = std::min(x0, std::floor(p.x)), z0 = std::min(z0, std::floor(p.z));
+        x1 = std::max(x1, std::floor(p.x) + 1.0f), z1 = std::max(z1, std::floor(p.z) + 1.0f);
+    }
+    const std::string info = langf("UILABEL_DEBUG_RAID_DESIGN_INFO", { std::to_string(kb->builtNow), std::to_string(kb->keptPieces), std::to_string(floors) });
+    renderer.drawUiText(info, view.x + 8.0f + renderer.uiTextWidth(s.strategy.name), ny, RGBA{ 0.7f, 0.7f, 0.7f, 1.0f });
+    if (x1 <= x0 || z1 <= z0) return;
+    renderer.drawRect(view, RGBA{ 0.07f, 0.08f, 0.1f, 1.0f });
+    // The view: turned by yaw round the plan's middle, tilted by pitch (straight down at a quarter turn), fitted to the box and zoomed
+    constexpr float STOREY = 1.3f;
+    const float mx = 0.5f * (x0 + x1), mz = 0.5f * (z0 + z1), across = std::sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) + 1.0f;
+    const float scale = std::min(view.w, view.h) / across * tests.viewZoom;
+    const float cy = std::cos(tests.viewYaw), sy = std::sin(tests.viewYaw), sp = std::sin(tests.viewPitch), cp = std::cos(tests.viewPitch);
+    const float vx = view.x + 0.5f * view.w + tests.viewPanX, vy = view.y + 0.5f * view.h + tests.viewPanY + 0.25f * (float)floors * STOREY * cp * scale;
+    struct Face {
+        float depth;
+        float sx[4], sy[4];
+        RGBA c;
+    };
+    std::vector<Face> faces;
+    auto project = [&](float X, float Y, float Z, float& ox, float& oy, float& depth) {
+        const float x = X - mx, z = Z - mz;
+        const float rx = x * cy - z * sy, rz = x * sy + z * cy;
+        ox = vx + rx * scale;
+        oy = vy + (rz * sp - Y * cp) * scale;
+        depth = rz * cp + Y * sp;
+    };
+    // A box from (ax, ay, az) to (bx, by, bz): its top and four sides, each lit by which way it faces
+    auto box = [&](float ax, float ay, float az, float bx, float by, float bz, RGBA c) {
+        const float P[8][3] = { { ax, ay, az }, { bx, ay, az }, { bx, ay, bz }, { ax, ay, bz }, { ax, by, az }, { bx, by, az }, { bx, by, bz }, { ax, by, bz } };
+        float X[8], Y[8], D[8];
+        for (int k = 0; k < 8; ++k) project(P[k][0], P[k][1], P[k][2], X[k], Y[k], D[k]);
+        static const int F[5][4] = { { 4, 5, 6, 7 }, { 0, 1, 5, 4 }, { 1, 2, 6, 5 }, { 2, 3, 7, 6 }, { 3, 0, 4, 7 } };
+        static const float LIGHT[5] = { 1.0f, 0.62f, 0.78f, 0.7f, 0.86f };
+        for (int f = 0; f < 5; ++f) {
+            Face face;
+            face.depth = 0.0f;
+            for (int k = 0; k < 4; ++k) {
+                face.sx[k] = X[F[f][k]];
+                face.sy[k] = Y[F[f][k]];
+                face.depth += 0.25f * D[F[f][k]];
+            }
+            // A side seen from behind is left out (its winding turns the other way on screen)
+            const float cross = (face.sx[1] - face.sx[0]) * (face.sy[2] - face.sy[0]) - (face.sy[1] - face.sy[0]) * (face.sx[2] - face.sx[0]);
+            if (cross <= 0.0f) continue;
+            face.c = RGBA{ c.r * LIGHT[f], c.g * LIGHT[f], c.b * LIGHT[f], c.a };
+            faces.push_back(face);
+        }
+    };
+    std::vector<bool> stone(d.plan.pieces.size(), false);
+    for (int k : d.stoneOrder) {
+        if (k >= 0 && k < (int)stone.size()) stone[(size_t)k] = true;
+    }
+    for (size_t k = 0; k < d.plan.pieces.size(); ++k) {
+        const PlanPiece& p = d.plan.pieces[k];
+        const PropInfo& pi = propInfo(p.kind);
+        const float tx = std::floor(p.x), tz = std::floor(p.z), base = (float)p.level * STOREY;
+        auto inset = [&](float g, float y0, float y1, RGBA c) { box(tx + g, y0, tz + g, tx + 1.0f - g, y1, tz + 1.0f - g, c); };
+        if (pi.foundation) inset(0.0f, -0.12f, 0.0f, GROUND);
+        else if (pi.upperFloor) inset(0.0f, base + STOREY - 0.08f, base + STOREY, FLOOR);
+        else if (pi.perimeter) inset(0.0f, 0.0f, (pi.solid ? 1.6f : 1.3f) * STOREY, pi.solid ? PERIM : GATE);
+        else if (pi.door) inset(0.1f, base, base + 0.8f * STOREY, stone[k] ? STONE : DOOR);
+        else if (pi.wallRule) inset(0.0f, base, base + STOREY, stone[k] ? STONE : WOOD);
+        else if (p.kind == PropKind::Barrel) inset(0.25f, base, base + 0.45f, LOOT);
+        else if (p.kind == PropKind::WoodStockpile || p.kind == PropKind::StoneStockpile || p.kind == PropKind::IronStockpile) inset(0.1f, base, base + 0.15f, PILE);
+        else if (pi.ladder) inset(0.35f, base, base + STOREY, LADDER);
+        else if (pi.trap) inset(0.3f, base, base + 0.06f, TRAP);
+    }
+    // Far first; drawn only inside the view
+    std::sort(faces.begin(), faces.end(), [](const Face& a, const Face& b) { return a.depth < b.depth; });
+    std::vector<UiVert> tris;
+    tris.reserve(faces.size() * 6);
+    for (const Face& f : faces) {
+        bool inside = false;
+        for (int k = 0; k < 4 && !inside; ++k) inside = view.contains(f.sx[k], f.sy[k]);
+        if (!inside) continue;
+        auto v = [&](int k) { return UiVert{ std::clamp(f.sx[k], view.x, view.x + view.w), std::clamp(f.sy[k], view.y, view.y + view.h), f.c }; };
+        tris.insert(tris.end(), { v(0), v(1), v(2), v(0), v(2), v(3) });
+    }
+    renderer.drawUiTris(tris);
+    renderer.drawUiText(lang("UILABEL_DEBUG_RAID_VIEW_HELP"), view.x + 4.0f, view.y + view.h - th - 4.0f, RGBA{ 0.6f, 0.6f, 0.6f, 1.0f });
 }

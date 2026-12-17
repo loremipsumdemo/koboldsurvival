@@ -389,6 +389,9 @@ bool canUpgradePiece(World& w, ObjectId piece);
 std::vector<BuildMaterial> upgradesFor(World& w, ObjectId piece);
 // The piece becomes a blueprint of the better material, to be supplied and built again
 void upgradePiece(World& w, ObjectId piece, BuildMaterial to);
+// The same for any owner's finished piece, with no check of the material's order (an NPC base's keeper rebuilding in stone): until it is
+// built again it is a blueprint, and stops nothing
+void rebuildPieceIn(World& w, ObjectId piece, BuildMaterial to);
 // Your Fortified units' gates shut at night once everyone of yours is asleep, and open again when anyone wakes
 void gateSystem(World& w, double clockSeconds, float dt);
 // Whether u may walk through this door: it is unlocked, or u is of its faction or an ally of it

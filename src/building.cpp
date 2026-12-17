@@ -536,8 +536,8 @@ int materialItem(BuildMaterial m) {
 
 double materialToughness(BuildMaterial m) {
     switch (m) {
-    case BuildMaterial::Stone: return 1.5;
-    case BuildMaterial::Iron: return 2.0;
+    case BuildMaterial::Stone: return 2.0;   // twice wood
+    case BuildMaterial::Iron: return 2.5;
     case BuildMaterial::Crystal: return 3.0;
     default: return 1.0;
     }
@@ -1760,6 +1760,11 @@ std::vector<BuildMaterial> upgradesFor(World& w, ObjectId piece) {
 
 void upgradePiece(World& w, ObjectId piece, BuildMaterial to) {
     if (!canUpgradePiece(w, piece) || materialTier(to) <= materialTier(materialOf(w, piece))) return;
+    rebuildPieceIn(w, piece, to);
+}
+
+void rebuildPieceIn(World& w, ObjectId piece, BuildMaterial to) {
+    if (!w.has<Prop>(piece) || w.has<Blueprint>(piece)) return;
     int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
     pieceTiles(w, piece, x0, z0, x1, z1);
     w.add(piece, Material{ to });

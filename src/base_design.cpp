@@ -2,8 +2,10 @@
 #include <array>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <deque>
 #include <queue>
+#include <sstream>
 #include <unordered_map>
 #include "bombs.h"
 #include "building.h"
@@ -18,7 +20,7 @@ const std::vector<DefenseStrategy>& defenseStrategies() {
         { "keep", 0, 1, 1, 0, BuildMaterial::Wood, true, false, true, false },
         { "vault", 1, 1, 1, 0, BuildMaterial::Wood, true, false, true, false },
         { "compound_open", 0, 1, 1, 0, BuildMaterial::Wood, true, false, true, false, DefenseStrategy::COMPOUND },   // the same, no Perimeter
-        { "courtyard", 0, 1, 2, 1, BuildMaterial::Wood, true, false, true, false, DefenseStrategy::COURTYARD },   // four towers, loot upstairs, hallways round a yard
+        { "tower", 0, 1, 2, 1, BuildMaterial::Wood, true, false, true, false },   // the core, its loot on floors 1 and 2
         { "tower_ring", 1, 1, 2, 1, BuildMaterial::Wood, true, false, true, false },
         { "deep_vault", 2, 1, 1, 0, BuildMaterial::Wood, true, false, true, false },   // two rings, one floor (only wood is given)
         { "vault_adapts", 1, 1, 1, 0, BuildMaterial::Wood, true, true, true, true },
@@ -28,7 +30,202 @@ const std::vector<DefenseStrategy>& defenseStrategies() {
     return all;
 }
 
+// ---- A strategy's genes as text, and new strategies from old (docs/raid-tournament.md)
+namespace {
+const char* const SHAPE_WORDS[] = { "rings", "halls", "courtyard", "courtyard_low", "maze", "compound", "rooms" };
+const char* const LINK_WORDS[] = { "maze", "hall", "comb" };
+const char* const STONE_WORDS[] = { "none", "doors", "outer", "core", "gate", "path", "all" };
+constexpr int SHAPE_COUNT = 7, LINK_COUNT = 3;
+
+int roll(uint32_t& seed, int n) {
+    seed = seed * 1664525u + 1013904223u;
+    return (int)((seed >> 8) % (uint32_t)std::max(1, n));
+}
+bool chance(uint32_t& seed, int percent) { return roll(seed, 100) < percent; }
+}
+
+const char* stonePlanWord(int plan) { return STONE_WORDS[std::clamp(plan, 0, (int)STONE_PLANS - 1)]; }
+
+std::string strategyText(const DefenseStrategy& s) {
+    std::string out = std::string("shape=") + SHAPE_WORDS[std::clamp(s.shape, 0, SHAPE_COUNT - 1)];
+    auto num = [&](const char* k, int v) { out += std::string(" ") + k + "=" + std::to_string(v); };
+    num("rings", s.rings);
+    num("doors", s.doors);
+    num("floors", s.lootFloors);
+    num("from", s.lootFrom);
+    num("rx", s.roomsX);
+    num("rz", s.roomsZ);
+    out += std::string(" links=") + LINK_WORDS[std::clamp(s.links, 0, LINK_COUNT - 1)];
+    num("seed", s.seed);
+    num("big", s.bigRoom ? 1 : 0);
+    num("perimeter", s.perimeter ? 1 : 0);
+    num("traps", s.traps ? 1 : 0);
+    num("doorsfirst", s.doorsFirst ? 1 : 0);
+    num("harden", s.hardenBreaches ? 1 : 0);
+    num("trapbreach", s.trapBreaches ? 1 : 0);
+    out += std::string(" stone=") + stonePlanWord(s.stone);
+    out += " name=" + s.name;
+    return out;
+}
+
+bool parseStrategy(const std::string& text, DefenseStrategy& s) {
+    std::istringstream in(text);
+    std::string word;
+    while (in >> word) {
+        const size_t eq = word.find('=');
+        if (eq == std::string::npos) return false;
+        const std::string k = word.substr(0, eq), v = word.substr(eq + 1);
+        auto pick = [&](const char* const* words, int count, int& to) {
+            for (int i = 0; i < count; ++i) {
+                if (v == words[i]) {
+                    to = i;
+                    return true;
+                }
+            }
+            return false;
+        };
+        auto num = [&](int& to) {
+            char* end = nullptr;
+            const long n = std::strtol(v.c_str(), &end, 10);
+            if (v.empty() || *end) return false;
+            to = (int)n;
+            return true;
+        };
+        auto flag = [&](bool& to) {
+            int n = 0;
+            if (!num(n)) return false;
+            to = n != 0;
+            return true;
+        };
+        bool ok = true;
+        if (k == "shape") ok = pick(SHAPE_WORDS, SHAPE_COUNT, s.shape);
+        else if (k == "rings") ok = num(s.rings);
+        else if (k == "doors") ok = num(s.doors);
+        else if (k == "floors") ok = num(s.lootFloors);
+        else if (k == "from") ok = num(s.lootFrom);
+        else if (k == "rx") ok = num(s.roomsX);
+        else if (k == "rz") ok = num(s.roomsZ);
+        else if (k == "links") ok = pick(LINK_WORDS, LINK_COUNT, s.links);
+        else if (k == "seed") ok = num(s.seed);
+        else if (k == "big") ok = flag(s.bigRoom);
+        else if (k == "perimeter") ok = flag(s.perimeter);
+        else if (k == "traps") ok = flag(s.traps);
+        else if (k == "doorsfirst") ok = flag(s.doorsFirst);
+        else if (k == "harden") ok = flag(s.hardenBreaches);
+        else if (k == "trapbreach") ok = flag(s.trapBreaches);
+        else if (k == "stone") ok = pick(STONE_WORDS, STONE_PLANS, s.stone);
+        else if (k == "name") s.name = v;
+        else return false;
+        if (!ok) return false;
+    }
+    s.rings = std::clamp(s.rings, 0, 3);
+    s.doors = s.doors >= 4 ? 4 : s.doors >= 2 ? 2 : 1;
+    s.lootFloors = std::clamp(s.lootFloors, 1, 3);
+    s.lootFrom = std::clamp(s.lootFrom, 0, 1);
+    s.roomsX = std::clamp(s.roomsX, 2, 6);
+    s.roomsZ = std::clamp(s.roomsZ, 2, 6);
+    return true;
+}
+
+std::string strategyLabel(const DefenseStrategy& s) {
+    std::string out;
+    switch (s.shape) {
+    case DefenseStrategy::ROOMS:
+        out = std::string(LINK_WORDS[std::clamp(s.links, 0, LINK_COUNT - 1)]) + std::to_string(s.roomsX) + "x" + std::to_string(s.roomsZ) + (s.bigRoom ? "H" : "");
+        break;
+    case DefenseStrategy::RINGS:
+        out = "ring" + std::to_string(s.rings) + (s.doors > 1 ? "d" + std::to_string(s.doors) : std::string()) +
+              (s.lootFrom + s.lootFloors > 1 ? "^" + std::to_string(s.lootFrom + s.lootFloors - 1) : std::string());
+        break;
+    default: out = SHAPE_WORDS[std::clamp(s.shape, 0, SHAPE_COUNT - 1)]; break;
+    }
+    if (s.perimeter) out += "+P";
+    if (s.stone > STONE_NONE && s.stone < STONE_PLANS) {
+        std::string w = stonePlanWord(s.stone);
+        w[0] = (char)(w[0] - 'a' + 'A');
+        out += "/s" + w;
+    }
+    std::string rules;
+    if (!s.traps) rules += "n";
+    if (s.hardenBreaches) rules += "h";
+    if (s.trapBreaches) rules += "t";
+    if (!s.doorsFirst) rules += "w";
+    if (!rules.empty()) out += "-" + rules;
+    return out;
+}
+
+DefenseStrategy randomStrategy(uint32_t& seed) {
+    DefenseStrategy s;
+    const int shape = roll(seed, 20);
+    s.shape = shape < 9 ? DefenseStrategy::RINGS : shape < 18 ? DefenseStrategy::ROOMS : DefenseStrategy::COMPOUND;
+    s.rings = roll(seed, 4);
+    static const int DOORS[] = { 1, 1, 2, 4 };
+    s.doors = DOORS[roll(seed, 4)];
+    const bool upstairs = chance(seed, 30);
+    s.lootFrom = upstairs ? 1 : 0;
+    s.lootFloors = upstairs ? 1 + roll(seed, 2) : 1;
+    s.roomsX = 2 + roll(seed, 4);
+    s.roomsZ = 2 + roll(seed, 4);
+    s.links = roll(seed, LINK_COUNT);
+    s.seed = 1 + roll(seed, 100000);
+    s.bigRoom = chance(seed, 50);
+    s.perimeter = chance(seed, 35);
+    s.traps = chance(seed, 80);
+    s.doorsFirst = chance(seed, 75);
+    s.hardenBreaches = chance(seed, 30);
+    s.trapBreaches = chance(seed, 30);
+    s.stone = roll(seed, STONE_PLANS);
+    s.name = strategyLabel(s);
+    return s;
+}
+
+DefenseStrategy mutateStrategy(const DefenseStrategy& from, uint32_t& seed) {
+    DefenseStrategy s = from;
+    const bool rooms = s.shape == DefenseStrategy::ROOMS, rings = s.shape == DefenseStrategy::RINGS;
+    const int changes = chance(seed, 60) ? 1 : 2;
+    for (int k = 0; k < changes; ++k) {
+        switch (roll(seed, 11)) {
+        case 0: {   // another shape
+            const int shapes[] = { DefenseStrategy::RINGS, DefenseStrategy::ROOMS, DefenseStrategy::COMPOUND };
+            int next = s.shape;
+            while (next == s.shape) next = shapes[roll(seed, 3)];
+            s.shape = next;
+            break;
+        }
+        case 1:   // bigger or smaller
+            if (rooms) s.roomsX = std::clamp(s.roomsX + (chance(seed, 50) ? 1 : -1), 2, 6);
+            else s.rings = std::clamp(s.rings + (chance(seed, 50) ? 1 : -1), 0, 3);
+            break;
+        case 2:
+            if (rooms) s.roomsZ = std::clamp(s.roomsZ + (chance(seed, 50) ? 1 : -1), 2, 6);
+            else s.doors = s.doors == 1 ? 2 : s.doors == 2 ? 4 : 1;
+            break;
+        case 3:   // how its rooms join, or where its loot is
+            if (rooms) s.links = (s.links + 1 + roll(seed, LINK_COUNT - 1)) % LINK_COUNT;
+            else if (rings) {
+                const bool upstairs = s.lootFrom == 0;
+                s.lootFrom = upstairs ? 1 : 0;
+                s.lootFloors = upstairs ? 1 + roll(seed, 2) : 1;
+            }
+            break;
+        case 4:
+            if (rooms && s.links == 0) s.seed = 1 + roll(seed, 100000);
+            else s.bigRoom = !s.bigRoom;
+            break;
+        case 5: s.perimeter = !s.perimeter; break;
+        case 6: s.traps = !s.traps; break;
+        case 7: s.doorsFirst = !s.doorsFirst; break;
+        case 8: s.hardenBreaches = !s.hardenBreaches; break;
+        case 9: s.trapBreaches = !s.trapBreaches; break;
+        default: s.stone = (s.stone + 1 + roll(seed, STONE_PLANS - 1)) % STONE_PLANS; break;
+        }
+    }
+    s.name = strategyLabel(s);
+    return s;
+}
+
 BaseDesign designRingBase(const DefenseStrategy& s, int stores, int stockpiles);
+BaseDesign designRaidBaseLaid(const DefenseStrategy& s, int stores, int stockpiles);
 namespace {
 PlanPiece piece(PropKind kind, int x, int z, int level = 0) {
     PlanPiece p;
@@ -170,6 +367,7 @@ struct Cells {
     int entry = 0;                            // the cell the way in opens into, through its outer wall on side entrySide
     int entrySide = 0;                        // 0 east, 1 west, 2 north (z - 1), 3 south
     std::vector<bool> hall;                   // a hallway cell: no loot
+    std::vector<std::pair<int, int>> open;    // cells with no wall between them: one room (a hall of 2 by 2 cells)
     int id(int x, int z) const { return z * nx + x; }
 };
 
@@ -188,6 +386,33 @@ Layout layoutFromCells(const Cells& c, std::vector<int>& depth) {
                     else L.set(0, x, z, '.');
                 }
             }
+        }
+    }
+    // Open cells: the wall between them goes, and a post where four open cells meet
+    for (const auto& [a, b] : c.open) {
+        const int ax = a % c.nx, az = a / c.nx, bx = b % c.nx, bz = b / c.nx;
+        if (az == bz) {
+            const int wx = std::max(ax, bx) * PITCH;
+            for (int k = 1; k <= CELL; ++k) L.set(0, wx, az * PITCH + k, '.');
+        } else {
+            const int wz = std::max(az, bz) * PITCH;
+            for (int k = 1; k <= CELL; ++k) L.set(0, ax * PITCH + k, wz, '.');
+        }
+    }
+    for (int cz = 1; cz < c.nz; ++cz) {
+        for (int cx = 1; cx < c.nx; ++cx) {
+            const int px = cx * PITCH, pz = cz * PITCH;
+            if (L.at(0, px - 1, pz) == '.' && L.at(0, px + 1, pz) == '.' && L.at(0, px, pz - 1) == '.' && L.at(0, px, pz + 1) == '.') L.set(0, px, pz, '.');
+        }
+    }
+    // Each cell's room: open cells share one
+    std::vector<int> group((size_t)(c.nx * c.nz));
+    for (int i = 0; i < c.nx * c.nz; ++i) group[(size_t)i] = i;
+    for (bool merged = true; merged;) {
+        merged = false;
+        for (const auto& [a, b] : c.open) {
+            const int g = std::min(group[(size_t)a], group[(size_t)b]);
+            if (group[(size_t)a] != g || group[(size_t)b] != g) group[(size_t)a] = group[(size_t)b] = g, merged = true;
         }
     }
     std::vector<std::pair<int, int>> doors;
@@ -215,15 +440,19 @@ Layout layoutFromCells(const Cells& c, std::vector<int>& depth) {
     L.set(0, tx, tz, 'T');
     // The doors between cells, from the way in outwards (breadth first), so the near ones get the first pick of places
     depth.assign((size_t)(c.nx * c.nz), -1);
-    depth[(size_t)c.entry] = 1;
-    std::vector<int> queue{ c.entry };
+    std::vector<int> queue;
+    auto reach = [&](int cell, int d) {   // a cell reached, and every cell of its room with it
+        for (int k = 0; k < c.nx * c.nz; ++k) {
+            if (group[(size_t)k] == group[(size_t)cell] && depth[(size_t)k] < 0) depth[(size_t)k] = d, queue.push_back(k);
+        }
+    };
+    reach(c.entry, 1);
     for (size_t q = 0; q < queue.size(); ++q) {
         const int a = queue[q];
         for (const auto& [p, r] : c.links) {
             const int b = p == a ? r : r == a ? p : -1;
             if (b < 0 || depth[(size_t)b] >= 0) continue;
-            depth[(size_t)b] = depth[(size_t)a] + 1;
-            queue.push_back(b);
+            reach(b, depth[(size_t)a] + 1);
             const int ax = a % c.nx, az = a / c.nx, bx = b % c.nx, bz = b / c.nx;
             std::vector<std::pair<int, int>> options;
             if (az == bz) {   // side by side: the wall between them runs along z
@@ -424,6 +653,79 @@ Layout courtyardLayout(bool upstairs) {
     return L;
 }
 
+// A grid of rooms made from a strategy's genes (DefenseStrategy::ROOMS)
+Layout roomsLayout(const DefenseStrategy& s) {
+    Cells c;
+    c.nx = std::clamp(s.roomsX, 2, 6);
+    c.nz = std::clamp(s.roomsZ, 2, 6);
+    const int n = c.nx * c.nz, midZ = c.nz / 2;
+    c.built.assign((size_t)n, true);
+    c.hall.assign((size_t)n, false);
+    c.entry = c.id(c.nx - 1, midZ);
+    c.entrySide = 0;
+    if (s.links == 1) {
+        // A hallway along the middle row from the way in, a chain of rooms north and south off each of its rooms
+        for (int x = 0; x < c.nx; ++x) {
+            c.hall[(size_t)c.id(x, midZ)] = true;
+            if (x + 1 < c.nx) c.links.push_back({ c.id(x + 1, midZ), c.id(x, midZ) });
+            for (int z = midZ - 1; z >= 0; --z) c.links.push_back({ c.id(x, z + 1), c.id(x, z) });
+            for (int z = midZ + 1; z < c.nz; ++z) c.links.push_back({ c.id(x, z - 1), c.id(x, z) });
+        }
+    } else if (s.links == 2) {
+        // A comb: a hallway down the east column, a row of rooms going west off each of its rooms
+        for (int z = 0; z < c.nz; ++z) c.hall[(size_t)c.id(c.nx - 1, z)] = true;
+        for (int z = midZ - 1; z >= 0; --z) c.links.push_back({ c.id(c.nx - 1, z + 1), c.id(c.nx - 1, z) });
+        for (int z = midZ + 1; z < c.nz; ++z) c.links.push_back({ c.id(c.nx - 1, z - 1), c.id(c.nx - 1, z) });
+        for (int z = 0; z < c.nz; ++z) {
+            for (int x = c.nx - 2; x >= 0; --x) c.links.push_back({ c.id(x + 1, z), c.id(x, z) });
+        }
+    } else {
+        // A maze dug from the way in, the seed picking the turns
+        std::vector<bool> seen((size_t)n, false);
+        std::vector<int> stack{ c.entry };
+        seen[(size_t)c.entry] = true;
+        uint32_t r = (uint32_t)s.seed * 2654435761u + 12345u;
+        while (!stack.empty()) {
+            const int a = stack.back(), ax = a % c.nx, az = a / c.nx;
+            std::vector<int> next;
+            if (ax > 0 && !seen[(size_t)(a - 1)]) next.push_back(a - 1);
+            if (ax + 1 < c.nx && !seen[(size_t)(a + 1)]) next.push_back(a + 1);
+            if (az > 0 && !seen[(size_t)(a - c.nx)]) next.push_back(a - c.nx);
+            if (az + 1 < c.nz && !seen[(size_t)(a + c.nx)]) next.push_back(a + c.nx);
+            if (next.empty()) {
+                stack.pop_back();
+                continue;
+            }
+            r = r * 1664525u + 1013904223u;
+            const int b = next[(r >> 16) % next.size()];
+            seen[(size_t)b] = true;
+            c.links.push_back({ a, b });
+            stack.push_back(b);
+        }
+    }
+    // The hall: the 2 by 2 rooms just west of the way in, one room of 7 by 7, a hallway (no loot)
+    int hx = -1, hz = -1;
+    if (s.bigRoom && c.nx >= 3) {
+        hx = c.nx - 3;
+        hz = std::clamp(midZ - 1, 0, c.nz - 2);
+        const int a = c.id(hx, hz), b = c.id(hx + 1, hz), d = c.id(hx, hz + 1), e = c.id(hx + 1, hz + 1);
+        c.open = { { a, b }, { d, e }, { a, d }, { b, e } };
+        for (int k : { a, b, d, e }) c.hall[(size_t)k] = true;
+    }
+    std::vector<int> depth;
+    Layout L = layoutFromCells(c, depth);
+    if (hx >= 0) {
+        // A bed for each of 3 builders along its north side (a tile in from the wall, clear of any door's inside tile), a torch south
+        const int x0 = hx * PITCH, z0 = hz * PITCH;
+        for (int k = 0; k < 3; ++k) L.set(0, x0 + 2 + 2 * k, z0 + 2, 'B');
+        L.set(0, x0 + 4, z0 + 6, 'i');
+    }
+    spreadSpots(L, c, depth, 0);
+    const int deep = deepestCell(c, depth);
+    L.startX = (deep % c.nx) * PITCH + 1, L.startZ = (deep / c.nx) * PITCH + 1;
+    return L;
+}
+
 BaseDesign designFromLayout(const DefenseStrategy& s, const Layout& L, int stores, int stockpiles) {
     BaseDesign out;
     out.strategy = s;
@@ -448,6 +750,8 @@ BaseDesign designFromLayout(const DefenseStrategy& s, const Layout& L, int store
                 ++out.traps;
             }
             if (c == 'L') plan.pieces.push_back(piece(PropKind::Ladder, x, z, 0));
+            if (c == 'B') plan.pieces.push_back(piece(PropKind::Bed, x, z));
+            if (c == 'i') plan.pieces.push_back(piece(PropKind::StandingTorch, x, z));
         }
     }
     for (int st = 1; st < (int)L.storeys.size(); ++st) {
@@ -707,8 +1011,188 @@ BaseDesign designCompound(const DefenseStrategy& s, int stores, int stockpiles) 
     return out;
 }
 }
+// ---- Where stone goes first (StonePlan)
+namespace {
+// The plan's ground floor with a ring of open ground round it: the wall or door piece on each tile, and the loot's tiles
+struct GroundGrid {
+    int W = 0, D = 0;
+    std::vector<int> piece;
+    std::vector<bool> core;
+    int at(int x, int z) const { return x + z * W; }
+};
+
+GroundGrid groundGrid(const BuildPlan& plan) {
+    GroundGrid g;
+    g.W = plan.w + 2;
+    g.D = plan.d + 2;
+    g.piece.assign((size_t)(g.W * g.D), -1);
+    g.core.assign((size_t)(g.W * g.D), false);
+    for (size_t i = 0; i < plan.pieces.size(); ++i) {
+        const PlanPiece& p = plan.pieces[i];
+        const int x = (int)std::floor(p.x) + 1, z = (int)std::floor(p.z) + 1;
+        if (x < 0 || z < 0 || x >= g.W || z >= g.D || p.level != 0) continue;
+        const PropInfo& info = propInfo(p.kind);
+        if (info.door || info.wallRule) g.piece[(size_t)g.at(x, z)] = (int)i;
+        else if (p.kind == PropKind::Barrel || p.kind == PropKind::Ladder || isStockpile(p.kind)) g.core[(size_t)g.at(x, z)] = true;
+    }
+    return g;
+}
+
+constexpr std::pair<int, int> STEPS[4] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+
+// How many walls and doors in each tile is from the ring of open ground round the plan (fromLoot: from the loot's tiles), counting its
+// own: a walk where stepping onto a wall or door costs 1
+std::vector<int> pieceLayers(const GroundGrid& g, bool fromLoot) {
+    std::vector<int> layer((size_t)(g.W * g.D), 1 << 20);
+    std::deque<int> open;
+    for (int z = 0; z < g.D; ++z) {
+        for (int x = 0; x < g.W; ++x) {
+            const int i = g.at(x, z);
+            if (fromLoot ? g.core[(size_t)i] : (x == 0 || z == 0 || x == g.W - 1 || z == g.D - 1)) layer[(size_t)i] = 0, open.push_back(i);
+        }
+    }
+    while (!open.empty()) {
+        const int i = open.front();
+        open.pop_front();
+        for (const auto& [dx, dz] : STEPS) {
+            const int nx = i % g.W + dx, nz = i / g.W + dz;
+            if (nx < 0 || nz < 0 || nx >= g.W || nz >= g.D) continue;
+            const int j = g.at(nx, nz), step = g.piece[(size_t)j] >= 0 ? 1 : 0;
+            if (layer[(size_t)i] + step >= layer[(size_t)j]) continue;
+            layer[(size_t)j] = layer[(size_t)i] + step;
+            if (step) open.push_back(j);
+            else open.push_front(j);
+        }
+    }
+    return layer;
+}
+
+// The pieces on the way into the loot that takes the fewest Bombs (each tile costing `cost`), nearest the loot first
+std::vector<int> cheapestWayPieces(const GroundGrid& g, const std::vector<int>& cost) {
+    const size_t n = (size_t)(g.W * g.D);
+    std::vector<int> best(n, 1 << 30), from(n, -1);
+    using Item = std::pair<int, int>;
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+    for (int z = 0; z < g.D; ++z) {
+        for (int x = 0; x < g.W; ++x) {
+            if (x == 0 || z == 0 || x == g.W - 1 || z == g.D - 1) open.push({ best[(size_t)g.at(x, z)] = 0, g.at(x, z) });
+        }
+    }
+    int found = -1;
+    while (!open.empty()) {
+        const auto [c, i] = open.top();
+        open.pop();
+        if (c > best[(size_t)i]) continue;
+        if (g.core[(size_t)i]) {
+            found = i;
+            break;
+        }
+        for (const auto& [dx, dz] : STEPS) {
+            const int nx = i % g.W + dx, nz = i / g.W + dz;
+            if (nx < 0 || nz < 0 || nx >= g.W || nz >= g.D) continue;
+            const int j = g.at(nx, nz), nc = c + cost[(size_t)j];
+            if (nc < best[(size_t)j]) {
+                best[(size_t)j] = nc;
+                from[(size_t)j] = i;
+                open.push({ nc, j });
+            }
+        }
+    }
+    std::vector<int> out;
+    for (int i = found; i >= 0; i = from[(size_t)i]) {
+        if (g.piece[(size_t)i] >= 0) out.push_back(g.piece[(size_t)i]);
+    }
+    return out;
+}
+
+void orderStone(BaseDesign& out) {
+    out.stoneOrder.clear();
+    const int plan = out.strategy.stone;
+    if (plan <= STONE_NONE || plan >= STONE_PLANS) return;
+    const BuildPlan& bp = out.plan;
+    const GroundGrid g = groundGrid(bp);
+    const std::vector<int> fromOut = pieceLayers(g, false), fromLoot = pieceLayers(g, true);
+    std::vector<int> outLayer(bp.pieces.size(), 1 << 20), lootLayer(bp.pieces.size(), 1 << 20);
+    std::vector<int> ground, gates, upper;
+    for (int k = 0; k < g.W * g.D; ++k) {
+        const int i = g.piece[(size_t)k];
+        if (i < 0) continue;
+        outLayer[(size_t)i] = fromOut[(size_t)k];
+        lootLayer[(size_t)i] = fromLoot[(size_t)k];
+        ground.push_back(i);
+    }
+    for (size_t i = 0; i < bp.pieces.size(); ++i) {
+        const PropInfo& info = propInfo(bp.pieces[i].kind);
+        if (info.perimeter && !info.solid) gates.push_back((int)i);
+        else if (bp.pieces[i].level > 0 && info.wallRule) upper.push_back((int)i);
+    }
+    auto isDoor = [&](int i) { return propInfo(bp.pieces[(size_t)i].kind).door; };
+    // By layer, doors before walls in one; doorsOnly: no walls
+    auto byLayer = [&](std::vector<int> list, const std::vector<int>& layer, bool doorsOnly) {
+        if (doorsOnly) list.erase(std::remove_if(list.begin(), list.end(), [&](int i) { return !isDoor(i); }), list.end());
+        std::stable_sort(list.begin(), list.end(), [&](int a, int b) {
+            if (layer[(size_t)a] != layer[(size_t)b]) return layer[(size_t)a] < layer[(size_t)b];
+            return isDoor(a) && !isDoor(b);
+        });
+        return list;
+    };
+    std::vector<int>& order = out.stoneOrder;
+    switch (plan) {
+    case STONE_DOORS: order = byLayer(ground, lootLayer, true); break;
+    case STONE_OUTER: order = byLayer(ground, outLayer, false); break;
+    case STONE_CORE: order = byLayer(ground, lootLayer, false); break;
+    case STONE_GATE: {
+        order = gates;
+        const std::vector<int> doors = byLayer(ground, outLayer, true);
+        order.insert(order.end(), doors.begin(), doors.end());
+        break;
+    }
+    case STONE_PATH: {
+        std::vector<bool> stone(bp.pieces.size(), false);
+        for (int round = 0; round < 1000; ++round) {
+            std::vector<int> cost((size_t)(g.W * g.D), 0);
+            for (int k = 0; k < g.W * g.D; ++k) {
+                const int i = g.piece[(size_t)k];
+                if (i < 0) continue;
+                const double hp = isDoor(i) ? DOOR_HEALTH : WALL_HEALTH;
+                cost[(size_t)k] = bombsFor(hp * materialToughness(stone[(size_t)i] ? BuildMaterial::Stone : BuildMaterial::Wood));
+            }
+            bool added = false;
+            for (int i : cheapestWayPieces(g, cost)) {
+                if (stone[(size_t)i]) continue;
+                stone[(size_t)i] = true;
+                order.push_back(i);
+                added = true;
+            }
+            if (!added) break;
+        }
+        break;
+    }
+    case STONE_ALL: {
+        order = byLayer(ground, outLayer, false);
+        order.insert(order.end(), upper.begin(), upper.end());
+        order.insert(order.end(), gates.begin(), gates.end());
+        break;
+    }
+    default: break;
+    }
+}
+}
+
 BaseDesign designRaidBase(const DefenseStrategy& s, int stores, int stockpiles) {
+    BaseDesign out = designRaidBaseLaid(s, stores, stockpiles);
+    orderStone(out);
+    return out;
+}
+
+BaseDesign designRaidBaseLaid(const DefenseStrategy& s, int stores, int stockpiles) {
     switch (s.shape) {
+    case DefenseStrategy::ROOMS: {
+        BaseDesign out = designFromLayout(s, roomsLayout(s), stores, stockpiles);
+        // A Perimeter round it, its Altar (2 tiles west of the base) inside, the Gate on the east
+        if (s.perimeter) addPerimeter(out, -2 - 4, -3, out.plan.w + 2, out.plan.d + 2, out.plan.d / 2);
+        return out;
+    }
     case DefenseStrategy::COMPOUND: return designCompound(s, stores, stockpiles);
     case DefenseStrategy::HALLS: return designFromLayout(s, hallsLayout(), stores, stockpiles);
     case DefenseStrategy::MAZE: return designFromLayout(s, mazeLayout(), stores, stockpiles);
@@ -791,25 +1275,25 @@ void looseSpot(const PlanPiece& p, int bx, int bz, float& x, float& z) {
     if (propInfo(p.kind).perimeter) snapBuildSpot(p.kind, x, z, x, z);
 }
 
-// The faction's loose pieces this look, by storey and tile
+// A faction's loose pieces and Traps, by storey and tile; every faction's in one pass over the props, for all the bases that look in a
+// step (their looks fall in the same steps)
 using LooseMap = std::unordered_multimap<long long, ObjectId>;
 long long looseKey(int s, float x, float z) { return (long long)s * 4000000000000LL + tileKey((int)std::floor(x), (int)std::floor(z)); }
-LooseMap looseMap(World& w, int faction) {
-    LooseMap m;
+std::unordered_map<int, LooseMap> looseMaps(World& w) {
+    std::unordered_map<int, LooseMap> m;
     for (ObjectId e : w.view<Prop, Owner, Transform>()) {
-        if (w.get<Owner>(e)->faction != faction || !loosePiece(w.get<Prop>(e)->kind)) continue;
+        const PropKind k = w.get<Prop>(e)->kind;
+        if (!loosePiece(k) && !propInfo(k).trap) continue;
         const Transform* tr = w.get<Transform>(e);
-        m.emplace(looseKey(storeyOf(w, e), tr->x, tr->z), e);
+        m[w.get<Owner>(e)->faction].emplace(looseKey(storeyOf(w, e), tr->x, tr->z), e);
     }
     return m;
 }
 
-
-ObjectId trapAt(World& w, float x, float z, int level) {
-    for (ObjectId e : w.view<Prop, Transform>()) {
-        if (!propInfo(w.get<Prop>(e)->kind).trap) continue;
-        const Transform* tr = w.get<Transform>(e);
-        if (std::abs(tr->x - x) < 0.6f && std::abs(tr->z - z) < 0.6f && storeyOf(w, e) == level) return e;
+ObjectId trapAt(World& w, const LooseMap& loose, float x, float z, int level) {
+    const auto [a, b] = loose.equal_range(looseKey(level, x, z));
+    for (auto it = a; it != b; ++it) {
+        if (w.has<Prop>(it->second) && propInfo(w.get<Prop>(it->second)->kind).trap) return it->second;
     }
     return NO_OBJECT;
 }
@@ -829,7 +1313,7 @@ ObjectId standing(World& w, const PlanPiece& p, int x, int z, const LooseMap& lo
     const PropInfo& info = propInfo(p.kind);
     if (info.foundation) return foundationAt(w, tx, tz);
     if (info.upperFloor) return upperFloorAt(w, tx, tz, p.level + 1);
-    if (info.trap) return trapAt(w, (float)tx + 0.5f, (float)tz + 0.5f, p.level);
+    if (info.trap) return trapAt(w, loose, (float)tx + 0.5f, (float)tz + 0.5f, p.level);
     return groundPieceAt(w, tx, tz, p.level);
 }
 
@@ -855,22 +1339,36 @@ BuildMaterial tougher(BuildMaterial m) {
     default: return m;
     }
 }
+
+// The material a piece takes (one of what it is made of, a Perimeter piece's four)
+int materialCost(PropKind k) { return std::max(1, (int)std::ceil(propInfo(k).materials - 1e-9)); }
 }
 
 void keptBaseSystem(World& w, Terrain& t, float dt) {
+    std::unordered_map<int, LooseMap> maps;
+    bool mapped = false;
+    static const LooseMap noPieces;
+    const int stoneItem = materialItem(BuildMaterial::Stone);
     for (ObjectId e : w.view<KeptBase>()) {
         KeptBase& kb = *w.get<KeptBase>(e);
         if ((kb.look -= dt) > 0.0f) continue;
         kb.look = BASE_LOOK_SECONDS;
+        if (!mapped) {
+            maps = looseMaps(w);
+            mapped = true;
+        }
+        const auto mine = maps.find(kb.faction);
+        const LooseMap& loose = mine != maps.end() ? mine->second : noPieces;
         const std::vector<PlanPiece>& pieces = kb.design.plan.pieces;
-        const LooseMap loose = looseMap(w, kb.faction);
         if (kb.material.size() != pieces.size()) {
             kb.material.assign(pieces.size(), kb.design.strategy.material);
             kb.trapped.assign(pieces.size(), false);
             kb.stood.assign(pieces.size(), false);
             kb.tries.assign(pieces.size(), 0);
         }
-        // What is not there (never built yet, or broken): foundations first, then (by the rule) doors or walls, then each floor up
+        // What is there, and what is not (never built yet, or broken): foundations first, then (by the rule) doors or walls, then each
+        // floor up
+        std::vector<ObjectId> at(pieces.size(), NO_OBJECT);
         std::vector<std::pair<int, size_t>> gone;
         int kept = 0, built = 0, foundations = 0;
         for (size_t i = 0; i < pieces.size(); ++i) {
@@ -878,7 +1376,9 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
             if (!keptPiece(p.kind)) continue;
             ++kept;
             const PropInfo& info = propInfo(p.kind);
-            if (const ObjectId there = standing(w, p, kb.x, kb.z, loose); there != NO_OBJECT) {
+            const ObjectId there = standing(w, p, kb.x, kb.z, loose);
+            at[i] = there;
+            if (there != NO_OBJECT) {
                 if (!w.has<Blueprint>(there)) {
                     kb.stood[i] = true;
                     kb.tries[i] = 0;
@@ -904,7 +1404,7 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
                 if (!keptPiece(p.kind)) continue;
                 const PropInfo& info = propInfo(p.kind);
                 const int s = info.upperFloor ? p.level + 1 : p.level;
-                const ObjectId there = standing(w, p, kb.x, kb.z, loose);
+                const ObjectId there = at[i];
                 const int c = there != NO_OBJECT ? (w.has<Blueprint>(there) ? 1 : 0) : (kb.tries[i] >= BASE_TRIES ? 3 : 2);
                 ++n[(size_t)s][(size_t)c];
                 if (info.foundation && there != NO_OBJECT) (w.has<Blueprint>(there) ? fPlan : fBuilt)++;
@@ -929,9 +1429,7 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
         // (or has been stuck BASE_STAGE_LOOKS looks: then the next goes ahead too, so one unreachable piece can't hold up the rest)
         int stage = gone.empty() ? 1000 : gone.front().first;
         for (size_t i = 0; i < pieces.size(); ++i) {
-            if (!keptPiece(pieces[i].kind)) continue;
-            const ObjectId there = standing(w, pieces[i], kb.x, kb.z, loose);
-            if (there != NO_OBJECT && w.has<Blueprint>(there)) stage = std::min(stage, pieceRank(kb, pieces[i]));
+            if (keptPiece(pieces[i].kind) && at[i] != NO_OBJECT && w.has<Blueprint>(at[i])) stage = std::min(stage, pieceRank(kb, pieces[i]));
         }
         if (stage != kb.stage) {
             kb.stage = stage;
@@ -946,12 +1444,48 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
                 }
             }
         }
+        // Stone: down the stone order, the pieces the stone in stock pays for now (less what stone blueprints still wait for); a piece
+        // that is stone already is passed over, and the first one the stock can't pay for ends it (the order is kept)
+        std::vector<bool> stoneNow(pieces.size(), false);
+        int pending = 0;
+        if (!kb.design.stoneOrder.empty()) {
+            int stock = factionStock(w, kb.faction, stoneItem);
+            for (size_t i = 0; i < pieces.size(); ++i) {
+                if (at[i] == NO_OBJECT || !w.has<Blueprint>(at[i]) || materialOf(w, at[i]) != BuildMaterial::Stone) continue;
+                ++pending;
+                stock -= std::max(0, materialCost(pieces[i].kind) - w.get<Blueprint>(at[i])->supplied);
+            }
+            for (int i : kb.design.stoneOrder) {
+                if (at[(size_t)i] != NO_OBJECT && materialOf(w, at[(size_t)i]) == BuildMaterial::Stone) continue;
+                const int cost = materialCost(pieces[(size_t)i].kind);
+                if (stock < cost) break;
+                stock -= cost;
+                stoneNow[(size_t)i] = true;
+            }
+            // In the hours for it, standing wooden pieces the stone pays for are rebuilt in stone where they stand, in the order
+            if (kb.upgrading) {
+                for (int i : kb.design.stoneOrder) {
+                    if (pending >= BASE_STONE_PENDING) break;
+                    const ObjectId there = at[(size_t)i];
+                    if (!stoneNow[(size_t)i] || there == NO_OBJECT || w.has<Blueprint>(there)) continue;
+                    rebuildPieceIn(w, there, BuildMaterial::Stone);
+                    kb.material[(size_t)i] = BuildMaterial::Stone;
+                    ++kb.upgraded;
+                    ++pending;
+                }
+            }
+        }
         int laid = 0;
         for (const auto& [rank, i] : gone) {
             if (laid >= BASE_RELAY_PER_LOOK || rank > upTo) break;
             const PlanPiece& p = pieces[i];
             const PropInfo& info = propInfo(p.kind);
             const int tx = kb.x + (int)std::floor(p.x), tz = kb.z + (int)std::floor(p.z);
+            // In stone while the stock pays for it (the stone order); one that was stone and is not paid for now comes back in wood
+            if (!kb.design.stoneOrder.empty()) {
+                if (stoneNow[i]) kb.material[i] = BuildMaterial::Stone;
+                else if (kb.material[i] == BuildMaterial::Stone) kb.material[i] = BuildMaterial::Wood;
+            }
             // The rules for a wall or door that stood and broke: tougher this time, while the stock lasts; a Trap inside it
             if ((info.wallRule || info.door) && p.level == 0 && kb.stood[i]) {
                 if (kb.design.strategy.hardenBreaches) {
@@ -967,7 +1501,7 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
                     const float ddx = (float)tx + 0.5f - mx, ddz = (float)tz + 0.5f - mz;
                     const bool alongX = std::abs(ddx) / kb.design.plan.w > std::abs(ddz) / kb.design.plan.d;
                     const int ix = tx + (alongX ? (ddx > 0 ? -1 : 1) : 0), iz = tz + (alongX ? 0 : (ddz > 0 ? -1 : 1));
-                    if (trapAt(w, ix + 0.5f, iz + 0.5f, 0) == NO_OBJECT &&
+                    if (trapAt(w, loose, ix + 0.5f, iz + 0.5f, 0) == NO_OBJECT &&
                         placeCostedProp(w, t, trapKind(), ix + 0.5f, iz + 0.5f, 0.0f, kb.faction, 0) != NO_OBJECT) {
                         ++kb.trapsAdded;
                     }
@@ -981,13 +1515,14 @@ void keptBaseSystem(World& w, Terrain& t, float dt) {
                 float lx = 0.0f, lz = 0.0f;
                 looseSpot(p, kb.x, kb.z, lx, lz);
                 placed = placeCostedProp(w, t, p.kind, lx, lz, p.yaw, kb.faction, p.level);
-                if (placed != NO_OBJECT && info.perimeter && !w.has<Material>(placed)) w.add(placed, Material{ BuildMaterial::Wood });
+                if (placed != NO_OBJECT && info.perimeter && !w.has<Material>(placed)) w.add(placed, Material{ kb.material[i] });
             }
             else placed = placePiece(w, t, p.kind, tx, tz, kb.faction, takesMaterial(p.kind) ? kb.material[i] : BuildMaterial::Wood, p.level, 0);
             if (placed != NO_OBJECT) {
                 ++kb.tries[i];   // laid: if it is gone again before it stands, this counts toward giving it up
                 ++laid;
                 ++kb.relaid;
+                if (kb.material[i] == BuildMaterial::Stone && (takesMaterial(p.kind) || info.perimeter)) ++kb.stoneLaid;
             }
         }
     }

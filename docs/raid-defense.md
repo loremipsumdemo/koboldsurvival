@@ -7,7 +7,7 @@ their loot. This is the design, the rules that follow from the bomb numbers, and
 ## What a bomb can and cannot do (bombs.h)
 
 - 15 damage to every building piece in its 3x3 tiles, on its floor and the floors next to it. A wooden door (60) takes 4 bombs, a
-  wooden wall or foundation tile (600, ten doors) 40. Stone takes 1.5x, iron 2x, crystal 3x. Perimeter pieces 10x (a wooden Perimeter Gate 40).
+  wooden wall or foundation tile (600, ten doors) 40. Stone takes 2x, iron 2.5x, crystal 3x. Perimeter pieces 10x (a wooden Perimeter Gate 40).
 - 40 damage to every living thing in its 3x3. Anyone within 3.5 tiles of a lit bomb runs clear: a bomb clears its own spot.
 - A bomb is put down on a free tile on the ground or a finished floor, beside what it is meant for.
 
@@ -23,7 +23,7 @@ their loot. This is the design, the rules that follow from the bomb numbers, and
    under the guards' arrows), and they cannot line up the doors.
 5. **Walls thicker than doors are strong.** A raider takes a wall only when it is cheaper than the doors on the way: two doors in
    a row (8 bombs) are far cheaper than one wooden wall (40), so material matters: stone or iron walls with wooden doors still
-   leave doors the weak point, but every door costs 1.5x or 2x more in stone or iron.
+   leave doors the weak point, but every door costs 2x or 2.5x more in stone or iron.
 6. **Traps behind doors.** A Trap one tile inside a door holds the first raider through it (TRAP_HOLD_SECONDS) for the guards, then
    stays shut until a defender resets it.
 7. **Loot in the middle, away from outer walls.** Stores against an outer wall are one bomb from outside.
@@ -84,23 +84,27 @@ drops what it carries.
 
 ## The tests: raid.defense and raid.attack
 
-- **10 sets, each in its own three zones** of ground, in 5 columns and 2 rows of the Debug Room; everything else is no ground at all
+- **16 sets, each in its own three zones** of ground, in 4 columns and 4 rows of the Debug Room, each set its own test
+  faction (Test Faction 1 to 16, made for the test only); everything else is no ground at all
   (`zonedFlatSource`: drawn black, not walkable, not seen through), so no set's units meet, see or get in the way of another's:
   - the **building zone** (64 by 64): the defenders' Altar (kept fuelled by the test: an unfuelled Altar wears away in 48 hours and
-    its claim's props lose their owner) and base, and 10 builders (citizens, no guards: the test is of the base, not of fighting);
+    its claim's props lose their owner) and base, and 3 builders (citizens, no guards: the test is of the base, not of fighting);
   - the **raiders' zone** (32 by 48) east of it and open into it: 3 raiders of one shared raider faction wait there out cold out of
     turn, and bring loot to their drop point in its middle, where it is destroyed;
   - the **defenders' waiting zone** (24 by 16) south of it and apart: the builders are penned there out cold during raids.
-- **The base grows from one barrel.** A faction starts with one barrel and 1,000 wood in a stockpile on a finished 3 by 3 foundation,
-  and nothing else. Each morning it is given one more barrel and 1,000 more wood. Its strategy's plan is drawn for 20 barrels and
+- **The base grows from one barrel.** A faction starts with one barrel, 100 wood and 20 stone in stockpiles on a finished 3 by 3
+  foundation, and nothing else. Each morning it is given one more barrel, 100 more wood and 20 more stone (a fifth of the wood, each
+  stone piece twice as strong): about what 3 builders lay in a day, so the stone is short and where it goes is the design's choice
+  (its stone plan: docs/raid-tournament.md). Wooden pieces the stone pays for are rebuilt in stone from 6 am to 8 pm. Its strategy's plan is drawn for 20 barrels and
   6 stockpiles and laid stage by stage as the wood allows; a new barrel waits on the start foundation till a barrel spot of the plan
   is built, then is carried to it (the plan's order of spots is the strategy's choice of where loot goes).
-- **raid.defense**: a defence strategy per set, every band on `together_two`. **raid.attack**: an attack strategy per band, every
+- **raid.defense**: a design per set from the tournament's pool (docs/raid-tournament.md), every band on `together_two`; at the end
+  the bottom 4 designs are dropped and replaced. **raid.attack**: an attack strategy per band, every
   set on the best defence so far.
-- **Every day, from day 6 to day 30** (five days to build first: a compound of ~1,000 pieces takes 10 builders that long): the builders have 6 am to 2 am (20 hours), the raiders 2 to 6 am (4 hours: get in, take loot,
+- **Every day, from day 6 to day 20** (five days to build first): the builders have 6 am to 2 am (20 hours), the raiders 2 to 6 am (4 hours: get in, take loot,
   bring it to their drop point, where it is destroyed).
 - **Out of the game**: a faction left with no barrel after a raid is out (no more barrels, wood or building). The test should be
-  hard enough that at least half the factions are out by day 30; if fewer are, it is made harder (fewer builders, less wood, more
+  hard enough that at least half the factions are out by day 20; if fewer are, it is made harder (fewer builders, less wood, more
   raiders), if all are out early, easier.
 - **Score: items lost**: barrels gone (100 items each) plus the stock raiders took home; wood built with is not lost. Ranking:
   those still in by items lost (fewest first), then those out, the later out the better.
@@ -123,7 +127,7 @@ drops what it carries.
   numbers, not for speed. Each morning the standing is written to `control/raid-progress.txt` too, so a run closed early still
   leaves what it found.
 - **Drawn plain** (`tests.plain`): units as squares of their faction's color, models as gray shapes, no textures, effects, clouds or
-  labels, always noon's light, at x64 and half resolution. 30 days take about 7 real minutes (the raid tests may run 15).
+  labels, always noon's light, at x64 and half resolution. 20 days of 16 sets take about 5 real minutes (the raid tests may run 15).
 
 ## Problems to watch, and how they are met
 

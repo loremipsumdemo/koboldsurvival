@@ -371,6 +371,14 @@ void App::onKeyDown() {
 }
 
 void App::onMouseWheel() {
+    if (statsOnlyNow() && tests.showDesigns && raidDesignView().contains(e.wheel.mouse_x, e.wheel.mouse_y)) {
+        const float before = tests.viewZoom;
+        tests.viewZoom = std::clamp(tests.viewZoom * (e.wheel.y > 0.0f ? 1.1f : 1.0f / 1.1f), 0.3f, 10.0f);
+        tests.viewPanX *= tests.viewZoom / before;   // the middle of the view stays on what it was on
+        tests.viewPanY *= tests.viewZoom / before;
+        tests.designPickedAt = SDL_GetTicks();
+        return;
+    }
     if (wheelOnDebugRoom(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
     // The blueprint editor's list of plans
     if (screen == Screen::Playing && bpEdit.active && bpEdit.listOpen && !bpEdit.folded) {
@@ -525,6 +533,30 @@ void App::onMouseWheel() {
 }
 
 void App::onMouseButtonDown() {
+    if (statsOnlyNow() && e.button.button == SDL_BUTTON_LEFT && raidDesignsButton().contains(e.button.x, e.button.y)) {
+        tests.showDesigns = !tests.showDesigns;
+        playSfx(Sfx::UiClick);
+        return;
+    }
+    if (statsOnlyNow() && tests.showDesigns && e.button.button == SDL_BUTTON_LEFT) {
+        const std::vector<Rect> chips = raidDesignChips();
+        for (size_t k = 0; k < chips.size(); ++k) {
+            if (!chips[k].contains(e.button.x, e.button.y)) continue;
+            tests.designShown = (int)k;
+            tests.designShownAt = tests.designPickedAt = SDL_GetTicks();
+            tests.viewPanX = tests.viewPanY = 0.0f;
+            playSfx(Sfx::UiClick);
+            return;
+        }
+    }
+    if (statsOnlyNow() && tests.showDesigns && (e.button.button == SDL_BUTTON_LEFT || e.button.button == SDL_BUTTON_MIDDLE) &&
+        raidDesignView().contains(e.button.x, e.button.y)) {
+        (e.button.button == SDL_BUTTON_LEFT ? tests.viewPanning : tests.viewOrbiting) = true;
+        tests.viewLastX = e.button.x;
+        tests.viewLastY = e.button.y;
+        tests.designPickedAt = SDL_GetTicks();
+        return;
+    }
     if (percentPrompt.open) {
         if (e.button.button == SDL_BUTTON_LEFT) {
             const PercentPromptLayout pl = layoutPercentPrompt(winW, winH);
@@ -759,6 +791,8 @@ if (mouseDownOnPanels()) return;
 }
 
 void App::onMouseButtonUp() {
+    if (e.button.button == SDL_BUTTON_LEFT) tests.viewPanning = false;
+    if (e.button.button == SDL_BUTTON_MIDDLE) tests.viewOrbiting = false;
     themeUi.dragRow = -1;
     barDrag = BarDrag{};
     if (screen == Screen::WorldGen) {
@@ -960,6 +994,18 @@ void App::onMouseButtonUp() {
 }
 
 void App::onMouseMotion() {
+    if (tests.viewPanning || tests.viewOrbiting) {
+        const float dx = e.motion.x - tests.viewLastX, dy = e.motion.y - tests.viewLastY;
+        if (tests.viewPanning) tests.viewPanX += dx, tests.viewPanY += dy;
+        else {
+            tests.viewYaw += dx * 0.005f;
+            tests.viewPitch = std::clamp(tests.viewPitch + dy * 0.005f, 0.15f, 1.5707f);
+        }
+        tests.viewLastX = e.motion.x;
+        tests.viewLastY = e.motion.y;
+        tests.designPickedAt = SDL_GetTicks();
+        return;
+    }
     if (barDrag.kind != BarDrag::None) {
         if (e.motion.state & SDL_BUTTON_LMASK) moveBarDrag(e.motion.y);
         else barDrag = BarDrag{};

@@ -952,6 +952,13 @@ struct App : AppSession {
         // Stats only (F3 in the Debug Room, or the control channel's `stats on`): a plain test draws no world, only its graph and a table
         // of how each side is doing, and gives the frame to the simulation instead (as many steps as fit in STATS_ONLY_FRAME_MS)
         bool statsOnly = false;
+        bool showDesigns = false;   // stats only: each set's base plan drawn from above (the Designs button)
+        // The plan shown: the next every RAID_DESIGN_CYCLE_MS, unless one was clicked in the last RAID_DESIGN_HOLD_MS
+        int designShown = 0;
+        uint64_t designShownAt = 0, designPickedAt = 0;
+        // The plan's view, turned like the game's camera: middle drag orbits (yaw, pitch), the wheel zooms, left drag pans
+        float viewYaw = 0.6f, viewPitch = 0.95f, viewZoom = 1.0f, viewPanX = 0.0f, viewPanY = 0.0f, viewLastX = 0.0f, viewLastY = 0.0f;
+        bool viewPanning = false, viewOrbiting = false;
         // The case's base: its faction, Altar, units and their roles
         int faction = 0, guards = 0, military = 0;
         float cx = 0.0f, cz = 0.0f;
@@ -986,6 +993,11 @@ struct App : AppSession {
     void drawRaidGraph();   // the raid tests' live graph: each set's defenders' items kept and raiders' take, by game hour
     void drawRaidStats();   // stats only: the graph full size and a table of each set
     void drawRaidPanels(float x, float y, float w, float h);
+    Rect raidDesignsButton();   // stats only: the button that shows or hides the base plans, top right
+    Rect raidDesignsPanel();                 // where the plans are drawn: the right half under the heading
+    std::vector<Rect> raidDesignChips();     // a clickable name for each set's design, at the top of the panel
+    Rect raidDesignView();                   // the plan's view, under the names and the key
+    void drawRaidDesigns();
     bool statsOnlyNow() const { return tests.statsOnly && tests.running && tests.plain && debugRoom.active; }
     void testStep();
     void startNextTest();

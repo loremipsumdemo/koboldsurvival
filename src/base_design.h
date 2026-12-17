@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include <vector>
 #include "build_plan.h"
@@ -19,9 +20,16 @@
 inline constexpr int BASE_CORRIDOR = 2;
 inline constexpr int BASE_MAX_INSIDE = 8;   // the most tiles across a core with upper floors (FLOOR_SPAN each way from its walls)
 
+// Where a base's stone goes first, while there is not enough for every piece (docs/raid-tournament.md): nowhere; the doors, nearest the
+// loot first; the outer walls and doors in, layer by layer; the loot's walls and doors out; the Perimeter Gate, then the doors from the
+// outside in; the cheapest way in (the way to the loot that takes the fewest Bombs gets stone, then the next cheapest with that counted,
+// and so on: each stone raises what the cheapest way costs); every wall and door, from the outside in
+enum StonePlan { STONE_NONE = 0, STONE_DOORS, STONE_OUTER, STONE_CORE, STONE_GATE, STONE_PATH, STONE_ALL, STONE_PLANS };
+const char* stonePlanWord(int plan);
+
 // A way of defending: a layout and conditional rules for keeping it up (keptBaseSystem)
 struct DefenseStrategy {
-    const char* name = "";
+    std::string name;
     int rings = 1;               // walls round the core
     int doors = 1;               // doors in each wall: 1 (offset round the rings), 2 (opposite sides) or 4 (every side)
     int lootFloors = 1;          // floors the loot is spread over
@@ -36,11 +44,27 @@ struct DefenseStrategy {
     // rings, doors and loot floors then unused)
     // COMPOUND: rooms with their uses (a great hall, kitchen, forge, barracks, bedrooms, a bath, storerooms) round a courtyard that the
     // Altar stands in, a gatehouse the way in (base_design.cpp)
-    enum Shape { RINGS, HALLS, COURTYARD, COURTYARD_LOW, MAZE, COMPOUND };
+    // ROOMS: a grid of rooms of 3 by 3, each behind its own door, made from the fields below
+    enum Shape { RINGS, HALLS, COURTYARD, COURTYARD_LOW, MAZE, COMPOUND, ROOMS };
     int shape = RINGS;
     bool perimeter = false;   // a ring of Perimeter Walls round the base and its Altar, a Perimeter Gate on the raiders' side
+    // ROOMS: roomsX by roomsZ rooms (2 to 6 each way), the way in on the east side's middle, joined by `links`: 0 a maze dug from the way
+    // in (`seed` picks it), 1 a hallway along the middle row with a chain of rooms off each side, 2 a comb (a hallway down the east
+    // side, a row of rooms off each of its rooms)
+    int roomsX = 5, roomsZ = 5, links = 0, seed = 1;
+    bool bigRoom = false;     // ROOMS: 2 by 2 rooms as one hall of 7 by 7 by the way in, with a bed for each builder and a torch (no loot)
+    int stone = STONE_NONE;   // StonePlan
 };
 const std::vector<DefenseStrategy>& defenseStrategies();
+// A strategy as one line of key=value words (shape=rooms rx=4 rz=5 links=maze ... stone=path name=...), for the raid tournament's pool
+// file, and read back (words it does not know are refused: false)
+std::string strategyText(const DefenseStrategy& s);
+bool parseStrategy(const std::string& text, DefenseStrategy& s);
+// A short name made from a strategy's genes (maze4x5H+P/sPath: a 4 by 5 maze with a hall, a Perimeter, stone on the cheapest way)
+std::string strategyLabel(const DefenseStrategy& s);
+// A strategy of random genes, and a copy of one with one or two genes changed, each named by strategyLabel. `seed` is moved on.
+DefenseStrategy randomStrategy(uint32_t& seed);
+DefenseStrategy mutateStrategy(const DefenseStrategy& s, uint32_t& seed);
 
 struct BaseDesign {
     BuildPlan plan;
@@ -53,6 +77,7 @@ struct BaseDesign {
     int bombsToCore = 0;    // the fewest bombs that open a way from outside into the core's ground floor, in its material
     int startX = -1, startZ = -1;   // where a base grown from nothing starts (a 3 by 3 foundation's corner, in the plan); -1: the middle
     int altarX = -1, altarZ = -1;   // the Altar's tile in the plan, when the base is built round it; -1: the Altar stands west of it
+    std::vector<int> stoneOrder;    // plan pieces in the order stone goes to them (the strategy's StonePlan); the rest stay wood
 };
 
 // A base of this strategy whose core holds `stores` barrels, with room for `stockpiles` stockpiles on the core's ground floor. Its
@@ -71,6 +96,7 @@ inline constexpr int BASE_RELAY_PER_LOOK = 40;
 inline constexpr int BASE_TRIES = 6;
 // A stage of the build (pieceRank) stuck this many looks (12 game hours) lets the next stage be laid too
 inline constexpr int BASE_STAGE_LOOKS = 72;
+inline constexpr int BASE_STONE_PENDING = 4;
 struct KeptBase {
     BaseDesign design;
     int x = 0, z = 0;
@@ -85,5 +111,10 @@ struct KeptBase {
     // Each storey's pieces at the last look: built/blueprint/missing/given up (and the foundation's), for test reports
     std::string status;
     int stage = -1, stageLooks = 0;   // the stage being built (pieceRank) and for how many looks
+    // Stone, down the design's stoneOrder: a piece laid is laid in stone while the stone in stock pays for it, the earlier in the order
+    // first; and while `upgrading` is on (the test: from 6 am to 8 pm, hours clear of raids) a standing wooden piece the stone pays for is
+    // rebuilt in stone where it stands (a blueprint till built, at most BASE_STONE_PENDING at once)
+    bool upgrading = false;
+    int stoneLaid = 0, upgraded = 0;
 };
 void keptBaseSystem(World& w, Terrain& t, float dt);

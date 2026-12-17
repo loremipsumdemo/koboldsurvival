@@ -319,6 +319,7 @@ int g_playerSlot = PALETTE_DEFAULT_SLOT;
 std::string g_playerName;   // what you named your faction; empty takes its color's name
 std::vector<FactionDef> g_active;
 bool g_activeBuilt = false;
+int g_testFactions = 0;
 
 bool isPaletteId(int id) { return id >= PALETTE_FIRST_ID && id < PALETTE_FIRST_ID + PALETTE_COUNT; }
 
@@ -343,6 +344,19 @@ const std::vector<FactionDef>& active() {
             g_active.back().color = mine->color;
             g_active.back().patron = mine->patron;   // its patron comes with its color
         }
+    }
+    // The test factions: colors round the hue circle, each step the golden angle on from the last (no two alike)
+    for (int k = 0; k < g_testFactions; ++k) {
+        FactionDef f;
+        f.id = TEST_FACTION_FIRST_ID + k;
+        f.nameKey = "FACTION_TEST";
+        f.number = k + 1;
+        const double h = std::fmod((double)k * 0.381966, 1.0) * 6.0, v = k % 2 ? 0.75 : 0.95, s = k % 3 == 2 ? 0.45 : 0.8;
+        const int sector = (int)h;
+        const double fr = h - sector, p = v * (1.0 - s), q = v * (1.0 - s * fr), r = v * (1.0 - s * (1.0 - fr));
+        const double rgb[6][3] = { { v, r, p }, { q, v, p }, { p, v, r }, { p, q, v }, { r, p, v }, { v, p, q } };
+        f.color = FactionColor{ (float)rgb[sector % 6][0], (float)rgb[sector % 6][1], (float)rgb[sector % 6][2] };
+        g_active.push_back(f);
     }
     g_activeBuilt = true;
     return g_active;
@@ -380,6 +394,15 @@ bool loadFactions(const std::string& text, std::string& err) {
 }
 
 int playerSlot() { return g_playerSlot; }
+
+void setTestFactions(int count) {
+    count = std::clamp(count, 0, TEST_FACTION_MOST);
+    if (count == g_testFactions) return;
+    g_testFactions = count;
+    g_activeBuilt = false;
+}
+
+int testFactionCount() { return g_testFactions; }
 
 bool setPlayerSlot(int slot) {
     if (!rawPalette(slot)) return false;
@@ -436,6 +459,7 @@ std::string factionName(int id) {
     if (id == FACTION_PLAYER && !g_playerName.empty()) return g_playerName;
     const FactionDef* f = findFaction(id);
     if (!f) return lang("FACTION_PLAYER");
+    if (f->number > 0) return langf(f->nameKey, { std::to_string(f->number) });
     return lang(f->nameKey);
 }
 

@@ -1,10 +1,12 @@
 #include "patrons.h"
 #include "app.h"
+#include "factions.h"
 #include "scenario.h"
 
 using namespace play;
 
 void App::enterLevel() {
+    setTestFactions(0);   // the raid tests' factions are the Debug Room's only
     static_cast<AppSession&>(*this) = AppSession{};
     takeEvents(world);
     world.resource<FormationChoice>() = formationChoice();
