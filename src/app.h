@@ -959,6 +959,7 @@ struct App : AppSession {
         // The plan's view, turned like the game's camera: middle drag orbits (yaw, pitch), the wheel zooms, left drag pans
         float viewYaw = 0.6f, viewPitch = 0.95f, viewZoom = 1.0f, viewPanX = 0.0f, viewPanY = 0.0f, viewLastX = 0.0f, viewLastY = 0.0f;
         bool viewPanning = false, viewOrbiting = false;
+        int viewFloor = -1;   // the highest floor shown (0 the ground floor), the ones over it hidden to see in; -1 every floor
         // The case's base: its faction, Altar, units and their roles
         int faction = 0, guards = 0, military = 0;
         float cx = 0.0f, cz = 0.0f;
@@ -997,6 +998,8 @@ struct App : AppSession {
     Rect raidDesignsPanel();                 // where the plans are drawn: the right half under the heading
     std::vector<Rect> raidDesignChips();     // a clickable name for each set's design, at the top of the panel
     Rect raidDesignView();                   // the plan's view, under the names and the key
+    Rect raidFloorButton(bool up);           // the view's Floor up and Floor down buttons, top right of it
+    int raidDesignFloors();                  // the floors of the design shown
     void drawRaidDesigns();
     bool statsOnlyNow() const { return tests.statsOnly && tests.running && tests.plain && debugRoom.active; }
     void testStep();

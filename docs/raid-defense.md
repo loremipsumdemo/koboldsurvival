@@ -66,7 +66,7 @@ piece laid 6 times without standing is given up. No plan files are used.
 
 ## Attack strategies (raid.h, `attackStrategies`)
 
-Raiders go in bands of 3 that never fight, 4 Bombs each, in waves from their home. Each band's plan is a set of conditional choices:
+Raiders go in bands of 3 that never fight, in waves from their home (in the tournament, 40 Bombs each). Each band's plan is a set of conditional choices:
 
 | Strategy | Choice |
 |---|---|
@@ -95,13 +95,13 @@ drops what it carries.
 - **The base grows from one barrel.** A faction starts with one barrel, 100 wood and 20 stone in stockpiles on a finished 3 by 3
   foundation, and nothing else. Each morning it is given one more barrel, 100 more wood and 20 more stone (a fifth of the wood, each
   stone piece twice as strong): about what 3 builders lay in a day, so the stone is short and where it goes is the design's choice
-  (its stone plan: docs/raid-tournament.md). Wooden pieces the stone pays for are rebuilt in stone from 6 am to 8 pm. Its strategy's plan is drawn for 20 barrels and
+  (its stone plan: docs/raid-tournament.md). Wooden pieces the stone pays for are rebuilt in stone from noon to 10 pm. Its strategy's plan is drawn for 20 barrels and
   6 stockpiles and laid stage by stage as the wood allows; a new barrel waits on the start foundation till a barrel spot of the plan
   is built, then is carried to it (the plan's order of spots is the strategy's choice of where loot goes).
 - **raid.defense**: a design per set from the tournament's pool (docs/raid-tournament.md), every band on `together_two`; at the end
-  the bottom 4 designs are dropped and replaced. **raid.attack**: an attack strategy per band, every
+  designs doing 50% worse than the average (and a barrel worse) are dropped and replaced. **raid.attack**: an attack strategy per band, every
   set on the best defence so far.
-- **Every day, from day 6 to day 20** (five days to build first): the builders have 6 am to 2 am (20 hours), the raiders 2 to 6 am (4 hours: get in, take loot,
+- **Every day, from day 6 to day 20** (five days to build first): the builders have noon to midnight (12 hours), the raiders midnight to noon (12 hours, 40 Bombs each, filled up again whenever they get home: get in, take loot,
   bring it to their drop point, where it is destroyed).
 - **Out of the game**: a faction left with no barrel after a raid is out (no more barrels, wood or building). The test should be
   hard enough that at least half the factions are out by day 20; if fewer are, it is made harder (fewer builders, less wood, more
@@ -109,7 +109,11 @@ drops what it carries.
 - **Score: items lost**: barrels gone (100 items each) plus the stock raiders took home; wood built with is not lost. Ranking:
   those still in by items lost (fewest first), then those out, the later out the better.
 - **Out of turn, a side is penned**: moved to its waiting zone (builders) or the corner of its zone (raiders) and kept out cold with full health, so it does nothing and gets
-  in nobody's way. Nobody sleeps. A raider downed in its hours is back at its drop point at once with full health and 4 Bombs. What raiders carry at 6 am they drop.
+  in nobody's way. Nobody sleeps. A raider downed in its hours is back at its drop point at once with full health and its Bombs. What raiders carry at noon they drop.
+- **Sieges**: with nothing on the way to the loot that one wave can break, a band works on the cheapest piece anyway (100 Bombs at most),
+  wave after wave. A piece mends a tenth of its health an hour, so a band out-bombs it: a Perimeter has to earn its score.
+- **Every room has a way out**: a design is checked as it is made (a walk from outside, through doors and up ladders, to every floor
+  tile); a shut-in room gets a wall made a door, and a run with tiles still shut in says so.
 - **The graph** (drawn in the game while the test runs, bottom left): two panels, a line per set in its faction's color, a point each game
   hour. Left, the defenders' items kept: barrels (100 each) and wood in the base, plus wood spent on building. Right, the raiders'
   take: items carried home (barrels 100 each) plus building pieces broken, by bombs or blows (`BrokenTally`, by the pieces' faction).

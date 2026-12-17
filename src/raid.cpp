@@ -383,6 +383,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
         // The loot nearest them, and the free raider nearest it; the piece in the way from that raider
         ObjectId target_ = NO_OBJECT;
         Vec2 from = mid;
+        bool shutOut = false;   // no way to the loot, nor a piece on one to break: a siege of the cheapest piece they can get at
         const ObjectId loot = lootNear(w, f, target, mid, {}, plan.storesFirst);
         if (loot != NO_OBJECT) {
             const Transform* lt = w.get<Transform>(loot);
@@ -414,11 +415,8 @@ void raidSystem(World& w, Terrain& t, float dt) {
                     }
                 }
             }
-            if (target_ == NO_OBJECT) {
-                if (!stuckReachable(w, t, from, goal)) {
-                    rs.last += who + ": loot in sight, no way to it; ";
-                    continue;
-                }
+            if (target_ == NO_OBJECT && !stuckReachable(w, t, from, goal)) shutOut = true;
+            else if (target_ == NO_OBJECT) {
                 // The way is open: free raiders to a store each (with the plan, one first, the rest once it is through)
                 std::vector<ObjectId> taken;
                 for (ObjectId u : w.view<RaidSteal>()) taken.push_back(w.get<RaidSteal>(u)->store);
@@ -449,20 +447,24 @@ void raidSystem(World& w, Terrain& t, float dt) {
             if (!raidable(w, target_)) target_ = NO_OBJECT;
         }
         if (target_ == NO_OBJECT) {
-            // No loot in reach (or what blocks it cannot be bombed): the cheapest hostile piece near them
-            double best = 1e18;
+            // No loot in reach (or what blocks it cannot be bombed, or no way to it): the cheapest hostile piece near them that they can
+            // get beside, even one that takes more Bombs than they carry: a siege, wave after wave (a piece mends a tenth of its health
+            // an hour, about 4 Bombs of a wooden Gate's 40, which a band out-bombs)
+            std::vector<std::pair<double, ObjectId>> cands;
             for (ObjectId e : w.view<Prop, Owner, Transform>()) {
-                if (!raidable(w, e) || !raids(w, f, target, w.get<Owner>(e)->faction)) continue;
+                if (!raidable(w, e) || !raids(w, f, target, w.get<Owner>(e)->faction) || storeyOf(w, e) != 0) continue;
                 const Transform* tr = w.get<Transform>(e);
                 const float d = std::hypot(tr->x - mid.x, tr->z - mid.z);
                 const int need = bombsToBreak(w, e);
-                if (d > RAID_REACH || need > RAID_MOST_BOMBS || need > bombs) continue;
-                const double score = need * 1000.0 + d;
-                if (score < best) {
-                    best = score;
-                    target_ = e;
-                }
+                if (d > RAID_REACH || need > RAID_MOST_BOMBS) continue;
+                cands.push_back({ need * 1000.0 + d, e });
             }
+            std::sort(cands.begin(), cands.end());
+            // The cheapest with a spot beside it they can walk to (one behind a wall they can't reach would hold them forever)
+            for (size_t k = 0; k < cands.size() && k < 24 && target_ == NO_OBJECT; ++k) {
+                if (!bombSpotsFor(w, t, cands[k].second, from, f, target, false, 1).empty()) target_ = cands[k].second;
+            }
+            if (target_ != NO_OBJECT && shutOut) rs.last += who + ": no way to the loot, siege; ";
         }
         if (target_ == NO_OBJECT || bombs <= 0) {
             rs.last += who + ": nothing to bomb" + (bombs <= 0 ? " (no bombs)" : "") + "; ";
@@ -474,7 +476,32 @@ void raidSystem(World& w, Terrain& t, float dt) {
             rs.last += who + ": no spot by piece " + std::to_string(target_) + "; ";
             continue;
         }
-        rs.last += who + ": bombing piece " + std::to_string(target_) + " (" + std::to_string(need) + " to break); ";
+        int planting = 0, lit = 0;
+        for (ObjectId u : list) planting += w.has<PlantBomb>(u) ? 1 : 0;
+        for (ObjectId b : w.view<Fuse, Transform>()) {
+            const Transform* bt = w.get<Transform>(b);
+            if (std::hypot(bt->x - spots[0].x, bt->z - spots[0].z) < 3.0f) ++lit;
+        }
+        const Transform* pt = w.get<Transform>(target_);
+        char state[200];
+        std::snprintf(state, sizeof state, " (%d to break, %s at %.0f %.0f; the band carries %d, %d on the way to plant, %d lit; spot %.0f %.0f)", need,
+                      propInfo(w.get<Prop>(target_)->kind).perimeter ? "Perimeter" : "piece", pt ? pt->x : 0.0f, pt ? pt->z : 0.0f, bombs, planting, lit, spots[0].x, spots[0].z);
+        rs.last += who + ": bombing piece " + std::to_string(target_) + state + "; ";
+        if (propInfo(w.get<Prop>(target_)->kind).perimeter) {
+            // Why each tile round it is or isn't a spot: W not walkable, P a prop in the way, R not reachable, ok
+            int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+            pieceTiles(w, target_, x0, z0, x1, z1);
+            std::string why = "  tiles " + std::to_string(x0) + "-" + std::to_string(x1) + " x " + std::to_string(z0) + "-" + std::to_string(z1) + ":";
+            for (int z = z0 - 1; z <= z1 + 1; ++z) {
+                for (int x = x0 - 1; x <= x1 + 1; ++x) {
+                    if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue;
+                    const float cx = (float)x + 0.5f, cz = (float)z + 0.5f;
+                    const char* r = !t.walkable(x, z) ? "W" : !bombSpotOk(w, t, cx, cz, 0) ? "P" : !stuckReachable(w, t, from, Vec2{ cx, cz }) ? "R" : "ok";
+                    why += " " + std::to_string(x) + "," + std::to_string(z) + "=" + r;
+                }
+            }
+            rs.last += why + "; ";
+        }
         next.push_back(RaidState::Target{ band, target_, spots[0].x, spots[0].z });
         // One bomb (or, together, one volley) at a time: none lit by the piece, and nobody of the band on the way to plant one
         bool busy = false;

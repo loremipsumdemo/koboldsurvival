@@ -1179,8 +1179,102 @@ void orderStone(BaseDesign& out) {
 }
 }
 
+// Every room of a plan with a way out: a walk from outside its box (on the ground, through doors, up ladders onto upper floors) that
+// reaches every floor tile inside. Where a room can't be reached, a wall between it and a room that can becomes a door, till every one
+// can. (The Perimeter is left out: it is drawn with its Gate on the base's way-in side.)
+static void connectRooms(BaseDesign& out) {
+    BuildPlan& plan = out.plan;
+    int x0 = 1 << 20, z0 = 1 << 20, x1 = -(1 << 20), z1 = -(1 << 20), levels = 1;
+    for (const PlanPiece& p : plan.pieces) {
+        if (propInfo(p.kind).perimeter) continue;
+        const int x = (int)std::floor(p.x), z = (int)std::floor(p.z);
+        x0 = std::min(x0, x), z0 = std::min(z0, z), x1 = std::max(x1, x), z1 = std::max(z1, z);
+        levels = std::max(levels, p.level + 2);
+    }
+    if (x1 < x0) return;
+    --x0, --z0, ++x1, ++z1;   // a ring of open ground round it
+    const int W = x1 - x0 + 1, D = z1 - z0 + 1, N = W * D;
+    for (int round = 0; round < 400; ++round) {
+        std::vector<int> wall((size_t)(N * levels), -1);
+        std::vector<char> floor((size_t)(N * levels), 0), need((size_t)(N * levels), 0), ladder((size_t)(N * levels), 0);
+        auto at = [&](int l, int x, int z) { return (size_t)(l * N + (z - z0) * W + (x - x0)); };
+        for (int z = z0; z <= z1; ++z) {
+            for (int x = x0; x <= x1; ++x) floor[at(0, x, z)] = 1;   // the ground is walkable everywhere
+        }
+        for (size_t i = 0; i < plan.pieces.size(); ++i) {
+            const PlanPiece& p = plan.pieces[i];
+            const PropInfo& info = propInfo(p.kind);
+            if (info.perimeter) continue;
+            const int x = (int)std::floor(p.x), z = (int)std::floor(p.z);
+            if (info.foundation) need[at(0, x, z)] = 1;
+            else if (info.upperFloor && p.level + 1 < levels) floor[at(p.level + 1, x, z)] = need[at(p.level + 1, x, z)] = 1;
+            else if (info.ladder) ladder[at(p.level, x, z)] = 1;
+            else if (info.wallRule && !info.door) wall[at(p.level, x, z)] = (int)i;
+        }
+        // The walk from outside
+        std::vector<char> seen((size_t)(N * levels), 0);
+        std::vector<std::array<int, 3>> open;
+        for (int z = z0; z <= z1; ++z) {
+            for (int x = x0; x <= x1; ++x) {
+                if ((x == x0 || x == x1 || z == z0 || z == z1) && wall[at(0, x, z)] < 0) seen[at(0, x, z)] = 1, open.push_back({ 0, x, z });
+            }
+        }
+        while (!open.empty()) {
+            const auto [l, x, z] = open.back();
+            open.pop_back();
+            for (const auto& [dx, dz] : STEPS) {
+                const int nx = x + dx, nz = z + dz;
+                if (nx < x0 || nz < z0 || nx > x1 || nz > z1) continue;
+                // On its own floor, and from a ladder onto the floor over it
+                for (int nl = l; nl <= std::min(l + 1, levels - 1); ++nl) {
+                    if (nl > l && !ladder[at(l, x, z)]) break;
+                    const size_t j = at(nl, nx, nz);
+                    if (seen[j] || !floor[j] || wall[j] >= 0) continue;
+                    seen[j] = 1;
+                    open.push_back({ nl, nx, nz });
+                }
+            }
+        }
+        out.shutIn = 0;
+        for (size_t j = 0; j < need.size(); ++j) out.shutIn += need[j] && wall[j] < 0 && !seen[j];
+        if (out.shutIn == 0) return;
+        // A wall with a reached tile on one side and a shut-in one on the other (across it first, then beside it) becomes a door
+        int pick = -1;
+        for (int pass = 0; pass < 2 && pick < 0; ++pass) {
+            for (int l = 0; l < levels && pick < 0; ++l) {
+                for (int z = z0 + 1; z < z1 && pick < 0; ++z) {
+                    for (int x = x0 + 1; x < x1 && pick < 0; ++x) {
+                        const int w = wall[at(l, x, z)];
+                        if (w < 0) continue;
+                        for (int k = 0; k < 4 && pick < 0; ++k) {
+                            const auto [ax, az] = STEPS[k];
+                            const size_t a = at(l, x + ax, z + az);
+                            if (!seen[a]) continue;
+                            for (int m = 0; m < 4; ++m) {
+                                const auto [bx, bz] = STEPS[m];
+                                if (pass == 0 ? !(bx == -ax && bz == -az) : (bx == ax && bz == az)) continue;
+                                const size_t b = at(l, x + bx, z + bz);
+                                if (need[b] && wall[b] < 0 && !seen[b]) {
+                                    pick = w;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (pick < 0) return;   // shut in behind more than one wall: left counted in shutIn
+        plan.pieces[(size_t)pick].kind = PropKind::WoodDoor;
+        ++out.doorsAdded;
+        ++out.doors;
+    }
+}
+
 BaseDesign designRaidBase(const DefenseStrategy& s, int stores, int stockpiles) {
     BaseDesign out = designRaidBaseLaid(s, stores, stockpiles);
+    connectRooms(out);
+    if (out.doorsAdded) out.bombsToCore = planBombsToCore(out.plan, s.material);
     orderStone(out);
     return out;
 }

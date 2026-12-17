@@ -13,13 +13,14 @@
 //    The bomb goes on a spot that raider can walk to, beside the piece (the plan may prefer a spot whose blast hits two pieces).
 //    Once the way is open, its free raiders go for a store each (RaidSteal) and carry the loot home (RaidCarry): a barrel whole, or
 //    up to RAID_CARRY_ITEMS from a stockpile. At home it is theirs (counted, and gone). One downed drops what it carries.
-//  - With none, the cheapest hostile wall, door or Perimeter piece near them (RAID_MOST_BOMBS at most).
+//  - With none, the cheapest hostile wall, door or Perimeter piece near them (RAID_MOST_BOMBS at most), even one that takes more Bombs
+//    than they carry: they lay siege to it, wave after wave.
 //  - Raiders go in waves: they gather at home until every one is up, home and carrying Bombs, then go together; the wave is over
 //    when none is up with Bombs or on the way to a store, and they gather again. A band on hold (RaidState::hold) stays home.
 // Units of yours never raid by themselves.
 inline constexpr float RAID_LOOK_SECONDS = 3.0f;
 inline constexpr float RAID_REACH = 80.0f;
-inline constexpr int RAID_MOST_BOMBS = 40;
+inline constexpr int RAID_MOST_BOMBS = 100;   // a stone Perimeter Gate takes 80
 inline constexpr float RAID_STEAL_REACH = 1.7f;
 inline constexpr int RAID_CARRY_ITEMS = 100;
 inline constexpr float RAID_HOME_REACH = 8.0f;

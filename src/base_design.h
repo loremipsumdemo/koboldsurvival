@@ -78,6 +78,8 @@ struct BaseDesign {
     int startX = -1, startZ = -1;   // where a base grown from nothing starts (a 3 by 3 foundation's corner, in the plan); -1: the middle
     int altarX = -1, altarZ = -1;   // the Altar's tile in the plan, when the base is built round it; -1: the Altar stands west of it
     std::vector<int> stoneOrder;    // plan pieces in the order stone goes to them (the strategy's StonePlan); the rest stay wood
+    // Every room has a way out (connectRooms): walls made doors so it has, and tiles still shut in after that (none if it worked)
+    int doorsAdded = 0, shutIn = 0;
 };
 
 // A base of this strategy whose core holds `stores` barrels, with room for `stockpiles` stockpiles on the core's ground floor. Its

@@ -545,6 +545,20 @@ void App::onMouseButtonDown() {
             tests.designShown = (int)k;
             tests.designShownAt = tests.designPickedAt = SDL_GetTicks();
             tests.viewPanX = tests.viewPanY = 0.0f;
+            tests.viewFloor = -1;
+            playSfx(Sfx::UiClick);
+            return;
+        }
+    }
+    if (statsOnlyNow() && tests.showDesigns && e.button.button == SDL_BUTTON_LEFT) {
+        for (const bool up : { true, false }) {
+            if (!raidFloorButton(up).contains(e.button.x, e.button.y)) continue;
+            // Down from every floor: the top one; up from the top one: every floor again
+            const int floors = raidDesignFloors();
+            int& f = tests.viewFloor;
+            if (up) f = (f < 0 || f + 1 >= floors) ? -1 : f + 1;
+            else f = f < 0 ? std::max(0, floors - 2) : std::max(0, f - 1);
+            tests.designPickedAt = SDL_GetTicks();
             playSfx(Sfx::UiClick);
             return;
         }

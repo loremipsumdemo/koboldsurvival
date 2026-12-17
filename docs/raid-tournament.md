@@ -10,12 +10,12 @@ factions to build and raid with.
 - **16 bases at once** (shorter runs: about 5 real minutes for 20 days), each in its own zones of ground (a building zone, the raiders' zone beside it, a waiting zone apart), each its
   own faction. The game has 15 colored NPC factions, so the tests make test factions of their own (ids 300 on, "Test
   Faction 1" to 16), there only while a test runs.
-- **3 builders and 3 raiders a zone.** The raiders carry 4 Bombs each and get more each time they get home in their hours.
+- **3 builders and 3 raiders a zone.** The raiders carry 40 Bombs each and get more each time they get home in their 12 hours (midnight to noon); with nothing one wave can break they lay siege, wave after wave.
 - **What a base is given**, each morning: one barrel of loot (100 items), 100 wood and 20 stone (a fifth of the wood). Stone pieces
   are twice as strong as wood (a stone door takes 8 Bombs, a stone wall 80). Wood used to be 1,000 a day, for 10 builders; 3 builders
   lay about 60 to 100 pieces a day, so at 1,000 there would always be stone to spare and nothing to choose. At 20 a day stone covers
   about a third of a small base by the first raid: where it goes is a choice that matters.
-- **The days**: five to build, then a raid every night from day 6 to day 20 (2 to 6 am). The side out of turn is out cold in its pen.
+- **The days**: five to build, then a raid every night from day 6 to day 20 (midnight to noon). The side out of turn is out cold in its pen.
 - **The score** (fewest first): items missed: of everything a base still in would have been given by the end (a barrel of 100,
   the wood and the stone each morning), what it does not have, built with or kept: carried off, or never given because it went out
   (so going out early costs every day it misses). Then pieces broken, then the pieces of its plan (cheaper is better). A design that runs again keeps the average of all its runs,
@@ -44,19 +44,28 @@ A design is a set of genes, so new ones can be made, changed a little, and compa
 
 "The cheapest way in" is the one that learns where stone counts: the keeper finds the way into the loot that takes the fewest Bombs,
 puts stone on its pieces, finds the next cheapest way with that stone counted, and so on: every stone raises what the cheapest way
-costs. Stone goes on new pieces while the stock lasts, and between 6 am and 8 pm the keeper also rebuilds wooden pieces in stone,
+costs. Stone goes on new pieces while the stock lasts, and between noon and 10 pm the keeper also rebuilds wooden pieces in stone,
 in its order, when stone is left over.
 
 The first generation: the 10 hand designs (compound, keep, vault, tower, the others) and 22 made from random genes. Each run:
 
 1. All 16 against the best raid so far (`together_two`: volleys of Bombs, a spot that hits two pieces).
-2. Ranked by the score. The bottom 4 are dropped.
-3. In their place: 3 changes of the top 6 (one or two genes changed, the best changed most often) and 1 new random design (so
+2. Ranked by the score. Only designs doing much worse than the rest are dropped: items missed at least 1.5 times the pool's
+   average and a barrel (100) more. A decently good design is never culled; a round where none is that bad drops none.
+3. In their place: changes of the top 6 (one or two genes changed, the best changed most often), every 4th a new random design (so
    ideas the pool has lost can come back).
 4. Again, until the best 4 are the same for 3 runs in a row (about 6 to 10 runs).
 
-What to watch for: with 12 Bombs a wave, a base that takes more than 12 to reach its loot never loses (its pieces mend by morning),
-so the strongest bases tie at 0. The tie-breaks rank them for now; plan 2 fixes the raiders' side of it.
+What happened first (two generations, 17 December): the raiders carried 4 Bombs each and only went for a piece one wave could break,
+so they never attacked a Perimeter at all (its Gate takes 40). 10 of 16 designs scored 0 and were ranked by their size: the pool
+bred cheap Perimeters and learned nothing. Those runs were thrown out (control/raid-pool-before-siege.txt), and the raiders were
+given sieges, 40 Bombs each and 12 hours. Every score started again at zero, with the 10 hand designs back in. The next run showed the sieges starting but nothing
+breaking: a bomb's blast only reached pieces on foundations, so Perimeter Walls and Gates (on open ground) could not be hurt at all,
+in real games too. Bombs now damage them (bombs.cpp), and the tournament started over once more (control/*-before-bomb-fix.txt).
+
+What each run must teach: every design's row says how many nights it was attacked (a base never attacked tells nothing), and
+control/raid-lessons.txt gets a table each run: each gene's designs against the rest (Perimeter or not, each shape, each stone plan,
+traps and the rules), the one that made the most difference first, with how many designs each number is from.
 
 ## Plan 2: better raiding strategies
 
