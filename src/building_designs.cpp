@@ -25,9 +25,10 @@ PlanPiece piece(PropKind kind, int x, int z, int level = 0) {
 // The kinds of building, in BuildingPurpose's order; the town rolls one of the first TOWN_KINDS
 enum Kind { STORE, VAULT, ARMORY, BARRACKS, WORKSHOP, HALL, PANTRY, DECOY, COTTAGE, KITCHEN, GUARDHOUSE };
 constexpr int TOWN_KINDS = 8;
-// A fixed shape as the roll that picks it (the town rolls 0 to 99: box 0-4, L 5-16, T 17-28, U 29-40, cross 41-54, circle 55-69,
-// oval 70-84, two ovals 85-99)
-constexpr int SHAPE_ROLL[(int)BuildingShape::Count] = { 0, 5, 17, 29, 41, 55, 70, 85 };
+// A fixed shape as the roll that picks it (the town rolls 0 to 119: box 0-4, L 5-16, T 17-28, U 29-40, cross 41-54, circle 55-69,
+// oval 70-84, two ovals 85-99, a compound of shapes 100-119)
+constexpr int SHAPE_ROLL[(int)BuildingShape::Count] = { 0, 5, 17, 29, 41, 55, 70, 85, 100 };
+constexpr int SHAPE_ROLL_MOST = 119;
 }
 
 void designBuilding(std::mt19937& rng, int w, int d, const std::function<std::pair<int, int>(int, int)>& map, const BuildingGenes& genes,
@@ -55,8 +56,9 @@ void designBuilding(std::mt19937& rng, int w, int d, const std::function<std::pa
                 if (a * a + b * b <= 1.0f) f[(size_t)i][(size_t)j] = 2;
             }
     };
-    int shape = genes.shape >= 0 ? SHAPE_ROLL[genes.shape] : roll(0, 99);
-    if (shape >= 85 && !(w >= 12 && d >= 8)) shape = 70;            // two ovals
+    int shape = genes.shape >= 0 ? SHAPE_ROLL[genes.shape] : roll(0, SHAPE_ROLL_MOST);
+    if (shape >= 100 && !(w >= 12 && d >= 10)) shape = 85;          // a compound
+    if (shape >= 85 && shape < 100 && !(w >= 12 && d >= 8)) shape = 70;   // two ovals
     if (shape >= 55 && shape < 85 && !(w >= 7 && d >= 7)) shape = 0;  // a circle or an oval
     if (shape >= 41 && shape < 55 && !(w >= 11 && d >= 11)) shape = 25;
     if (shape >= 29 && shape < 41 && !(w >= 13 && d >= 8)) shape = 25;
@@ -79,6 +81,138 @@ void designBuilding(std::mt19937& rng, int w, int d, const std::function<std::pa
         cut(w - cw, 0, w - 1, cd - 1);
         cut(0, d - cd, cw - 1, d - 1);
         cut(w - cw, d - cd, w - 1, d - 1);
+    } else if (shape >= 100) {
+        // A compound: a few circles and rectangles run together, from a pattern or as a random cluster, mirrored or not, so no two
+        // need be alike: a rotunda with a smaller one at its front, a keep with corner towers and a porch, a wing on a rotunda, a
+        // square with a round tower at each corner, a long hall with a round middle and round ends, a cluster grown one shape at a time
+        cut(0, 0, w - 1, d - 1);
+        const float W = (float)w, D = (float)d, S = (float)std::min(w, d);
+        auto rect = [&](float i0, float j0, float i1, float j1) {   // [i0, i1) by [j0, j1), in tiles
+            for (int i = std::max(0, (int)std::floor(i0)); i < std::min(w, (int)std::ceil(i1)); ++i)
+                for (int j = std::max(0, (int)std::floor(j0)); j < std::min(d, (int)std::ceil(j1)); ++j) f[(size_t)i][(size_t)j] = 2;
+        };
+        auto circle = [&](float ci, float cj, float r) { oval(ci, cj, std::max(r, 2.6f), std::max(r, 2.6f)); };
+        const bool longOne = W >= D * 1.5f;
+        static const int LONG[] = { 2, 4, 6 }, SQUARE[] = { 0, 1, 2, 3, 5 };
+        const int pattern = longOne ? LONG[roll(0, 2)] : SQUARE[roll(0, 4)];
+        switch (pattern) {
+        case 0: {   // a rotunda, a smaller one overlapping its front corner
+            const float r = S * 0.4f;
+            circle(W * 0.58f, D - r - 0.5f, r);
+            circle(W * 0.58f - r * 0.9f, D - r - 0.5f - r * 1.0f, r * 0.6f);
+            break;
+        }
+        case 1: {   // a keep: towers on its back corners (or its front ones), a porch out of the front
+            const float t = std::max(5.0f, S * 0.36f), i0 = W * 0.2f, i1 = W * 0.8f, j0 = D * 0.25f, j1 = D - t * 0.5f;
+            rect(i0, j0, i1, j1);
+            const float tj = j1;
+            rect(i0 - t * 0.5f, tj - t * 0.5f, i0 + t * 0.5f, tj + t * 0.5f);
+            rect(i1 - t * 0.5f, tj - t * 0.5f, i1 + t * 0.5f, tj + t * 0.5f);
+            rect(W * 0.32f, 0.0f, W * 0.68f, j0 + 3.0f);
+            break;
+        }
+        case 2: {   // a wing run into a rotunda
+            const float r = std::min(D * 0.5f, W * 0.36f);
+            circle(W - r, D * 0.5f, r);
+            const float half = std::max(2.5f, D * 0.22f);
+            rect(W * 0.05f, D * 0.5f - half, W - r, D * 0.5f + half);
+            break;
+        }
+        case 3: {   // a square with a round tower at each corner
+            const float r = std::max(3.0f, S * 0.24f);
+            rect(r, r, W - r, D - r);
+            for (float ci : { r, W - r })
+                for (float cj : { r, D - r }) circle(ci, cj, r);
+            break;
+        }
+        case 4: {   // a long hall, round in the middle and round at both ends
+            const float half = std::max(2.5f, D * 0.22f), end = std::max(2.6f, D * 0.32f);
+            rect(end, D * 0.5f - half, W - end, D * 0.5f + half);
+            circle(W * 0.5f, D * 0.5f, D * 0.5f);
+            circle(end, D * 0.5f, end);
+            circle(W - end, D * 0.5f, end);
+            break;
+        }
+        case 6: {   // two rotundas joined by a hall, a porch out of its middle half the time
+            const float r = std::max(2.6f, D * 0.42f), half = std::max(2.5f, D * 0.2f);
+            circle(r + 0.2f, D - r, r);
+            circle(W - r - 0.2f, D - r, r);
+            rect(r, D - r - half, W - r, D - r + half);
+            if (roll(0, 1)) rect(W * 0.5f - 2.5f, 0.0f, W * 0.5f + 2.5f, D - r);
+            break;
+        }
+        default: {   // a cluster: a first shape in the middle, then 1 to 3 more, each centred on the edge of what is there
+            auto shapeAt = [&](float ci, float cj, float size) {
+                if (roll(0, 1)) circle(ci, cj, size * 0.5f);
+                else {
+                    const float a = size * (0.25f + 0.01f * (float)roll(0, 20)), b = size * (0.25f + 0.01f * (float)roll(0, 20));
+                    rect(ci - a, cj - b, ci + a, cj + b);
+                }
+            };
+            shapeAt(W * 0.5f, D * 0.5f, S * 0.85f);
+            const int more = roll(1, 3);
+            for (int k = 0; k < more; ++k) {
+                std::vector<std::pair<int, int>> rim;
+                for (int i = 0; i < w; ++i)
+                    for (int j = 0; j < d; ++j) {
+                        if (f[(size_t)i][(size_t)j] != 2) continue;
+                        bool edge = false;
+                        for (const auto& [di, dj] : { std::pair{ 1, 0 }, std::pair{ -1, 0 }, std::pair{ 0, 1 }, std::pair{ 0, -1 } }) {
+                            const int a = i + di, b = j + dj;
+                            edge = edge || a < 0 || b < 0 || a >= w || b >= d || f[(size_t)a][(size_t)b] != 2;
+                        }
+                        if (edge) rim.push_back({ i, j });
+                    }
+                if (rim.empty()) break;
+                const auto [ri, rj] = rim[(size_t)roll(0, (int)rim.size() - 1)];
+                shapeAt((float)ri + 0.5f, (float)rj + 0.5f, std::max(5.0f, S * (0.4f + 0.01f * (float)roll(0, 25))));
+            }
+            break;
+        }
+        }
+        // Mirrored half the time; then only its biggest joined part kept (no stray corner of a shape cut off by the box), moved up to
+        // the front row (the road)
+        if (roll(0, 1)) {
+            for (int i = 0; i < w / 2; ++i) std::swap(f[(size_t)i], f[(size_t)(w - 1 - i)]);
+        }
+        std::vector<std::vector<int>> part((size_t)w, std::vector<int>((size_t)d, -1));
+        int best = -1, bestSize = 0;
+        for (int i0 = 0; i0 < w; ++i0)
+            for (int j0 = 0; j0 < d; ++j0) {
+                if (f[(size_t)i0][(size_t)j0] != 2 || part[(size_t)i0][(size_t)j0] >= 0) continue;
+                const int id = i0 * d + j0;
+                int size = 0;
+                std::vector<std::pair<int, int>> todo{ { i0, j0 } };
+                part[(size_t)i0][(size_t)j0] = id;
+                while (!todo.empty()) {
+                    const auto [i, j] = todo.back();
+                    todo.pop_back();
+                    ++size;
+                    for (const auto& [di, dj] : { std::pair{ 1, 0 }, std::pair{ -1, 0 }, std::pair{ 0, 1 }, std::pair{ 0, -1 } }) {
+                        const int a = i + di, b = j + dj;
+                        if (a < 0 || b < 0 || a >= w || b >= d || f[(size_t)a][(size_t)b] != 2 || part[(size_t)a][(size_t)b] >= 0) continue;
+                        part[(size_t)a][(size_t)b] = id;
+                        todo.push_back({ a, b });
+                    }
+                }
+                if (size > bestSize) {
+                    bestSize = size;
+                    best = id;
+                }
+            }
+        int top = d;
+        for (int i = 0; i < w; ++i)
+            for (int j = 0; j < d; ++j) {
+                f[(size_t)i][(size_t)j] = part[(size_t)i][(size_t)j] == best && best >= 0 ? 2 : 0;
+                if (f[(size_t)i][(size_t)j]) top = std::min(top, j);
+            }
+        if (top > 0 && top < d) {
+            for (int i = 0; i < w; ++i) {
+                for (int j = 0; j < d; ++j) f[(size_t)i][(size_t)j] = j + top < d ? f[(size_t)i][(size_t)(j + top)] : 0;
+            }
+        }
+        for (int i = 0; i < w; ++i)
+            for (int j = 0; j < d; ++j) f[(size_t)i][(size_t)j] = f[(size_t)i][(size_t)j] == 2 ? 1 : 0;
     } else if (shape >= 55) {
         cut(0, 0, w - 1, d - 1);
         if (shape < 70) {   // a circle, as big as the box's shorter side, at the front middle
@@ -764,6 +898,7 @@ struct ShapeSpec {
 const ShapeSpec CATALOG_SHAPES[(int)BuildingShape::Count] = {
     { "Box", 0.15f, 1.0f, 5, 5 },     { "L", 0.45f, 1.0f, 8, 8 },     { "T", 0.6f, 0.75f, 11, 8 },    { "U", 0.7f, 0.7f, 13, 8 },
     { "Cross", 0.85f, 1.0f, 11, 11 }, { "Round", 0.3f, 1.0f, 7, 7 }, { "Oval", 0.55f, 0.65f, 7, 7 }, { "Twin", 1.0f, 0.7f, 12, 8 },
+    { "Compound", 0.95f, 0.8f, 12, 10 },
 };
 constexpr int CATALOG_GAP = 4;   // tiles between buildings set out in rows
 }

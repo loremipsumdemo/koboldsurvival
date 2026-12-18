@@ -1433,7 +1433,7 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
         if (started) continue;
 
         // None fits: it designs its own for the need, as big as the biggest free box in its claim allows (up to the purpose's size),
-        // in a shape that suits the box: a long narrow one a box, an oval or two ovals; a squarer one an L, T, U, cross or round one
+        // in a shape that suits the box: a long narrow one a box, an oval, two ovals or a compound (its long patterns); a squarer one an L, T, U, cross, round one or compound
         int bx = 0, bz = 0, bw = 0, bd = 0;
         if (!PROFILED("sites: largestFreeBox", largestFreeBox(w, t, map, reserve, c.x, c.z, room, bx, bz, bw, bd))) {
             retry[c.owner] = NPC_RETRY_HOURS;
@@ -1446,7 +1446,7 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
         for (int s = 0; s < (int)BuildingShape::Count; ++s) {
             const BuildingShape shape = (BuildingShape)s;
             const bool narrow = (float)W >= (float)D * NPC_CUSTOM_NARROW;
-            const bool suits = narrow ? (shape == BuildingShape::Box || shape == BuildingShape::Oval || shape == BuildingShape::Twin)
+            const bool suits = narrow ? (shape == BuildingShape::Box || shape == BuildingShape::Oval || shape == BuildingShape::Twin || shape == BuildingShape::Compound)
                                       : (shape != BuildingShape::Oval && shape != BuildingShape::Twin);
             if (suits && shapeFits(shape, W, D)) shapes.push_back(shape);
         }

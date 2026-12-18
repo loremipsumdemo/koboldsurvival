@@ -156,7 +156,7 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
   Bombs each; each bombs its own nearest shut door, empty ones go home for more) and 12
   carriers with Wagons (park outside, carry loot to the Wagon, pull it home full). Home has a Raider Barrel (tests only): what
   comes home is counted and gone. The note gives items by day, barrels emptied, Wagon loads home and what the wagoners are doing.
-- `building.catalog` (a few real seconds): the 64 catalog buildings (`building_designs.h`, 8 purposes in 8 shapes) built finished
+- `building.catalog` (a few real seconds): the 64 catalog buildings (`building_designs.h`, 8 purposes in 9 shapes; 72 since the Compound shape) built finished
   by `buildPlanNow` for one faction, in rows. Passes when no piece is missed, each has the storeys it was meant to have, no upper
   floor falls at the game's own collapse look, no plan leaves a floor tile unheld (`planUnheldFloors`), a second `connectRooms`
   pass finds no room shut in, every room `roomsOf` finds is lit, and each building has the rooms its purpose promises (a Cottage a

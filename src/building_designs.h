@@ -11,8 +11,9 @@
 // (docs/npc-bases-raid-mode-plan.md, part 2).
 
 // A building's outline in its box: a plain box, an L (a back corner gone), a T (both back corners gone), a U (a courtyard out of the
-// back), a cross (all four corners gone), a circle, an oval, or two ovals run together
-enum class BuildingShape { Box, L, T, U, Cross, Round, Oval, Twin, Count };
+// back), a cross (all four corners gone), a circle, an oval, two ovals run together, or a compound: a few circles and rectangles run
+// together, from a pattern (corner towers, round ends, a wing on a rotunda) or as a random cluster, so each one differs
+enum class BuildingShape { Box, L, T, U, Cross, Round, Oval, Twin, Compound, Count };
 // What is in it. The raid town rolls the first eight (its kinds of building, to be raided); the catalog also has cottages, kitchens and
 // guardhouses. Hall is the catalog's Great Hall, Store its Storehouse.
 enum class BuildingPurpose { Store, Vault, Armory, Barracks, Workshop, Hall, Pantry, Decoy, Cottage, Kitchen, Guardhouse, Count };
@@ -46,7 +47,7 @@ struct BuildingOut {
 void designBuilding(std::mt19937& rng, int w, int d, const std::function<std::pair<int, int>(int, int)>& map, const BuildingGenes& genes,
                     BuildingOut& out);
 
-// ---- The catalog (docs/npc-bases-raid-mode-plan.md, part 2): the 8 shapes each built for 8 purposes, 64 buildings ----------------
+// ---- The catalog (docs/npc-bases-raid-mode-plan.md, part 2): the 9 shapes each built for 8 purposes, 72 buildings ----------------
 // Each has a fixed size inside its purpose's range, as big as its shape needs (a cross 11x11, a U 13x8, ...), so footprints differ too.
 struct CatalogBuilding {
     BuildingShape shape = BuildingShape::Box;
