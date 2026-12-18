@@ -7,8 +7,11 @@
 #include <unordered_set>
 #include "behavior.h"
 #include "behavior_groups.h"
+#include "bombs.h"
 #include "build.h"
 #include "building.h"
+#include "building_designs.h"
+#include "calendar.h"
 #include "claims.h"
 #include "components.h"
 #include "factions.h"
@@ -16,8 +19,11 @@
 #include "npc_camps.h"
 #include "npc_roles.h"
 #include "prop_index.h"
+#include "recipes.h"
+#include "rooms.h"
 #include "spatial.h"
 #include "systems_internal.h"
+#include "trap.h"
 #include <map>
 #include <queue>
 #include <set>
@@ -51,11 +57,248 @@ bool inBox(const PlanSite& s, const BuildPlan& turned, float x, float z) {
     return x >= (float)s.x && z >= (float)s.z && x < (float)(s.x + turned.w) && z < (float)(s.z + turned.d);
 }
 
+// Plans made in memory, by name: catalog buildings with no file in MAP/BLUEPRINT, and those NPC factions designed for themselves
+std::map<std::string, BuildPlan>& madePlans() {
+    static std::map<std::string, BuildPlan> made;
+    return made;
+}
+
+// A plan by its name: a file in MAP/BLUEPRINT first, then the catalog's, then one an NPC faction designed (made from its name, once)
 const BuildPlan* findPlan(const std::string& name) {
     for (const BuildPlan& p : planLibrary()) {
         if (p.name == name) return &p;
     }
-    return nullptr;
+    std::map<std::string, BuildPlan>& made = madePlans();
+    if (const auto it = made.find(name); it != made.end()) return &it->second;
+    BuildPlan plan;
+    if (!catalogPlanNamed(name, plan) && !customPlanFromName(name, plan)) return nullptr;
+    return &made.emplace(name, std::move(plan)).first->second;
+}
+
+// What a plan is for (planPurposeOf), worked out once for each (and again if its pieces change)
+int purposeOfPlan(const BuildPlan& plan) {
+    static std::map<std::string, std::pair<size_t, int>> known;   // name: pieces, purpose
+    const auto it = known.find(plan.name);
+    if (it != known.end() && it->second.first == plan.pieces.size()) return it->second.second;
+    const int p = planPurposeOf(plan);
+    known[plan.name] = { plan.pieces.size(), p };
+    return p;
+}
+
+// ---- What a base needs (part 3 of docs/npc-bases-raid-mode-plan.md) ------------------------------------------------------------
+struct BaseNeeds {
+    int units = 0, beds = 0, slots = 0, used = 0, fortified = 0;
+    bool kitchen = false, workshop = false, greatHall = false, guardhouse = false, vault = false, raided = false, craftStock = false;
+};
+
+BaseNeeds measureNeeds(World& w, const std::vector<Claim>& claims, int faction) {
+    BaseNeeds n;
+    for (ObjectId u : w.view<Entity, Transform>()) {
+        if (!w.has<Mob>(u) && !w.has<Corpse>(u) && factionOf(w, u) == faction) ++n.units;
+    }
+    // Beds in rooms (under a roof, a bedroll in the open is not one), and the rooms it has
+    for (const Room& r : roomsOf(w, faction)) {
+        n.beds += r.beds;
+        n.kitchen = n.kitchen || r.kind == RoomKind::Kitchen;
+        n.workshop = n.workshop || r.kind == RoomKind::Workshop || r.kind == RoomKind::Forge;
+        n.greatHall = n.greatHall || r.kind == RoomKind::GreatHall;
+    }
+    // The buildings laid from plans, built or under way: a Guardhouse, a Vault
+    for (ObjectId e : w.view<PlanSite, Prop>()) {
+        if (ownerOf(w, e) != faction) continue;
+        const BuildPlan* plan = findPlan(w.get<PlanSite>(e)->plan);
+        const int p = plan ? purposeOfPlan(*plan) : -1;
+        n.guardhouse = n.guardhouse || p == (int)BuildingPurpose::Guardhouse;
+        n.vault = n.vault || p == (int)BuildingPurpose::Vault;
+    }
+    // Its general stores (barrels and chests, those with a filter): how full; and whether any store of it, stockpiles too, holds
+    // what a Workshop works (ore, ingots, Sulfur)
+    for (ObjectId p : w.view<Prop, Storage>()) {
+        if (w.has<Blueprint>(p) || !propOfFaction(w, claims, p, faction)) continue;
+        const bool general = hasStoreFilter(w.get<Prop>(p)->kind);
+        for (const ItemStack& s : w.get<Storage>(p)->slots) {
+            if (general) ++n.slots;
+            if (s.item <= 0 || s.count <= 0) continue;
+            if (general) ++n.used;
+            const ItemDef* d = findItem(s.item);
+            n.craftStock = n.craftStock || (d && (hasTag(*d, "ore") || hasTag(*d, ITEM_TAG_IRON_ORE) || hasTag(*d, ITEM_TAG_IRON_INGOT) ||
+                                                  hasTag(*d, "sulfur")));
+        }
+    }
+    const auto& bombed = w.resource<BombedAt>().seconds;
+    const auto at = bombed.find(faction);
+    n.raided = at != bombed.end() && w.resource<WorldClock>().seconds - at->second <= NPC_RAIDED_HOURS * 3600.0;
+    n.fortified = factionRules(w, faction).fortified;
+    return n;
+}
+
+// The first need not met decides what it builds next, or -1 for nothing
+int needOf(const BaseNeeds& n) {
+    if (n.raided && !n.vault) return (int)BuildingPurpose::Vault;
+    if (n.beds < n.units) return (int)(n.units < NPC_BARRACKS_UNITS ? BuildingPurpose::Cottage : BuildingPurpose::Barracks);
+    if (!n.kitchen) return (int)BuildingPurpose::Kitchen;
+    if (n.slots > 0 && n.used * 100 >= n.slots * NPC_STORES_FULL_PERCENT) return (int)BuildingPurpose::Store;
+    if (n.fortified > 0 && !n.guardhouse) return (int)BuildingPurpose::Guardhouse;
+    if (n.craftStock && !n.workshop) return (int)BuildingPurpose::Workshop;
+    if (n.units >= NPC_GREAT_HALL_UNITS && !n.greatHall) return (int)BuildingPurpose::Hall;
+    return -1;
+}
+
+std::string needsText(const BaseNeeds& n) {
+    const int need = needOf(n);
+    return std::string("needs ") + (need < 0 ? "nothing" : purposeName((BuildingPurpose)need)) + " (units " + std::to_string(n.units) + ", beds " +
+           std::to_string(n.beds) + ", stores " + std::to_string(n.used) + "/" + std::to_string(n.slots) + (n.kitchen ? ", kitchen" : "") +
+           (n.workshop ? ", workshop" : "") + (n.greatHall ? ", great hall" : "") + (n.guardhouse ? ", guardhouse" : "") + (n.vault ? ", vault" : "") +
+           (n.raided ? ", raided" : "") + (n.craftStock ? ", ore in store" : "") + ")";
+}
+
+// The plans of a purpose an NPC faction may build: the files in MAP/BLUEPRINT that are for it (their NPC toggle on), and the catalog's
+// buildings of it that have no file
+std::vector<const BuildPlan*> plansFor(int purpose) {
+    std::vector<const BuildPlan*> out;
+    std::set<std::string> names;
+    for (const BuildPlan& p : planLibrary()) {
+        names.insert(p.name);
+        if (p.npcAllowed && purposeOfPlan(p) == purpose) out.push_back(&p);
+    }
+    for (const CatalogBuilding& b : buildingCatalog()) {
+        if ((int)b.purpose != purpose || names.count(b.name)) continue;
+        if (const BuildPlan* p = findPlan(b.name)) out.push_back(p);
+    }
+    return out;
+}
+
+// The biggest box of tiles a building could take (both sides at least NPC_CUSTOM_LEAST): inside the circle of `room` round (cx, cz),
+// off the Perimeter's reserve, a tile clear of every foundation, on walkable ground with no prop on it (as checkFoundation asks: a
+// tree, a boulder, a bedroll; a Perimeter piece or tower on every tile it covers). Corner and size in tiles.
+bool largestFreeBox(World& w, const Terrain& t, const BuildingMap& map, const std::unordered_set<long long>& reserve, float cx, float cz, float room,
+                    int& bx, int& bz, int& bw, int& bd) {
+    const int x0 = (int)std::floor(cx - room), z0 = (int)std::floor(cz - room);
+    const int W = (int)std::ceil(cx + room) - x0, D = (int)std::ceil(cz + room) - z0;
+    if (W <= 0 || D <= 0) return false;
+    std::unordered_set<long long> props;
+    {
+        std::vector<ObjectId> near;
+        propsInRange(w, cx, cz, room + 2.0f, near);
+        for (ObjectId e : near) {
+            const Prop* p = w.get<Prop>(e);
+            const Transform* tr = w.get<Transform>(e);
+            if (!p || !tr || storeyOf(w, e) != 0) continue;
+            const PropInfo& info = propInfo(p->kind);
+            if (info.airship || info.foundation) continue;
+            if (info.perimeter || info.tower) {
+                int px0 = 0, pz0 = 0, px1 = 0, pz1 = 0;
+                pieceTiles(w, e, px0, pz0, px1, pz1);
+                for (int z = pz0; z <= pz1; ++z)
+                    for (int x = px0; x <= px1; ++x) props.insert(tileKey(x, z));
+                continue;
+            }
+            props.insert(tileKey(tileOf(tr->x), tileOf(tr->z)));
+        }
+    }
+    auto free = [&](int x, int z) {
+        for (int k = 0; k < 4; ++k) {
+            const float qx = (float)(x + (k & 1)), qz = (float)(z + (k >> 1));
+            if ((qx - cx) * (qx - cx) + (qz - cz) * (qz - cz) > room * room) return false;
+        }
+        if (reserve.count(tileKey(x, z)) || props.count(tileKey(x, z)) || !t.walkable(x, z)) return false;
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int dx = -1; dx <= 1; ++dx)
+                if (map.foundation.count(tileKey(x + dx, z + dz))) return false;
+        return true;
+    };
+    // Row by row, each column's run of free tiles up to this row; the biggest rectangle under that skyline, by a stack
+    std::vector<int> run((size_t)W, 0);
+    int best = 0;
+    for (int j = 0; j < D; ++j) {
+        for (int i = 0; i < W; ++i) run[(size_t)i] = free(x0 + i, z0 + j) ? run[(size_t)i] + 1 : 0;
+        std::vector<int> stack;
+        for (int i = 0; i <= W; ++i) {
+            const int h = i < W ? run[(size_t)i] : 0;
+            while (!stack.empty() && run[(size_t)stack.back()] >= h) {
+                const int top = run[(size_t)stack.back()];
+                stack.pop_back();
+                const int left = stack.empty() ? 0 : stack.back() + 1, width = i - left;
+                if (top >= NPC_CUSTOM_LEAST && width >= NPC_CUSTOM_LEAST && top * width > best) {
+                    best = top * width;
+                    bx = x0 + left;
+                    bz = z0 + j - top + 1;
+                    bw = width;
+                    bd = top;
+                }
+            }
+            stack.push_back(i);
+        }
+    }
+    return best > 0;
+}
+
+BuildMaterial tougherThan(BuildMaterial m) {
+    return m == BuildMaterial::Wood ? BuildMaterial::Stone : m == BuildMaterial::Stone ? BuildMaterial::Iron : m;
+}
+
+// A finished NPC building's pieces that are gone (Bombs, blows) laid again as blueprints for its builders: its foundation, then each
+// storey's walls, doors and ladders, then the floor over them. A ground-floor wall or door on its outside comes back one material
+// tougher while the stock lasts (NPC_HARDEN_STOCK of it), and a Trap goes on the tile inside it if none is there. At most `most`.
+int repairSite(World& w, const Terrain& t, const BuildingMap& map, const PlanSite& site, const BuildPlan& turned, int faction, int most) {
+    const std::vector<bool> foot = planFootprint(turned);
+    auto inFoot = [&](int i, int j) { return i >= 0 && j >= 0 && i < turned.w && j < turned.d && foot[(size_t)(i + j * turned.w)]; };
+    std::vector<std::pair<int, size_t>> gone;
+    for (size_t k = 0; k < turned.pieces.size(); ++k) {
+        const PlanPiece& p = turned.pieces[k];
+        const PropInfo& info = propInfo(p.kind);
+        const int tx = site.x + (int)std::floor(p.x), tz = site.z + (int)std::floor(p.z);
+        int rank = -1;
+        bool there = true;
+        if (info.foundation) {
+            rank = 0;
+            there = map.foundation.count(tileKey(tx, tz)) > 0;
+        } else if (info.upperFloor) {
+            rank = p.level * 10 + 5;
+            there = map.floor.count(levelKey(tx, tz, p.level + 1)) > 0;
+        } else if (info.wallRule || info.door || info.ladder || info.stairs) {
+            rank = p.level * 10 + (info.door ? 2 : info.wallRule ? 1 : 3);
+            there = map.piece.count(levelKey(tx, tz, p.level)) > 0;
+        }
+        if (rank >= 0 && !there) gone.push_back({ rank, k });
+    }
+    std::sort(gone.begin(), gone.end());
+    int laid = 0;
+    const BuildMaterial own = (BuildMaterial)site.material;
+    for (const auto& [rank, k] : gone) {
+        if (laid >= most) break;
+        const PlanPiece& p = turned.pieces[k];
+        const PropInfo& info = propInfo(p.kind);
+        const int i = (int)std::floor(p.x), j = (int)std::floor(p.z);
+        // On the outside: a side of it off the foundation (then the tile opposite is inside)
+        int outside = -1;
+        const int sx[4] = { 1, -1, 0, 0 }, sz[4] = { 0, 0, 1, -1 };
+        for (int s = 0; s < 4 && outside < 0 && p.level == 0 && (info.wallRule || info.door); ++s) {
+            if (!inFoot(i + sx[s], j + sz[s])) outside = s;
+        }
+        BuildMaterial m = own;
+        if (const BuildMaterial tough = tougherThan(own); outside >= 0 && tough != own && factionStock(w, faction, materialItem(tough)) >= NPC_HARDEN_STOCK) {
+            m = tough;
+        }
+        if (info.foundation) {   // a foundation tile by the game's own foundation rule (it joins the tiles still there)
+            const int tx = site.x + i, tz = site.z + j;
+            if (checkFoundation(w, t, tx, tz, tx, tz, faction) != PieceCheck::Ok || placeFoundation(w, t, tx, tz, tx, tz, faction, own) == NO_OBJECT) continue;
+            ++laid;
+            continue;
+        }
+        if (placePlanPiece(w, t, p, site.x, site.z, faction, m) == NO_OBJECT) continue;
+        ++laid;
+        const int ix = i - (outside >= 0 ? sx[outside] : 0), iz = j - (outside >= 0 ? sz[outside] : 0);
+        if (outside < 0 || !inFoot(ix, iz)) continue;
+        const float cx = (float)(site.x + ix) + 0.5f, cz = (float)(site.z + iz) + 0.5f;
+        bool trapped = false;
+        for (ObjectId e : propsOfKind(w, trapKind())) {
+            const Transform* tr = w.get<Transform>(e);
+            trapped = trapped || (tr && std::abs(tr->x - cx) < 0.5f && std::abs(tr->z - cz) < 0.5f && storeyOf(w, e) == 0);
+        }
+        if (!trapped) placeCostedProp(w, t, trapKind(), cx, cz, 0.0f, faction, 0);
+    }
+    return laid;
 }
 
 // Whether a ghost may become a blueprint now: a piece on an upper floor needs that floor built under it
@@ -67,6 +310,38 @@ bool ghostReady(World& w, ObjectId g, int faction) {
     if (level <= 0 || propInfo(p->kind).upperFloor) return true;
     return floorSurfaceAt(w, (int)std::floor(tr->x), (int)std::floor(tr->z), level, faction);
 }
+
+// A faction's building material in store
+struct MaterialStock {
+    int wood = 0, stone = 0, iron = 0;
+    int of(BuildMaterial m) const { return m == BuildMaterial::Wood ? wood : m == BuildMaterial::Stone ? stone : m == BuildMaterial::Iron ? iron : 0; }
+    // Whether it pays for a plan in this material: its pieces, and in wood the Wood Logs of its props too (in stone or metal the
+    // shell goes up while the props wait for logs)
+    bool covers(const PlanCost& cost, BuildMaterial m) const { return of(m) >= cost.material + (m == BuildMaterial::Wood ? cost.logs : 0); }
+    bool pays(const PlanCost& cost) const { return covers(cost, BuildMaterial::Wood) || covers(cost, BuildMaterial::Stone); }
+};
+
+// The material a plan is laid in: the one wanted if the stores pay for it; else the first they pay for of wood and stone (of stone,
+// metal and wood for a Vault or Guardhouse: metal is otherwise kept for the forge, used on a plain building only at the metal step);
+// else wood or stone, whichever there is more of, the rest gathered as it is built. So a faction out of wood with stone in store
+// builds in stone.
+BuildMaterial affordableMaterial(const PlanCost& cost, BuildMaterial wanted, bool toughFirst, const MaterialStock& stock) {
+    if (stock.covers(cost, wanted)) return wanted;
+    static const BuildMaterial plain[3] = { BuildMaterial::Wood, BuildMaterial::Stone, BuildMaterial::Stone };
+    static const BuildMaterial tough[3] = { BuildMaterial::Stone, BuildMaterial::Iron, BuildMaterial::Wood };
+    const BuildMaterial* order = toughFirst ? tough : plain;
+    for (int k = 0; k < 3; ++k) {
+        if (stock.covers(cost, order[k])) return order[k];
+    }
+    return stock.stone > stock.wood ? BuildMaterial::Stone : BuildMaterial::Wood;
+}
+
+// Factions that found no room for the building they need, and the game hours until they look again. Not saved (after a load they
+// look at once).
+struct NpcBuildRetry {
+    std::unordered_map<int, double> hours;
+};
+constexpr double NPC_RETRY_HOURS = 1.0;
 
 // Where a site's building stands, for the ghosts that no site owns
 struct SiteBox {
@@ -87,8 +362,6 @@ constexpr int PERIMETER_MOST_LAID = 24;         // pieces laid in one look
 constexpr float PERIMETER_EXPAND = 8.0f;        // a claim this much bigger than its finished ring gets another
 constexpr int PERIMETER_MOST_PENDING = 16;      // Perimeter blueprints waiting to be built at once
 constexpr int PERIMETER_LOW_WOOD_PIECES = 4;    // wood in store for fewer pieces than this, and stone in store: it builds in stone
-constexpr int NPC_LOW_WOOD = 20;                // less wood than this in store, and
-constexpr int NPC_STONE_FOR_HOUSE = 60;         // this much stone: its next house is of stone
 // The defences laid once a ring is whole, built, gated and secure (layDefences)
 constexpr int DEFENCE_MOST_PENDING = 2;         // defence blueprints waiting to be built at once
 constexpr float GATE_POST_IN = 3.0f;            // a Gate's Guard Post: this far inside the Gate,
@@ -865,23 +1138,36 @@ int perimeterState(World& w, int faction) {
     return it == said.end() ? 0 : it->second;
 }
 
-bool npcNextMaterial(const NpcBuildCount& have, BuildMaterial& out) {
-    if (have.total >= NPC_BUILDINGS_MOST) return false;
-    if (have.wood < NPC_BUILDINGS_WOOD) {
-        out = BuildMaterial::Wood;
-        return true;
-    }
+bool npcNextMaterial(const NpcBuildCount& have, BuildMaterial& out, int most) {
+    if (have.total >= most) return false;
+    out = BuildMaterial::Wood;
+    if (have.wood < NPC_BUILDINGS_WOOD) return true;
     if (have.woodComplete < NPC_BUILDINGS_WOOD) return false;
-    if (have.stone < NPC_BUILDINGS_STONE) {
-        out = BuildMaterial::Stone;
-        return true;
-    }
-    if (have.metal < NPC_BUILDINGS_METAL) {
-        out = BuildMaterial::Iron;
-        return true;
-    }
-    return false;
+    if (have.stone < NPC_BUILDINGS_STONE) out = BuildMaterial::Stone;
+    else if (have.metal < NPC_BUILDINGS_METAL) out = BuildMaterial::Iron;
+    return true;
 }
+
+int npcBuildingLimit(int units) { return std::max(NPC_BUILDINGS_LEAST, (units + NPC_UNITS_PER_BUILDING - 1) / NPC_UNITS_PER_BUILDING); }
+
+std::string npcBuildingNeeds(World& w, int faction) {
+    const std::vector<Claim>& claims = cachedClaims(w);
+    const BaseNeeds n = measureNeeds(w, claims, faction);
+    const auto it = w.resource<NpcRepairs>().laid.find(faction);
+    std::string sites;
+    for (ObjectId e : w.view<PlanSite, Prop, Owner>()) {
+        if (w.get<Owner>(e)->faction != faction) continue;
+        const PlanSite* s = w.get<PlanSite>(e);
+        const BuildMaterial m = (BuildMaterial)s->material;
+        sites += std::string(sites.empty() ? "" : "; ") + s->plan + " (" +
+                 (m == BuildMaterial::Stone ? "stone" : m == BuildMaterial::Iron ? "metal" : "wood") +
+                 (s->done ? ", done" : s->demolishHours >= 0.0 ? ", condemned" : ", stage " + std::to_string(s->stage)) + ")";
+    }
+    return needsText(n) + ", most buildings " + std::to_string(npcBuildingLimit(n.units)) + ", pieces laid again " +
+           std::to_string(it == w.resource<NpcRepairs>().laid.end() ? 0 : it->second) + "; sites: " + (sites.empty() ? "none" : sites);
+}
+
+const BuildPlan* npcPlanNamed(const std::string& name) { return findPlan(name); }
 
 void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double gameSeconds) {
     BuilderClock& clock = w.resource<BuilderClock>();
@@ -904,6 +1190,7 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
     // built, the ghosts of its next stage become blueprints. An NPC building that makes no progress is condemned, then pulled down.
     std::unordered_set<int> building;
     std::vector<SiteBox> boxes;
+    std::vector<ObjectId> repairs;   // finished NPC buildings whose hour has come to be looked over
     // Auto Placed pieces of the world's blueprints, by faction, read once
     std::vector<ObjectId> autoPlaced;
     for (ObjectId b : w.view<Blueprint, Prop, Transform>()) {
@@ -917,6 +1204,13 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
         const BuildPlan* plan = findPlan(site.plan);
         if (!plan || faction < 0) {
             w.remove<PlanSite>(e);
+            continue;
+        }
+        // Finished (an NPC faction's): looked over once a game hour for what broke
+        if (site.done) {
+            const double before = site.hours;
+            site.hours += hours;
+            if (std::floor(site.hours) > std::floor(before)) repairs.push_back(e);
             continue;
         }
         const BuildPlan turned = planTurned(*plan, site.turns);
@@ -952,7 +1246,14 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
             }
         }
         if (remaining == 0) {
-            w.remove<PlanSite>(e);   // built, or what is left of it cancelled
+            // Built (or what is left of it cancelled). An NPC faction keeps it, to lay again what breaks of it; yours is let go.
+            if (faction != FACTION_PLAYER) {
+                site.done = true;
+                site.idleHours = 0.0;
+                site.mark = -1;
+            } else {
+                w.remove<PlanSite>(e);
+            }
             boxes.pop_back();
             continue;
         }
@@ -1008,14 +1309,33 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
         releasePropLinks(w, b);
         w.destroy(b);
     }
+    // Finished NPC buildings, once a game hour: what broke of them laid again (repairSite), while their faction keeps its Altar
+    if (!repairs.empty()) {
+        PROFILE_SCOPE("sites: repairs");
+        const BuildingMap now = cachedBuildingMap(w);   // a copy: the pieces laid change the world
+        for (ObjectId e : repairs) {
+            const PlanSite* site = w.get<PlanSite>(e);
+            const int faction = ownerOf(w, e);
+            const BuildPlan* plan = site ? findPlan(site->plan) : nullptr;
+            const bool home = std::any_of(claims.begin(), claims.end(), [&](const Claim& c) { return npcAltarClaim(c) && c.owner == faction; });
+            if (!plan || !home) continue;
+            const int laid = repairSite(w, t, now, *site, planTurned(*plan, site->turns), faction, NPC_REPAIRS_PER_HOUR);
+            w.resource<NpcRepairs>().laid[faction] += laid;
+        }
+    }
 
-    // A faction that is not building looks for a house it could start
+    // A faction that is not building looks for a house it could start (one that found no room for any waits NPC_RETRY_HOURS)
     BuildingMap map;
     bool mapped = false;
     std::vector<BuildingCluster> clusters;
+    std::unordered_map<int, double>& retry = w.resource<NpcBuildRetry>().hours;
+    for (auto it = retry.begin(); it != retry.end();) {
+        it->second -= hours;
+        it = it->second <= 0.0 ? retry.erase(it) : std::next(it);
+    }
     for (const Claim& c : claims) {
         if (!npcAltarClaim(c)) continue;
-        if (building.count(c.owner) || w.resource<NpcOwnPlansOnly>().factions.count(c.owner)) continue;
+        if (building.count(c.owner) || retry.count(c.owner) || w.resource<NpcOwnPlansOnly>().factions.count(c.owner)) continue;
         // Perimeter first: no new building is begun while its Perimeter is not whole (once it has a home to build it from)
         if (factionRules(w, c.owner).buildOrder == BuildOrder::PerimeterFirst && c.radius > PERIMETER_MIN_RADIUS &&
             w.resource<PerimeterDays>().said[c.owner] == 2) {
@@ -1027,6 +1347,10 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
             clusters = buildingClusters(w, map);
             mapped = true;
         }
+        // What it needs most decides what it builds (needOf); with nothing needed it builds nothing more
+        const BaseNeeds needs = PROFILED("sites: measureNeeds", measureNeeds(w, claims, c.owner));
+        const int need = needOf(needs);
+        if (need < 0) continue;
         NpcBuildCount have;
         for (const BuildingCluster& b : clusters) {
             if (b.owner != c.owner || distSq(b.centerX(), b.centerZ(), c.x, c.z) > c.radius * c.radius) continue;
@@ -1036,58 +1360,46 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
             else ++have.wood;
             if (b.material == BuildMaterial::Wood && b.complete) ++have.woodComplete;
         }
-        BuildMaterial material = BuildMaterial::Wood;
-        if (!npcNextMaterial(have, material)) continue;
-        // Out of wood with stone in its stores: a stone house, built with what it has while its citizens fetch more trees
-        if (material == BuildMaterial::Wood && have.stone < NPC_BUILDINGS_STONE &&
-            stockOf(w, claims, c.owner, materialItem(BuildMaterial::Wood)) < NPC_LOW_WOOD &&
-            stockOf(w, claims, c.owner, materialItem(BuildMaterial::Stone)) >= NPC_STONE_FOR_HOUSE) {
-            material = BuildMaterial::Stone;
-        }
-        // Wood is what it can always try for. Stone and metal buildings wait until it has some of that in its stores, so that a
-        // faction with none does not lay one it will never finish, have it condemned, and lay it again.
-        if (material != BuildMaterial::Wood && stockOf(w, claims, c.owner, materialItem(material)) <= 0) continue;
+        BuildMaterial wanted = BuildMaterial::Wood;
+        if (!npcNextMaterial(have, wanted, npcBuildingLimit(needs.units))) continue;
+        // A Vault or Guardhouse is wanted in stone (what the raid tests taught: stone first on what is raided). Each plan is then laid
+        // in what its stores can pay for (affordableMaterial), so a faction out of wood with stone in store builds in stone.
+        const bool toughFirst = need == (int)BuildingPurpose::Vault || need == (int)BuildingPurpose::Guardhouse;
+        if (toughFirst && wanted == BuildMaterial::Wood) wanted = BuildMaterial::Stone;
+        const MaterialStock stock{ stockOf(w, claims, c.owner, materialItem(BuildMaterial::Wood)),
+                                   stockOf(w, claims, c.owner, materialItem(BuildMaterial::Stone)),
+                                   stockOf(w, claims, c.owner, materialItem(BuildMaterial::Iron)) };
 
-        // Any plan it may build, one of them by chance: a free slot and room are all it needs to start, not the stock
-        std::vector<const BuildPlan*> plans;
-        for (const BuildPlan& plan : planLibrary()) {
-            if (plan.npcAllowed) plans.push_back(&plan);   // the Load list's NPC toggle off: only you place it
-        }
-        if (plans.empty()) continue;
-        const BuildPlan& plan = *plans[(size_t)rng.range(0, (int)plans.size() - 1)];
         const std::set<long long> coveredNow = PROFILED("sites: perimeterCovered", perimeterCovered(w, c.owner, c.x, c.z, c.radius));
         const float ringNow = PROFILED("sites: activeRing", activeRing(coveredNow, c.x, c.z, c.radius));
         const std::unordered_set<long long> reserve = PROFILED("sites: perimeterReserve", perimeterReserve(c.x, c.z, ringNow, c.radius));
-        const BuildPlan turnedBy[4] = { planTurned(plan, 0), planTurned(plan, 1), planTurned(plan, 2), planTurned(plan, 3) };
-        const std::vector<PlanRect> rectsBy[4] = { planFoundationRects(turnedBy[0]), planFoundationRects(turnedBy[1]),
-                                                   planFoundationRects(turnedBy[2]), planFoundationRects(turnedBy[3]) };
-        for (int attempt = 0; attempt < NPC_PLACE_TRIES; ++attempt) {
-            const int turns = rng.range(0, 3);
-            const BuildPlan& turned = turnedBy[turns];
-            const float angle = rng.unit() * 6.2831853f, radius = std::sqrt(rng.unit()) * c.radius;
-            const int x = (int)std::floor(c.x + std::cos(angle) * radius - (float)turned.w * 0.5f);
-            const int z = (int)std::floor(c.z + std::sin(angle) * radius - (float)turned.d * 0.5f);
-            // All of its box inside the claim, and inside the ring its Perimeter will stand on (a claim of 10 or less has none)
+        const float room = c.radius > PERIMETER_MIN_RADIUS ? ringNow - 7.0f : c.radius;   // inside the ring its Perimeter stands on
+
+        // Whether the plan, given this many quarter turns, may go at the corner (x, z): all of its box inside the room, off the ring's
+        // reserve, a tile clear all round of any other foundation (so it is a building of its own), and the game allows its foundation
+        auto fits = [&](const BuildPlan& turned, const std::vector<PlanRect>& rects, int x, int z) {
             const float cx[2] = { (float)x, (float)(x + turned.w) }, cz[2] = { (float)z, (float)(z + turned.d) };
-            const float room = c.radius > PERIMETER_MIN_RADIUS ? ringNow - 7.0f : c.radius;
-            bool inside = true;
             for (int i = 0; i < 2; ++i) {
-                for (int j = 0; j < 2; ++j) inside = inside && distSq(cx[i], cz[j], c.x, c.z) <= room * room;
+                for (int j = 0; j < 2; ++j) {
+                    if (distSq(cx[i], cz[j], c.x, c.z) > room * room) return false;
+                }
             }
-            if (!inside) continue;
-            bool onRing = false;
-            for (int tz = z; tz < z + turned.d && !onRing; ++tz) {
-                for (int tx = x; tx < x + turned.w && !onRing; ++tx) onRing = reserve.count(tileKey(tx, tz)) > 0;
+            for (int tz = z; tz < z + turned.d; ++tz) {
+                for (int tx = x; tx < x + turned.w; ++tx) {
+                    if (reserve.count(tileKey(tx, tz))) return false;
+                }
             }
-            if (onRing) continue;
-            // A tile clear all round it of any other foundation, so that it is a building of its own
-            bool clear = true;
-            for (int tz = z - 1; tz <= z + turned.d && clear; ++tz) {
-                for (int tx = x - 1; tx <= x + turned.w && clear; ++tx) clear = !map.foundation.count(tileKey(tx, tz));
+            for (int tz = z - 1; tz <= z + turned.d; ++tz) {
+                for (int tx = x - 1; tx <= x + turned.w; ++tx) {
+                    if (map.foundation.count(tileKey(tx, tz))) return false;
+                }
             }
-            if (!clear || !planFoundationFits(w, t, rectsBy[turns], x, z, c.owner)) continue;
-            const ObjectId anchor = PROFILED("sites: placePlanAll", placePlanAll(w, t, turned, rectsBy[turns], x, z, c.owner, material));
-            if (anchor == NO_OBJECT) continue;
+            return planFoundationFits(w, t, rects, x, z, c.owner);
+        };
+        auto lay = [&](const BuildPlan& plan, const BuildPlan& turned, const std::vector<PlanRect>& rects, int x, int z, int turns) {
+            const BuildMaterial material = affordableMaterial(planCost(plan), wanted, toughFirst, stock);
+            const ObjectId anchor = PROFILED("sites: placePlanAll", placePlanAll(w, t, turned, rects, x, z, c.owner, material));
+            if (anchor == NO_OBJECT) return false;
             PlanSite site;
             site.plan = plan.name;
             site.x = x;
@@ -1095,8 +1407,71 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
             site.turns = turns;
             site.material = (int)material;
             w.add(anchor, site);
-            break;
+            return true;
+        };
+
+        // Premade first: the plans for the need, in a random order (so bases differ), those its stores can pay for in some material
+        // first, each tried at NPC_PLACE_TRIES_EACH spots
+        std::vector<const BuildPlan*> plans = plansFor(need);
+        for (size_t k = plans.size(); k > 1; --k) std::swap(plans[k - 1], plans[(size_t)rng.range(0, (int)k - 1)]);
+        std::stable_partition(plans.begin(), plans.end(), [&](const BuildPlan* p) { return stock.pays(planCost(*p)); });
+        bool started = false;
+        for (const BuildPlan* plan : plans) {
+            const BuildPlan turnedBy[4] = { planTurned(*plan, 0), planTurned(*plan, 1), planTurned(*plan, 2), planTurned(*plan, 3) };
+            const std::vector<PlanRect> rectsBy[4] = { planFoundationRects(turnedBy[0]), planFoundationRects(turnedBy[1]),
+                                                       planFoundationRects(turnedBy[2]), planFoundationRects(turnedBy[3]) };
+            for (int attempt = 0; attempt < NPC_PLACE_TRIES_EACH && !started; ++attempt) {
+                const int turns = rng.range(0, 3);
+                const BuildPlan& turned = turnedBy[turns];
+                const float angle = rng.unit() * 6.2831853f, radius = std::sqrt(rng.unit()) * c.radius;
+                const int x = (int)std::floor(c.x + std::cos(angle) * radius - (float)turned.w * 0.5f);
+                const int z = (int)std::floor(c.z + std::sin(angle) * radius - (float)turned.d * 0.5f);
+                if (fits(turned, rectsBy[turns], x, z)) started = lay(*plan, turned, rectsBy[turns], x, z, turns);
+            }
+            if (started) break;
         }
+        if (started) continue;
+
+        // None fits: it designs its own for the need, as big as the biggest free box in its claim allows (up to the purpose's size),
+        // in a shape that suits the box: a long narrow one a box, an oval or two ovals; a squarer one an L, T, U, cross or round one
+        int bx = 0, bz = 0, bw = 0, bd = 0;
+        if (!PROFILED("sites: largestFreeBox", largestFreeBox(w, t, map, reserve, c.x, c.z, room, bx, bz, bw, bd))) {
+            retry[c.owner] = NPC_RETRY_HOURS;
+            continue;
+        }
+        int lo = NPC_CUSTOM_LEAST, hi = PLAN_SIZE_MAX, storeysLo = 1, storeysHi = 1;
+        purposeSizes((BuildingPurpose)need, lo, hi, storeysLo, storeysHi);
+        const int W = std::min(std::max(bw, bd), hi), D = std::min(std::min(bw, bd), hi);   // its long side first: turned to the box below
+        std::vector<BuildingShape> shapes;
+        for (int s = 0; s < (int)BuildingShape::Count; ++s) {
+            const BuildingShape shape = (BuildingShape)s;
+            const bool narrow = (float)W >= (float)D * NPC_CUSTOM_NARROW;
+            const bool suits = narrow ? (shape == BuildingShape::Box || shape == BuildingShape::Oval || shape == BuildingShape::Twin)
+                                      : (shape != BuildingShape::Oval && shape != BuildingShape::Twin);
+            if (suits && shapeFits(shape, W, D)) shapes.push_back(shape);
+        }
+        if (shapes.empty()) shapes.push_back(BuildingShape::Box);
+        const BuildingShape shape = shapes[(size_t)rng.range(0, (int)shapes.size() - 1)];
+        const int storeys = rng.range(storeysLo, storeysHi);
+        const unsigned seed = (unsigned)rng.range(1, 1 << 30);
+        const std::string name = customPlanName((BuildingPurpose)need, shape, W, D, storeys, seed);
+        BuildPlan plan = designPlan((BuildingPurpose)need, shape, W, D, storeys, seed, name);
+        if (planProblem(plan).empty()) {
+            // Its long side along the box's: no turn or a half turn when the box is wider than deep, else a quarter or three. Kept
+            // in memory only once it is laid (a save names it, and makes it again from the name)
+            const int along = bw >= bd ? 0 : 1;
+            for (int turns : { along, along + 2 }) {
+                const BuildPlan turned = planTurned(plan, turns);
+                const std::vector<PlanRect> rects = planFoundationRects(turned);
+                const int x = bx + (bw - turned.w) / 2, z = bz + (bd - turned.d) / 2;
+                if (fits(turned, rects, x, z) && lay(plan, turned, rects, x, z, turns)) {
+                    madePlans().insert_or_assign(name, std::move(plan));
+                    started = true;
+                    break;
+                }
+            }
+        }
+        if (!started) retry[c.owner] = NPC_RETRY_HOURS;
     }
 }
 

@@ -132,11 +132,15 @@ void writeProp(Writer& w, size_t i, const SaveProp& p) {
     if (p.claimSteps) w.line("claimsteps", i, *p.claimSteps);
     for (const auto& [x, z] : p.perimeter) w.line("perimeter", i, x, z);
     if (p.site) {
-        w.line("plansite", i, p.site->plan, p.site->x, p.site->z, p.site->turns, p.site->material, p.site->stage, p.site->hours);
+        // The plan's name with its spaces as '|', which no file name, and so no plan's name, has (the reader takes one word)
+        std::string plan = p.site->plan;
+        std::replace(plan.begin(), plan.end(), ' ', '|');
+        w.line("plansite", i, plan, p.site->x, p.site->z, p.site->turns, p.site->material, p.site->stage, p.site->hours);
         // How long an NPC building has stood without progress, and how long it has been coming down (-1 not at all)
         if (p.site->idleHours != 0.0 || p.site->mark != -1 || p.site->demolishHours >= 0.0) {
             w.line("plansite2", i, p.site->idleHours, p.site->mark, p.site->demolishHours);
         }
+        if (p.site->done) w.line("plandone", i);
     }
     if (p.foundation) {
         w.line("foundation", i, p.foundation->x0, p.foundation->z0, p.foundation->w, p.foundation->h);
@@ -372,8 +376,15 @@ const std::unordered_map<std::string, Handler>& handlers() {
             SaveProp* p = l.prop();
             SaveSite s;
             if (!p || !l.read(s.plan, s.x, s.z, s.turns, s.material, s.stage, s.hours)) return false;
+            std::replace(s.plan.begin(), s.plan.end(), '|', ' ');
             s.turns = ((s.turns % 4) + 4) % 4;
             p->site = std::move(s);
+            return true;
+        } },
+        { "plandone", [](Line& l) {
+            SaveProp* p = l.prop();
+            if (!p || !p->site) return false;
+            p->site->done = true;
             return true;
         } },
         { "plansite2", [](Line& l) {

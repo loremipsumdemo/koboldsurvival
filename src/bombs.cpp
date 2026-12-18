@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include "build.h"
+#include "calendar.h"
 #include "claims.h"
 #include "components.h"
 #include "game_log.h"
@@ -142,7 +143,10 @@ int blastBomb(World& w, ObjectId bomb) {
         if (BombStruck* bs = w.get<BombStruck>(e)) bs->hours = BOMB_NO_MEND_HOURS;
         else w.add(e, BombStruck{});
         queueHitSmoke(w, e);
-        if (const Owner* o = w.get<Owner>(e); o && owner >= 0 && o->faction != owner) diplomatEvent(w, DiplomatEvent::Damage, owner, o->faction);
+        if (const Owner* o = w.get<Owner>(e); o && owner >= 0 && o->faction != owner) {
+            diplomatEvent(w, DiplomatEvent::Damage, owner, o->faction);
+            w.resource<BombedAt>().seconds[o->faction] = w.resource<WorldClock>().seconds;
+        }
         if (h->value <= 0.0) broken.push_back(e);
     }
     // Foundations last: one takes what stands on it, which may be on the list too

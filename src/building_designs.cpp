@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <map>
 #include <set>
+#include <sstream>
+#include <string>
 #include "base_design.h"
 #include "build.h"
 #include "building.h"
@@ -789,22 +791,20 @@ const std::vector<CatalogBuilding>& buildingCatalog() {
     return all;
 }
 
-BuildPlan catalogPlan(const CatalogBuilding& b, int* doorsAdded, BuildingOut* made) {
-    std::mt19937 rng(0x9E3779B9u ^ (unsigned)(((int)b.purpose + 1) * 7919 + ((int)b.shape + 1) * 104729));   // its own seed
+BuildPlan designPlan(BuildingPurpose purpose, BuildingShape shape, int w, int d, int storeys, unsigned seed, const std::string& name,
+                     int* doorsAdded, BuildingOut* made) {
+    std::mt19937 rng(seed);
     BuildPlan plan;
-    plan.name = b.name;
-    plan.w = b.w;
-    plan.d = b.d;
-    // Not in NPC factions' random pick (a Great Hall for a camp of four): they take catalog plans by what they need (part 3 of
-    // docs/npc-bases-raid-mode-plan.md)
-    plan.npcAllowed = false;
+    plan.name = name;
+    plan.w = w;
+    plan.d = d;
     BuildingOut out;
     out.put = [&](PropKind k, int x, int z, int level) { plan.pieces.push_back(piece(k, x, z, level)); };
     BuildingGenes genes;
-    genes.shape = (int)b.shape;
-    genes.purpose = (int)b.purpose;
-    genes.storeys = b.storeys;
-    designBuilding(rng, b.w, b.d, [](int i, int j) { return std::pair<int, int>{ i, j }; }, genes, out);
+    genes.shape = (int)shape;
+    genes.purpose = (int)purpose;
+    genes.storeys = storeys;
+    designBuilding(rng, w, d, [](int i, int j) { return std::pair<int, int>{ i, j }; }, genes, out);
     plan.pieces.insert(plan.pieces.end(), out.turned.begin(), out.turned.end());
     plan.floors = out.storeys;
     int shutIn = 0;
@@ -815,6 +815,109 @@ BuildPlan catalogPlan(const CatalogBuilding& b, int* doorsAdded, BuildingOut* ma
         *made = out;
     }
     return plan;
+}
+
+BuildPlan catalogPlan(const CatalogBuilding& b, int* doorsAdded, BuildingOut* made) {
+    const unsigned seed = 0x9E3779B9u ^ (unsigned)(((int)b.purpose + 1) * 7919 + ((int)b.shape + 1) * 104729);   // its own seed
+    // NPC factions take it by what they need (npc_builders.h), never by chance
+    return designPlan(b.purpose, b.shape, b.w, b.d, b.storeys, seed, b.name, doorsAdded, made);
+}
+
+bool catalogPlanNamed(const std::string& name, BuildPlan& out) {
+    for (const CatalogBuilding& b : buildingCatalog()) {
+        if (b.name != name) continue;
+        out = catalogPlan(b);
+        return true;
+    }
+    return false;
+}
+
+namespace {
+const char* const PURPOSE_NAMES[(int)BuildingPurpose::Count] = { "Storehouse", "Vault",   "Armory",  "Barracks", "Workshop",  "Great Hall",
+                                                                  "Pantry",     "Decoy",   "Cottage", "Kitchen",  "Guardhouse" };
+}
+
+bool purposeSizes(BuildingPurpose p, int& lo, int& hi, int& storeysLo, int& storeysHi) {
+    for (const PurposeSpec& s : CATALOG_PURPOSES) {
+        if (s.purpose != p) continue;
+        lo = s.lo, hi = s.hi, storeysLo = s.storeysLo, storeysHi = s.storeysHi;
+        return true;
+    }
+    return false;
+}
+
+const char* purposeName(BuildingPurpose p) { return p >= BuildingPurpose::Store && p < BuildingPurpose::Count ? PURPOSE_NAMES[(int)p] : ""; }
+const char* shapeName(BuildingShape s) { return s >= BuildingShape::Box && s < BuildingShape::Count ? CATALOG_SHAPES[(int)s].name : ""; }
+
+bool shapeFits(BuildingShape s, int w, int d) {
+    if (s < BuildingShape::Box || s >= BuildingShape::Count) return false;
+    return w >= CATALOG_SHAPES[(int)s].leastW && d >= CATALOG_SHAPES[(int)s].leastD;
+}
+
+int planPurposeOf(const BuildPlan& plan) {
+    int traps = 0, stores = 0, beds = 0, racks = 0, tables = 0, seats = 0;
+    bool forge = false, stove = false, bench = false;
+    for (const PlanPiece& p : plan.pieces) {
+        const PropKind k = p.kind;
+        const PropInfo& info = propInfo(k);
+        traps += info.trap ? 1 : 0;
+        beds += info.sleeping ? 1 : 0;
+        racks += k == PropKind::WeaponRack || k == PropKind::ArmorStand ? 1 : 0;
+        stores += info.use == PropUse::Storage && !info.claimsLand ? 1 : 0;
+        tables += k == PropKind::Table || k == PropKind::RoundTable || k == PropKind::EndTable || k == PropKind::GameTable ? 1 : 0;
+        seats += k == PropKind::Chair || k == PropKind::Bench || k == PropKind::Stool ? 1 : 0;
+        forge = forge || k == PropKind::Forge;
+        stove = stove || k == PropKind::Stove;
+        bench = bench || k == PropKind::ResearchTable || info.key == "WeaponBench" || info.key == "ArmorBench" || info.key == "AmmoBench" ||
+                info.key == "BombMachine";
+    }
+    if (traps > 0 && stores > 0) return (int)BuildingPurpose::Vault;
+    if (forge || bench) return (int)BuildingPurpose::Workshop;
+    if (stove) return (int)BuildingPurpose::Kitchen;
+    if (beds >= 7) return (int)BuildingPurpose::Barracks;
+    if (beds > 0) return (int)(racks > 0 ? BuildingPurpose::Guardhouse : BuildingPurpose::Cottage);
+    if (tables >= 2 && seats >= 4) return (int)BuildingPurpose::Hall;
+    if (racks > 0) return (int)BuildingPurpose::Armory;
+    if (stores > 0) return (int)BuildingPurpose::Store;
+    return -1;
+}
+
+std::string customPlanName(BuildingPurpose purpose, BuildingShape shape, int w, int d, int storeys, unsigned seed) {
+    return std::string("Custom ") + shapeName(shape) + " " + purposeName(purpose) + " " + std::to_string(w) + "x" + std::to_string(d) + "x" +
+           std::to_string(storeys) + " #" + std::to_string(seed);
+}
+
+bool customPlanFromName(const std::string& name, BuildPlan& out) {
+    // Custom <shape> <purpose, maybe two words> <w>x<d>x<storeys> #<seed>
+    std::vector<std::string> words;
+    for (size_t at = 0; at < name.size();) {
+        const size_t end = std::min(name.find(' ', at), name.size());
+        if (end > at) words.push_back(name.substr(at, end - at));
+        at = end + 1;
+    }
+    if (words.size() < 5 || words[0] != "Custom" || words.back().size() < 2 || words.back()[0] != '#') return false;
+    int shape = -1, purpose = -1;
+    for (int s = 0; s < (int)BuildingShape::Count; ++s) {
+        if (words[1] == CATALOG_SHAPES[s].name) shape = s;
+    }
+    std::string purposeWords = words[2];
+    for (size_t k = 3; k + 2 < words.size(); ++k) purposeWords += " " + words[k];
+    for (int p = 0; p < (int)BuildingPurpose::Count; ++p) {
+        if (purposeWords == PURPOSE_NAMES[p]) purpose = p;
+    }
+    int w = 0, d = 0, storeys = 0;
+    char x1 = 0, x2 = 0;
+    std::istringstream size(words[words.size() - 2]);
+    if (shape < 0 || purpose < 0 || !(size >> w >> x1 >> d >> x2 >> storeys) || x1 != 'x' || x2 != 'x') return false;
+    if (w < PLAN_SIZE_MIN || d < PLAN_SIZE_MIN || w > PLAN_SIZE_MAX || d > PLAN_SIZE_MAX || storeys < 1 || storeys > 3) return false;
+    unsigned long long seed = 0;
+    try {
+        seed = std::stoull(words.back().substr(1));
+    } catch (...) {
+        return false;
+    }
+    out = designPlan((BuildingPurpose)purpose, (BuildingShape)shape, w, d, storeys, (unsigned)seed, name);
+    return true;
 }
 
 std::vector<std::pair<int, int>> catalogLayout(int x0, int z0) {

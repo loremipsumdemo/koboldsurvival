@@ -58,5 +58,28 @@ struct CatalogBuilding {
 const std::vector<CatalogBuilding>& buildingCatalog();
 // The building as a plan, furnished, the same every time (its own seed); every room given a way out (connectRooms) if it had none
 BuildPlan catalogPlan(const CatalogBuilding& b, int* doorsAdded = nullptr, BuildingOut* made = nullptr);
+// A catalog building's plan by its name ("Catalog L Cottage"), made in memory: NPC builders use it when MAP/BLUEPRINT has no file of it
+bool catalogPlanNamed(const std::string& name, BuildPlan& out);
+
+// Any building as a plan: designBuilding with all its genes given, from that seed, furnished, every room given a way out. The catalog's
+// are made this way, and so are the buildings NPC factions design for themselves when no plan fits their land (npc_builders.h).
+BuildPlan designPlan(BuildingPurpose purpose, BuildingShape shape, int w, int d, int storeys, unsigned seed, const std::string& name,
+                     int* doorsAdded = nullptr, BuildingOut* made = nullptr);
+// A purpose's catalog sizes (tiles each way) and storeys; false for the raid town's own kinds, which the catalog has not
+bool purposeSizes(BuildingPurpose p, int& lo, int& hi, int& storeysLo, int& storeysHi);
+// "Cottage", "Great Hall", ... ("Armory", "Pantry", "Decoy" for the town's own)
+const char* purposeName(BuildingPurpose p);
+const char* shapeName(BuildingShape s);
+// Whether a w by d box (w the long side) is big enough for the shape, by designBuilding's own limits (a cross 11x11, a U 13x8, ...)
+bool shapeFits(BuildingShape s, int w, int d);
+// What a plan is for, from what stands in it, as rooms.h names a room: a Trap and stores a Vault; a Forge, a crafting bench or a Research
+// Table a Workshop; a Stove a Kitchen; 7 beds or more a Barracks; beds with Weapon Racks or Armor Stands a Guardhouse, without them a
+// Cottage; two tables or more with four seats a Great Hall; racks and stands alone an Armory; stores a Storehouse. -1: none of these.
+// Any plan, hand-made ones too: NPC builders pick plans by it.
+int planPurposeOf(const BuildPlan& plan);
+// A building an NPC faction designs for itself is named by its genes, "Custom L Cottage 9x7x2 #1234", so that its plan is made
+// again, the same, from the name a save keeps (PlanSite::plan)
+std::string customPlanName(BuildingPurpose purpose, BuildingShape shape, int w, int d, int storeys, unsigned seed);
+bool customPlanFromName(const std::string& name, BuildPlan& out);
 // The catalog set out in rows, a purpose a row and a shape a column, from the corner (x0, z0): each building's corner, in catalog order
 std::vector<std::pair<int, int>> catalogLayout(int x0, int z0);

@@ -153,6 +153,10 @@ bool upgrade18to19(Lines&) { return true; }
 // "patron" line "diplomat" (both are read). An older save is not a story mission.
 bool upgrade19to20(Lines&) { return true; }
 
+// Version 21 writes a "plansite" plan name's spaces as '|' (a name with a space did not read back before, so an older save has
+// none) and adds "plandone" (an NPC building finished, kept for its repairs). An older save's finished buildings kept no site.
+bool upgrade20to21(Lines&) { return true; }
+
 struct Step {
     int from;
     bool (*upgrade)(Lines&);
@@ -172,6 +176,7 @@ constexpr Step STEPS[] = {
     { 17, upgrade17to18 },
     { 18, upgrade18to19 },
     { 19, upgrade19to20 },
+    { 20, upgrade20to21 },
 };
 }
 

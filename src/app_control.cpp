@@ -288,6 +288,7 @@ std::string App::controlCommand(const std::string& line) {
             for (const auto& [key, n] : owned[c.owner]) rows.push_back({ n, key });
             std::sort(rows.rbegin(), rows.rend());
             for (size_t i = 0; i < rows.size() && i < 14; ++i) out += " " + rows[i].second + "=" + std::to_string(rows[i].first);
+            out += "\n   " + npcBuildingNeeds(world, c.owner);
             // Why it might not be building: blueprints waiting (the Perimeter's among them), trees marked to fell, its stock, and
             // what its units are doing (citizens by the task they are at; the Auto-Construct task's reason to wait)
             int bp = 0, bpPerimeter = 0, fell = 0, wood = 0, stone = 0;

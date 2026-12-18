@@ -66,4 +66,9 @@ struct BombTally {
 struct BombScan {
     float left = 0.0f;
 };
+// When each faction last had a piece hit by another faction's Bomb, in game seconds (WorldClock): its builders put up a Vault
+// after a raid (npc_builders.h). Not saved.
+struct BombedAt {
+    std::unordered_map<int, double> seconds;
+};
 void bombSystem(World& w, Terrain& t, float dt);

@@ -75,7 +75,8 @@ void captureProps(World& w, SaveData& d, IdMap& ids) {
         if (const ClaimGrowth* g = w.get<ClaimGrowth>(e); g && g->steps > 0) s.claimSteps = g->steps;
         if (const Perimeter* pm = w.get<Perimeter>(e)) s.perimeter.assign(pm->tiles.begin(), pm->tiles.end());
         if (const PlanSite* ps = w.get<PlanSite>(e)) {
-            s.site = SaveSite{ ps->plan, ps->x, ps->z, ps->turns, ps->material, ps->stage, ps->hours, ps->idleHours, ps->mark, ps->demolishHours };
+            s.site = SaveSite{ ps->plan, ps->x, ps->z, ps->turns, ps->material, ps->stage, ps->hours, ps->idleHours, ps->mark, ps->demolishHours,
+                               ps->done };
         }
         s.condemned = w.has<Condemned>(e);
         if (const FreeBuild* fb = w.get<FreeBuild>(e)) s.freeBuildHours = fb->hours;
@@ -324,7 +325,7 @@ std::vector<ObjectId> restoreProps(World& world, const SaveData& d, LoadStages& 
         }
         if (s.site) {
             world.add(e, PlanSite{ s.site->plan, s.site->x, s.site->z, s.site->turns, s.site->material, s.site->stage, s.site->hours,
-                                   s.site->idleHours, s.site->mark, s.site->demolishHours });
+                                   s.site->idleHours, s.site->mark, s.site->demolishHours, s.site->done });
         }
         if (s.condemned) world.add(e, Condemned{});
         if (s.freeBuildHours >= 0.0) world.add(e, FreeBuild{ s.freeBuildHours });

@@ -38,6 +38,7 @@
 #include "mobs.h"
 #include "npc_builders.h"
 #include "npc_roles.h"
+#include "prop_index.h"
 #include "props.h"
 #include "squads.h"
 #include "systems.h"
@@ -70,7 +71,7 @@ enum CaseId {
     BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, BombMake, StabilityOverhang,
     BossWallReach, BossUnitReach,
     RaidBreach, RaidDefense, RaidAttack, RaidTunnel, RaidCity,
-    BuildingCatalog, ClimbDrop,
+    BuildingCatalog, ClimbDrop, BuildNeeds, BuildCustom, BuildRepair,
     CaseCount
 };
 constexpr int CATALOG_TEST_X = 16, CATALOG_TEST_Z = 16;   // building.catalog: the corner of its rows
@@ -112,6 +113,9 @@ const Case CASES[CaseCount] = {
     { "raid.city", 7300, 0, "a whole town: a main road from the south crossed by 4 streets, 64 buildings along them (5x5 to 20x20, most L, T, U or cross shaped, inner walls and doors, 1-3 storeys, each a kind: stores, vaults, armories, barracks, workshops, halls, pantries, decoys), nobody home; 3 bombers (8 Bombs, more at home) and 7 loot carriers take all they can in 10 days; stopped as broken if nothing is taken by day 5" },
     { "building.catalog", 10, 12, "the 64 catalog buildings (8 purposes in 8 shapes) built finished: no piece missed, no floor falls, every room lit and reached, and each has the rooms its purpose promises (a Cottage a bedroom, Barracks barracks, a Kitchen a kitchen, a Great Hall a great hall, a Storehouse or Vault storerooms, a Workshop a forge or workshop, a Guardhouse beds)" },
     { "climb.drop", 60, 12, "units of yours upstairs sent to the ground: one with a gap in its upper wall and no ladder drops through it (losing a storey's fall, 15% of its health) and walks on; one behind whole walls stays up, unhurt; one with the gap and a ladder takes the ladder, unhurt; one whose floor breaks under it falls to the ground floor, hurt the same" },
+    { "build.needs", 60, 12, "an NPC faction of 12 with no beds under a roof: the first building it lays is a Barracks (beds come first)" },
+    { "build.custom", 60, 12, "an NPC faction of 12 whose claim is rock but for its camp and a strip 5 tiles wide: no premade Barracks fits, so it designs its own for the strip, one that is a Barracks by what stands in it, and lays it there" },
+    { "build.repair", 120, 12, "an NPC faction's finished Vault (wood) loses its front door: at the builders' hourly look the door is laid again one material tougher, in stone (stone in store), its citizens build it, and a Trap goes on the tile inside it" },
 };
 
 bool up(World& w, ObjectId e) {
@@ -1192,6 +1196,108 @@ void App::buildTestScene() {
         spot((float)x0 + 10.0f, (float)z0 + 11.0f, 34.0f);
         break;
     }
+    case BuildNeeds:
+    case BuildCustom: {
+        // An NPC base of 12 citizens with no beds under a roof (the camp's bedrolls lie in the open), building its houses before its
+        // Perimeter. build.custom: its claim is rock but for the camp and a strip 5 tiles wide running east from it, too narrow for any
+        // premade Barracks (the narrowest, the Inn, is 6 by 7); its 12 stand in the strip.
+        const bool custom = id == BuildCustom;
+        const int cx = (int)TEST_X, cz = (int)TEST_Z;
+        if (custom) {
+            std::vector<uint8_t> open((size_t)RAID_WORLD * RAID_WORLD, 1);
+            for (int z = 0; z < RAID_WORLD; ++z) {
+                for (int x = 0; x < RAID_WORLD; ++x) {
+                    const int dx = x - cx, dz = z - cz;
+                    if (dx * dx + dz * dz > 34 * 34) continue;
+                    const bool camp = dx >= -7 && dx <= 5 && dz >= -5 && dz <= 5;
+                    const bool strip = dx >= 6 && dx <= 23 && dz >= -2 && dz <= 2;
+                    if (!camp && !strip) open[(size_t)z * RAID_WORLD + x] = 3;
+                }
+            }
+            terrain.open(zonedFlatSource(RAID_WORLD, open));
+            renderer.uploadTerrain(terrain);
+            debugRoom.zoned = true;
+        }
+        testBase(f, TEST_X, TEST_Z, custom ? 0 : 12, 0, false);
+        if (custom) {
+            for (int k = 0; k < 12; ++k) {
+                const ObjectId u = spawnUnit(world, terrain, rng, f, TEST_X + 8.5f + (float)k, TEST_Z + (k % 2 ? 1.5f : -0.5f));
+                if (u != NO_OBJECT) tests.units.push_back(u);
+            }
+            debugRoom.sides.back().brought = (int)tests.units.size();
+        }
+        FactionRules rules = factionRules(world, f);
+        rules.buildOrder = BuildOrder::BaseFirst;
+        setFactionRules(world, f, rules);
+        testSettle();
+        spot(TEST_X + (custom ? 10.0f : 0.0f), TEST_Z, 44.0f);
+        break;
+    }
+    case BuildRepair: {
+        // An NPC base of 6 with a finished Vault east of its camp (the catalog's first, built in wood), kept as its finished building
+        // (a PlanSite, done) and all but an hour old, so it is looked over at the builders' next look. It lays nothing new and no
+        // Perimeter (NpcOwnPlansOnly), so only repairs happen. The Vault's front door is broken: tests.state.spots has its tile, then
+        // the tile inside it.
+        testBase(f, TEST_X, TEST_Z, 6, 0, false);
+        world.resource<NpcOwnPlansOnly>().factions.insert(f);
+        testSettle();
+        const CatalogBuilding* vault = nullptr;
+        for (const CatalogBuilding& b : buildingCatalog()) {
+            if (b.purpose == BuildingPurpose::Vault) {
+                vault = &b;
+                break;
+            }
+        }
+        if (!vault) break;
+        const BuildPlan plan = catalogPlan(*vault);
+        const int x0 = (int)TEST_X + 7, z0 = (int)TEST_Z - plan.d / 2;
+        const int missed = buildPlanNow(world, terrain, plan, x0, z0, f, BuildMaterial::Wood);
+        const std::vector<PlanRect> rects = planFoundationRects(plan);
+        const ObjectId anchor = rects.empty() ? NO_OBJECT : foundationAt(world, x0 + rects[0].x0, z0 + rects[0].z0);
+        if (anchor == NO_OBJECT) break;
+        PlanSite site;
+        site.plan = plan.name;
+        site.x = x0;
+        site.z = z0;
+        site.material = (int)BuildMaterial::Wood;
+        site.hours = 0.95;
+        site.done = true;
+        world.add(anchor, site);
+        const std::vector<bool> foot = planFootprint(plan);
+        auto inFoot = [&](int i, int j) { return i >= 0 && j >= 0 && i < plan.w && j < plan.d && foot[(size_t)(i + j * plan.w)]; };
+        const int sx[4] = { 1, -1, 0, 0 }, sz[4] = { 0, 0, 1, -1 };
+        for (const PlanPiece& p : plan.pieces) {
+            if (!propInfo(p.kind).door || p.level != 0) continue;
+            const int i = (int)std::floor(p.x), j = (int)std::floor(p.z);
+            int out = -1;
+            for (int k = 0; k < 4 && out < 0; ++k) {
+                if (!inFoot(i + sx[k], j + sz[k])) out = k;
+            }
+            if (out < 0) continue;
+            ObjectId door = NO_OBJECT;
+            for (ObjectId e : world.view<Prop, Transform>()) {
+                const Transform* tr = world.get<Transform>(e);
+                if (propInfo(world.get<Prop>(e)->kind).door && tileOf(tr->x) == x0 + i && tileOf(tr->z) == z0 + j && storeyOf(world, e) == 0) door = e;
+            }
+            if (door == NO_OBJECT) continue;
+            breakBuilding(world, door, false);
+            const int ix = x0 + i - sx[out], iz = z0 + j - sz[out];
+            for (ObjectId e : propsOfKind(world, trapKind())) {   // a Trap the Vault had there goes, so the one there at the end is the repair's
+                const Transform* tr = world.get<Transform>(e);
+                if (tr && tileOf(tr->x) == ix && tileOf(tr->z) == iz && storeyOf(world, e) == 0) {
+                    world.destroy(e);
+                    break;
+                }
+            }
+            tests.state.spots.push_back(Vec2{ (float)(x0 + i) + 0.5f, (float)(z0 + j) + 0.5f });
+            tests.state.spots.push_back(Vec2{ (float)ix + 0.5f, (float)iz + 0.5f });
+            break;
+        }
+        debuglog::line("test", "build.repair: %s (%dx%d) at %d,%d, %d pieces missed; door broken: %s", plan.name.c_str(), plan.w, plan.d, x0, z0, missed,
+                       tests.state.spots.empty() ? "none" : "yes");
+        spot((float)x0 + (float)plan.w * 0.5f, (float)z0 + (float)plan.d * 0.5f, 30.0f);
+        break;
+    }
     case CaseCount:
         break;
     }
@@ -1575,10 +1681,16 @@ int App::testCheck() {
         const std::vector<Room> rooms = roomsOf(world, f);
         const std::vector<CatalogBuilding>& catalog = buildingCatalog();
         const std::vector<std::pair<int, int>> corners = catalogLayout(CATALOG_TEST_X, CATALOG_TEST_Z);
-        int good = 0, roomsAll = 0, litAll = 0;
+        int good = 0, roomsAll = 0, litAll = 0, named = 0;
         std::string wrong;
         for (size_t k = 0; k < catalog.size(); ++k) {
             const CatalogBuilding& b = catalog[k];
+            // What NPC builders take it for (planPurposeOf, from what stands in it): its own purpose
+            if (const int p = planPurposeOf(catalogPlan(b)); p == (int)b.purpose) {
+                ++named;
+            } else if (wrong.size() < 900) {
+                wrong += " | " + b.name + " taken for a " + (p < 0 ? std::string("nothing") : std::string(purposeName((BuildingPurpose)p)));
+            }
             const int x0 = corners[k].first, z0 = corners[k].second, x1 = x0 + b.w - 1, z1 = z0 + b.d - 1;
             std::vector<Room> mine;
             for (const Room& r : rooms) {
@@ -1617,11 +1729,13 @@ int App::testCheck() {
             }
         }
         std::snprintf(line, sizeof line,
-                      "%d of %zu buildings have what their purpose promises, every room lit (%d rooms, %d lit); %d short of their storeys; %d pieces "
-                      "missed; floors %d of %d standing; plans: %d floor tiles unheld, %d doors added to reach rooms (then %d more), %d tiles shut in",
-                      good, catalog.size(), roomsAll, litAll, low, missed, standing, planFloors, unheld, cut, added, shut);
+                      "%d of %zu buildings have what their purpose promises, every room lit (%d rooms, %d lit); %d taken for their own purpose; %d "
+                      "short of their storeys; %d pieces missed; floors %d of %d standing; plans: %d floor tiles unheld, %d doors added to reach rooms "
+                      "(then %d more), %d tiles shut in",
+                      good, catalog.size(), roomsAll, litAll, named, low, missed, standing, planFloors, unheld, cut, added, shut);
         s.note = line + wrong + s.why;
-        return good == (int)catalog.size() && low == 0 && missed == 0 && standing == planFloors && unheld == 0 && cut == 0 && added == 0 && shut == 0
+        return good == (int)catalog.size() && named == (int)catalog.size() && low == 0 && missed == 0 && standing == planFloors && unheld == 0 &&
+                       cut == 0 && added == 0 && shut == 0
                    ? 1
                    : -1;
     }
@@ -2455,6 +2569,61 @@ int App::testCheck() {
         s.note = line;
         if (at("down") >= 0.0 && t - at("down") >= SANITY_GRACE + 2.0) return sanity.flaggedCount == 0 ? 1 : -1;
         return 0;
+    }
+    case BuildNeeds:
+    case BuildCustom: {
+        // The first building the faction lays: what it is taken for (planPurposeOf), and for build.custom whether it designed it
+        // ("Custom ...") and laid it in the strip
+        for (ObjectId e : world.view<PlanSite, Prop, Owner>()) {
+            if (world.get<Owner>(e)->faction != f) continue;
+            const PlanSite* site = world.get<PlanSite>(e);
+            const BuildPlan* plan = npcPlanNamed(site->plan);
+            const int purpose = plan ? planPurposeOf(*plan) : -1;
+            const BuildPlan turned = plan ? planTurned(*plan, site->turns) : BuildPlan{};
+            const bool designed = site->plan.rfind("Custom ", 0) == 0;
+            // A save keeps only the name: the plan made again from it must be the one laid
+            BuildPlan again;
+            const bool remade = designed && plan && customPlanFromName(site->plan, again) && again.w == plan->w && again.d == plan->d &&
+                                again.floors == plan->floors && again.pieces.size() == plan->pieces.size();
+            const int cx = (int)TEST_X, cz = (int)TEST_Z;
+            const bool inStrip = site->x >= cx + 6 && site->x + turned.w <= cx + 24 && site->z >= cz - 2 && site->z + turned.d <= cz + 3;
+            std::snprintf(line, sizeof line, "at %.0f s it laid %s (%dx%d, %d storeys, at %d,%d%s), taken for a %s%s; now %s", t, site->plan.c_str(),
+                          turned.w, turned.d, turned.floors, site->x - cx, site->z - cz, inStrip ? ", in the strip" : "",
+                          purpose < 0 ? "nothing" : purposeName((BuildingPurpose)purpose), remade ? ", made the same again from its name" : "",
+                          npcBuildingNeeds(world, f).c_str());
+            s.note = line;
+            const bool ok = purpose == (int)BuildingPurpose::Barracks && (tests.current != BuildCustom || (designed && inStrip && remade));
+            return ok ? 1 : -1;
+        }
+        s.note = "nothing laid yet; " + npcBuildingNeeds(world, f);
+        return 0;
+    }
+    case BuildRepair: {
+        if (s.spots.size() < 2) {
+            s.note = "set-up: no outside door found to break";
+            return -1;
+        }
+        // The door's tile: a door there again, of what material, built or not; and a Trap on the tile inside it
+        const Vec2 d = s.spots[0], in = s.spots[1];
+        ObjectId door = NO_OBJECT, trap = NO_OBJECT;
+        for (ObjectId e : world.view<Prop, Transform>()) {
+            const Transform* tr = world.get<Transform>(e);
+            if (storeyOf(world, e) != 0) continue;
+            const PropKind kind = world.get<Prop>(e)->kind;
+            if (propInfo(kind).door && tileOf(tr->x) == tileOf(d.x) && tileOf(tr->z) == tileOf(d.z)) door = e;
+            if (kind == trapKind() && tileOf(tr->x) == tileOf(in.x) && tileOf(tr->z) == tileOf(in.z)) trap = e;
+        }
+        const BuildMaterial m = door != NO_OBJECT ? materialOf(world, door) : BuildMaterial::Wood;
+        if (door != NO_OBJECT) mark("door");
+        if (door != NO_OBJECT && !world.has<Blueprint>(door)) mark("built");
+        if (trap != NO_OBJECT) mark("trap");
+        const auto& laid = world.resource<NpcRepairs>().laid;
+        std::snprintf(line, sizeof line, "door laid again at %.0f s (%s), built at %.0f s; trap inside at %.0f s (%s); %d pieces laid by repairs", at("door"),
+                      door == NO_OBJECT ? "none" : m == BuildMaterial::Stone ? "stone" : m == BuildMaterial::Iron ? "metal" : "wood", at("built"), at("trap"),
+                      trap == NO_OBJECT ? "none" : world.has<Blueprint>(trap) ? "laid" : "built", laid.count(f) ? laid.at(f) : 0);
+        s.note = line;
+        if (door != NO_OBJECT && m != BuildMaterial::Stone) return -1;
+        return door != NO_OBJECT && trap != NO_OBJECT && !world.has<Blueprint>(door) ? 1 : 0;
     }
     case CaseCount:
         break;

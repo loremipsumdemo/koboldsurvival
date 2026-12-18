@@ -1,7 +1,7 @@
 # Plan: NPC defences and buildings, Raid Mode, DEMO-play, emotes, world generation
 
-Seven updates asked for on 18 December 2026. **Parts 1 and 2 are being built (each section says what is done); the rest is not
-built yet.** Each part says what exists today (with the files),
+Seven updates asked for on 18 December 2026. **Parts 1 to 3 are built (each section says what is done); the rest is not built
+yet.** Each part says what exists today (with the files),
 what would change, which code is reused rather than rewritten, and how it is tested (every test 3 real minutes at most).
 Questions are at the end.
 
@@ -236,9 +236,9 @@ room has a way out (`connectRooms` leaves none shut in). Then `KOBOLD_CAPTURE=bu
   (the whole town in 47 runs), 35 gave 8.9 (57 runs) for twice the land of 25. Factions are placed further apart to match (twice
   the radius and 6). Altar claims of two factions never overlap: in a save or level from before, Altars nearer than two claims now
   reach give up their overlap in proportion to their size (`computeClaims`).
-- **Not yet**: the 64 plan files are not in the repo's `MAP/BLUEPRINT`. They come with part 3, whose picker chooses plans by
-  purpose; today NPC factions pick plans at random, and would build a Great Hall for a camp of four. Until then catalog plans are
-  made with NPC building off.
+- **The plan files are not shipped**, on purpose: NPC builders make a catalog plan in memory from the designer by its name
+  (`catalogPlanNamed`), so the catalog never goes stale when the designer improves (a file of the same name in `MAP/BLUEPRINT` would
+  win over it). `catalog write` writes them, for anyone who wants to edit one by hand.
 
 ---
 
@@ -305,6 +305,49 @@ as a blueprint: walls before doors, one material tougher while the stock lasts, 
 **Tests** (Tests scene, each under 3 minutes): `build.needs` (12 units and 2 beds: it builds sleeping room first), `build.custom`
 (a claim with only a long narrow gap gets a custom building that fits it), `build.repair` (a Bomb opens an NPC Vault's door: it
 comes back in stone with a Trap inside). Then a Freeplay run at x8 with `builds`.
+
+### Done so far
+
+- **Needs first** (`measureNeeds`, `needOf` in `npc_builders.cpp`): a faction not building looks every 10 s, and the first need of
+  the table it has not met decides the purpose; needing none, it builds nothing. Simpler than the table in places: raided means a
+  piece of its was hit by another faction's Bomb in the last 72 game hours (`BombedAt`, set by `blastBomb`), not hauls or a war with
+  bombers; a Guardhouse is wanted by a faction with any Fortified until it has one, anywhere in the claim, not near a Gate; beds
+  count only in rooms (`roomsOf`), so the camp's bedrolls in the open do not; stores-full reads barrels and chests (stores with a
+  filter), while ore, ingots and Sulfur are looked for in every store, stockpiles too.
+- **What a plan is for** is read from what stands in it (`planPurposeOf`): Traps with stores a Vault; a Forge or crafting bench a
+  Workshop; a Stove a Kitchen; 7 beds or more a Barracks, fewer a Guardhouse (with weapon racks) or a Cottage; 2 tables and 4 seats
+  a Great Hall; racks an Armory; stores a Storehouse. So hand-made plans count too: the Barracks plan and the Inn (7 beds) are
+  Barracks, the Tower (6 beds) a Cottage, the Shed a Storehouse. `building.catalog` checks that all 64 catalog buildings are taken
+  for their own purpose.
+- **Premade first**: the plans of the need in a random order (not always the biggest, so bases differ), those the stores pay for
+  first, each tried at 24 spots and turns.
+- **Custom when nothing fits**: the largest free box in the claim (`largestFreeBox`: inside the room, off the ring's reserve, a tile
+  from any foundation, walkable, no prop on it), at least 5 by 5; a building as big as the box allows, up to the purpose's largest;
+  a box 1.6 times as long as it is wide gets a Box, Oval or Twin, a squarer one the other shapes, each only where it fits
+  (`shapeFits`); `designPlan` with a random seed, laid if `planProblem` finds nothing wrong. Its name holds its genes ("Custom Box
+  Barracks 16x5x1 #127257575"), the one word a save keeps, and `customPlanFromName` makes it again. Not done: the Vault's
+  bombs-to-core check (there is no `planBombsToCore` yet), and the custom design is not checked for two doors in one blast.
+- **Material by what the stores pay for** (`affordableMaterial`): the wanted material (wood for the first 3, then stone for 2 and
+  metal for 1 once those are complete; stone for a Vault or Guardhouse) if the stores pay for the whole plan, else wood or stone,
+  whichever they pay for (metal too for a Vault or Guardhouse; otherwise metal is kept for the forge), else whichever there is more
+  of. Before this, bases went on laying wood with no Wood Logs and hundreds of stone in store.
+- **How many**: one building for each 4 units, at least 2 (a camp of 30 may have 8). A faction that finds no room for any looks
+  again a game hour later rather than every 10 s, and a designed plan is kept in memory only once it is laid.
+- **Repairs** (`repairSite`): a finished NPC building keeps its `PlanSite` (`done`; saved, save version 21, a `plandone` line). Once
+  a game hour what is gone of it is laid again, at most 24 pieces a look: its foundation by the game's own foundation rule, then
+  each storey's walls, then doors, ladders and stairs, then the floor over them. A ground-floor wall or door on the outside comes
+  back one material tougher while 4 of that are in store, with a Trap on the tile inside it if none is there. They are ordinary
+  blueprints its citizens build. The test bases' keeper (`keptBaseSystem`) is left as it was.
+- **Save fix**: a plan name with a space broke its `plansite` line (the reader took one word); spaces are written as `|` now.
+- **Reports**: `builds` prints each faction's needs, its limit, the pieces laid again, and its sites with material and stage.
+- **Tests**, all passing: `build.needs` (at 10 s the camp of 12 lays the Catalog Round Barracks), `build.custom` (the claim rock but
+  a strip 5 wide: it designs a Custom Box Barracks 16x5 for the strip, taken for a Barracks, made the same again from its name),
+  `build.repair` (the Vault's front door laid again in stone at the hourly look and built 5 s later, a Trap laid inside it), and
+  again `building.catalog`, `perimeter.gaps`, `roles.build_first`, `raid.breach`.
+- **Freeplay at x8** (map 0, 15 NPC bases of 30 units): with wood first and nothing else, no base had finished a building at game
+  hour 36, most with no Wood Logs left and 300 to 500 stone in store. With the material by what the stores pay for, by hour 33 8 of
+  15 had finished one (one had finished two), the next ones of stone. What holds them back now is wood: the felling rules clear
+  the claim of trees but one, and NPC citizens bring in little wood after that. Not changed here.
 
 ---
 

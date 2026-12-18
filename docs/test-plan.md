@@ -146,7 +146,15 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
   floor falls at the game's own collapse look, no plan leaves a floor tile unheld (`planUnheldFloors`), a second `connectRooms`
   pass finds no room shut in, every room `roomsOf` finds is lit, and each building has the rooms its purpose promises (a Cottage a
   bedroom, Barracks barracks, a Kitchen a kitchen, a Great Hall a great hall, a Storehouse or Vault storerooms, a Workshop a forge
-  or workshop, a Guardhouse beds).
+  or workshop, a Guardhouse beds). Each must also be taken for its own purpose by `planPurposeOf`, as NPC builders read plans.
+- `build.needs` (a few real seconds): an NPC base of 12 citizens with no beds under a roof, building before its Perimeter. Passes
+  when the first building it lays is one `planPurposeOf` takes for a Barracks (beds come first, and 12 units is a Barracks' worth).
+- `build.custom` (a few real seconds): the same base on a claim of rock but for its camp and a strip 5 tiles wide, too narrow for
+  any premade Barracks (the Inn, the narrowest, is 6 by 7). Passes when it designs its own ("Custom ..."), lays it in the strip, the
+  design is taken for a Barracks, and the plan made again from its name (all a save keeps) is the same.
+- `build.repair` (a few real seconds): an NPC base of 6 with a finished wooden Vault (the catalog's first) kept as its building,
+  laying nothing new and no Perimeter. Its front door is broken, and the Trap inside it taken away. Passes when the door is laid
+  again in stone at the builders' hourly look and built by its citizens, with a Trap laid on the tile inside it.
 - `climb.drop` (a few real seconds): drops off upper floors (`startDrop`, `building.h`). Four houses of yours, a unit of yours on
   each upper floor, three sent to the ground outside: A has a gap in its upper wall and no ladder, so it drops through the gap,
   loses a storey's fall (15% of its greatest health) and walks on; B has whole upper walls and no ladder, so it stays up, unhurt;
