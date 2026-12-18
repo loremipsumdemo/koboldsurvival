@@ -271,7 +271,18 @@ void steerGoal(World& w, Terrain& t, SteerFrame& s, size_t i, bool running) {
         }
     }
     if (const Working* g = w.get<Working>(e); g && !w.has<SoloMove>(e)) {
-        if (const Transform* pt = w.get<Transform>(g->prop)) {
+        const WorkPlace* place = w.get<WorkPlace>(e);
+        if (place && place->prop == g->prop && !place->none && w.has<Transform>(g->prop)) {
+            // Its work spot beside the prop: it stands there, and steps back onto it when pushed off
+            const float sx = place->spot.x - tr->x, sz = place->spot.z - tr->z;
+            if (sx * sx + sz * sz > WORK_SPOT_SLACK * WORK_SPOT_SLACK) {
+                tx = place->spot.x;
+                tz = place->spot.z;
+                chasing = true;
+            } else if (!underAttack(e)) {
+                s.calmLead[i] = g->prop;
+            }
+        } else if (const Transform* pt = w.get<Transform>(g->prop)) {
             const float gx = pt->x - tr->x, gz = pt->z - tr->z;
             if (gx * gx + gz * gz > PROP_REACH * PROP_REACH) {
                 tx = pt->x;

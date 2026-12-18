@@ -67,6 +67,167 @@ ObjectId propOccupant(World& w, ObjectId prop) {
     return pusherOf(w, prop);
 }
 
+namespace {
+constexpr float WORK_SPOT_HELD = 0.5f;   // a spot this near where another unit works, or walks to work, is taken
+
+// How far a point (measured from the prop's middle) is out of a footprint: 0 in it
+float outOfFootprint(const Footprint& f, float dx, float dz, float yaw) {
+    if (f.radius > 0.0f) return std::max(0.0f, std::sqrt(dx * dx + dz * dz) - f.radius);
+    const float c = std::cos(yaw), s = std::sin(yaw);
+    const float u = std::max(0.0f, std::fabs(dx * c - dz * s) - f.halfW);
+    const float v = std::max(0.0f, std::fabs(dx * s + dz * c) - f.halfD);
+    return std::sqrt(u * u + v * v);
+}
+}
+
+bool systems_detail::standsOffFor(World& w, ObjectId prop, PropAction action) {
+    const Prop* p = w.get<Prop>(prop);
+    if (!p || w.has<Blueprint>(prop)) return false;
+    const PropInfo& info = propInfo(p->kind);
+    if (info.airship || info.wheelbarrow || info.foundation || info.upperFloor) return false;
+    switch (action) {
+    case PropAction::Use: return info.use == PropUse::Resource || info.use == PropUse::Crafting;
+    case PropAction::Store:
+    case PropAction::Inventory: return hasStorage(info);
+    case PropAction::Unlock: return w.has<Lock>(prop);
+    default: return false;
+    }
+}
+
+bool systems_detail::standsOnProp(World& w, ObjectId u, ObjectId prop) {
+    const Transform* ut = w.get<Transform>(u);
+    const Transform* pt = w.get<Transform>(prop);
+    const Prop* p = w.get<Prop>(prop);
+    if (!ut || !pt || !p || storeyOf(w, u) != storeyOf(w, prop)) return false;
+    return outOfFootprint(propInfo(p->kind).foot, ut->x - pt->x, ut->z - pt->z, p->yaw) <= WORK_ON_PROP;
+}
+
+bool systems_detail::workSpot(World& w, const Terrain& t, ObjectId u, ObjectId prop, Vec2& out) {
+    const Transform* ut = w.get<Transform>(u);
+    const Transform* pt = w.get<Transform>(prop);
+    const Prop* pp = w.get<Prop>(prop);
+    if (!ut || !pt || !pp) return false;
+    const PropInfo& info = propInfo(pp->kind);
+    const Footprint& foot = info.foot;
+    const int level = storeyOf(w, prop);
+    const BuildingMap* bm = level > 0 ? &cachedBuildingMap(w) : nullptr;
+    // A tile a unit can stand on, on the prop's floor
+    auto open = [&](int x, int z) { return bm ? floorTileOpen(w, *bm, x, z, level) : t.walkable(x, z); };
+    // Nothing closed from the prop's side to the spot, and no squeeze between two closed corners: not worked through a wall
+    auto reachable = [&](float x, float z) {
+        const float dx = x - pt->x, dz = z - pt->z;
+        const int n = std::max(2, (int)std::ceil(std::sqrt(dx * dx + dz * dz) / 0.25f));
+        int lx = tileOf(pt->x), lz = tileOf(pt->z);
+        for (int i = 1; i <= n; ++i) {
+            const float s = (float)i / (float)n;
+            const float sx = pt->x + dx * s, sz = pt->z + dz * s;
+            const int tx = tileOf(sx), tz = tileOf(sz);
+            if (tx == lx && tz == lz) continue;
+            if (!insideFootprint(foot, sx - pt->x, sz - pt->z, pp->yaw)) {
+                if (!open(tx, tz)) return false;
+                if (tx != lx && tz != lz && !open(lx, tz) && !open(tx, lz)) return false;
+            }
+            lx = tx;
+            lz = tz;
+        }
+        return true;
+    };
+    // Another prop on the spot. A floor is ground to stand on, a door a way through; what moves, or hangs on a wall, is not in the way.
+    static std::vector<ObjectId> near;
+    const float widest = propIndex(w).widestReach + 0.5f;
+    auto onOtherProp = [&](float x, float z) {
+        propsNear(w, x, z, widest, near);
+        for (ObjectId o : near) {
+            if (o == prop) continue;
+            const Prop* op = w.get<Prop>(o);
+            const Transform* ot = w.get<Transform>(o);
+            if (!op || !ot) continue;
+            const PropInfo& oi = propInfo(op->kind);
+            if (oi.airship || oi.wheelbarrow || oi.foundation || oi.upperFloor || oi.door || oi.wallDecor) continue;
+            if (storeyOf(w, o) != level) continue;
+            if (outOfFootprint(oi.foot, x - ot->x, z - ot->z, op->yaw) < WORK_ON_PROP) return true;
+        }
+        return false;
+    };
+    // The spots others hold: where they work from, or walk to work from, and where those with none stand working
+    const float around = footprintReach(foot) + PROP_REACH + 1.0f;
+    std::vector<Vec2> taken;
+    for (ObjectId o : w.view<WorkPlace>()) {
+        const WorkPlace* op = w.get<WorkPlace>(o);
+        if (o == u || op->none || std::fabs(op->spot.x - pt->x) > around || std::fabs(op->spot.z - pt->z) > around) continue;
+        taken.push_back(op->spot);
+    }
+    for (ObjectId o : w.view<Working, Transform>()) {
+        if (o == u) continue;
+        if (const WorkPlace* op = w.get<WorkPlace>(o); op && !op->none) continue;
+        const Transform* ot = w.get<Transform>(o);
+        if (std::fabs(ot->x - pt->x) > around || std::fabs(ot->z - pt->z) > around || storeyOf(w, o) != level) continue;
+        taken.push_back(Vec2{ ot->x, ot->z });
+    }
+    // The tile in front of a prop that faces a way (its model's front is +z)
+    const bool faces = !info.randomYaw;
+    const float frontOut = (foot.radius > 0.0f ? foot.radius : foot.halfD) + 0.5f;
+    const Vec2 front{ pt->x + std::sin(pp->yaw) * frontOut, pt->z + std::cos(pp->yaw) * frontOut };
+    // On the ground, a spot on the unit's side of a wall before one it would have to go round to
+    const bool ground = level == 0 && storeyOf(w, u) == 0;
+    const int ux = tileOf(ut->x), uz = tileOf(ut->z);
+    const int cx = tileOf(pt->x), cz = tileOf(pt->z);
+    const int reach = (int)std::ceil(footprintReach(foot) + 2.0f);
+    bool found = false;
+    float best = 0.0f;
+    for (int z = cz - reach; z <= cz + reach; ++z) {
+        for (int x = cx - reach; x <= cx + reach; ++x) {
+            const float sx = (float)x + 0.5f, sz = (float)z + 0.5f;
+            const float dx = sx - pt->x, dz = sz - pt->z;
+            if (dx * dx + dz * dz > PROP_REACH * PROP_REACH) continue;
+            const float off = outOfFootprint(foot, dx, dz, pp->yaw);
+            if (off < WORK_SPOT_MARGIN) continue;
+            float score = std::hypot(sx - ut->x, sz - ut->z);
+            if (faces && std::hypot(sx - front.x, sz - front.z) < 0.6f) score -= 10000.0f;
+            else if (off >= 1.0f) score += 1000.0f;   // two tiles off: only with none beside it free
+            if (ground && !t.connected(ux, uz, x, z)) score += 500.0f;
+            if (found && score >= best) continue;
+            if (!open(x, z) || !reachable(sx, sz) || onOtherProp(sx, sz)) continue;
+            bool held = false;
+            for (const Vec2& h : taken) {
+                if (std::fabs(h.x - sx) < WORK_SPOT_HELD && std::fabs(h.z - sz) < WORK_SPOT_HELD) {
+                    held = true;
+                    break;
+                }
+            }
+            if (held) continue;
+            found = true;
+            best = score;
+            out = Vec2{ sx, sz };
+        }
+    }
+    return found;
+}
+
+Vec2 systems_detail::workTarget(World& w, const Terrain& t, ObjectId u, ObjectId prop, PropAction action, WorkPlace& place) {
+    place = WorkPlace{};
+    const Transform* pt = w.get<Transform>(prop);
+    if (!pt) return Vec2{ 0.0f, 0.0f };
+    const Vec2 middle{ pt->x, pt->z };
+    if (!standsOffFor(w, prop, action)) return middle;
+    place.prop = prop;
+    if (workSpot(w, t, u, prop, place.spot)) return place.spot;
+    place.none = true;
+    return middle;
+}
+
+bool systems_detail::cameToWork(World& w, ObjectId u, ObjectId prop, float reach) {
+    const float gap = flatGap(w, u, prop);
+    const WorkPlace* wp = w.get<WorkPlace>(u);
+    if (!wp || wp->prop != prop || wp->none) return gap <= reach;
+    if (gap > reach + WORK_SPOT_SLACK) return false;
+    const Transform* ut = w.get<Transform>(u);
+    if (std::hypot(ut->x - wp->spot.x, ut->z - wp->spot.z) <= WORK_SPOT_ARRIVE) return true;
+    // Its walk is over near enough (others stood on the spot, or it could not get onto it): it works from there
+    const SoloMove* so = w.get<SoloMove>(u);
+    return !(so && (so->held || so->next < so->waypoints.size())) && !w.has<Route>(u) && !w.has<Climbing>(u);
+}
+
 void issuePropOrder(World& w, Terrain& t, const std::vector<ObjectId>& units, ObjectId prop, PropAction action) {
     const Transform* pt = w.get<Transform>(prop);
     if (!pt || !w.has<Prop>(prop)) return;
@@ -82,22 +243,46 @@ void issuePropOrder(World& w, Terrain& t, const std::vector<ObjectId>& units, Ob
         Vec2 wallBase{ 0.0f, 0.0f };
         if (action == PropAction::ClimbWall && !wallFoot(w, t, u, prop, wallBase)) continue;
         clearOrders(w, u);
-        // Climbing: to the foot of the ladder or stairs, or down from their head, on the floor the unit is on
+        // Climbing: to the foot of the ladder or stairs, or down from their head, on the floor the unit is on. Working, harvesting,
+        // picking a lock or using a store: to the work spot beside the prop.
         const bool down = action == PropAction::Climb && storeyOf(w, u) == storeyOf(w, prop) + 1;
+        WorkPlace place;
         Vec2 to{ pt->x, pt->z };
         if (action == PropAction::Climb) {
             to = climbFoot(w, prop);
             if (down) climbTop(w, prop, to);
         } else if (action == PropAction::ClimbWall) {
             to = wallBase;
+        } else {
+            to = workTarget(w, t, u, prop, action, place);
         }
         walkSolo(w, t, u, to, down ? storeyOf(w, u) : storeyOf(w, prop));
         w.add(u, PropOrder{ prop, action });
+        if (place.prop != NO_OBJECT) w.add(u, place);
     }
 }
 
 std::vector<PropArrival> propOrderSystem(World& w, Terrain& t) {
     std::vector<PropArrival> out;
+    // A work spot is held while the unit is on its way to do something at the prop, works it, or is on an Auto-Craft trip to it
+    for (ObjectId u : w.view<WorkPlace>()) {
+        const ObjectId prop = w.get<WorkPlace>(u)->prop;
+        const PropOrder* po = w.get<PropOrder>(u);
+        const Working* wk = w.get<Working>(u);
+        const CraftJob* cj = w.get<CraftJob>(u);
+        if ((po && po->prop == prop) || (wk && wk->prop == prop) || (cj && (cj->prop == prop || cj->source == prop))) continue;
+        w.remove<WorkPlace>(u);
+    }
+    // One found working from inside its prop (a game opened, or a start no walk came before) is given a spot, which steering takes it to
+    for (ObjectId u : w.view<Working, Transform>()) {
+        if (w.has<WorkPlace>(u) || w.has<SoloMove>(u) || w.has<Occupying>(u)) continue;
+        const Working* wk = w.get<Working>(u);
+        const ObjectId prop = wk->prop;
+        if (!standsOffFor(w, prop, wk->unlocking ? PropAction::Unlock : PropAction::Use) || !standsOnProp(w, u, prop)) continue;
+        WorkPlace place{ prop };
+        place.none = !workSpot(w, t, u, prop, place.spot);
+        w.add(u, place);
+    }
     for (ObjectId u : w.view<PropOrder, Transform>()) {
         // An earlier unit's order this pass (a prop broken, a unit freed or killed) may have taken this one's order off already
         const PropOrder* order = w.get<PropOrder>(u);
@@ -119,11 +304,19 @@ std::vector<PropArrival> propOrderSystem(World& w, Terrain& t) {
             const bool stopped = !so || so->next >= so->waypoints.size();
             climbReach = atClimbSpot(w, u, prop) && (stopped || std::hypot(utr->x - spot.x, utr->z - spot.z) <= 0.9f);
         }
-        if (climbing ? climbReach : flatGap(w, u, prop) <= PROP_REACH) {
+        if (climbing ? climbReach : cameToWork(w, u, prop, PROP_REACH)) {
             const PropAction action = w.get<PropOrder>(u)->action;
             const bool automatic = w.get<PropOrder>(u)->automatic;
             w.remove<PropOrder>(u);
             w.remove<SoloMove>(u);
+            // Its walk ended off its work spot: steering takes it the rest of the way while it works, unless there is no straight way
+            // there (it could not get onto it), when it works from where it got to
+            if (WorkPlace* wp = w.get<WorkPlace>(u); wp && wp->prop == prop && !wp->none) {
+                const Transform* at = w.get<Transform>(u);
+                const float off = std::hypot(at->x - wp->spot.x, at->z - wp->spot.z);
+                const bool straight = storeyOf(w, u) > 0 ? off <= 1.0f : t.lineClear(Vec2{ at->x, at->z }, wp->spot);
+                if (off > WORK_SPOT_SLACK && !straight) wp->none = true;
+            }
             if (action == PropAction::Store) {
                 if (!lockShutFor(w, prop, u)) storeCarried(w, u, prop, 0);
                 continue;
@@ -628,8 +821,12 @@ WorkStart tryStartWork(World& w, ObjectId unit, ObjectId prop) {
         const CraftState cs = craftStateOf(w, prop);
         if (cs == CraftState::NoInput) return WorkStart::NoInput;
     }
+    // The spot it came to work from stays its own while it works
+    const WorkPlace* wp = w.get<WorkPlace>(unit);
+    const WorkPlace place = wp && wp->prop == prop ? *wp : WorkPlace{};
     clearOrders(w, unit);
     w.add(unit, Working{ prop });
+    if (place.prop != NO_OBJECT) w.add(unit, place);
     return WorkStart::Started;
 }
 
@@ -656,6 +853,8 @@ WorkStart tryStartUnlock(World& w, ObjectId unit, ObjectId prop) {
         queueLog(w, langf("MISC_REPUTATION_DROPS", { factionName(lock->faction), std::to_string(REP_LOCKPICK_PENALTY),
                                                   std::to_string(now) }), LogKind::Other);
     }
+    const WorkPlace* wp = w.get<WorkPlace>(unit);
+    const WorkPlace place = wp && wp->prop == prop ? *wp : WorkPlace{};
     if (inside) {
         w.remove<PropOrder>(unit);
         w.remove<Working>(unit);
@@ -665,6 +864,7 @@ WorkStart tryStartUnlock(World& w, ObjectId unit, ObjectId prop) {
         endPropTasks(w, unit);
     }
     w.add(unit, Working{ prop, true });
+    if (place.prop != NO_OBJECT && !inside) w.add(unit, place);
     return WorkStart::Started;
 }
 

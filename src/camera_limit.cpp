@@ -47,6 +47,10 @@ bool keepCameraLeashed(World& w, Camera& cam, CameraLeash& leash, float dt) {
         }
     }
     leash.watched = std::move(selected);
+    if (leash.lookHeld) {
+        if (std::hypot(cam.focusX - leash.lookX, cam.focusZ - leash.lookZ) <= 1.0f) return false;
+        leash.lookHeld = false;
+    }
 
     // What the camera may stay near: your units, then (only if they are not enough) your claims
     std::vector<Spot> spots;

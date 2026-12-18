@@ -538,6 +538,14 @@ struct PropOrder {
     PropAction action = PropAction::Use;
     bool automatic = false;
 };
+// The spot a unit works, harvests or uses a prop from (workSpot, systems_internal.h): beside the prop, never in it. Walked to (it has
+// come when it is there, not as soon as the prop is in reach), then kept while it works there, so no one else takes it and a unit pushed
+// off it steps back. Not saved: an order or job that is loaded walks again, and a worker found standing in its prop is given one
+struct WorkPlace {
+    ObjectId prop = NO_OBJECT;
+    Vec2 spot{ 0.0f, 0.0f };
+    bool none = false;   // no spot was free: it works from wherever it got to within reach, as before
+};
 
 struct Occupying {
     ObjectId prop = NO_OBJECT;

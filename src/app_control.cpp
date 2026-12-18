@@ -15,6 +15,7 @@
 #include "factions.h"
 #include "hostility.h"
 #include "story.h"
+#include "systems_internal.h"
 #include <algorithm>
 #include <map>
 #include <set>
@@ -398,6 +399,68 @@ std::string App::controlCommand(const std::string& line) {
                 }
             }
         }
+        // Work spots (systems_internal.h): every unit working a prop (not picking a lock), how many stand in it, how many are on the spot
+        // beside it they hold or off it, how many found none free, and the nearest and furthest any stands from its prop's middle; and
+        // how many walk to a spot
+        {
+            int working = 0, inProp = 0, inPropSpot = 0, onSpot = 0, offSpot = 0, none = 0, noPlace = 0, walking = 0;
+            float nearest = 1e9f, furthest = 0.0f;
+            std::string inWhat;
+            ObjectId example = NO_OBJECT;
+            int exampleRank = -1;
+            for (ObjectId u : world.view<Working, Transform>()) {
+                const Working* wk = world.get<Working>(u);
+                if (wk->unlocking || world.has<Occupying>(u)) continue;
+                ++working;
+                if (systems_detail::standsOnProp(world, u, wk->prop)) {
+                    ++inProp;
+                    const WorkPlace* wp = world.get<WorkPlace>(u);
+                    inPropSpot += wp && wp->prop == wk->prop && !wp->none ? 1 : 0;
+                    const Transform* ut = world.get<Transform>(u);
+                    if (inProp <= 3) {
+                        inWhat += " " + propInfo(world.get<Prop>(wk->prop)->kind).key + "(" + (!wp || wp->prop != wk->prop ? "no spot" : wp->none ? "none free" : "spot") +
+                                  " at " + std::to_string((int)ut->x) + "," + std::to_string((int)ut->z) + ")";
+                    }
+                }
+                if (const float gap = flatGap(world, u, wk->prop); gap < 1e8f) {
+                    nearest = std::min(nearest, gap);
+                    furthest = std::max(furthest, gap);
+                }
+                const WorkPlace* wp = world.get<WorkPlace>(u);
+                if (!wp || wp->prop != wk->prop) {
+                    ++noPlace;
+                } else if (wp->none) {
+                    ++none;
+                } else {
+                    const Transform* ut = world.get<Transform>(u);
+                    const bool on = std::hypot(ut->x - wp->spot.x, ut->z - wp->spot.z) <= systems_detail::WORK_SPOT_SLACK;
+                    (on ? onSpot : offSpot) += 1;
+                    // One to look at (control look #id): the player's own first, since the camera is held near them (camera_limit.cpp),
+                    // and a tree's worker before others
+                    const int rank = (factionOf(world, u) == FACTION_PLAYER ? 2 : 0) + (propInfo(world.get<Prop>(wk->prop)->kind).key == "Tree" ? 1 : 0);
+                    if (on && rank > exampleRank) {
+                        example = u;
+                        exampleRank = rank;
+                    }
+                }
+            }
+            for (ObjectId u : world.view<WorkPlace>()) walking += world.has<Working>(u) ? 0 : 1;
+            char gaps[64];
+            std::snprintf(gaps, sizeof gaps, "%.2f to %.2f", working > 0 ? nearest : 0.0f, furthest);
+            out += "\nwork spots: working " + std::to_string(working) + " | in their prop " + std::to_string(inProp) + " (holding a spot " +
+                   std::to_string(inPropSpot) + ")" + inWhat + " | on their spot " +
+                   std::to_string(onSpot) + " off it " + std::to_string(offSpot) + " | none free " + std::to_string(none) + " | no spot " +
+                   std::to_string(noPlace) + " | from the prop's middle " + gaps + " | walking to one " + std::to_string(walking);
+            if (example != NO_OBJECT) {
+                const ObjectId prop = world.get<Working>(example)->prop;
+                const Transform* et = world.get<Transform>(example);
+                const Transform* pt = world.get<Transform>(prop);
+                char where[96];
+                std::snprintf(where, sizeof where, " (it %.1f,%.1f, the prop %.1f,%.1f)", et->x, et->z, pt->x, pt->z);
+                out += " | e.g. #" + std::to_string(example) + " " + nameOf(world, example) + " at a " +
+                       propInfo(world.get<Prop>(prop)->kind).key + where;
+            }
+        }
         return out;
     }
     // cityhash [seed]: the raid town's plan for a seed (7 if not given) as a fingerprint: how many pieces, and a hash of every piece (kind,
@@ -622,6 +685,42 @@ std::string App::controlCommand(const std::string& line) {
         control.waitFrames = 0;
         return std::string();
     }
+    if (verb == "look") {
+        // The camera on a unit: by #id, or by name (the first standing one of that name). In the Debug Room it becomes a spot V steps
+        // round; in a game the camera just goes there, close up
+        std::string who;
+        words >> who;
+        ObjectId found = NO_OBJECT;
+        for (ObjectId e : world.view<Entity, Transform>()) {
+            const bool byId = !who.empty() && who[0] == '#' && std::to_string((unsigned)e) == who.substr(1);
+            if (byId || nameOf(world, e) == who) {
+                found = e;
+                if (byId || !outCold(world, e)) break;
+            }
+        }
+        if (found == NO_OBJECT) return "nobody called '" + who + "'";
+        const Transform* at = world.get<Transform>(found);
+        if (needRoom()) {
+            debugRoom.spots.push_back({ "unit", at->x, at->z, 10.0f });
+            lookAtDebugSpot((int)debugRoom.spots.size() - 1);
+        } else if (screen == Screen::Playing) {
+            followUnit = NO_OBJECT;
+            cam.focusX = at->x;
+            cam.focusZ = at->z;
+            cam.focusY = terrain.heightAt(at->x, at->z);
+            cam.distance = 10.0f;
+            cam.pitch = 0.75f;
+            cam.yaw = 0.8f;
+            cam.clampState();
+            play::session.floorLevel = storeyOf(world, found);
+            cameraLeash.lookHeld = true;   // or the leash would glide it back to the player's own (camera_limit.h)
+            cameraLeash.lookX = cam.focusX;
+            cameraLeash.lookZ = cam.focusZ;
+        } else {
+            return "no game open";
+        }
+        return "looking at " + nameOf(world, found) + " #" + std::to_string((unsigned)found);
+    }
     if (!needRoom()) return "open a Debug Room scene first (room <scene>)";
     if (verb == "siege") {
         std::string what, value;
@@ -689,24 +788,6 @@ std::string App::controlCommand(const std::string& line) {
         startDebugRun();
         control.waiting = line;
         return std::string();
-    }
-    if (verb == "look") {
-        // The camera on a unit: by #id, or by name (the first standing one of that name)
-        std::string who;
-        words >> who;
-        ObjectId found = NO_OBJECT;
-        for (ObjectId e : world.view<Entity, Transform>()) {
-            const bool byId = !who.empty() && who[0] == '#' && std::to_string((unsigned)e) == who.substr(1);
-            if (byId || nameOf(world, e) == who) {
-                found = e;
-                if (byId || !outCold(world, e)) break;
-            }
-        }
-        if (found == NO_OBJECT) return "nobody called '" + who + "'";
-        const Transform* at = world.get<Transform>(found);
-        debugRoom.spots.push_back({ "unit", at->x, at->z, 10.0f });
-        lookAtDebugSpot((int)debugRoom.spots.size() - 1);
-        return "looking at " + nameOf(world, found) + " #" + std::to_string((unsigned)found);
     }
     if (verb == "history") {
         double every = 30.0;

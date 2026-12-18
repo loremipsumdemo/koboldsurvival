@@ -185,7 +185,9 @@ bool harvestLoaded(World& w, const std::vector<Claim>& claims, ObjectId u, const
     return carriedCount(w, u, item) >= AUTO_LOAD && canHaulItem(w, claims, u, b, item);
 }
 
-ObjectId harvestTarget(World& w, const std::vector<Claim>& claims, ObjectId u, int ruleKind) {
+// The nearest prop of the kind to harvest. One with a free work spot beside it (workSpot) comes first: in a thick wood a tree with every
+// tile round it taken by other trees would be worked from inside it; only with none such is it the nearest of any.
+ObjectId harvestTarget(World& w, const Terrain& t, const std::vector<Claim>& claims, ObjectId u, int ruleKind) {
     PROFILE_SCOPE("auto: harvestTarget");
     const Transform* ut = w.get<Transform>(u);
     if (!ut || ruleKind < 0 || ruleKind >= propKindCount()) return NO_OBJECT;
@@ -194,11 +196,17 @@ ObjectId harvestTarget(World& w, const std::vector<Claim>& claims, ObjectId u, i
     const int faction = factionOf(w, u);
     const std::vector<ObjectId> worked = workedProps(w);
     const int workers = propInfo(kind).workers;
+    auto spotFree = [&](ObjectId p) {
+        Vec2 spot;
+        return !standsOffFor(w, p, PropAction::Use) || workSpot(w, t, u, p, spot);
+    };
     if (!factionRunsItself(faction)) {
-        return nearestProp(w, *ut, [&](ObjectId p) {
+        auto harvestable = [&](ObjectId p) {
             return w.get<Prop>(p)->kind == kind && inOwnClaim(w, claims, p, faction) && !lockShutFor(w, claims, p, u) &&
                    countIn(worked, p) < workers;
-        });
+        };
+        const ObjectId roomy = nearestProp(w, *ut, [&](ObjectId p) { return harvestable(p) && spotFree(p); });
+        return roomy != NO_OBJECT ? roomy : nearestProp(w, *ut, harvestable);
     }
     // A faction that runs itself finds its trees, boulders and ore past its claim too (behavior.h HARVEST_ROAM): the nearest to the
     // unit round the claim it is nearest, never in another faction's claim nor marked by another faction to clear
@@ -216,21 +224,27 @@ ObjectId harvestTarget(World& w, const std::vector<Claim>& claims, ObjectId u, i
     const float reach = home->radius + HARVEST_ROAM;
     std::vector<ObjectId> near;
     propsNear(w, home->x, home->z, reach, near);
-    ObjectId best = NO_OBJECT;
-    float bestD2 = 0.0f;
+    ObjectId best = NO_OBJECT, roomy = NO_OBJECT;
+    float bestD2 = 0.0f, roomyD2 = 0.0f;
     for (ObjectId p : near) {
         const Prop* pp = w.get<Prop>(p);
         const Transform* pt = w.get<Transform>(p);
         if (!pp || !pt || pp->kind != kind || w.has<Blueprint>(p) || storeyOf(w, p) != 0) continue;
         const float d2 = distSq(pt->x, pt->z, ut->x, ut->z);
-        if (best != NO_OBJECT && d2 >= bestD2) continue;
+        if (best != NO_OBJECT && d2 >= bestD2 && roomy != NO_OBJECT && d2 >= roomyD2) continue;
         if (distSq(pt->x, pt->z, home->x, home->z) > reach * reach || countIn(worked, p) >= workers || lockShutFor(w, claims, p, u)) continue;
         if (!claimAt(claims, pt->x, pt->z, faction) && claimAt(claims, pt->x, pt->z)) continue;   // another faction's land
         if (const FellMark* m = w.get<FellMark>(p); m && m->faction != faction) continue;
-        best = p;
-        bestD2 = d2;
+        if (best == NO_OBJECT || d2 < bestD2) {
+            best = p;
+            bestD2 = d2;
+        }
+        if ((roomy == NO_OBJECT || d2 < roomyD2) && spotFree(p)) {
+            roomy = p;
+            roomyD2 = d2;
+        }
     }
-    return best;
+    return roomy != NO_OBJECT ? roomy : best;
 }
 
 bool onOtherOrder(World& w, ObjectId u, const Behaviors& b) {
@@ -248,10 +262,13 @@ bool onOtherOrder(World& w, ObjectId u, const Behaviors& b) {
 }
 
 void autoGo(World& w, Terrain& t, ObjectId u, ObjectId prop, PropAction action) {
-    const Transform* pt = w.get<Transform>(prop);
-    if (!pt) return;
-    autoWalk(w, t, u, Vec2{ pt->x, pt->z }, storeyOf(w, prop));
+    if (!w.has<Transform>(prop)) return;
+    // Harvesting, working or storing: to the work spot beside the prop (workSpot), not up to it
+    WorkPlace place;
+    const Vec2 to = workTarget(w, t, u, prop, action, place);
+    autoWalk(w, t, u, to, storeyOf(w, prop));
     w.add(u, PropOrder{ prop, action, true });
+    if (place.prop != NO_OBJECT) w.add(u, place);
 }
 
 BehaviorRule* stepRule(Behaviors& b) {
@@ -991,7 +1008,7 @@ bool startStep(World& w, Terrain& t, const std::vector<Claim>& claims, ObjectId 
                 autoGo(w, t, u, pile, PropAction::Store);
                 return true;
             }
-            if ((prop = harvestTarget(w, claims, u, r.propKind)) == NO_OBJECT) {
+            if ((prop = harvestTarget(w, t, claims, u, r.propKind)) == NO_OBJECT) {
                 r.why = BehaviorWait::NoProp;
                 return false;
             }
@@ -1004,7 +1021,7 @@ bool startStep(World& w, Terrain& t, const std::vector<Claim>& claims, ObjectId 
         }
         if (fullFor(w, u, item)) r.why = BehaviorWait::CarryFull;
         else if (harvestLoaded(w, claims, u, b, item)) r.why = BehaviorWait::LoadWaiting;
-        else if ((prop = harvestTarget(w, claims, u, r.propKind)) == NO_OBJECT) r.why = BehaviorWait::NoProp;
+        else if ((prop = harvestTarget(w, t, claims, u, r.propKind)) == NO_OBJECT) r.why = BehaviorWait::NoProp;
         if (r.why != BehaviorWait::None) return false;
     }
     r.why = BehaviorWait::None;

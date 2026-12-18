@@ -858,6 +858,14 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
                     }
                 }
             }
+            // Working a prop from beside it (its work spot), it faces the prop
+            if (const Working* wk = w.get<Working>(e); !facing && wk && !pose.lying && !w.has<SoloMove>(e)) {
+                if (const Transform* pt = w.get<Transform>(wk->prop); pt && distSq(*pt, *tr) <= UNIT_FACE_FOE_RANGE * UNIT_FACE_FOE_RANGE) {
+                    faceAt[0] = pt->x;
+                    faceAt[1] = pt->z;
+                    facing = true;
+                }
+            }
             const float yaw = unitYaw(e, tr->x, tr->z, unitIdle(w, e), facing ? faceAt : nullptr);
             // A unit that is not near is drawn from a coarser copy of its model: a quarter of the triangles, then a sixteenth, then a
             // sixty-fourth, each from where what it leaves out is under a pixel (MODEL_LOD_NEAR_TILES and so on)

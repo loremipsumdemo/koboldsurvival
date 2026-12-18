@@ -26,6 +26,10 @@ struct CameraLeash {
     // is selected, or once the camera is back in reach of something else of yours.
     bool anchored = false;
     float anchorX = 0.0f, anchorZ = 0.0f;
+    // A control `look` (app_control.cpp, KOBOLD_CONTROL only) puts the camera on any unit, an NPC's far off too: it is held there,
+    // unleashed, until it is moved off that spot (panned, or another look)
+    bool lookHeld = false;
+    float lookX = 0.0f, lookZ = 0.0f;
     bool started = false, hadMilitary = false;
 };
 

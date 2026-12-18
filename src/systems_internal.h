@@ -46,6 +46,7 @@ inline void endPropTasks(World& w, ObjectId u) {
     if (airshipOf(w, u) == NO_OBJECT) w.remove<Occupying>(u);   // only Evacuate takes a unit off an Airship, and slowly
     w.remove<Boarding>(u);
     w.remove<Working>(u);
+    w.remove<WorkPlace>(u);
     w.remove<FollowOrder>(u);
     w.remove<DefendOrder>(u);
 }
@@ -102,6 +103,29 @@ ObjectId nearestProp(World& w, const Transform& from, Pred pred) {
 }
 
 void autoWalk(World& w, Terrain& t, ObjectId u, Vec2 to, int storey = -1);
+// Work spots (WorkPlace, components.h): a unit harvests a resource, works a crafting prop, picks a lock or uses a store from a tile beside
+// the prop, never standing in it. Yours and every NPC's, by order, by behavior or on an Auto-Craft trip.
+//   standsOffFor  whether a unit does this to the prop from beside it: harvesting or clearing a resource, working a crafting prop,
+//                 picking a lock, putting into or opening a store (not a bed or seat, a vehicle, or putting someone in a cage)
+//   standsOnProp  whether u stands in the prop: on its floor, its middle no more than WORK_ON_PROP out of the prop's footprint
+//   workSpot      the tile to stand on (its middle): open on the prop's floor, 1 or 2 tiles off the prop (at least WORK_SPOT_MARGIN out
+//                 of its footprint) and within PROP_REACH of its middle, nothing closed between, on no other prop, and not where another
+//                 unit works or walks to work. First the tile straight in front of a prop that faces a way (its model's +z: not a
+//                 random_yaw prop such as a tree), then the nearest to u of the tiles beside it, then of those two off, each on u's side of
+//                 any wall before the far side. False if none is free
+//   workTarget    where u walks to do this to the prop, and the WorkPlace it then holds: its work spot; with none free, the prop itself and
+//                 a WorkPlace marked none; for any other use the prop itself and no WorkPlace (place.prop NO_OBJECT). Add the place
+//                 after the walk is set off: clearing orders takes it away
+//   cameToWork    whether u has come to do it: on its work spot, or its walk over within WORK_SPOT_SLACK past reach; with none, in reach
+inline constexpr float WORK_ON_PROP = 0.25f;
+inline constexpr float WORK_SPOT_MARGIN = 0.45f;
+inline constexpr float WORK_SPOT_ARRIVE = 0.2f;   // a walk to a spot ends 0.05 from it; this leaves room for a nudge, not for stopping short in the prop
+inline constexpr float WORK_SPOT_SLACK = 0.3f;    // a worker pushed further than this off its spot steps back to it
+bool standsOffFor(World& w, ObjectId prop, PropAction action);
+bool standsOnProp(World& w, ObjectId u, ObjectId prop);
+bool workSpot(World& w, const Terrain& t, ObjectId u, ObjectId prop, Vec2& out);
+Vec2 workTarget(World& w, const Terrain& t, ObjectId u, ObjectId prop, PropAction action, WorkPlace& place);
+bool cameToWork(World& w, ObjectId u, ObjectId prop, float reach);
 void stepOffProp(World& w, Terrain& t, ObjectId u, ObjectId prop);
 void stopAutoStep(World& w, ObjectId u, Behaviors& b);
 bool openTile(const Terrain& t, float x, float z);

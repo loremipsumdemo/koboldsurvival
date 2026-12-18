@@ -395,11 +395,26 @@ void craftJobSystem(World& w, Terrain& t, float dt) {
         } else {
             job.phase = CraftJob::Phase::Work;
         }
-        if (flatGap(w, u, goal) > PROP_REACH + 0.3f) {
+        // The store it takes from, or the prop it brings to and works: from its work spot beside it (workSpot), picked once for each
+        constexpr float CRAFT_REACH = PROP_REACH + 0.3f;
+        if (const WorkPlace* wp = w.get<WorkPlace>(u); (!wp || wp->prop != goal) && !walkingNow(w, u)) {
+            WorkPlace place;
+            const Vec2 to = workTarget(w, t, u, goal, job.phase == CraftJob::Phase::Fetch ? PropAction::Store : PropAction::Use, place);
+            if (place.prop != NO_OBJECT) {
+                w.add(u, place);
+                if (!cameToWork(w, u, goal, CRAFT_REACH)) walkSoloTo(w, t, u, to, storeyOf(w, goal));
+            }
+        }
+        if (!cameToWork(w, u, goal, CRAFT_REACH)) {
             if (!walkingNow(w, u)) {
                 job.stuck += dt;
-                if (job.stuck > 12.0f) end(BEHAVIOR_RETRY_SECONDS * 3.0f);
-                else if (job.stuck <= dt * 1.5f || (job.stuck > 1.0f && job.stuck - dt <= 1.0f)) walkTo(w, t, u, goal);
+                if (job.stuck > 12.0f) {
+                    end(BEHAVIOR_RETRY_SECONDS * 3.0f);
+                } else if (job.stuck <= dt * 1.5f || (job.stuck > 1.0f && job.stuck - dt <= 1.0f)) {
+                    const WorkPlace* wp = w.get<WorkPlace>(u);
+                    if (wp && wp->prop == goal && !wp->none) walkSoloTo(w, t, u, wp->spot, storeyOf(w, goal));
+                    else walkTo(w, t, u, goal);
+                }
             }
             continue;
         }
