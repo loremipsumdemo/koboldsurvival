@@ -844,21 +844,22 @@ def wall_specks(color):
     return [box(sx * 0.499, 0, sz * 0.499, 0.002, 0.002, 0.002, color) for sx in (-1, 1) for sz in (-1, 1)]
 
 
-def deck_planks(y, h, main, light, lo_x=-0.5, hi_x=0.5, lo_z=-0.5, hi_z=0.5):
+def deck_planks(y, h, main, lo_x=-0.5, hi_x=0.5, lo_z=-0.5, hi_z=0.5):
     """The top pattern a foundation tile and an upper floor tile share: four planks laid round a small square in the middle, the way a
     parquet pinwheel is, with a 0.01 seam between them. The game turns a floor tile to fit what is beside it, so the pattern has to look
     the same turned by any quarter turn, which a pair of long bands does not; planks run to the tile's edge with no seam there, so
-    neighbouring tiles carry on into each other. lo/hi clip it to a floor that stops short of an edge. Planks stand at the same y, with
-    no plane of one in the plane of another."""
+    neighbouring tiles carry on into each other. The middle square is the planks' own colour: a lighter one stood out on every tile, a
+    grid of light squares across the floor. lo/hi clip it to a floor that stops short of an edge. Planks stand at the same y, with no
+    plane of one in the plane of another."""
     g = 0.005
-    rects = [(-0.5, 0.1 - g, -0.5, -0.1 - g, main), (0.1 + g, 0.5, -0.5, 0.1 - g, main),
-             (-0.1 + g, 0.5, 0.1 + g, 0.5, main), (-0.5, -0.1 - g, -0.1 + g, 0.5, main),
-             (-0.1 + g, 0.1 - g, -0.1 + g, 0.1 - g, light)]
+    rects = [(-0.5, 0.1 - g, -0.5, -0.1 - g), (0.1 + g, 0.5, -0.5, 0.1 - g),
+             (-0.1 + g, 0.5, 0.1 + g, 0.5), (-0.5, -0.1 - g, -0.1 + g, 0.5),
+             (-0.1 + g, 0.1 - g, -0.1 + g, 0.1 - g)]
     parts = []
-    for x0, x1, z0, z1, color in rects:
+    for x0, x1, z0, z1 in rects:
         x0, x1, z0, z1 = max(x0, lo_x), min(x1, hi_x), max(z0, lo_z), min(z1, hi_z)
         if x1 - x0 > 0.01 and z1 - z0 > 0.01:
-            parts.append(box((x0 + x1) / 2, y, (z0 + z1) / 2, x1 - x0, h, z1 - z0, color))
+            parts.append(box((x0 + x1) / 2, y, (z0 + z1) / 2, x1 - x0, h, z1 - z0, main))
     return parts
 
 
@@ -866,7 +867,7 @@ def foundation(pal=WOOD_PAL):
     """One tile of a finished foundation, a low deck. The game lays one for each tile the foundation covers. Its top is the same pattern as an
     upper floor's (see deck_planks), so neighbouring tiles read as one deck."""
     main, dark, light, foot = pal
-    return [box(0, 0, 0, 0.99, 0.14, 0.99, dark)] + deck_planks(0.14, 0.06, main, light)
+    return [box(0, 0, 0, 0.99, 0.14, 0.99, dark)] + deck_planks(0.14, 0.06, main)
 
 
 def wall_tile(arms, pal=WOOD_PAL):
@@ -1308,7 +1309,7 @@ def floor_tile(arms, pal=WOOD_PAL):
             parts.append(box(sx * 0.499, 0, sz * 0.499, 0.002, 0.002, 0.002, main))
     parts.append(box(cx, 0, cz, w - 0.01, 0.09, d - 0.01, main))   # the slab stops 0.005 inside the planks' edges
     # The planks are laid about the tile's middle, not the slab's, so the pattern lines up from tile to tile
-    return parts + deck_planks(0.09, 0.05, main, light, lo_x, hi_x, lo_z, hi_z)
+    return parts + deck_planks(0.09, 0.05, main, lo_x, hi_x, lo_z, hi_z)
 
 
 def upper_floor(pal=WOOD_PAL):
@@ -1481,6 +1482,10 @@ def main():
                 files[fields[0]] = fields[model_column]
     for key in PROCEDURAL:
         files.pop(key, None)
+    # A prop drawn with another prop's model (the Raider Barrel is a Barrel) needs no builder of its own
+    built = {files[k] for k in files if k in BUILDERS}
+    for key in [k for k in files if k not in BUILDERS and files[k] in built]:
+        files.pop(key)
     if set(files) != set(BUILDERS):
         raise SystemExit('BUILDERS and data/props.txt differ: ' + ', '.join(sorted(set(files) ^ set(BUILDERS))))
     only = set(sys.argv[1:])
