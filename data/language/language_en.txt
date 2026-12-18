@@ -2468,6 +2468,9 @@ UILABEL_RAID_MISSION_TIME	Done in {0} at normal speed (made for {1})
 UILABEL_RAID_FASTEST	The fastest yet!
 UILABEL_RAID_CUSTOM_NO_TABLE	A custom raid: no table.
 UILABEL_RAID_NEXT_MISSION	Next mission
+UILABEL_RAID_WATCH_DEMO	Watch DEMO
+UILABEL_RAID_DEMO	DEMO
+UILABEL_RAID_DEMO_NO_TABLE	A DEMO play: the game played it, so no table.
 MISC_RAID_GIVE_UP_Q	Give up the raid?
 UILABEL_RAID_GIVE_UP_HINT	It ends without a score.
 

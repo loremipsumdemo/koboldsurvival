@@ -64,6 +64,7 @@ struct RaidSetup {
     int bombs = 8, bigBombs = 4;    // each bomber's Bombs, and Mega and Omega Bombs (RAID_MODE_BOMBS, RAID_MODE_BIG_BOMBS)
     int mission = -1;               // of RAID_MISSIONS
     long long target = 0;           // the score that wins a mission
+    bool demo = false;              // DEMO play: the game's raider AI plays your raiders (RaidDemoPlay); never on a table
 };
 // The five missions: lang keys for the name and the brief, the town, who is home, raiders, and the score to reach
 struct RaidMission {

@@ -824,6 +824,9 @@ struct App : AppSession {
         int kind = 0;                 // RaidKind: the tab picked
         int mission = 0;              // the mission picked (Missions tab)
         int bombers = 4, haulers = 4, bombs = 8, bigBombs = 4, customHours = 12;   // the Custom tab's numbers
+        bool demoCamera = false;      // DEMO play: the camera follows the raiders (until you move it)
+        ObjectId demoFollowed = NO_OBJECT;
+        Uint64 demoNextPick = 0;
         bool endShown = false;        // this raid's end window is up and its score written
         int place = 0, of = 0;        // the score's place in its table, and how many are in it
         int endScroll = 0;            // the first row shown of the end window's loot list

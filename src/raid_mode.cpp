@@ -13,6 +13,8 @@
 #include "npc_roles.h"
 #include "props.h"
 #include "raid.h"
+#include "combat.h"
+#include "equip.h"
 #include "schedule.h"
 #include "systems.h"
 #include "wheelbarrow.h"
@@ -161,12 +163,12 @@ RaidTownStock placeRaidTown(World& w, Terrain& t, const RaidTownLayout& L, int f
 }
 
 // Each a town of its own, harder as they go: the first two empty (wood, then stone and iron behind the doors), then the Watch, then
-// the town awake. The scores to reach are a few wooden barrels' worth of Iron Ingots (30 each) up to a Vault's
+// the town awake. The scores to reach are a few wooden barrels' worth of Iron Ingots (30 each) up to a Vault's; checked by DEMO play, each won in 1 to 4 minutes at x1
 const RaidMission RAID_MISSIONS[RAID_MISSION_COUNT] = {
     { "UILABEL_RAID_MISSION_1", "UILABEL_RAID_MISSION_1_BRIEF", 11, RaidDefenders::Empty, 2, 2, 8, 0, 360 },
     { "UILABEL_RAID_MISSION_2", "UILABEL_RAID_MISSION_2_BRIEF", 23, RaidDefenders::Empty, 2, 2, 4, 4, 720 },
     { "UILABEL_RAID_MISSION_3", "UILABEL_RAID_MISSION_3_BRIEF", 37, RaidDefenders::Watch, 4, 2, 8, 2, 600 },
-    { "UILABEL_RAID_MISSION_4", "UILABEL_RAID_MISSION_4_BRIEF", 51, RaidDefenders::Watch, 4, 4, 8, 4, 1200 },
+    { "UILABEL_RAID_MISSION_4", "UILABEL_RAID_MISSION_4_BRIEF", 51, RaidDefenders::Watch, 4, 4, 8, 4, 5000 },
     { "UILABEL_RAID_MISSION_5", "UILABEL_RAID_MISSION_5_BRIEF", 64, RaidDefenders::Awake, 4, 4, 8, 4, 1000 },
 };
 
@@ -236,6 +238,19 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town
         const float x = hx - 7.0f + (float)(col % 8) * 2.0f, z = hz + (hauler ? 4.0f + (float)(col / 8) * 4.0f : 1.0f - (float)(col / 8) * 1.5f);
         const ObjectId u = spawnUnit(w, t, rng, FACTION_PLAYER, x, z);
         if (u == NO_OBJECT) continue;
+        // Fighting gear of the kind the town's own folk are given (randomHostileGear; arrows with a bow), so a raider hit can fight back
+        // (raid.h, RAID_FIGHT_REACH); with no gear at all it could not, and every fight was lost
+        if (Equipment* q = w.get<Equipment>(u)) {
+            *q = randomHostileGear(rng);
+            if (const RangedProfile* rp = rangedProfileOf(q->items[GearSlot::MainHand]); rp && w.get<Inventory>(u)) {
+                for (const ItemDef& d : itemDatabase()) {
+                    if (hasTag(d, rp->ammoTag)) {
+                        addToInventory(*w.get<Inventory>(u), d.id, 30);
+                        break;
+                    }
+                }
+            }
+        }
         if (!hauler) {
             if (Inventory* inv = w.get<Inventory>(u)) {
                 for (int b : kinds) {
@@ -248,6 +263,33 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town
         }
     }
     rm.bombsStart = raidBombsLeft(w);
+
+    // DEMO play: every raider of yours is one of a band of the raider AI (raid.h), the bombers with their bombs, the haulers with the
+    // Wagons they hold; home is the Raider Barrel, where what they bring is scored
+    RaidDemoPlay& demo = w.resource<RaidDemoPlay>();
+    demo = RaidDemoPlay{ setup.demo, rm.barrel, rm.bombBarrel, {} };
+    for (int b : kinds) demo.load[b] = b == bombItem() ? setup.bombs : setup.bigBombs;
+    if (setup.demo) {
+        int strategy = 0;
+        for (size_t i = 0; i < attackStrategies().size(); ++i) {
+            if (attackStrategies()[i].name == std::string("together_two")) strategy = (int)i;   // the best attack of the raid tests
+        }
+        for (ObjectId u : w.view<Entity, Faction, Transform>()) {
+            if (w.get<Faction>(u)->id != FACTION_PLAYER) continue;
+            if (Behaviors* b = w.get<Behaviors>(u)) b->passive = true;
+            RaidUnit ru;
+            ru.band = 0;
+            ru.target = town;
+            ru.strategy = strategy;
+            ru.hasHome = true;
+            ru.homeX = hx;
+            ru.homeZ = hz;
+            ru.wagon = barrowOf(w, u);
+            const Inventory* inv = w.get<Inventory>(u);
+            ru.carrier = ru.wagon != NO_OBJECT || !inv || bombsIn(*inv) <= 0;
+            w.add(u, ru);
+        }
+    }
 
     // The defenders: never asleep in a raid (every hour a work hour); guards at posts spread over the roads, away from the way in;
     // citizens in buildings spread over the town

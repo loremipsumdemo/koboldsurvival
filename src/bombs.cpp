@@ -1,4 +1,5 @@
 #include "bombs.h"
+#include "raid.h"
 #include <algorithm>
 #include <cmath>
 #include "build.h"
@@ -439,6 +440,7 @@ void bombSystem(World& w, Terrain& t, float dt) {
             continue;
         }
         if (w.has<BombDodge>(u)) continue;   // running from a lit one: on once it has gone off
+        if (w.has<AttackOrder>(u) && w.has<RaidUnit>(u)) continue;   // a raider fighting back (raid.cpp): on once the fight is over
         const BombSpot s = o.spots.front();
         const Transform* tr = w.get<Transform>(u);
         bool done = false;
@@ -512,7 +514,8 @@ void bombSystem(World& w, Terrain& t, float dt) {
     for (ObjectId u : w.view<Entity, Transform>()) {
         const Transform* ut = w.get<Transform>(u);
         if (!ut || outCold(w, u) || w.has<Carried>(u) || w.has<Corpse>(u)) continue;
-        if (w.has<Commandable>(u) && hasPlayerOrder(w, u)) continue;
+        // Everyone runs, yours too, whatever their orders: standing in a lit bomb's reach is never what was meant (the order goes on
+        // once the bomb has gone off)
         const int us = storeyOf(w, u);
         const auto onFloors = [&](const Lit& b) { return std::abs(us - b.storey) <= 1; };
         // Already running: again only if a bomb lit since reaches the spot it runs to (then from that one too)
@@ -527,10 +530,16 @@ void bombSystem(World& w, Terrain& t, float dt) {
         std::vector<const Lit*> near;
         const Lit* nearest = nullptr;
         float nearestD = 1e9f, ax = 0.0f, az = 0.0f, run = BOMB_DODGE_RUN;
+        // Where it is walking to: one whose walk ends within a lit bomb's reach turns away now, not once it is there (sent to plant at
+        // the same door, or to a store by it, it walked into the blast just as the fuse ran out)
+        const SoloMove* walk = w.get<SoloMove>(u);
+        const bool walking = !was && walk && walk->next < walk->waypoints.size();
         for (const Lit& b : lit) {
             const float d = std::hypot(ut->x - b.at.x, ut->z - b.at.z);
             const bool reachesTo = was && std::hypot(was->to.x - b.at.x, was->to.z - b.at.z) < b.reach + 1.0f;
-            if (!onFloors(b) || (d > b.within && !reachesTo)) continue;
+            const bool goingInto = walking && d < b.within + BOMB_DODGE_RUN &&
+                                   std::hypot(walk->waypoints.back().x - b.at.x, walk->waypoints.back().z - b.at.z) < b.reach + 1.0f;
+            if (!onFloors(b) || (d > b.within && !reachesTo && !goingInto)) continue;
             near.push_back(&b);
             ax += (ut->x - b.at.x) / std::max(d * d, 0.05f);
             az += (ut->z - b.at.z) / std::max(d * d, 0.05f);
@@ -548,20 +557,44 @@ void bombSystem(World& w, Terrain& t, float dt) {
         bool any = false;
         Vec2 to{ 0.0f, 0.0f };
         float bestClear = -1e9f;
-        for (float turn : TURNS) {
-            const float x = nearest->at.x + std::cos(away + turn) * run, z = nearest->at.z + std::sin(away + turn) * run;
-            if (!openTile(t, x, z)) continue;
-            const Vec2 c{ std::floor(x) + 0.5f, std::floor(z) + 0.5f };
-            float clear = 1e9f;
-            for (const Lit& b : lit) {
-                if (onFloors(b)) clear = std::min(clear, std::hypot(c.x - b.at.x, c.z - b.at.z) - b.reach);
+        // Only a spot it can get to at once. First one in a straight line with no wall, door or closed ground between: a spot past
+        // the door being bombed is "walkable" by a way through that door (which stops it) or round the whole house (too long for the
+        // fuse), and the unit stood in the blast. Failing all of those, any it can walk to at all. The usual distance first, then
+        // further, then nearer
+        const Vec2 from{ ut->x, ut->z };
+        auto straight = [&](Vec2 c) {
+            const float len = std::hypot(c.x - from.x, c.z - from.z);
+            const int steps = std::max(1, (int)(len / 0.25f));
+            for (int k = 1; k <= steps; ++k) {
+                const float px = from.x + (c.x - from.x) * (float)k / (float)steps, pz = from.z + (c.z - from.z) * (float)k / (float)steps;
+                if (!t.isFree(px, pz) || groundPieceAt(w, tileOf(px), tileOf(pz), 0) != NO_OBJECT) return false;
             }
-            if (clear > bestClear) {
-                bestClear = clear;
-                to = c;
-                any = true;
+            return true;
+        };
+        for (int pass = 0; pass < 2 && !any; ++pass) {
+            bool clearFound = false;
+            for (float far : { 1.0f, 1.6f, 0.7f, 2.2f }) {
+                for (float turn : TURNS) {
+                    const float x = nearest->at.x + std::cos(away + turn) * run * far, z = nearest->at.z + std::sin(away + turn) * run * far;
+                    if (!openTile(t, x, z)) continue;
+                    const Vec2 c{ std::floor(x) + 0.5f, std::floor(z) + 0.5f };
+                    if (us == 0 && (pass == 0 ? !straight(c) : !walkOverGround(w, t, from, c))) continue;
+                    float clear = 1e9f;
+                    for (const Lit& b : lit) {
+                        if (onFloors(b)) clear = std::min(clear, std::hypot(c.x - b.at.x, c.z - b.at.z) - b.reach);
+                    }
+                    if (clear > bestClear) {
+                        bestClear = clear;
+                        to = c;
+                        any = true;
+                    }
+                    if (clear >= 1.0f) {
+                        clearFound = true;
+                        break;
+                    }
+                }
+                if (clearFound) break;
             }
-            if (clear >= 1.0f) break;
         }
         if (!any) continue;
         if (was) {

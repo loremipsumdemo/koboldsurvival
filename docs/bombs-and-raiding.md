@@ -13,9 +13,12 @@ raiding behaviour, then NPC base designs built around being raided.
   Stone, iron and Dragon Crystal pieces take 2, 2.5 and 3 times as many (materialToughness).
 - The blast: the 3x3 tiles round the bomb, on its own floor, the floor below and the floor above (27 cells). Every living thing in
   it loses BOMB_UNIT_DAMAGE = 40 health. Anyone within BOMB_DODGE_RADIUS = 3.5 tiles of a lit bomb runs 5 tiles clear and waits
-  (BombDodge; no work is picked up meanwhile); units of yours under an order of yours stay put. With several lit, it runs away
-  from all of them, to a spot a tile clear of every lit one's reach where there is one, and runs again if a bomb lit since
-  reaches where it was going. A raider on its way to plant waits there till the bomb has gone off, then goes on.
+  (BombDodge; no work is picked up meanwhile); units of yours run too, whatever their orders (the order goes on after the blast).
+  With several lit, it runs away from all of them, to a spot a tile clear of every lit one's reach where there is one, and runs again
+  if a bomb lit since reaches where it was going. It runs only to a spot it can reach at once: first one in a straight line with no
+  wall, door or closed ground between, else any it can walk to (a spot past the door being bombed left it standing in the blast). One
+  whose walk would end within a lit bomb's reach turns away before it gets there, and a unit running from a bomb leaves its squad's
+  place (steering.cpp) and its raid task until the bomb has gone off. A raider on its way to plant waits there till the bomb has gone off, then goes on.
 - Fuse: BOMB_FUSE_SECONDS = 4 game seconds, flickering red faster as it runs down.
 - **Three kinds** (props.txt's `bomb:item:power:reach` flag; all made at the Bomb Machine). Power multiplies both damages; reach is
   in tiles from the bomb's own, so 1.5 is the 3x3, 2 adds the tiles 2 straight off (13), 2.5 those a knight's move off too (21).

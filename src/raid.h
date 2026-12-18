@@ -41,6 +41,24 @@ const std::vector<AttackStrategy>& attackStrategies();
 
 // A unit sent raiding. Not saved. `band` groups raiders that go together (by default their faction); `target` is the faction they
 // raid (-1: any hostile one); `home` where they gather and bring the loot (else their faction's claim).
+// A world resource: Raid Mode's DEMO play. Your raiders (given RaidUnit) are run by raidSystem as an NPC band's are, and what they
+// bring home goes into the Raider Barrel (`barrel`), marked stolen from where it came, so it scores as yours would. Not saved.
+// How near the one hitting a raider must be for it to turn and fight (and how far it chases, plus 2, before it goes back to raid)
+constexpr float RAID_FIGHT_REACH = 6.0f;
+// Below this share of its health a raider being hit does not fight: it is afraid and runs home (RaidAfraid), its task dropped,
+// until it is home or RAID_AFRAID_SECONDS have passed
+constexpr float RAID_AFRAID_HEALTH = 0.5f;
+constexpr float RAID_AFRAID_SECONDS = 20.0f;
+struct RaidAfraid {
+    float left = RAID_AFRAID_SECONDS;
+};
+
+struct RaidDemoPlay {
+    bool on = false;
+    ObjectId barrel = NO_OBJECT;
+    ObjectId bombs = NO_OBJECT;   // the barrel of spare bombs: a bomber home with none takes a load from it
+    std::map<int, int> load;      // a load: how many of each kind of bomb (as each bomber set out with)
+};
 struct RaidUnit {
     bool inWave = false;
     int band = -1;
@@ -60,7 +78,10 @@ struct RaidWagonHome {};
 // On a Wagon: the faction its load was taken from
 struct RaidWagonLoad {
     int from = -1;
+    float loading = 0.0f;   // seconds since its first load went in: at RAID_WAGON_MOST_SECONDS it goes home however full it is
 };
+// A Wagon being loaded goes home after this long even if not full (a town of small stores never filled one, and nothing scored)
+inline constexpr float RAID_WAGON_MOST_SECONDS = 90.0f;
 // On a barrel the raiders emptied: no longer loot (a barrel with nothing stored in it is loot whole, carried off)
 struct RaidEmptied {};
 // An order: walk to a store of a hostile faction and take its loot. Not saved.
@@ -71,8 +92,9 @@ struct RaidSteal {
     float nearest = 1e9f, stale = 0.0f;   // the nearest it has been to the store, and for how long it has come no nearer
 };
 // A raider on its way that comes no nearer a store for this long leaves it, and the band leaves it for RAID_OUT_OF_REACH_SECONDS:
-// one walled in, or packed among others, is no use waiting by (its door is for the bombers)
-inline constexpr float RAID_STALE_SECONDS = 20.0f, RAID_OUT_OF_REACH_SECONDS = 120.0f;
+// one walled in, packed among others, or behind a door still locked, is no use waiting by (its door is for the bombers; carriers
+// stood at such doors for 20 s, so 10)
+inline constexpr float RAID_STALE_SECONDS = 10.0f, RAID_OUT_OF_REACH_SECONDS = 120.0f;
 // Loot being carried home. Not saved.
 struct RaidCarry {
     int barrels = 0;

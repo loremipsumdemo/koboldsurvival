@@ -238,7 +238,7 @@ std::string App::controlCommand(const std::string& line) {
     if (verb == "storyreport") return storyReport();
     if (verb == "raid") {
         // raid [town] [empty|watch|awake] [hours]: starts Raid Mode on that town (the raid test's town, watched, half a day by default);
-        // hours 0 is Endless. raid mission <1-5>: that mission. raid end: ends a raid (as its End Raid button)
+        // hours 0 is Endless. raid mission <1-5> [demo]: that mission (demo: the game plays it). raid end: ends a raid (as its End Raid button)
         std::string townWord, who, hoursWord;
         words >> townWord >> who >> hoursWord;
         if (townWord == "end") {
@@ -251,7 +251,9 @@ std::string App::controlCommand(const std::string& line) {
         if (townWord == "mission") {
             const int n = std::atoi(who.c_str());
             if (n < 1 || n > RAID_MISSION_COUNT) return "raid mission needs 1 to " + std::to_string(RAID_MISSION_COUNT);
-            if (!startRaidMode(missionSetup(n - 1))) return "the raid did not start";
+            RaidSetup setup = missionSetup(n - 1);
+            setup.demo = hoursWord == "demo";   // raid mission <n> demo: the game plays it
+            if (!startRaidMode(setup)) return "the raid did not start";
             return raidReport();
         }
         const unsigned town = townWord.empty() ? RAID_TOWN_TEST_SEED : (unsigned)std::strtoul(townWord.c_str(), nullptr, 10);

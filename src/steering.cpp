@@ -1,6 +1,8 @@
 #include "profile.h"
 #include "combat.h"
 #include "trap.h"
+#include "bombs.h"
+#include "raid.h"
 #include "systems_internal.h"
 #include "schedule.h"
 #include "stuck.h"
@@ -270,6 +272,9 @@ void steerGoal(World& w, Terrain& t, SteerFrame& s, size_t i, bool running) {
             w.remove<PathGoal>(e);
         }
     }
+    // Running from a lit bomb, or walked by the raider AI (Raid Mode's DEMO play): its own walk before its place in a squad, which
+    // held it where it stood, in the blast
+    const bool soloFirst = w.has<SoloMove>(e) && (w.has<BombDodge>(e) || w.has<RaidUnit>(e));
     if (const Working* g = w.get<Working>(e); g && !w.has<SoloMove>(e)) {
         const WorkPlace* place = w.get<WorkPlace>(e);
         if (place && place->prop == g->prop && !place->none && w.has<Transform>(g->prop)) {
@@ -298,7 +303,7 @@ void steerGoal(World& w, Terrain& t, SteerFrame& s, size_t i, bool running) {
             tz = nt->z;
             chasing = true;
         }
-    } else if (ActiveSquadMember* sm = w.get<ActiveSquadMember>(e)) {
+    } else if (ActiveSquadMember* sm = soloFirst ? nullptr : w.get<ActiveSquadMember>(e)) {
         if (ActiveSquad* sq = w.get<ActiveSquad>(sm->squad)) {
             if (sq->arrived) {
                 const Vec2 spot = sq->finalSpots[(size_t)sm->slot];

@@ -161,7 +161,12 @@ Measured each time on the first Freeplay map at x8 (`freeplay 0`, `gamespeed 8`,
 
 ### The catalog: 8 shapes x 8 purposes = 64
 
-Shapes: **Box, L, T, U, Cross, Round, Oval, Twin** (two ovals), the town generator's own eight.
+Shapes: **Box, L, T, U, Cross, Round, Oval, Twin** (two ovals), the town generator's own eight, and since 2026-12-18 a ninth, **Compound**
+(72 buildings): a few circles and rectangles run together, each one rolled from its seed: a rotunda with a smaller one at its front,
+a keep with towers on its back corners and a porch, a wing run into a rotunda, a square with a round tower at each corner, a long
+hall round in the middle and at both ends, two rotundas joined by a hall, or a cluster grown one shape at a time on the edge of the
+last; mirrored half the time, only its biggest joined part kept, moved up to the road. It takes a box of 12x10 or more; the town
+rolls it one time in six, and NPC builders may pick it for long or square sites.
 
 | Purpose | What is inside (so `roomsOf` names each room what it is for) | Sizes | Storeys |
 |---|---|---|---|
@@ -445,6 +450,15 @@ in the score file.
     x1), made for 6 (3 minutes). Their table is the quickest times at x1 (`mission` lines in `raid_scores.txt`); the end window
     has Next mission. The scores to reach (360 to 1,200) are a first guess and want a play test each.
   - Control: `raid mission <1-5>`, `raid <town> <who> 0` (Endless), `raid end`, `raidmenu <tab>`.
+  - **Watch DEMO** (Missions tab, `raid mission <n> demo`): the game plays the mission with your raiders as an NPC band of the raider
+    AI (`RaidDemoPlay`, `together_two`); loot reaches the Raider Barrel and scores as yours would, the camera follows the busiest
+    raider every 8 s, and no table is written. Bombers home with no bombs take a load from the spare-bomb barrel. Each mission was
+    won by DEMO play, drawn at x4 (2026-12-18).
+  - **Raiders in a fight** (raid.cpp, for every raider band): one hit by someone within RAID_FIGHT_REACH (6 tiles) lets go of its
+    Wagon and fights back (an AttackOrder), its raid task waiting; below half health it is afraid instead (RaidAfraid) and runs home,
+    dropping its store or bomb. Raid Mode raiders start with town-style fighting gear (`randomHostileGear`, arrows with a bow).
+  - **Wagons and stores**: a carrier that comes no nearer its store for 10 s leaves it (a door still locked is the bombers'); a Wagon
+    goes home when full, after 90 s of loading, or when its carrier has no store left to go to.
 
 ---
 

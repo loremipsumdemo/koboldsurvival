@@ -148,7 +148,7 @@ struct RaidScreenLayout {
     Rect note;               // how long the raid lasts and who is home: under the choices, so a choice shows what it does there
     Rect scoresHeading, scores;
     Rect about;              // what you have, and the rules: across the whole box
-    Rect back, start;
+    Rect back, start, demo;   // demo: the game's raider AI plays it (DEMO play), for watching
 };
 
 // noteH: the rows the note really wraps to (drawRaidScreen measures them); below 0 for its usual height, where only the choices
@@ -210,6 +210,7 @@ RaidScreenLayout layoutRaidScreen(int W, int H, int kind, float noteH = -1.0f) {
     const float bwid = 170.0f * s, by = L.box.y + bh - pad - btnH;
     L.back = Rect{ L.box.x + pad, by, bwid, btnH };
     L.start = Rect{ L.box.x + bw - pad - bwid, by, bwid, btnH };
+    L.demo = Rect{ L.start.x - 12.0f * s - bwid, by, bwid, btnH };
     return L;
 }
 
@@ -400,6 +401,7 @@ void App::drawRaidScreen() {
         }
         renderer.drawButton(L.back, lang("UILABEL_BACK"), true, L.back.contains(mouseX, mouseY));
         renderer.drawButton(L.start, lang("UILABEL_RAID_START"), true, L.start.contains(mouseX, mouseY));
+        renderer.drawButton(L.demo, lang("UILABEL_RAID_WATCH_DEMO"), true, L.demo.contains(mouseX, mouseY));
         renderer.endUi();
         return;
     }
@@ -426,6 +428,7 @@ void App::drawRaidScreen() {
         }
         renderer.drawButton(L.back, lang("UILABEL_BACK"), true, L.back.contains(mouseX, mouseY));
         renderer.drawButton(L.start, lang("UILABEL_RAID_START"), true, L.start.contains(mouseX, mouseY));
+        renderer.drawButton(L.demo, lang("UILABEL_RAID_WATCH_DEMO"), true, L.demo.contains(mouseX, mouseY));
         renderer.endUi();
         return;
     }
@@ -452,6 +455,7 @@ void App::drawRaidScreen() {
     }
     renderer.drawButton(L.back, lang("UILABEL_BACK"), true, L.back.contains(mouseX, mouseY));
     renderer.drawButton(L.start, lang("UILABEL_RAID_START"), true, L.start.contains(mouseX, mouseY));
+    renderer.drawButton(L.demo, lang("UILABEL_RAID_WATCH_DEMO"), true, L.demo.contains(mouseX, mouseY));
     renderer.endUi();
 }
 
@@ -540,6 +544,11 @@ void App::raidScreenClick(float x, float y) {
         playSfx(Sfx::UiClick);
         const RaidSetup setup = raidSetupPicked();
         fadeOutThen([this, setup] { startRaidMode(setup); });
+    } else if (L.demo.contains(x, y)) {
+        playSfx(Sfx::UiClick);
+        RaidSetup setup = raidSetupPicked();
+        setup.demo = true;
+        fadeOutThen([this, setup] { startRaidMode(setup); });
     }
 }
 
@@ -569,6 +578,9 @@ bool App::startRaidMode(const RaidSetup& setup) {
     enterLevel();
     raidUi.endShown = false;
     raidUi.endScroll = 0;
+    raidUi.demoCamera = setup.demo;
+    raidUi.demoFollowed = NO_OBJECT;
+    raidUi.demoNextPick = 0;
     storyEndShown = false;
     diplomatChat = DiplomatChat{};
     diplomatMemory.clear();
@@ -589,12 +601,43 @@ bool App::startRaidMode(const RaidSetup& setup) {
 
 void App::updateRaidMode() {
     const RaidModeState& rm = world.resource<RaidModeState>();
+    // DEMO play: the camera follows the raider doing the most (planting, then carrying or pulling a Wagon, then on its way), another
+    // every RAID_DEMO_CAMERA_MS, until you move the camera yourself (which lets go of the unit followed)
+    if (gameActive && rm.on && rm.setup.demo && !rm.over && raidUi.demoCamera) {
+        constexpr Uint64 RAID_DEMO_CAMERA_MS = 8000;
+        if (raidUi.demoFollowed != NO_OBJECT && followUnit == NO_OBJECT) {
+            raidUi.demoCamera = false;   // you took the camera
+        } else if (SDL_GetTicks() >= raidUi.demoNextPick || followUnit == NO_OBJECT || outCold(world, followUnit)) {
+            // The busiest kind of raider there is now; of those, the next after the one followed, so the camera goes round them
+            std::vector<ObjectId> busiest;
+            int bestRank = -1;
+            for (ObjectId u : world.view<RaidUnit, Transform>()) {
+                if (outCold(world, u) || factionOf(world, u) != FACTION_PLAYER) continue;
+                const int rank = world.has<PlantBomb>(u) ? 4 : world.has<BombDodge>(u) ? 3 : world.has<RaidCarry>(u) || world.has<RaidWagonHome>(u) ? 2
+                                 : world.has<RaidSteal>(u) ? 1 : 0;
+                if (rank > bestRank) busiest.clear(), bestRank = rank;
+                if (rank == bestRank) busiest.push_back(u);
+            }
+            ObjectId best = busiest.empty() ? NO_OBJECT : busiest.front();
+            for (ObjectId u : busiest) {
+                if (u > raidUi.demoFollowed) {
+                    best = u;
+                    break;
+                }
+            }
+            if (best != NO_OBJECT) {
+                followUnit = best;
+                raidUi.demoFollowed = best;
+            }
+            raidUi.demoNextPick = SDL_GetTicks() + RAID_DEMO_CAMERA_MS;
+        }
+    }
     if (!gameActive || !rm.on || !rm.over || raidUi.endShown) return;
     raidUi.endShown = true;
     raidUi.endScroll = 0;
     raidUi.place = raidUi.of = 0;
     playSfx(Sfx::UiLoaded);
-    if (rm.setup.kind == RaidKind::Custom) return;   // practice: never on a table
+    if (rm.setup.kind == RaidKind::Custom || rm.setup.demo) return;   // practice, or the game playing itself: never on a table
     if (rm.setup.kind == RaidKind::Mission) {
         if (rm.wonClock <= 0.0) return;   // time ran out: no time to list
         const int seconds = realSecondsAtX1(rm.wonClock - rm.startClock);
@@ -641,7 +684,8 @@ void App::drawRaidHud() {
                                                : langf("UILABEL_RAID_TIME_LEFT", { std::to_string(minutes / 60), std::to_string(minutes % 60) });
     const std::string bombsText = langf("UILABEL_RAID_BOMBS_LEFT", { std::to_string(bombsLeft) });
     const float timeW = renderer.listTextWidth(timeText), bombsW = renderer.listTextWidth(bombsText);
-    renderer.drawListText(renderer.fitListText(langf("UILABEL_RAID_TOWN_NAME", { std::to_string(rm.seed) }), L.box.w - timeW - 3.0f * pad),
+    const std::string townText = langf("UILABEL_RAID_TOWN_NAME", { std::to_string(rm.seed) }) + (rm.setup.demo ? "  " + lang("UILABEL_RAID_DEMO") : std::string());
+    renderer.drawListText(renderer.fitListText(townText, L.box.w - timeW - 3.0f * pad),
                           L.box.x + pad, L.box.y + pad, accent);
     renderer.drawListText(timeText, L.box.x + L.box.w - pad - timeW, L.box.y + pad,
                           rm.hours > 0 && left < SECONDS_PER_HOUR ? RGBA{ 1.0f, 0.45f, 0.40f, 1.0f } : white);
@@ -668,7 +712,8 @@ void App::drawRaidHud() {
                                                 : langf("UILABEL_RAID_FINAL_SCORE", { groupedNumber(rm.score) });
     renderer.drawUiTextCentered(renderer.fitListText(headline, lineW), cx, y, white);
     y += 34.0f * s;
-    const std::string place = rm.setup.kind == RaidKind::Custom ? lang("UILABEL_RAID_CUSTOM_NO_TABLE")
+    const std::string place = rm.setup.demo ? lang("UILABEL_RAID_DEMO_NO_TABLE")
+                              : rm.setup.kind == RaidKind::Custom ? lang("UILABEL_RAID_CUSTOM_NO_TABLE")
                               : raidUi.place == 0 ? lang("UILABEL_RAID_NO_PLACE")
                               : raidUi.place == 1 ? lang(mission ? "UILABEL_RAID_FASTEST" : "UILABEL_RAID_BEST")
                                                   : langf("UILABEL_RAID_PLACE", { std::to_string(raidUi.place), std::to_string(raidUi.of) });
@@ -787,6 +832,7 @@ std::string App::raidReport() {
                   rm.hours == 0 ? (gs.clockSeconds - rm.startClock) / SECONDS_PER_HOUR : std::max(0.0, rm.endClock - gs.clockSeconds) / SECONDS_PER_HOUR,
                   rm.hours == 0 ? "gone" : "left", rm.score, raidBombsLeft(world), rm.bombsStart, (int)rm.raidersDowned.size(), (int)rm.defendersDowned.size());
     std::string out = head;
+    if (rm.setup.demo) out += " DEMO";
     if (rm.setup.kind == RaidKind::Mission) {
         out += "\n  mission " + std::to_string(rm.setup.mission + 1) + ": target " + std::to_string(rm.setup.target) +
                (rm.wonClock > 0.0 ? ", WON in " + minutesText(realSecondsAtX1(rm.wonClock - rm.startClock)) + " at x1" : std::string());
@@ -858,6 +904,23 @@ std::string App::raidReport() {
     }
     out += "\n  bombs down " + std::to_string(down) + " on " + std::to_string(downTiles.size()) + " tiles; spots to plant " + std::to_string(spots) +
            " on " + std::to_string(spotTiles.size()) + " tiles";
+    // Each raider of yours: what it is doing, and the nearest lit bomb (how far, and how far that bomb reaches)
+    for (ObjectId u : world.view<Entity, Faction, Transform>()) {
+        if (world.get<Faction>(u)->id != FACTION_PLAYER) continue;
+        const Transform* ut = world.get<Transform>(u);
+        float nearD = 1e9f, nearReach = 0.0f;
+        for (ObjectId b : world.view<Fuse, Transform>()) {
+            const Transform* bt = world.get<Transform>(b);
+            const float d = std::hypot(bt->x - ut->x, bt->z - ut->z);
+            if (d < nearD) nearD = d, nearReach = world.has<Prop>(b) ? propInfo(world.get<Prop>(b)->kind).bombReach : 0.0f;
+        }
+        char line[320];
+        std::snprintf(line, sizeof line, "\n  %s at %.1f %.1f:%s%s%s%s%s%s%s; lit bomb %s", nameOf(world, u).c_str(), ut->x, ut->z, outCold(world, u) ? " OUT COLD" : world.has<AttackOrder>(u) ? " FIGHTING" : world.has<RaidAfraid>(u) ? " AFRAID" : "",
+                      world.has<PlantBomb>(u) ? " planting" : "", world.has<BombDodge>(u) ? " dodging" : "", world.has<RaidSteal>(u) ? " to a store" : "",
+                      world.has<RaidCarry>(u) ? " carrying" : "", world.has<SoloMove>(u) ? (" walking " + std::to_string(world.get<SoloMove>(u)->waypoints.size() - world.get<SoloMove>(u)->next) + " left" + (world.get<SoloMove>(u)->held ? " HELD" : "") + (world.get<SoloMove>(u)->waypoints.empty() ? std::string() : " next " + std::to_string(world.get<SoloMove>(u)->waypoints[std::min(world.get<SoloMove>(u)->next, world.get<SoloMove>(u)->waypoints.size() - 1)].x).substr(0, 5) + "," + std::to_string(world.get<SoloMove>(u)->waypoints[std::min(world.get<SoloMove>(u)->next, world.get<SoloMove>(u)->waypoints.size() - 1)].z).substr(0, 5) + " to " + std::to_string((int)world.get<SoloMove>(u)->waypoints.back().x) + "," + std::to_string((int)world.get<SoloMove>(u)->waypoints.back().z) + (terrain.isFree(ut->x, ut->z) ? "" : " ON BLOCKED") + (world.has<ActiveSquadMember>(u) ? " squad" : "") + (world.has<Occupying>(u) ? " occupying" : ""))).c_str() : "", barrowOf(world, u) != NO_OBJECT ? " pulling" : "",
+                      nearD < 1e8f ? (std::to_string(nearD).substr(0, 4) + " off, reach " + std::to_string(nearReach).substr(0, 3)).c_str() : "none");
+        out += line;
+    }
     if (const std::string& npc = world.resource<RaidState>().last; !npc.empty()) out += "\n  bands: " + npc.substr(0, 900);
     return out;
 }

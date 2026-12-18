@@ -2,6 +2,7 @@
 #include "prop_index.h"
 #include "raid.h"
 #include <cstring>
+#include <cstdlib>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -312,6 +313,42 @@ int bandOf(World& w, ObjectId u) {
     return r && r->band >= 0 ? r->band : 100000 + factionOf(w, u);
 }
 
+// DEMO play: a bomber (not a carrier) home with no bombs takes a load from the barrel of spare bombs, as an NPC raider's band is
+// stocked at its camp. Without it the bombers stood home for good once their first load was spent, and the wave never went again
+void demoRestock(World& w, ObjectId u) {
+    const RaidDemoPlay& d = w.resource<RaidDemoPlay>();
+    const RaidUnit* ru = w.get<RaidUnit>(u);
+    Inventory* inv = w.get<Inventory>(u);
+    Storage* st = w.get<Storage>(d.bombs);
+    if (!ru || ru->carrier || !inv || !st || bombsIn(*inv) > 0) return;
+    bool took = false;
+    for (const auto& [item, n] : d.load) {
+        const int got = takeFromSlots(st->slots.data(), (int)st->slots.size(), item, n);
+        if (got <= 0) continue;
+        const int left = addToInventory(*inv, item, got);   // what did not fit
+        if (left > 0) addToSlots(st->slots.data(), (int)st->slots.size(), item, left);
+        took = true;
+    }
+    if (took) propStorageChanged(w, d.bombs);
+}
+
+// DEMO play: loot brought home goes into the Raider Barrel, marked stolen from where it came (Raid Mode scores it and takes it out)
+void demoDeposit(World& w, int item, int count, int from) {
+    const RaidDemoPlay& d = w.resource<RaidDemoPlay>();
+    Storage* st = d.on ? w.get<Storage>(d.barrel) : nullptr;
+    if (!st || item <= 0 || count <= 0) return;
+    const int id = from >= 0 ? markStolen(item, from) : item;
+    for (ItemStack& s : st->slots) {
+        if (count <= 0) break;
+        if (s.count > 0 && s.item != id) continue;
+        const int n = std::min(count, stackLimit(id) - std::max(0, s.count));
+        if (n <= 0) continue;
+        s = ItemStack{ id, std::max(0, s.count) + n };
+        count -= n;
+    }
+    propStorageChanged(w, d.barrel);
+}
+
 bool homeOf(World& w, ObjectId u, Vec2& home) {
     if (const RaidUnit* r = w.get<RaidUnit>(u); r && r->hasHome) {
         home = Vec2{ r->homeX, r->homeZ };
@@ -351,6 +388,49 @@ void dropRaidLoot(World& w, Terrain& t, ObjectId u) {
 void raidSystem(World& w, Terrain& t, float dt) {
     RaidState& rs = w.resource<RaidState>();
     PROFILE_LAPS(lap);
+    PROFILE_LAP(lap, "raid: fight back");
+    // A raider being attacked fights back: it lets go of its Wagon, drops its walk and goes for the one hitting it (an AttackOrder),
+    // and its raid task (a store, its loot, a bomb to plant) waits until the fight is over. Before, the raid kept walking it on,
+    // pulling the Wagon slowly or going back to raid with a foe at its back. Not one that is fleeing (Fleeing), running from a lit
+    // bomb, or held by a Trap; and not after a foe that has fallen back out of RAID_FIGHT_REACH (it goes back to its raid)
+    for (ObjectId a : w.view<Combat, Transform>()) {
+        const ObjectId u = w.get<Combat>(a)->target;
+        if (u == NO_OBJECT || outCold(w, a) || !w.has<Transform>(u)) continue;
+        if (!w.has<RaidUnit>(u) && !w.has<RaidSteal>(u) && !w.has<RaidCarry>(u) && !w.has<RaidWagonHome>(u)) continue;
+        if (outCold(w, u) || w.has<Fleeing>(u) || w.has<BombDodge>(u) || w.has<TrapHeld>(u) || w.has<AttackOrder>(u)) continue;
+        const Transform* at = w.get<Transform>(a);
+        const Transform* ut = w.get<Transform>(u);
+        if (std::hypot(at->x - ut->x, at->z - ut->z) > RAID_FIGHT_REACH || w.has<RaidAfraid>(u)) continue;
+        if (barrowOf(w, u) != NO_OBJECT) stopPushing(w, u);
+        w.remove<SoloMove>(u);
+        w.remove<PathGoal>(u);
+        const Needs* nd = w.get<Needs>(u);
+        Vec2 home{ 0.0f, 0.0f };
+        if (nd && nd->maxHp > 0 && (float)nd->hp < RAID_AFRAID_HEALTH * (float)nd->maxHp && homeOf(w, u, home)) {
+            // Too hurt to fight: it drops its store or bomb (loot it carries goes home with it) and runs
+            w.remove<RaidSteal>(u);
+            w.remove<PlantBomb>(u);
+            w.add(u, RaidAfraid{});
+            walkSoloTo(w, t, u, home, 0);
+            continue;
+        }
+        w.add(u, AttackOrder{ a });
+    }
+    for (ObjectId u : w.view<RaidAfraid, Transform>()) {
+        const Transform* ut = w.get<Transform>(u);
+        Vec2 home{ 0.0f, 0.0f };
+        const bool hasHome = homeOf(w, u, home);
+        if ((w.get<RaidAfraid>(u)->left -= dt) <= 0.0f || outCold(w, u) || !hasHome || std::hypot(ut->x - home.x, ut->z - home.z) <= RAID_HOME_REACH) {
+            w.remove<RaidAfraid>(u);
+            continue;
+        }
+        if (!walkingNow(w, u) && !w.has<BombDodge>(u) && !w.has<TrapHeld>(u)) walkSoloTo(w, t, u, home, 0);
+    }
+    for (ObjectId u : w.view<AttackOrder, RaidUnit, Transform>()) {
+        const Transform* ft = w.get<Transform>(w.get<AttackOrder>(u)->target);
+        const Transform* ut = w.get<Transform>(u);
+        if (!ft || std::hypot(ft->x - ut->x, ft->z - ut->z) > RAID_FIGHT_REACH + 2.0f) w.remove<AttackOrder>(u);
+    }
     PROFILE_LAP(lap, "raid: steal");
     // Raiders on their way to a store: there, they take its loot
     for (ObjectId u : w.view<RaidSteal, Transform>()) {
@@ -360,6 +440,8 @@ void raidSystem(World& w, Terrain& t, float dt) {
             w.remove<RaidSteal>(u);
             continue;
         }
+        // Clear of a lit bomb first: nothing sends it back into the blast while it runs or waits out the fuse (bombs.h, BombDodge)
+        if (w.has<BombDodge>(u) || w.has<AttackOrder>(u)) continue;   // and fighting back comes first
         const Transform* ut = w.get<Transform>(u);
         // A Wagon far from the store: pulled to the open ground nearest it first, and left there
         const RaidUnit* ru = w.get<RaidUnit>(u);
@@ -405,6 +487,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
         walkSoloTo(w, t, u, besideStore(w, t, o.store, Vec2{ ut->x, ut->z }), storeyOf(w, o.store));
         o.sent = true;
     }
+    for (ObjectId wg : w.view<RaidWagonLoad>()) w.get<RaidWagonLoad>(wg)->loading += dt;
     PROFILE_LAP(lap, "raid: carry");
     // Raiders carrying loot: home with it; one downed drops it
     for (ObjectId u : w.view<RaidCarry, Transform>()) {
@@ -412,6 +495,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
             dropRaidLoot(w, t, u);
             continue;
         }
+        if (w.has<AttackOrder>(u) || (w.has<RaidAfraid>(u) && w.has<SoloMove>(u))) continue;   // fighting back first; running home already
         Vec2 home{ 0.0f, 0.0f };
         if (!homeOf(w, u, home)) continue;
         const Transform* ut = w.get<Transform>(u);
@@ -436,7 +520,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
                 const ObjectId wagon = ru->wagon;
                 if (left.count > 0) *w.get<RaidCarry>(u) = left;   // what didn't fit goes home on foot
                 else w.remove<RaidCarry>(u);
-                if (left.count > 0 || (ws && storedCount(*ws) >= RAID_WAGON_LOAD)) {
+                if (left.count > 0 || (ws && storedCount(*ws) >= RAID_WAGON_LOAD) || w.get<RaidWagonLoad>(wagon)->loading >= RAID_WAGON_MOST_SECONDS) {
                     w.add(u, RaidWagonHome{});
                     if (!startPushing(w, u, wagon)) w.remove<RaidWagonHome>(u);
                 }
@@ -450,6 +534,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
             RaidState::Haul& h = rs.hauls[c.from];
             h.barrels += c.barrels;
             h.items += c.count;
+            demoDeposit(w, c.item, c.count, c.from);
             w.remove<RaidCarry>(u);
             continue;
         }
@@ -464,7 +549,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
             w.remove<RaidWagonHome>(u);
             continue;
         }
-        if (w.has<RaidCarry>(u)) continue;   // what didn't fit goes home on foot first
+        if (w.has<RaidCarry>(u) || w.has<AttackOrder>(u) || w.has<RaidAfraid>(u)) continue;   // what didn't fit goes home on foot first; fighting back first
         const Transform* ut = w.get<Transform>(u);
         if (barrowOf(w, u) != ru->wagon) {
             const Transform* wt = w.get<Transform>(ru->wagon);
@@ -480,9 +565,13 @@ void raidSystem(World& w, Terrain& t, float dt) {
             const int from = w.has<RaidWagonLoad>(ru->wagon) ? w.get<RaidWagonLoad>(ru->wagon)->from : -1;
             if (ws) {
                 rs.hauls[from].items += storedCount(*ws);
-                for (ItemStack& s : ws->slots) s = ItemStack{};
+                for (ItemStack& s : ws->slots) {
+                    if (s.count > 0) demoDeposit(w, s.item, s.count, from);
+                    s = ItemStack{};
+                }
             }
             ++rs.wagonLoads;
+            w.remove<RaidWagonLoad>(ru->wagon);   // the next load times from its own first item
             stopPushing(w, u);
             w.remove<SoloMove>(u);
             w.remove<RaidWagonHome>(u);
@@ -499,11 +588,14 @@ void raidSystem(World& w, Terrain& t, float dt) {
     PROFILE_LAP(lap, "raid: look");
     // The raiders: NPC units carrying Bombs, and those sent raiding (RaidUnit), by band
     std::map<int, std::vector<ObjectId>> bands;
+    const bool demo = w.resource<RaidDemoPlay>().on;
     for (ObjectId u : w.view<Entity, Inventory, Transform>()) {
-        if (w.has<Mob>(u) || w.has<Commandable>(u) || outCold(w, u)) continue;
+        // Yours only in a DEMO play, and only those given RaidUnit
+        const bool demoRaider = demo && w.has<RaidUnit>(u);
+        if (w.has<Mob>(u) || (w.has<Commandable>(u) && !demoRaider) || outCold(w, u)) continue;
         if (bombsOn(w, u) <= 0 && !w.has<RaidUnit>(u)) continue;
         const int f = factionOf(w, u);
-        if (f == FACTION_PLAYER || !factionRunsItself(f)) continue;
+        if ((f == FACTION_PLAYER || !factionRunsItself(f)) && !demoRaider) continue;
         bands[bandOf(w, u)].push_back(u);
     }
     rs.last.clear();
@@ -545,9 +637,10 @@ void raidSystem(World& w, Terrain& t, float dt) {
                 const Transform* tr = w.get<Transform>(u);
                 const bool atHome = !hasHome || std::hypot(tr->x - home.x, tr->z - home.z) <= RAID_HOME_REACH;
                 const bool wagoner = w.get<RaidUnit>(u)->wagon != NO_OBJECT;   // comes and goes with its Wagon, never holds a wave
+                if (demo && atHome && !outCold(w, u)) demoRestock(w, u);
                 if (!outCold(w, u) && ((atHome && bombsOn(w, u) > 0) || (atHome && w.get<RaidUnit>(u)->carrier) || wagoner)) ++ready;
                 if (!wagoner && !outCold(w, u) && !atHome && hasHome && !walkingNow(w, u) && !w.has<RaidSteal>(u) && !w.has<PlantBomb>(u) &&
-                    !w.has<TrapHeld>(u) && !w.has<BombDodge>(u) && !w.has<RaidCarry>(u)) {
+                    !w.has<TrapHeld>(u) && !w.has<BombDodge>(u) && !w.has<RaidCarry>(u) && !w.has<AttackOrder>(u)) {
                     walkSoloTo(w, t, u, home, 0);
                 }
             }
@@ -575,7 +668,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
         const AttackStrategy& plan = attackStrategies()[std::clamp(ru ? ru->strategy : 0, 0, (int)attackStrategies().size() - 1)];
         const std::string who = "band " + std::to_string(band) + " (" + plan.name + ")";
         auto free = [&](ObjectId u) {
-            return !w.has<PlantBomb>(u) && !w.has<RaidSteal>(u) && !w.has<BombDodge>(u) && !w.has<TrapHeld>(u) && !w.has<RaidCarry>(u) &&
+            return !w.has<PlantBomb>(u) && !w.has<RaidSteal>(u) && !w.has<BombDodge>(u) && !w.has<TrapHeld>(u) && !w.has<RaidCarry>(u) && !w.has<AttackOrder>(u) && !w.has<RaidAfraid>(u) &&
                    !w.has<RaidWagonHome>(u);
         };
         int bombs = 0;
@@ -598,13 +691,18 @@ void raidSystem(World& w, Terrain& t, float dt) {
                 if (!ru || !ru->carrier || !free(u)) continue;
                 const Transform* tr = w.get<Transform>(u);
                 const Vec2 at{ tr->x, tr->z };
+                bool sent = false;
                 for (ObjectId s : lootByDistance(w, f, target, at, taken, 6)) {
                     if (!stuckReachable(w, t, at, groundGoal(w, t, s, at))) continue;
                     clearOrders(w, u);
                     w.add(u, RaidSteal{ s, 0.0f, false });
                     taken.push_back(s);
+                    sent = true;
                     break;
                 }
+                // No store to go to: what its Wagon holds goes home now, rather than wait for a load that never comes
+                const Storage* ws = ru->wagon != NO_OBJECT ? w.get<Storage>(ru->wagon) : nullptr;
+                if (!sent && ws && storedCount(*ws) > 0) w.add(u, RaidWagonHome{});
             }
             // The bombers don't wait on one door for the whole band: each free one takes the nearest store still shut away from it
             // and bombs what is in the way (with what the door still needs, of the kind it calls for), so many doors go at once and
