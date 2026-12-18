@@ -1986,6 +1986,10 @@ ITEM_161_NAME	Stone
 ITEM_161_DESC	A rough block of stone, broken from a boulder.
 ITEM_162_NAME	Dragon Crystal
 ITEM_162_DESC	A rare crystal that glows with a dragon's heat. The toughest thing to build with.
+ITEM_163_NAME	Gizmo
+ITEM_163_DESC	A small device of springs and cogs. Spent at a Research Table to work out a Crafting Recipe for your whole faction.
+ITEM_164_NAME	Torch
+ITEM_164_DESC	Held in either hand. Its flame lights the ground around the one who holds it, so a swing is no harder to land in the dark near it. Fits the main hand or the off hand.
 ITEM_165_NAME	Sulfur
 ITEM_165_DESC	A yellow mineral smelted from Sulfur Ore at a Forge. Two of it and a stone make a Bomb at a Bomb Machine.
 ITEM_166_NAME	Bomb
