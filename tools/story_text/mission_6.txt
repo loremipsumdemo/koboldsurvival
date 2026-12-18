@@ -1,0 +1,77 @@
+# Mission 6: Whiteveil. You are Solar; Dawn (healers) and Ember (who opened the spring in mission 5), voices.
+# In a CALL, {0} is the faction answering; in a RESPONSE, {0} is the faction that called.
+STORY_6_TITLE
+Whiteveil
+白纱山口
+
+STORY_6_BRIEF
+Solar's caravan is crossing Whiteveil Pass in deep winter to trade at Ember's new spring, and their elder has fallen in the snow halfway up. Two bears have taken the hollow where the elder lies. Drive off the bears, light a Campfire, lay a Bedroll beside it, and carry the elder to it before the cold does its work.
+太阳的商队正在严冬中翻越白纱山口，前往余烬新得的泉边交易，而他们的长老在半山腰倒在了雪中。两头熊占据了长老躺着的山坳。赶走熊，点起一堆营火，在旁边铺好铺盖卷，并在寒冷夺走长老之前把他抬过去。
+
+STORY_6_GOAL_BEARS
+Bring down the 2 bears in the hollow
+打倒山坳里的 2 头熊
+
+STORY_6_GOAL_FIRE
+Light a Campfire in the hollow
+在山坳里点起营火
+
+STORY_6_GOAL_BEDROLL
+Lay a Bedroll by the fire
+在营火旁铺好铺盖卷
+
+STORY_6_GOAL_ELDER
+Carry the elder to the Bedroll
+把长老抬到铺盖卷上
+
+STORY_6_FAIL_DEAD
+The elder did not survive the pass.
+长老没能熬过这座山口。
+
+STORY_6_FAIL_LOST
+The bears were too much for the caravan.
+熊对商队来说太强了。
+
+STORY_6_FAIL_DARK
+Night came to the pass before the elder was warm.
+长老还没暖和过来，山口就已入夜。
+
+STORY_6_START_CALL
+Our elder is down in the snow, {0}. What keeps a body alive in this cold?
+我们的长老倒在雪里了，{0}。在这样的寒冷里，什么能让人活下去？
+
+STORY_6_START_RESPONSE
+A fire, a bed and someone to carry them, {0}. In that order, and quickly.
+一堆火、一张床和一个能抬他过去的人，{0}。按这个顺序，而且要快。
+
+STORY_6_BEARS_CALL
+The pass is clear, {0}. Keep your spring warm for us.
+山口清理干净了，{0}。替我们把泉水留着吧。
+
+STORY_6_BEARS_RESPONSE
+It does not freeze, {0}. Bring your elder down alive and drink.
+泉水不会结冰的，{0}。把你们的长老活着带下来，一起喝吧。
+
+STORY_6_BEDROLL_CALL
+Good. Now lift gently, {0}, and keep the fire fed.
+很好。现在轻轻抬起来，{0}，别让火熄了。
+
+STORY_6_BEDROLL_RESPONSE
+We will carry them as if they were made of glass, {0}.
+我们会像抬着玻璃一样抬着他，{0}。
+
+STORY_6_WIN_CALL
+Your caravan is welcome at the spring, {0}, and so is your elder.
+欢迎你们的商队来泉边，{0}，也欢迎你们的长老。
+
+STORY_6_WIN_RESPONSE
+We bring warm wool and long memories, {0}. Both trade well.
+我们带来了暖和的羊毛和长久的记忆，{0}。两样都很好卖。
+
+STORY_6_FAIL_CALL
+The pass takes the slow, {0}. I am sorry.
+山口会带走走得慢的人，{0}。我很遗憾。
+
+STORY_6_FAIL_RESPONSE
+Then next winter we will be quicker, {0}.
+那明年冬天我们会更快，{0}。

@@ -377,7 +377,116 @@ def map_4():
     c.write("map_4")
 
 
-MAPS = {1: map_1, 2: map_2, 3: map_3, 4: map_4}
+def map_5():
+    """Ash and Horn: Redwall Canyon, red cliff masses over desert with one winding dry wash between them. Ember's camp
+    sits at the canyon mouth in the south-west; the wash climbs north-east to a spring under palms (an oasis of grass and
+    a pool), where the wolves den."""
+    c = canvas(128, 'd', 55)
+    c.border(5)
+    for z in range(c.n):
+        for x in range(c.n):
+            n = c.noise(x, z, 10.0)
+            if c.t[z][x] == 'd' and n > 0.55:
+                c.t[z][x] = 'C'
+            elif c.t[z][x] == 'd' and n > 0.47:
+                c.t[z][x] = 'x'
+            elif c.t[z][x] == 'd' and n < 0.22:
+                c.t[z][x] = 'a'
+    # The canyon: a wide floor of sand, scree under the walls, a gravel wash down the middle
+    wash = c.wander((18, 18), (104, 104), 7, step=6)
+    c.path(wash, 13, 'x', only='C')
+    c.path(wash, 10, 'd', only='Cx')
+    c.path(wash, 1.6, 'g', only='d')
+    # The camp at the mouth, the oasis at the head
+    c.disc(20, 20, 11, 'a', only='Cxdg')
+    c.disc(104, 104, 14, 'x', only='C')
+    c.disc(104, 104, 12, '.', only='Cxdg')
+    c.disc(108, 108, 3, '~', only='.')
+    c.disc(108, 108, 2, 'w', only='~')
+    c.scatter('t', '.', 0.06, spacing=3)
+    c.scatter('o', 'x', 0.04, spacing=4)
+    c.scatter('o', 'd', 0.004, spacing=8)
+    c.hills(18.0, 2, keep_flat=[(20, 20, 8)])
+    c.must_connect((20, 20), (104, 104))
+    c.write("map_5")
+
+
+def map_6():
+    """Whiteveil Pass: a snow valley climbing north between two mountain walls, pines on the lower slopes, a frozen tarn
+    in a hollow on the east side. Solar comes up from the south; their elder fell halfway, under an overhang where bears
+    have taken shelter."""
+    c = canvas(128, 'S', 66)
+    c.border(5)
+    # The valley floor, winding north; the mountain walls either side
+    valley = c.wander((64, 6), (60, 122), 10, step=7)
+    for z in range(c.n):
+        for x in range(c.n):
+            vx = min(valley, key=lambda p: abs(p[1] - z))[0]
+            d = abs(x - vx) + c.noise(x, z, 6.0) * 8
+            if d > 30:
+                c.t[z][x] = 'C'
+            elif d > 25:
+                c.t[z][x] = 'x'
+    c.path(valley, 2.0, 'g', only='S')
+    # Pines on the lower slopes, a frozen tarn
+    for z in range(c.n):
+        for x in range(c.n):
+            if c.t[z][x] == 'S' and c.noise(x + 50, z, 7.0) > 0.62:
+                c.t[z][x] = 'P'
+    c.disc(84, 52, 7, '~', only='SPx')
+    c.disc(84, 52, 4, 'w', only='~')
+    c.disc(64, 72, 7, 'S', only='PCx')   # the overhang's hollow
+    c.scatter('o', 'x', 0.05, spacing=3)
+    c.hills(20.0, 3, keep_flat=[(64, 16, 7), (64, 72, 6)])
+    for z in range(c.n):
+        for x in range(c.n):
+            if c.t[z][x] in 'Cx':
+                c.lift[z][x] = max(c.lift[z][x], 3)
+    c.must_connect((64, 16), (64, 72), (60, 118))
+    c.write("map_6")
+
+
+def map_7():
+    """The Amber Road: farm country, fields of floodplain soil between hedgerows of trees, the road running west to east
+    from Dawn's camp to Amber's waystation in the middle (a gravel yard), and a wooded ridge of scree to the north
+    where Umber's bandits watch the road."""
+    c = canvas(128, '.', 77)
+    c.border(5)
+    # Fields in a loose grid, hedgerows between them
+    for fz in range(8, 120, 22):
+        for fx in range(8, 120, 26):
+            if c.noise(fx, fz, 3.0) > 0.35:
+                for z in range(fz + 2, min(fz + 19, c.n)):
+                    for x in range(fx + 2, min(fx + 23, c.n)):
+                        if c.t[z][x] == '.':
+                            c.t[z][x] = ','
+    for fz in range(8, 120, 22):
+        c.path([(6, fz), (122, fz)], 0.8, 't', only='.')
+        for x in range(c.n):
+            if c.t[fz][x] == 't' and c.noise(x, fz, 2.0) < 0.45:
+                c.t[fz][x] = '.'   # gaps in the hedge
+    # The ridge to the north, wooded
+    for z in range(c.n):
+        for x in range(c.n):
+            if z > 96 + c.noise(x, 0, 8.0) * 10 and c.t[z][x] in '.,t':
+                c.t[z][x] = 'f' if c.noise(x, z, 5.0) > 0.4 else 'x'
+    # The road, the waystation yard, the camp
+    road = c.wander((8, 56), (120, 60), 4, step=6)
+    c.path(road, 2.2, 'r', only='.,tfx')
+    c.disc(66, 62, 6, 'g', only='.,trfx')
+    c.disc(18, 54, 7, '.', only=',trfx')
+    c.scatter('T', 'f', 0.3, spacing=1)
+    c.scatter('o', 'x', 0.05, spacing=3)
+    c.hills(24.0, 2, keep_flat=[(18, 54, 6), (66, 62, 5)])
+    for z in range(c.n):
+        for x in range(c.n):
+            if z > 92:
+                c.lift[z][x] = max(c.lift[z][x], min(5, (z - 92) // 4))
+    c.must_connect((18, 54), (66, 62), (70, 104))
+    c.write("map_7")
+
+
+MAPS = {1: map_1, 2: map_2, 3: map_3, 4: map_4, 5: map_5, 6: map_6, 7: map_7}
 
 if __name__ == "__main__":
     which = [int(a) for a in sys.argv[1:]] or sorted(MAPS)

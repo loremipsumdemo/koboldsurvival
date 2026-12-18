@@ -35,6 +35,7 @@ enum class StoryGoalKind {
     Gone,       // gone <tag>: the prop tagged is destroyed
     Talked,     // talked <tag>: one of your units has spoken with (Talk) the unit tagged
     Bought,     // bought <item> <n>: your units carry n of the item (in their packs)
+    Slain,      // slain <tag> <n>: n of the beasts or units placed with the tag (tag1, tag2...) are down or dead
 };
 
 struct StoryGoal {
@@ -163,6 +164,8 @@ ObjectId storyTagged(World& w, const std::string& tag);
 bool storyHasFaction(World& w, int faction);
 // The units or props tagged so, or a group tagged so with a number after (guard: guard1, guard2...), by id
 std::vector<ObjectId> storyGroup(World& w, const std::string& tag);
+// An item by the slug of its name (wood_log) or its tag; 0 if none
+int storyItemId(const std::string& key);
 // The goal's state for the HUD: whether done
 bool storyGoalDone(const StoryState& s, int goal);
 // A mission's state as one line of a save, and back (false if it can't be read)

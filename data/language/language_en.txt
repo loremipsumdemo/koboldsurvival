@@ -2408,3 +2408,59 @@ STORY_4_WIN_CALL	The captain is caged, {0}. I never thought a scout would cost G
 STORY_4_WIN_RESPONSE	It was never the scout, {0}. It was everyone who would not leave one behind.
 STORY_4_FAIL_CALL	Talk all you like, {0}. The moor belongs to whoever walks off it.
 STORY_4_FAIL_RESPONSE	Then I will walk back on, {0}.
+STORY_5_TITLE	Ash and Horn
+STORY_5_BRIEF	The dry season has come early to Redwall Canyon, and the only spring at its head is held by a wolf pack. Ember has bows but no arrows: build an Ammo Bench, make 20 Wood Arrows, follow the wash up the canyon, bring down the 4 wolves, and bring 3 of yours to the spring.
+STORY_5_GOAL_BENCH	Build an Ammo Bench
+STORY_5_GOAL_ARROWS	Make 20 Wood Arrows
+STORY_5_GOAL_WOLVES	Bring down the 4 wolves at the spring
+STORY_5_GOAL_SPRING	Bring 3 units to the spring
+STORY_5_FAIL_LOST	The pack was too strong. Ember falls back to the canyon mouth.
+STORY_5_FAIL_DARK	Night in the canyon belongs to the wolves.
+STORY_5_START_CALL	The spring is held by wolves, {0}, and we have no arrowheads left. Will you sell?
+STORY_5_START_RESPONSE	Not this season, {0}. Cut your own shafts; the canyon has wood enough.
+STORY_5_ARROWS_CALL	Twenty arrows from bare wood, {0}? You may yet put us out of business.
+STORY_5_ARROWS_RESPONSE	Then sell us something better next season, {0}.
+STORY_5_WOLVES_CALL	The pack is gone, {0}. The spring is ours again.
+STORY_5_WOLVES_RESPONSE	Water is worth more than arrows, {0}. Remember who told you to make your own.
+STORY_5_WIN_CALL	Ember drinks at the spring, {0}. Our caravans will stop there now.
+STORY_5_WIN_RESPONSE	They are welcome, {0}, and they will pay for the water.
+STORY_5_FAIL_CALL	A bow with no arrows is a stick, {0}. Come and buy next season.
+STORY_5_FAIL_RESPONSE	Next season we will have our own, {0}.
+STORY_6_TITLE	Whiteveil
+STORY_6_BRIEF	Solar's caravan is crossing Whiteveil Pass in deep winter to trade at Ember's new spring, and their elder has fallen in the snow halfway up. Two bears have taken the hollow where the elder lies. Drive off the bears, light a Campfire, lay a Bedroll beside it, and carry the elder to it before the cold does its work.
+STORY_6_GOAL_BEARS	Bring down the 2 bears in the hollow
+STORY_6_GOAL_FIRE	Light a Campfire in the hollow
+STORY_6_GOAL_BEDROLL	Lay a Bedroll by the fire
+STORY_6_GOAL_ELDER	Carry the elder to the Bedroll
+STORY_6_FAIL_DEAD	The elder did not survive the pass.
+STORY_6_FAIL_LOST	The bears were too much for the caravan.
+STORY_6_FAIL_DARK	Night came to the pass before the elder was warm.
+STORY_6_START_CALL	Our elder is down in the snow, {0}. What keeps a body alive in this cold?
+STORY_6_START_RESPONSE	A fire, a bed and someone to carry them, {0}. In that order, and quickly.
+STORY_6_BEARS_CALL	The pass is clear, {0}. Keep your spring warm for us.
+STORY_6_BEARS_RESPONSE	It does not freeze, {0}. Bring your elder down alive and drink.
+STORY_6_BEDROLL_CALL	Good. Now lift gently, {0}, and keep the fire fed.
+STORY_6_BEDROLL_RESPONSE	We will carry them as if they were made of glass, {0}.
+STORY_6_WIN_CALL	Your caravan is welcome at the spring, {0}, and so is your elder.
+STORY_6_WIN_RESPONSE	We bring warm wool and long memories, {0}. Both trade well.
+STORY_6_FAIL_CALL	The pass takes the slow, {0}. I am sorry.
+STORY_6_FAIL_RESPONSE	Then next winter we will be quicker, {0}.
+STORY_7_TITLE	The Amber Road
+STORY_7_BRIEF	Winter cost Dawn its stock of herbs, and spring brings fevers. Amber's trader keeps a waystation on the road with Healing Herbs to sell, for a price. Walk your healers up the road, buy 6 Healing Herbs with your gold, deal with whoever comes down from the ridge to take them, and bring 3 of yours home.
+STORY_7_GOAL_HERBS	Buy 6 Healing Herbs from Amber's trader
+STORY_7_GOAL_BANDITS	Down the 3 Umber bandits
+STORY_7_GOAL_HOME	Bring 3 units home with the herbs
+STORY_7_FAIL_LOST	The bandits took the road, and the herbs with it.
+STORY_7_FAIL_DARK	The healers did not make it home before dark.
+STORY_7_START_CALL	We need herbs, {0}, and we have gold. Is your waystation open?
+STORY_7_START_RESPONSE	Always open to gold, {0}. Herbs are dear this spring; bring plenty.
+STORY_7_HERBS_CALL	A fair price, {0}, or near enough. Keep to the road going home.
+STORY_7_HERBS_RESPONSE	Why the road, {0}? What is on the ridge?
+STORY_7_AMBUSH_CALL	Healers with full packs, {0}. Leave the herbs on the road and walk on.
+STORY_7_AMBUSH_RESPONSE	We heal anyone who asks, {0}. We will heal you too, afterwards.
+STORY_7_BANDITS_CALL	Lie still, {0}. Someone will be along to bind those cuts.
+STORY_7_BANDITS_RESPONSE	Healers who hit back, {0}. Nobody told us.
+STORY_7_WIN_CALL	The road is safer for your walk on it, {0}. Come again; bring more gold.
+STORY_7_WIN_RESPONSE	We will, {0}, and we will bring healers for your road guards.
+STORY_7_FAIL_CALL	Thank you for the herbs, {0}. The road thanks you too.
+STORY_7_FAIL_RESPONSE	Fevers do not care who holds the herbs, {0}. Neither will we, next time.

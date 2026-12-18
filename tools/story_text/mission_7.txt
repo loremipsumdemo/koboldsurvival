@@ -1,0 +1,77 @@
+# Mission 7: The Amber Road. You are Dawn; Amber (traders) and Umber (bandits on the ridge) on the map.
+# In a CALL, {0} is the faction answering; in a RESPONSE, {0} is the faction that called.
+STORY_7_TITLE
+The Amber Road
+琥珀之路
+
+STORY_7_BRIEF
+Winter cost Dawn its stock of herbs, and spring brings fevers. Amber's trader keeps a waystation on the road with Healing Herbs to sell, for a price. Walk your healers up the road, buy 6 Healing Herbs with your gold, deal with whoever comes down from the ridge to take them, and bring 3 of yours home.
+冬天耗尽了黎明的草药储备，而春天带来了热病。琥珀的商人在路边开了一座驿站，有疗伤草药出售，只是价钱不低。带着你的医者沿路而上，用金币买下 6 株疗伤草药，对付那些从山脊下来想抢走它们的人，并带 3 名族人回家。
+
+STORY_7_GOAL_HERBS
+Buy 6 Healing Herbs from Amber's trader
+向琥珀的商人购买 6 株疗伤草药
+
+STORY_7_GOAL_BANDITS
+Down the 3 Umber bandits
+击倒 3 名赭土强盗
+
+STORY_7_GOAL_HOME
+Bring 3 units home with the herbs
+带着草药让 3 名族人回家
+
+STORY_7_FAIL_LOST
+The bandits took the road, and the herbs with it.
+强盗占领了道路，草药也被抢走了。
+
+STORY_7_FAIL_DARK
+The healers did not make it home before dark.
+医者们没能在天黑前回到家。
+
+STORY_7_START_CALL
+We need herbs, {0}, and we have gold. Is your waystation open?
+我们需要草药，{0}，我们也有金子。你的驿站开着吗？
+
+STORY_7_START_RESPONSE
+Always open to gold, {0}. Herbs are dear this spring; bring plenty.
+对金子永远开放，{0}。今年春天草药很贵，多带些来。
+
+STORY_7_HERBS_CALL
+A fair price, {0}, or near enough. Keep to the road going home.
+价钱公道，{0}，差不多吧。回家路上别离开大路。
+
+STORY_7_HERBS_RESPONSE
+Why the road, {0}? What is on the ridge?
+为什么要走大路，{0}？山脊上有什么？
+
+STORY_7_AMBUSH_CALL
+Healers with full packs, {0}. Leave the herbs on the road and walk on.
+背着满包东西的医者啊，{0}。把草药留在路上，接着走吧。
+
+STORY_7_AMBUSH_RESPONSE
+We heal anyone who asks, {0}. We will heal you too, afterwards.
+谁来求我们都会医治，{0}。事后我们也会给你们治伤的。
+
+STORY_7_BANDITS_CALL
+Lie still, {0}. Someone will be along to bind those cuts.
+躺着别动，{0}。会有人来给你包扎伤口的。
+
+STORY_7_BANDITS_RESPONSE
+Healers who hit back, {0}. Nobody told us.
+会还手的医者，{0}。没人告诉过我们。
+
+STORY_7_WIN_CALL
+The road is safer for your walk on it, {0}. Come again; bring more gold.
+你们走过之后，这条路安全多了，{0}。下次再来，多带些金子。
+
+STORY_7_WIN_RESPONSE
+We will, {0}, and we will bring healers for your road guards.
+我们会的，{0}，还会带医者来照顾你的护路人。
+
+STORY_7_FAIL_CALL
+Thank you for the herbs, {0}. The road thanks you too.
+谢谢你的草药，{0}。这条路也谢谢你。
+
+STORY_7_FAIL_RESPONSE
+Fevers do not care who holds the herbs, {0}. Neither will we, next time.
+热病不在乎草药在谁手里，{0}。下一次我们也不会在乎。

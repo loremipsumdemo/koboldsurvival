@@ -1,0 +1,42 @@
+# Story Mode, mission 7: The Amber Road. Read by src/story.cpp (every line kind is in src/story.h).
+# Dawn, the healers who talked Solar through the pass, need herbs; Amber sells them, and Umber robs the road.
+title STORY_7_TITLE
+brief STORY_7_BRIEF
+map map_7
+play dawn
+onmap amber umber
+day 120
+hour 8
+par 180
+stand dawn amber 40
+stand dawn umber -100
+
+altar you 16 52
+unit you 20 55 count=3 tag=guard
+unit you 18 57 count=2 tag=healer
+gear guard short_sword
+gear guard kite_shield
+gear guard cap
+gear healer dagger
+gear healer gold_coin 60
+altar amber 70 66
+unit amber 66 63 tag=trader gear=healing_herb:12+trail_ration:10+bread:6
+role trader guard
+unit umber 70 106 count=3 tag=bandit at=9.5 go=62,60 gear=dagger+cap+tunic
+
+goal bought healing_herb 6 STORY_7_GOAL_HERBS
+demo trade trader healing_herb 6 gold_coin
+goal down umber 3 STORY_7_GOAL_BANDITS
+demo attack umber
+goal reach 16 52 7 3 STORY_7_GOAL_HOME
+demo move 16 52
+
+fail lost 3 STORY_7_FAIL_LOST
+fail hour 17 STORY_7_FAIL_DARK
+
+line start you amber STORY_7_START_CALL STORY_7_START_RESPONSE
+line goal 1 amber you STORY_7_HERBS_CALL STORY_7_HERBS_RESPONSE
+line hour 9.5 umber you STORY_7_AMBUSH_CALL STORY_7_AMBUSH_RESPONSE
+line goal 2 you umber STORY_7_BANDITS_CALL STORY_7_BANDITS_RESPONSE
+line win amber you STORY_7_WIN_CALL STORY_7_WIN_RESPONSE
+line fail umber you STORY_7_FAIL_CALL STORY_7_FAIL_RESPONSE

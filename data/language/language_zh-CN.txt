@@ -2408,3 +2408,59 @@ STORY_4_WIN_CALL	队长被关起来了，{0}。我从没想过一名斥候会让
 STORY_4_WIN_RESPONSE	从来不是那名斥候的缘故，{0}。是每一个不愿丢下同伴的人。
 STORY_4_FAIL_CALL	随你怎么谈，{0}。荒原属于能走出去的人。
 STORY_4_FAIL_RESPONSE	那我就再走回来，{0}。
+STORY_5_TITLE	灰烬与兽角
+STORY_5_BRIEF	旱季提早来到了红墙峡谷，峡谷尽头唯一的泉水被一群狼占据着。余烬有弓却没有箭：建造一座弹药工作台，制作 20 支木箭，沿着干河床上行，打倒 4 头狼，并带 3 名族人到达泉边。
+STORY_5_GOAL_BENCH	建造一座弹药工作台
+STORY_5_GOAL_ARROWS	制作 20 支木箭
+STORY_5_GOAL_WOLVES	打倒泉边的 4 头狼
+STORY_5_GOAL_SPRING	带 3 名族人到达泉边
+STORY_5_FAIL_LOST	狼群太强了。余烬退回了峡谷口。
+STORY_5_FAIL_DARK	峡谷的夜晚属于狼群。
+STORY_5_START_CALL	泉水被狼占了，{0}，我们的箭头也用完了。你肯卖吗？
+STORY_5_START_RESPONSE	这一季不行，{0}。自己削箭杆吧，峡谷里的木头够用。
+STORY_5_ARROWS_CALL	光用木头就做出了二十支箭，{0}？你们迟早会抢了我们的生意。
+STORY_5_ARROWS_RESPONSE	那下一季就卖点更好的给我们吧，{0}。
+STORY_5_WOLVES_CALL	狼群没了，{0}。泉水又是我们的了。
+STORY_5_WOLVES_RESPONSE	水比箭更值钱，{0}。别忘了是谁让你们自己动手的。
+STORY_5_WIN_CALL	余烬在泉边饮水了，{0}。我们的商队以后会在那里歇脚。
+STORY_5_WIN_RESPONSE	欢迎他们来，{0}，不过喝水得付钱。
+STORY_5_FAIL_CALL	没有箭的弓就是根棍子，{0}。下一季来买吧。
+STORY_5_FAIL_RESPONSE	下一季我们会有自己的箭，{0}。
+STORY_6_TITLE	白纱山口
+STORY_6_BRIEF	太阳的商队正在严冬中翻越白纱山口，前往余烬新得的泉边交易，而他们的长老在半山腰倒在了雪中。两头熊占据了长老躺着的山坳。赶走熊，点起一堆营火，在旁边铺好铺盖卷，并在寒冷夺走长老之前把他抬过去。
+STORY_6_GOAL_BEARS	打倒山坳里的 2 头熊
+STORY_6_GOAL_FIRE	在山坳里点起营火
+STORY_6_GOAL_BEDROLL	在营火旁铺好铺盖卷
+STORY_6_GOAL_ELDER	把长老抬到铺盖卷上
+STORY_6_FAIL_DEAD	长老没能熬过这座山口。
+STORY_6_FAIL_LOST	熊对商队来说太强了。
+STORY_6_FAIL_DARK	长老还没暖和过来，山口就已入夜。
+STORY_6_START_CALL	我们的长老倒在雪里了，{0}。在这样的寒冷里，什么能让人活下去？
+STORY_6_START_RESPONSE	一堆火、一张床和一个能抬他过去的人，{0}。按这个顺序，而且要快。
+STORY_6_BEARS_CALL	山口清理干净了，{0}。替我们把泉水留着吧。
+STORY_6_BEARS_RESPONSE	泉水不会结冰的，{0}。把你们的长老活着带下来，一起喝吧。
+STORY_6_BEDROLL_CALL	很好。现在轻轻抬起来，{0}，别让火熄了。
+STORY_6_BEDROLL_RESPONSE	我们会像抬着玻璃一样抬着他，{0}。
+STORY_6_WIN_CALL	欢迎你们的商队来泉边，{0}，也欢迎你们的长老。
+STORY_6_WIN_RESPONSE	我们带来了暖和的羊毛和长久的记忆，{0}。两样都很好卖。
+STORY_6_FAIL_CALL	山口会带走走得慢的人，{0}。我很遗憾。
+STORY_6_FAIL_RESPONSE	那明年冬天我们会更快，{0}。
+STORY_7_TITLE	琥珀之路
+STORY_7_BRIEF	冬天耗尽了黎明的草药储备，而春天带来了热病。琥珀的商人在路边开了一座驿站，有疗伤草药出售，只是价钱不低。带着你的医者沿路而上，用金币买下 6 株疗伤草药，对付那些从山脊下来想抢走它们的人，并带 3 名族人回家。
+STORY_7_GOAL_HERBS	向琥珀的商人购买 6 株疗伤草药
+STORY_7_GOAL_BANDITS	击倒 3 名赭土强盗
+STORY_7_GOAL_HOME	带着草药让 3 名族人回家
+STORY_7_FAIL_LOST	强盗占领了道路，草药也被抢走了。
+STORY_7_FAIL_DARK	医者们没能在天黑前回到家。
+STORY_7_START_CALL	我们需要草药，{0}，我们也有金子。你的驿站开着吗？
+STORY_7_START_RESPONSE	对金子永远开放，{0}。今年春天草药很贵，多带些来。
+STORY_7_HERBS_CALL	价钱公道，{0}，差不多吧。回家路上别离开大路。
+STORY_7_HERBS_RESPONSE	为什么要走大路，{0}？山脊上有什么？
+STORY_7_AMBUSH_CALL	背着满包东西的医者啊，{0}。把草药留在路上，接着走吧。
+STORY_7_AMBUSH_RESPONSE	谁来求我们都会医治，{0}。事后我们也会给你们治伤的。
+STORY_7_BANDITS_CALL	躺着别动，{0}。会有人来给你包扎伤口的。
+STORY_7_BANDITS_RESPONSE	会还手的医者，{0}。没人告诉过我们。
+STORY_7_WIN_CALL	你们走过之后，这条路安全多了，{0}。下次再来，多带些金子。
+STORY_7_WIN_RESPONSE	我们会的，{0}，还会带医者来照顾你的护路人。
+STORY_7_FAIL_CALL	谢谢你的草药，{0}。这条路也谢谢你。
+STORY_7_FAIL_RESPONSE	热病不在乎草药在谁手里，{0}。下一次我们也不会在乎。

@@ -1,0 +1,73 @@
+# Mission 5: Ash and Horn. You are Ember; Amber, a voice (the road traders who sell Ember its arrowheads).
+# In a CALL, {0} is the faction answering; in a RESPONSE, {0} is the faction that called.
+STORY_5_TITLE
+Ash and Horn
+灰烬与兽角
+
+STORY_5_BRIEF
+The dry season has come early to Redwall Canyon, and the only spring at its head is held by a wolf pack. Ember has bows but no arrows: build an Ammo Bench, make 20 Wood Arrows, follow the wash up the canyon, bring down the 4 wolves, and bring 3 of yours to the spring.
+旱季提早来到了红墙峡谷，峡谷尽头唯一的泉水被一群狼占据着。余烬有弓却没有箭：建造一座弹药工作台，制作 20 支木箭，沿着干河床上行，打倒 4 头狼，并带 3 名族人到达泉边。
+
+STORY_5_GOAL_BENCH
+Build an Ammo Bench
+建造一座弹药工作台
+
+STORY_5_GOAL_ARROWS
+Make 20 Wood Arrows
+制作 20 支木箭
+
+STORY_5_GOAL_WOLVES
+Bring down the 4 wolves at the spring
+打倒泉边的 4 头狼
+
+STORY_5_GOAL_SPRING
+Bring 3 units to the spring
+带 3 名族人到达泉边
+
+STORY_5_FAIL_LOST
+The pack was too strong. Ember falls back to the canyon mouth.
+狼群太强了。余烬退回了峡谷口。
+
+STORY_5_FAIL_DARK
+Night in the canyon belongs to the wolves.
+峡谷的夜晚属于狼群。
+
+STORY_5_START_CALL
+The spring is held by wolves, {0}, and we have no arrowheads left. Will you sell?
+泉水被狼占了，{0}，我们的箭头也用完了。你肯卖吗？
+
+STORY_5_START_RESPONSE
+Not this season, {0}. Cut your own shafts; the canyon has wood enough.
+这一季不行，{0}。自己削箭杆吧，峡谷里的木头够用。
+
+STORY_5_ARROWS_CALL
+Twenty arrows from bare wood, {0}? You may yet put us out of business.
+光用木头就做出了二十支箭，{0}？你们迟早会抢了我们的生意。
+
+STORY_5_ARROWS_RESPONSE
+Then sell us something better next season, {0}.
+那下一季就卖点更好的给我们吧，{0}。
+
+STORY_5_WOLVES_CALL
+The pack is gone, {0}. The spring is ours again.
+狼群没了，{0}。泉水又是我们的了。
+
+STORY_5_WOLVES_RESPONSE
+Water is worth more than arrows, {0}. Remember who told you to make your own.
+水比箭更值钱，{0}。别忘了是谁让你们自己动手的。
+
+STORY_5_WIN_CALL
+Ember drinks at the spring, {0}. Our caravans will stop there now.
+余烬在泉边饮水了，{0}。我们的商队以后会在那里歇脚。
+
+STORY_5_WIN_RESPONSE
+They are welcome, {0}, and they will pay for the water.
+欢迎他们来，{0}，不过喝水得付钱。
+
+STORY_5_FAIL_CALL
+A bow with no arrows is a stick, {0}. Come and buy next season.
+没有箭的弓就是根棍子，{0}。下一季来买吧。
+
+STORY_5_FAIL_RESPONSE
+Next season we will have our own, {0}.
+下一季我们会有自己的箭，{0}。

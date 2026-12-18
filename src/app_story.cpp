@@ -7,6 +7,7 @@
 #include "user_files.h"
 #include "building.h"
 #include "systems.h"
+#include "trade.h"
 
 using namespace play;
 
@@ -119,7 +120,9 @@ std::string App::storyReport() {
         if (const Behaviors* b = world.get<Behaviors>(u)) {
             if (b->busy) doing += " task:" + std::string(behaviorKey(b->step.kind));
             for (const BehaviorRule& r : b->rules) {
-                if (r.kind == BehaviorKind::AutoHarvest) doing += " harvest(" + std::to_string(r.on) + ",why " + std::to_string((int)r.why) + ")";
+                if (r.kind == BehaviorKind::AutoHarvest || r.kind == BehaviorKind::AutoCraft || r.kind == BehaviorKind::AutoHaul) {
+                    doing += " " + std::string(behaviorKey(r.kind)) + "(" + std::to_string(r.on) + ",why " + std::to_string((int)r.why) + ")";
+                }
             }
         }
         if (const Inventory* inv = world.get<Inventory>(u)) {
@@ -142,7 +145,16 @@ std::string App::storyReport() {
                 if (st.count > 0) out << " holds " << st.count << "x" << st.item;
             }
         }
+        // Another faction's unit: what it carries (a trader's goods)
+        const Faction* f = world.get<Faction>(e);
+        if (const Inventory* inv = world.get<Inventory>(e); inv && f && f->id != FACTION_PLAYER) {
+            for (const ItemStack& st : inv->slots) {
+                if (st.count > 0) out << " has " << st.count << "x" << st.item;
+            }
+        }
     }
+    // The trade the demo would make: what checkTrade says of it
+    if (!lastDemoTrade.empty()) out << "\n  trade: " << lastDemoTrade;
     return out.str();
 }
 
@@ -294,6 +306,85 @@ void App::storyScreenClick(float x, float y) {
     }
 }
 
+// The DEMO-NPC's trade steps (trade <trader tag> <item> <n> <pay item>): the trade window lives in the app, so the app
+// plays them as a player does: a unit of yours walks up and talks, the goods wanted go on the trader's side, and coins
+// go on yours one at a time until the trader would take the offer, then the Trade button.
+void App::storyDemoTrade() {
+    StoryState& st = world.resource<StoryState>();
+    if (!st.demo || st.mission == 0 || st.result != StoryResult::Playing) return;
+    const StoryMission* m = storyMission(st.mission);
+    if (!m || st.goal < 0 || st.goal >= (int)m->demo.size()) return;
+    for (const StoryDemoStep& step : m->demo[(size_t)st.goal]) {
+        const std::vector<std::string>& a = step.words;
+        if (a.size() < 5 || a[0] != "trade") continue;
+        const ObjectId npc = storyTagged(world, a[1]);
+        const int want = storyItemId(a[2]), wantN = std::max(1, std::atoi(a[3].c_str())), pay = storyItemId(a[4]);
+        Inventory* ni = npc != NO_OBJECT ? world.get<Inventory>(npc) : nullptr;
+        const Transform* nt = npc != NO_OBJECT ? world.get<Transform>(npc) : nullptr;
+        if (!ni || !nt || want == 0 || pay == 0) continue;
+        // Bought already (the goal is looked at a moment later)
+        int carried = 0;
+        for (ObjectId e : world.view<Entity, Faction, Inventory>()) {
+            if (world.get<Faction>(e)->id == FACTION_PLAYER) carried += carriedCount(*world.get<Inventory>(e), want);
+        }
+        if (carried >= wantN) continue;
+        // The unit of yours that carries the coin, nearest the trader
+        ObjectId u = NO_OBJECT;
+        float best = 0.0f;
+        for (ObjectId e : world.view<Entity, Faction, Inventory, Transform>()) {
+            if (world.get<Faction>(e)->id != FACTION_PLAYER || world.has<Mob>(e) || outCold(world, e)) continue;
+            if (carriedCount(*world.get<Inventory>(e), pay) <= 0) continue;
+            const Transform* et = world.get<Transform>(e);
+            const float d = std::hypot(et->x - nt->x, et->z - nt->z);
+            if (u == NO_OBJECT || d < best) {
+                u = e;
+                best = d;
+            }
+        }
+        if (u == NO_OBJECT) continue;
+        if (best > 2.5f) {
+            const TalkOrder* o = world.get<TalkOrder>(u);
+            if (!o || o->npc != npc) issueTalkOrder(world, { u }, npc);
+            continue;
+        }
+        Inventory* pi = world.get<Inventory>(u);
+        session.freeTrade = false;
+        session.tradeNpc.clear();
+        session.tradePlayer.clear();
+        int left = wantN;
+        for (int slot = 0; slot < INVENTORY_SLOTS && left > 0; ++slot) {
+            const ItemStack& s = ni->slots[(size_t)slot];
+            if (s.item != want || s.count <= 0) continue;
+            const int n = std::min(left, s.count);
+            session.tradeNpc.push_back(TradeGhost{ slot, ItemStack{ want, n } });
+            left -= n;
+        }
+        if (session.tradeNpc.empty()) continue;
+        bool done = false;
+        lastDemoTrade = "no " + a[4] + " to pay with";
+        for (int slot = 0; slot < INVENTORY_SLOTS && !done; ++slot) {
+            const ItemStack& s = pi->slots[(size_t)slot];
+            if (s.item != pay || s.count <= 0) continue;
+            session.tradePlayer.push_back(TradeGhost{ slot, ItemStack{ pay, 0 } });
+            for (int n = 1; n <= s.count && !done; ++n) {
+                session.tradePlayer.back().stack.count = n;
+                const TradeStatus ts = checkTrade(world, npc, u);
+                lastDemoTrade = std::to_string(n) + " " + a[4] + ": " + ts.text;
+                if (ts.ok) {
+                    completeTrade(world, npc, u);
+                    done = true;
+                }
+            }
+        }
+        session.tradeNpc.clear();
+        session.tradePlayer.clear();
+        if (done) {
+            world.remove<TalkOrder>(u);
+            if (session.dialogueUnit == npc) endTalk();
+        }
+    }
+}
+
 void App::updateStoryLines() {
     StoryState& st = world.resource<StoryState>();
     if (st.mission == 0) return;
@@ -329,6 +420,7 @@ void App::updateStoryLines() {
         diplomatChat.queue.push_back({ dm.responderDiplomat, dm.responder, !callerRight, dm.response, false });
     }
     st.out.clear();
+    storyDemoTrade();
     // Won or lost: the window comes up once, the game stops under it, and a won time is kept (not the demo's)
     if (st.result != StoryResult::Playing && !storyEndShown) {
         storyEndShown = true;

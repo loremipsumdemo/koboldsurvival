@@ -1,0 +1,41 @@
+# Story Mode, mission 5: Ash and Horn. Read by src/story.cpp (every line kind is in src/story.h).
+# A new thread: Ember in the dry canyons, where the only spring is held by wolves.
+title STORY_5_TITLE
+brief STORY_5_BRIEF
+map map_5
+play ember
+voice amber
+day 190
+hour 7
+par 240
+
+altar you 18 18
+prop WoodStockpile you 24 16 tag=store
+fill store wood_log 12
+prop Barrel you 22 14 tag=quiver
+unit you 21 21 count=4 tag=hunter
+unit you 18 22 tag=chief
+gear hunter short_bow
+gear hunter cap
+gear chief short_sword
+gear chief kite_shield
+mob Wolf 104 102 count=4 tag=wolf
+
+goal built AmmoBench 1 STORY_5_GOAL_BENCH
+demo build AmmoBench 26 22 3
+goal bought wood_arrows 20 STORY_5_GOAL_ARROWS
+demo craft AmmoBench WoodArrows 20
+demo haul quiver
+goal slain wolf 4 STORY_5_GOAL_WOLVES
+demo hunt Wolf
+goal reach 104 104 8 3 STORY_5_GOAL_SPRING
+demo move 104 104
+
+fail lost 3 STORY_5_FAIL_LOST
+fail hour 18 STORY_5_FAIL_DARK
+
+line start you amber STORY_5_START_CALL STORY_5_START_RESPONSE
+line goal 2 amber you STORY_5_ARROWS_CALL STORY_5_ARROWS_RESPONSE
+line goal 3 you amber STORY_5_WOLVES_CALL STORY_5_WOLVES_RESPONSE
+line win amber you STORY_5_WIN_CALL STORY_5_WIN_RESPONSE
+line fail amber you STORY_5_FAIL_CALL STORY_5_FAIL_RESPONSE

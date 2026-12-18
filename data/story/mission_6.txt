@@ -1,0 +1,41 @@
+# Story Mode, mission 6: Whiteveil. Read by src/story.cpp (every line kind is in src/story.h).
+# Solar's caravan crosses the winter pass to trade at Ember's spring; their elder fell on the climb.
+title STORY_6_TITLE
+brief STORY_6_BRIEF
+map map_6
+play solar
+voice dawn ember
+day 20
+hour 9
+par 180
+
+altar you 64 14
+unit you 64 18 count=3 tag=spear
+unit you 61 18 count=2 tag=bow
+gear spear short_sword
+gear spear kite_shield
+gear spear cap
+gear bow short_bow
+gear bow wood_arrows 30
+unit you 64 70 tag=elder
+down elder
+mob Bear 70 82 count=2 tag=bear
+
+goal slain bear 2 STORY_6_GOAL_BEARS
+demo hunt Bear
+goal built Campfire 1 STORY_6_GOAL_FIRE
+demo build Campfire 60 70 2
+goal built Bedroll 1 STORY_6_GOAL_BEDROLL
+demo build Bedroll 61 73 2
+goal inprop elder Bedroll STORY_6_GOAL_ELDER
+demo carry elder Bedroll
+
+fail dead elder STORY_6_FAIL_DEAD
+fail lost 3 STORY_6_FAIL_LOST
+fail hour 17 STORY_6_FAIL_DARK
+
+line start you dawn STORY_6_START_CALL STORY_6_START_RESPONSE
+line goal 1 you ember STORY_6_BEARS_CALL STORY_6_BEARS_RESPONSE
+line goal 3 dawn you STORY_6_BEDROLL_CALL STORY_6_BEDROLL_RESPONSE
+line win ember you STORY_6_WIN_CALL STORY_6_WIN_RESPONSE
+line fail dawn you STORY_6_FAIL_CALL STORY_6_FAIL_RESPONSE

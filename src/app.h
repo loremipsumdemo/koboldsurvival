@@ -789,6 +789,8 @@ struct App : AppSession {
     bool wheelOnStoryList(float x, float y, float wheel);
     // Sets out a mission on its own baked map; demo: the DEMO-NPC plays it
     bool startStoryMission(int number, bool demo);
+    std::string lastDemoTrade;    // what the trade window said of the demo's last trade (storyreport)
+    void storyDemoTrade();        // the DEMO-NPC's trade steps, played through the trade window's rules
     void updateStoryLines();      // the mission's diplomat lines, to the banner and the Diplomats tab
     void drawStoryHud();          // the goals, the mission clock, and the won or failed window
     bool pressOnStoryHud(float x, float y);

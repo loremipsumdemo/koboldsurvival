@@ -213,6 +213,7 @@ bool parseMission(const std::string& text, StoryMission& m, std::string& err) {
             else if (kind == "built") { g.kind = StoryGoalKind::Built; if (!need(5)) return false; g.what = w[2]; g.count = std::atoi(w[3].c_str()); keyAt = 4; }
             else if (kind == "inprop") { g.kind = StoryGoalKind::InProp; if (!need(5)) return false; g.what = w[2] + " " + w[3]; keyAt = 4; }
             else if (kind == "awake") { g.kind = StoryGoalKind::Awake; if (!need(4)) return false; g.what = w[2]; keyAt = 3; }
+            else if (kind == "slain") { g.kind = StoryGoalKind::Slain; if (!need(5)) return false; g.what = w[2]; g.count = std::atoi(w[3].c_str()); keyAt = 4; }
             else if (kind == "gone") { g.kind = StoryGoalKind::Gone; if (!need(4)) return false; g.what = w[2]; keyAt = 3; }
             else if (kind == "talked") { g.kind = StoryGoalKind::Talked; if (!need(4)) return false; g.what = w[2]; keyAt = 3; }
             else if (kind == "down" || kind == "caged") {
@@ -358,7 +359,21 @@ bool goalMet(World& w, const StoryMission& m, const StoryState& s, const StoryGo
         const ObjectId p = occupiedProp(w, u);
         return p != NO_OBJECT && w.has<Prop>(p) && w.get<Prop>(p)->kind == k;
     }
-    case StoryGoalKind::Awake: {
+    case StoryGoalKind::Slain: {
+        // Those placed with the tag (and arrived), less those still alive
+        int placed = 0;
+        for (size_t i = 0; i < m.places.size(); ++i) {
+            const StoryPlace& p = m.places[i];
+            if ((p.kind != StoryPlace::Kind::Unit && p.kind != StoryPlace::Kind::Mob) || p.tag != g.what) continue;
+            if (p.at >= 0.0 && std::find(s.said.begin(), s.said.end(), arriveCue(i)) == s.said.end()) continue;
+            placed += p.count;
+        }
+        int alive = 0;
+        for (ObjectId e : storyGroup(w, g.what)) {
+            if (w.has<Entity>(e) && !w.has<Corpse>(e) && !outCold(w, e)) ++alive;
+        }
+        return placed > 0 && placed - alive >= g.count;
+    }    case StoryGoalKind::Awake: {
         const ObjectId u = storyTagged(w, g.what);
         return u != NO_OBJECT && w.has<Entity>(u) && !outCold(w, u);
     }
@@ -699,11 +714,84 @@ void demoStep(World& w, Terrain& t, const StoryMission& m, const StoryDemoStep& 
             if (body == NO_OBJECT) break;
             if (issueLootOrder(w, t, { u }, body)) taken.push_back(body);
         }
+    } else if (verb == "haul") {
+        // haul <store tag> [n]: an Auto-Haul task to the store tagged (the Behaviors panel's Add), for n units, those on
+        // Auto-Craft first, so what a bench makes is carried out and the bench can make the next batch
+        const ObjectId store = storyTagged(w, a.size() > 1 ? a[1] : std::string());
+        if (store == NO_OBJECT || !w.has<Prop>(store)) return;
+        const int want = (int)num(2, 1.0f);
+        auto hauls = [&](ObjectId u) {
+            const Behaviors* b = w.get<Behaviors>(u);
+            if (!b) return false;
+            for (const BehaviorRule& r : b->rules) {
+                if (r.kind == BehaviorKind::AutoHaul && r.prop == store && r.on) return true;
+            }
+            return false;
+        };
+        auto crafts = [&](ObjectId u) {
+            const Behaviors* b = w.get<Behaviors>(u);
+            if (!b) return false;
+            for (const BehaviorRule& r : b->rules) {
+                if (r.kind == BehaviorKind::AutoCraft && r.on) return true;
+            }
+            return false;
+        };
+        std::vector<ObjectId> units = yourUnits(w);
+        std::stable_partition(units.begin(), units.end(), crafts);
+        int have = 0;
+        for (ObjectId u : units) have += hauls(u) ? 1 : 0;
+        for (ObjectId u : units) {
+            if (have >= want) break;
+            Behaviors* b = w.get<Behaviors>(u);
+            if (!b || hauls(u)) continue;
+            BehaviorRule r;
+            r.kind = BehaviorKind::AutoHaul;
+            r.prop = store;
+            r.propKind = idx(w.get<Prop>(store)->kind);
+            if (!addBehavior(b->rules, r)) continue;
+            // Auto-Haul Ground Items too: it is what carries a bench's output (and dropped things) to the store
+            BehaviorRule ground;
+            ground.kind = BehaviorKind::AutoHaulGround;
+            addBehavior(b->rules, ground);
+            b->pending = true;
+            b->wait = 0.0f;
+            ++have;
+        }
     } else if (verb == "craft") {
         // craft <tag> <recipe> <keep>: the craft order on a crafting prop (its window's recipe and stock to keep)
-        const ObjectId p = storyTagged(w, a.size() > 1 ? a[1] : std::string());
+        ObjectId p = storyTagged(w, a.size() > 1 ? a[1] : std::string());
+        PropKind k;
+        if (p == NO_OBJECT && a.size() > 1 && propKindNamed(a[1], k)) {
+            // Or the first finished prop of yours of that kind (one built in the mission has no tag)
+            for (ObjectId e : w.view<Prop, Owner>()) {
+                if (w.get<Prop>(e)->kind == k && w.get<Owner>(e)->faction == FACTION_PLAYER && !w.has<Blueprint>(e)) {
+                    p = e;
+                    break;
+                }
+            }
+        }
         const int recipe = a.size() > 2 ? recipeNamed(a[2]) : -1;
-        if (p != NO_OBJECT && recipe >= 0) setCraftOrder(w, p, recipe, (int)num(3, 1.0f));
+        if (p == NO_OBJECT || recipe < 0) return;
+        const CraftOrder* o = w.get<CraftOrder>(p);
+        if (!o || o->recipe != recipe) setCraftOrder(w, p, recipe, (int)num(3, 1.0f));
+        // And Auto-Craft for a unit (the Behaviors panel's Add), where none has it yet
+        bool someone = false;
+        for (ObjectId u : yourUnits(w)) {
+            if (const Behaviors* b = w.get<Behaviors>(u)) {
+                for (const BehaviorRule& r : b->rules) someone |= r.kind == BehaviorKind::AutoCraft && r.on;
+            }
+        }
+        if (someone) return;
+        for (ObjectId u : idleUnits(w)) {
+            Behaviors* b = w.get<Behaviors>(u);
+            if (!b) continue;
+            BehaviorRule r;
+            r.kind = BehaviorKind::AutoCraft;
+            if (!addBehavior(b->rules, r)) continue;
+            b->pending = true;
+            b->wait = 0.0f;
+            break;
+        }
     }
 }
 }
@@ -1120,3 +1208,5 @@ void storySystem(World& w, Terrain& t, double clock, double realDt) {
         for (const StoryDemoStep& step : m->demo[(size_t)s.goal]) demoStep(w, t, *m, step);
     }
 }
+
+int storyItemId(const std::string& key) { return storyItemNamed(key); }
