@@ -72,6 +72,7 @@ set(SIM_SOURCES
     src/rooms.cpp
     src/trap.cpp
     src/base_design.cpp
+    src/building_designs.cpp
     src/encumbrance.cpp
     src/experience.cpp
     src/hostility.cpp
