@@ -147,6 +147,18 @@ bool App::wouldLoseProgress() {
 
 // No leaves the save panel open, so the game can be saved before trying again
 void App::requestLeave(LeaveTo to) {
+    // In the Map, Level or Blueprint editor there is no game to save: unsaved edits are warned about once, then dropped
+    if (editing || bpEdit.active) {
+        const bool dirty = bpEdit.active ? blueprintText() != bpEdit.savedText : mapEditing ? mapEdit.dirty : editorDirty();
+        if (!dirty || editorQuitWarned) {
+            editorQuitWarned = false;
+            leave(to);
+            return;
+        }
+        editorQuitWarned = true;
+        refuse(lang(to == LeaveTo::Desktop ? "MISC_EDITOR_UNSAVED_QUIT" : "MISC_EDITOR_UNSAVED_LEAVE"));
+        return;
+    }
     if (!wouldLoseProgress() || (panelOpen && ask == Ask::LeaveUnsaved)) {
         leave(to);
         return;

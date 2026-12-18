@@ -385,6 +385,7 @@ struct App : AppSession {
     bool wouldLoseProgress();
     enum class LeaveTo { Title, Desktop };
     void requestLeave(LeaveTo to);
+    bool editorQuitWarned = false;   // closing the window from an editor with unsaved changes was warned about once
     void leave(LeaveTo to);
     void startMapLevel(const MapChoice& choice);
     void openParty(const MapChoice& choice);
@@ -555,6 +556,8 @@ struct App : AppSession {
     bool pressOnRename();
     void drawRename();
     void openMapPick();
+    bool editorsFromFreeplay = false;   // the Map Editor or Level Editor was opened from Freeplay's map page, and goes back there
+    void editorReturn(const std::string& mapStem);
     void drawDefaultWorldAsk();
     void makeDefaultWorld();
     void pickMap(int i);
@@ -1110,6 +1113,7 @@ struct App : AppSession {
     void scenarioEditClick(float x, float y);
     void scenarioSave(bool overwriteConfirmed);
     void scenarioEditKey();
+    bool scenarioMayDiscard(const std::string& step);
     void scenarioEditText(const char* text);
     void scenarioEditWheel(float x, float y, float wheel);
     void stopScenarioText();

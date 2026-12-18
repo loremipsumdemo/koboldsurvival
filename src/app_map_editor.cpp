@@ -361,7 +361,7 @@ void App::drawMapEditorPanel() {
     renderer.drawButton(L.undo, lang("UILABEL_MAPED_UNDO"), !u.undo.empty());
     renderer.drawButton(L.save, lang("UILABEL_SAVE"), true);
     renderer.drawButton(L.levels, lang("UILABEL_MAPED_TO_LEVELS"), true);
-    renderer.drawButton(L.back, lang(u.exitWarned ? "UILABEL_MAPED_BACK_SURE" : "UILABEL_MAPED_BACK"), true);
+    renderer.drawButton(L.back, lang(u.exitWarned ? "UILABEL_MAPED_BACK_SURE" : editorsFromFreeplay ? "UILABEL_MAPED_BACK_FREEPLAY" : "UILABEL_MAPED_BACK"), true);
 }
 
 bool App::mapEditorMouseDown() {
@@ -422,7 +422,7 @@ bool App::mapEditorMouseDown() {
         editing = false;
         gameActive = false;
         audio::stopTracks();
-        openWorldGen();
+        editorReturn(u.stem);
         playSfx(Sfx::UiBack);
     } else {
         for (size_t i = 0; i < L.biomes.size(); ++i) {

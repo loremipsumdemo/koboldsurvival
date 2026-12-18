@@ -51,6 +51,14 @@ MapPickLayout layoutMapPick(int W, int H, int maps, int levels, int mapScroll, i
     L.title = Rect{ L.box.x + pad, L.box.y + pad, boxW - 2.0f * pad, head };
     L.back = Rect{ L.box.x + pad, L.box.y + boxH - pad - btnH, btnW, btnH };
     L.next = Rect{ L.box.x + boxW - pad - btnW, L.back.y, btnW, btnH };
+    {
+        // The two editors' buttons, side by side in the middle of the row (narrower when the window is)
+        const float room = L.next.x - (L.back.x + L.back.w) - 2.0f * gap;
+        const float ew = std::max(0.0f, std::min(btnW, (room - gap) * 0.5f));
+        const float ex = std::floor(L.box.x + (boxW - (2.0f * ew + gap)) * 0.5f);
+        L.mapEditor = Rect{ ex, L.back.y, ew, btnH };
+        L.levelEditor = Rect{ ex + ew + gap, L.back.y, ew, btnH };
+    }
 
     const float top = L.title.y + head + 10.0f * s, bottom = L.back.y - gap;
     const float listW = std::min(320.0f * s, boxW * 0.38f);
@@ -78,7 +86,8 @@ MapPickLayout layoutMapPick(int W, int H, int maps, int levels, int mapScroll, i
     L.levelsArea = Rect{ listX, top + half + gap, listW, half };
 
     const float px = listX + listW + gap + 8.0f * s, pw = L.box.x + boxW - pad - px;
-    const float side = std::max(0.0f, std::min(pw, bottom - top - head - 28.0f * s));
+    // Under the picture: room for the note, which can wrap to three lines (the editors' buttons are below it)
+    const float side = std::max(0.0f, std::min(pw, bottom - top - head - 72.0f * s));
     L.previewHead = Rect{ px, top, pw, head };
     L.preview = Rect{ std::floor(px + (pw - side) * 0.5f), top + head + 4.0f * s, side, side };
     L.note = Rect{ px, L.preview.y + side + 4.0f * s, pw, 22.0f * s };
@@ -95,6 +104,26 @@ void App::openMapPick() {
     pendingLevel.clear();
     screen = Screen::MapSelect;
     if (!mapPick.maps.empty()) pickMap(0);
+}
+
+// Leaving the Map Editor or the Level Editor: back to Freeplay's map and level page when that is where they were opened from
+// (that map picked, and the level the editor saves, if there is one now), else to World Generation
+void App::editorReturn(const std::string& mapStem) {
+    if (!editorsFromFreeplay) {
+        openWorldGen();
+        return;
+    }
+    editorsFromFreeplay = false;
+    openMapPick();
+    for (size_t i = 0; i < mapPick.maps.size(); ++i) {
+        if (mapPick.maps[i].source != MAP_SOURCE_FILE || mapPick.maps[i].stem != mapStem) continue;
+        if ((int)i != mapPick.map) pickMap((int)i);
+        mapPick.mapScroll = (int)i;
+        for (size_t k = 1; k < mapPick.levels.size(); ++k) {
+            if (mapPick.levels[k] == mapStem) pickLevel((int)k);
+        }
+        break;
+    }
 }
 
 void App::pickMap(int i) {
@@ -188,6 +217,18 @@ bool App::mapPickMouseDown() {
         if (mapPreview) mapPreview->stop();
         if (layoutPlanner) layoutPlanner->stop();
         performAction(Action::ReturnToTitle, 0);
+        return true;
+    }
+    // The picked map in the Map Editor or its level in the Level Editor; leaving either comes back here
+    const bool editable = !mapPick.maps.empty() && pendingMap.source == MAP_SOURCE_FILE;
+    if ((L.mapEditor.contains(mx, my) || L.levelEditor.contains(mx, my)) && editable) {
+        if (mapPreview) mapPreview->stop();
+        if (layoutPlanner) layoutPlanner->stop();
+        playSfx(Sfx::UiClick);
+        editorsFromFreeplay = true;
+        const std::string stem = pendingMap.stem;
+        if (L.mapEditor.contains(mx, my)) fadeOutThen([this, stem] { openMapEditor(stem); });
+        else fadeOutThen([this, stem] { openLevelEditor(stem); });
         return true;
     }
     if (L.next.contains(mx, my) && !mapPick.maps.empty()) {
@@ -293,6 +334,14 @@ void App::drawMapPickScreen() {
 
     renderer.drawButton(L.back, lang("UILABEL_BACK"), true);
     renderer.drawButton(L.next, lang("UILABEL_NEXT"), !mapPick.maps.empty());
+    // A map made from a world folder has no settings or edits to change, so only maps made by World Generation open in the editors
+    const bool editable = !mapPick.maps.empty() && pendingMap.source == MAP_SOURCE_FILE;
+    renderer.drawButton(L.mapEditor, renderer.fitListText(lang("UILABEL_MAP_EDITOR"), L.mapEditor.w - 8.0f * s), editable);
+    renderer.drawButton(L.levelEditor, renderer.fitListText(lang("UILABEL_LEVEL_EDITOR"), L.levelEditor.w - 8.0f * s), editable);
+    if (!nicknameUi.open) {
+        renderer.noteTip(lang(editable ? "UILABEL_MAP_PICK_MAP_EDITOR_TIP" : "UILABEL_MAP_PICK_EDITORS_NONE"), L.mapEditor);
+        renderer.noteTip(lang(editable ? "UILABEL_MAP_PICK_LEVEL_EDITOR_TIP" : "UILABEL_MAP_PICK_EDITORS_NONE"), L.levelEditor);
+    }
     (void)white;
     drawNicknameDialog();
     renderer.endUi();

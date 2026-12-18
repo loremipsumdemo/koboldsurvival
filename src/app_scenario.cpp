@@ -506,7 +506,7 @@ void App::drawScenarioEditScreen() {
     drawListBar(L.bar);
     renderer.drawListText(renderer.fitListText(infoText(ui), L.info.w), L.info.x, L.info.y + (L.info.h - textH) * 0.5f, gray);
     renderer.drawButton(L.save, lang("UILABEL_SCENARIO_SAVE"), !safeFileName(ui.name).empty());
-    renderer.drawButton(L.back, lang("UILABEL_RETURN_TO_TITLE"), true);
+    renderer.drawButton(L.back, lang(ui.leaveWarned == "back" ? "UILABEL_EDITOR_EXIT_SURE" : "UILABEL_RETURN_TO_TITLE"), true);
 
     // The scenarios saved
     renderer.drawThemedPanel(L.filesBox);
@@ -661,11 +661,13 @@ void App::scenarioEditClick(float x, float y) {
         return;
     }
     if (L.back.contains(x, y)) {
+        if (!scenarioMayDiscard("back")) return;
         playSfx(Sfx::UiBack);
         screen = Screen::Title;
         return;
     }
     if (L.fresh.contains(x, y)) {
+        if (!scenarioMayDiscard("new")) return;
         const std::vector<std::string> files = ui.files;
         const ScenarioScope scope = ui.scope;
         ui = ScenarioEditUi{};
@@ -686,6 +688,7 @@ void App::scenarioEditClick(float x, float y) {
             return;
         }
         if (L.fileRows[i].contains(x, y)) {
+            if (!scenarioMayDiscard("open:" + name)) return;
             Scenario opened;
             std::string err;
             if (!readScenarioFile(name, opened, err)) {
@@ -726,9 +729,23 @@ void App::scenarioEditKey() {
         return;
     }
     if (k == SDLK_ESCAPE) {
+        if (!scenarioMayDiscard("back")) return;
         playSfx(Sfx::UiBack);
         screen = Screen::Title;
     }
+}
+
+// A step that would drop the scenario's unsaved changes (leaving, starting a new one, opening another): the first time, a
+// warning and nothing else; the same step again goes ahead
+bool App::scenarioMayDiscard(const std::string& step) {
+    ScenarioEditUi& ui = scenarioEdit;
+    if (scenarioToText(ui.scenario) == ui.savedText || ui.leaveWarned == step) {
+        ui.leaveWarned.clear();
+        return true;
+    }
+    ui.leaveWarned = step;
+    refuse(lang(step == "back" ? "MISC_SCENARIO_UNSAVED_LEAVE" : "MISC_SCENARIO_UNSAVED_SWITCH"));
+    return false;
 }
 
 void App::scenarioEditWheel(float x, float y, float wheel) {

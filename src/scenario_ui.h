@@ -27,6 +27,7 @@ struct ScenarioEditUi {
     ScenarioAsk ask = ScenarioAsk::None;
     std::string askName;               // the file the question is about
     std::string savedText;             // what the scenario was when it was last saved or opened, to tell whether it has changed
+    std::string leaveWarned;           // the step that would lose unsaved changes, warned about once ("back", "new", "open:<file>")
 };
 
 struct ScenarioEditLayout {

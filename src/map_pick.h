@@ -47,6 +47,7 @@ struct MapPickUi {
 
 struct MapPickLayout {
     Rect box, title, back, next;
+    Rect mapEditor, levelEditor;   // between Back and Next: the picked map in the Map Editor, or its level in the Level Editor
     Rect mapsHead, levelsHead, mapsArea, levelsArea;
     std::vector<Rect> mapRows, levelRows;
     std::vector<Rect> mapNick;   // the pencil beside each map's row, that sets its nickname

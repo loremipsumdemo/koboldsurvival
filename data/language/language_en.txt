@@ -108,6 +108,10 @@ MISC_AUTOSAVED	Autosaved
 MISC_SCREENSHOT_FAILED	Could not save the screenshot
 MISC_SCREENSHOT_SAVED	Saved {0}
 MISC_LOAD_FAILED	Could not load {0}: {1}
+MISC_SCENARIO_UNSAVED_LEAVE	This scenario has unsaved changes. Save it, or click again to leave without saving
+MISC_SCENARIO_UNSAVED_SWITCH	This scenario has unsaved changes. Save it, or click again to drop them
+MISC_EDITOR_UNSAVED_QUIT	There are unsaved edits. Save them, or close the window again to quit without saving
+MISC_EDITOR_UNSAVED_LEAVE	There are unsaved edits. Save them, or try again to leave without saving
 MISC_LANGUAGE_FALLBACK	{0}. Using the default language.
 MISC_LOADED	Loaded {0}
 MISC_DELETE_FAILED	Could not delete "{0}"
@@ -408,6 +412,7 @@ UILABEL_MAPED_TEXTURES	Ground Textures
 UILABEL_MAPED_UNDO	Undo
 UILABEL_MAPED_TO_LEVELS	Continue to Level Editor
 UILABEL_MAPED_BACK	Back to World Generation
+UILABEL_MAPED_BACK_FREEPLAY	Back to Freeplay
 UILABEL_MAPED_BACK_SURE	Unsaved edits: click again to save and leave
 UILABEL_MAPED_HELP	Hold the left button on the map to use the brush. [ ] size, Ctrl+Z undo.
 UILABEL_MAPED_UNSAVED	Edits not saved *
@@ -455,6 +460,7 @@ UILABEL_SPAWN_CLUSTER	Cluster of
 MISC_SPAWNED	Spawned {0}
 MISC_GATHERED	Moved {0} units to the ground floor
 UILABEL_EDITOR_EXIT	Exit to World Generation
+UILABEL_EDITOR_EXIT_FREEPLAY	Exit to Freeplay
 UILABEL_EDITOR_EXIT_SURE	Unsaved! Click again to exit
 MISC_LEVEL_SAVED	Saved level {0}.
 MISC_LEVEL_OTHER_MAP	That level is for the map {0}.
@@ -467,6 +473,10 @@ UILABEL_MAP_PICK_RANDOM_NOTE	A random set-up places camps, units and props when 
 UILABEL_MAP_PICK_LEVEL_NOTE	Yellow: where you start. Green: your units. Red: other units. Grey: mobs. Purple: props.
 UILABEL_MAP_PICK_CAMPS_NOTE	Each faction's camp shows in its own colour, with the room it has round it. Units, props and mobs are placed when the game starts.
 UILABEL_MAP_PICK_LEVEL_BAD	This level file could not be read.
+UILABEL_LEVEL_EDITOR	Level Editor
+UILABEL_MAP_PICK_MAP_EDITOR_TIP	Change the picked map's ground in the Map Editor. Back there comes back to this page
+UILABEL_MAP_PICK_LEVEL_EDITOR_TIP	Place units, mobs and props on the picked map in the Level Editor. Back there comes back to this page
+UILABEL_MAP_PICK_EDITORS_NONE	Only maps made in World Generation open in the editors
 UILABEL_MAP_NICKNAMED	{0} ({1})
 UILABEL_MAP_NICKNAME_TIP	Set a nickname for this map
 MISC_MAP_NICKNAME_Q	Nickname for the map "{0}"

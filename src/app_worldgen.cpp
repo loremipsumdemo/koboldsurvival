@@ -977,9 +977,11 @@ void App::worldGenClick(float x, float y) {
         generateWorld();
     } else if (L.mapEditor.contains(x, y) && ui.generated) {
         playSfx(Sfx::UiClick);
+        editorsFromFreeplay = false;   // opened from World Generation, so it goes back there
         fadeOutThen([this, name = ui.generatedName] { openMapEditor(name); });
     } else if (L.proceed.contains(x, y) && ui.generated) {
         playSfx(Sfx::UiClick);
+        editorsFromFreeplay = false;
         fadeOutThen([this, name = ui.generatedName] { openLevelEditor(name); });
     } else {
         for (int i = 0; i < WORLD_GEN_ROW_COUNT && !ui.themeTab; ++i) {
@@ -1212,7 +1214,7 @@ void App::drawEditorPanel() {
     line(langf("UILABEL_EDITOR_FILE", { std::to_string(text.size()) }) + (dirty ? " *" : ""), dirty ? gold : gray);
     line(lang("UILABEL_EDITOR_HELP1"), gray);
     line(lang("UILABEL_EDITOR_HELP2"), gray);
-    button(L.exit, lang(editor.exitWarned ? "UILABEL_EDITOR_EXIT_SURE" : "UILABEL_EDITOR_EXIT"), false);
+    button(L.exit, lang(editor.exitWarned ? "UILABEL_EDITOR_EXIT_SURE" : editorsFromFreeplay ? "UILABEL_EDITOR_EXIT_FREEPLAY" : "UILABEL_EDITOR_EXIT"), false);
     if (editor.cleanAsk) {
         // Held down for 3 seconds, the button erases everything placed on the level
         dimScreen(0.45f);
@@ -1504,7 +1506,7 @@ void App::editorExit() {
     editing = false;
     gameActive = false;
     audio::stopTracks();
-    openWorldGen();
+    editorReturn(editor.name);
     playSfx(Sfx::UiBack);
 }
 
