@@ -651,7 +651,11 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
             PropWork& pw = w.has<PropWork>(prop) ? *w.get<PropWork>(prop) : w.add(prop, PropWork{});
             pw.workers = (int)workers.size();
             double hands = 0.0;
-            for (ObjectId u : workers) hands += toolWorkFactor(w, u, propKind, StatId::Woodcutting);
+            // A tree felled on your order goes at a Hatchet's pace, or very slowly by hand (land_work.h); one cleared from a
+            // build's way, or by an NPC faction, at the plain pace unless a Hatchet speeds it
+            const FellMark* fm = w.get<FellMark>(prop);
+            const bool ordered = fm->faction == FACTION_PLAYER && !fm->inWay;
+            for (ObjectId u : workers) hands += ordered ? toolOrBareSpeed(w, u, ToolKind::Hatchet) : toolWorkFactor(w, u, propKind, StatId::Woodcutting);
             pw.progress += gameSeconds / 3600.0 * hands / FELL_HOURS;
             if (pw.progress >= 1.0) fellTree(w, prop, workers);
             continue;

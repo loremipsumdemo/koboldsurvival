@@ -87,7 +87,7 @@ ObjectId App::menuTargetAt(float mx, float my) {
         const bool shiftBreak = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0 && (pk.perimeter || pk.tower || pk.slope);
         if (pk.stairs && !world.has<Blueprint>(p) && !shiftBreak) continue;
         const bool orders = world.has<Blueprint>(p) || pk.ladder || pk.door || shiftBreak || (pk.perimeter && !pk.solid) ||
-                            pk.movable || pk.roadMark || !pk.regrowsInto.empty() || hasCargo(world, p);   // the land work (land_work.h)
+                            pk.movable || pk.roadMark || pk.mound || !pk.regrowsInto.empty() || hasCargo(world, p);   // the land work (land_work.h)
         if ((propInfo(kind).use == PropUse::None && !destroyedByHand(kind) && !ownAltar(world, p) && !orders) || (hidden(p) && !world.has<Foundation>(p))) continue;
         const Transform* pt = world.get<Transform>(p);
         const float d2 = (pt->x - ex) * (pt->x - ex) + (pt->y - ey) * (pt->y - ey) + (pt->z - ez) * (pt->z - ez);
@@ -279,7 +279,7 @@ std::vector<MenuAction> App::menuActionsFor(ObjectId target) {
         // feed Stone to a spent one, put down what a vehicle holds
         if (!world.has<Blueprint>(target) && !picked.empty()) {
             const PropInfo& pi = propInfo(p->kind);
-            if (pi.fellable && unitWithTool(world, picked, ToolKind::Hatchet) != NO_OBJECT) out.push_back(MenuAction::Fell);
+            if (pi.fellable) out.push_back(MenuAction::Fell);   // with no Hatchet, very slowly
             if (propTakesLandJob(world, target, LandJob::DigUp) || propTakesLandJob(world, target, LandJob::DigMound)) out.push_back(MenuAction::DigUp);
             if (propTakesLandJob(world, target, LandJob::DigRoad)) out.push_back(MenuAction::DigRoad);
             if (propTakesLandJob(world, target, LandJob::Load)) {
@@ -910,10 +910,11 @@ void App::pickMenuAction(MenuAction a) {
         break;
     case MenuAction::Fell: {
         // A tree felled on your order, by a unit with a Hatchet: logs and a Stump, which grows back unless it is dug up (felling.h)
-        const ObjectId u = unitWithTool(world, actors, ToolKind::Hatchet);
+        // With a Hatchet if any selected unit has one; by hand, very slowly, if not
+        ObjectId u = unitWithTool(world, actors, ToolKind::Hatchet);
         if (u == NO_OBJECT) {
-            refuse(lang("MISC_NEEDS_HATCHET"));
-            return;
+            u = actors[0];
+            showNotice(lang("MISC_NO_HATCHET_SLOW"));
         }
         markToFell(world, target, factionOf(world, u), false);
         issuePropOrder(world, terrain, { u }, target, PropAction::Use);
@@ -936,6 +937,8 @@ void App::pickMenuAction(MenuAction a) {
             }
             if (!why) why = not_;
         }
+        if (sent && job == LandJob::Load && unitWithTool(world, actors, ToolKind::Pickaxe) == NO_OBJECT) showNotice(lang("MISC_NO_PICKAXE_SLOW"));
+        if (sent && (job == LandJob::DigUp || job == LandJob::DigRoad) && unitWithTool(world, actors, ToolKind::Shovel) == NO_OBJECT) showNotice(lang("MISC_NO_SHOVEL_SLOW"));
         if (!sent) {
             refuse(langf(why ? why : "MISC_SELECT_UNIT_FIRST", { std::to_string(propInfo(world.get<Prop>(target)->kind).regrowStone) }));
             return;

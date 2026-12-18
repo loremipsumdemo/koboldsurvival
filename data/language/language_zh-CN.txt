@@ -1071,6 +1071,9 @@ MISC_LAND_JOB_GONE	那里已经不能这样做了
 MISC_NEEDS_SHOVEL	需要带着铁锹的单位（在工具工作台制作）
 MISC_NEEDS_PICKAXE	需要带着镐的单位（在工具工作台制作）
 MISC_NEEDS_HATCHET	需要带着手斧或斧头的单位（在工具工作台制作）
+MISC_NO_HATCHET_SLOW	没有手斧：徒手砍伐，非常慢
+MISC_NO_PICKAXE_SLOW	没有镐：徒手撬动，非常慢
+MISC_NO_SHOVEL_SLOW	没有铁锹：徒手挖掘，非常慢
 MISC_NEEDS_EMPTY_VEHICLE	需要握着有空位的空手推车或货车的单位
 MISC_NEEDS_STONE_TO_FEED	需要带着 {0} 块石头的单位（背包里或所握的车里）
 MISC_DIGS_UP	{0} 挖出一棵树苗
@@ -2129,11 +2132,11 @@ ITEM_168_DESC	威力加倍的黄色炸弹：放在建筑旁，几秒后爆炸，
 ITEM_169_NAME	终极炸弹
 ITEM_169_DESC	威力三倍的红色炸弹：放在建筑旁，几秒后爆炸，波及得更远。四颗可炸开一扇铁门或龙晶门。
 ITEM_170_NAME	铁锹
-ITEM_170_DESC	长柄铁锹。携带时可挖出树桩得到树苗、更快清理树桩并挖路。拿在手上时，单位可以勘探寻找小部件。
+ITEM_170_DESC	长柄铁锹。携带时挖树桩取树苗和挖路的速度是徒手的四到六倍，清理树桩也更快。拿在手上时，单位可以勘探寻找小部件。
 ITEM_171_NAME	镐
-ITEM_171_DESC	带在身上采矿快一半，还能撬起巨石、矿石或龙晶，装进手推车或货车。
+ITEM_171_DESC	携带时采矿快一半，撬动巨石、矿石或龙晶装上手推车或货车的速度是徒手的六倍。
 ITEM_172_NAME	手斧
-ITEM_172_DESC	小斧头。带在身上伐木快一半，按你的命令可把树砍成树桩。
+ITEM_172_DESC	小斧头。携带时伐木快一半，按命令砍树的速度是徒手的六倍。
 ITEM_173_NAME	石铲
 ITEM_173_DESC	绑在木棍上的扁石。能做铁锹做的事（包括勘探），只是慢一些。
 ITEM_174_NAME	石镐

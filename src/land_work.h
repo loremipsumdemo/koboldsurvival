@@ -30,6 +30,8 @@
 
 enum class ToolKind { Shovel, Pickaxe, Hatchet };
 inline constexpr float IRON_TOOL_SPEED = 1.5f;
+// A Fell order or a Load done with no Hatchet or Pickaxe: still done, so nothing is locked behind a tool, but at this pace
+inline constexpr float NO_TOOL_SPEED = 0.25f;
 inline constexpr float STONE_TOOL_SPEED = 1.25f;
 inline constexpr float ROAD_SPEED = 1.25f;
 
@@ -75,6 +77,11 @@ struct PlantOrder {
 // World resource: a road digger's next mark, ordered by landWorkSystem (which has the Terrain to send it there)
 struct RoadsNext {
     std::vector<std::pair<ObjectId, ObjectId>> orders;   // unit, Road Mark
+    std::vector<ObjectId> planters;                        // units that dug up a Sapling to plant at their ReplantAt
+};
+// On a unit sent to dig up a Stump for its faction's replanting: where it plants the Sapling after (not saved)
+struct ReplantAt {
+    float x = 0.0f, z = 0.0f;
 };
 // World resource: the tiles dug into roads in play, by Terrain::cornerKey (saved)
 struct DugRoads {
@@ -90,6 +97,8 @@ float toolSpeed(World& w, ObjectId u, ToolKind kind);
 inline bool hasTool(World& w, ObjectId u, ToolKind kind) { return toolSpeed(w, u, kind) > 0.0f; }
 // What a worker's tools do to working a prop: Mining with a Pickaxe, Woodcutting with a Hatchet, clearing a Stump with a Shovel; else 1
 float toolWorkFactor(World& w, ObjectId u, PropKind kind, StatId stat);
+// The pace of a job that wants this tool: the tool's speed, or NO_TOOL_SPEED without one
+float toolOrBareSpeed(World& w, ObjectId u, ToolKind kind);
 // The first of these units with the tool, or NO_OBJECT
 ObjectId unitWithTool(World& w, const std::vector<ObjectId>& units, ToolKind kind);
 
@@ -165,3 +174,6 @@ ObjectId prospect(World& w, Terrain& t, ObjectId u);
 // The Widgets a Mound gives, from its id and the clock: 1 to 5, or 20 one time in 20
 int moundWidgets(ObjectId mound, double clock);
 int widgetItem();
+// The factions that run by themselves (land_work.cpp): their hourly replanting and their daily roads from each Gate to the Altar
+void replantClaims(World& w, Terrain& t);
+void layNpcRoads(World& w, Terrain& t);

@@ -362,9 +362,21 @@ std::string App::controlCommand(const std::string& line) {
         const Transform ut = *world.get<Transform>(u);
         auto propName = [&](ObjectId p) { return propInfo(world.get<Prop>(p)->kind).key; };
         if (sub == "setup") {
+            std::string bare;
+            words >> bare;   // land setup bare: no tools given (and any carried are taken), to try the work by hand
             for (ObjectId e : world.view<Selected>()) world.remove<Selected>(e);
             world.add(u, Selected{});
+            if (bare == "bare") {
+                if (Inventory* inv = world.get<Inventory>(u)) {
+                    for (ItemStack& s : inv->slots) {
+                        const ItemDef* d = s.count > 0 ? findItem(s.item) : nullptr;
+                        if (d && (hasTag(*d, "shovel") || hasTag(*d, "pickaxe") || hasTag(*d, "hatchet"))) s = ItemStack{};
+                    }
+                }
+                if (Equipment* eq = world.get<Equipment>(u)) eq->items[GearSlot::MainHand] = 0;
+            }
             for (const char* name : { "Shovel", "Pickaxe", "Hatchet", "Stone" }) {
+                if (bare == "bare" && std::string(name) != "Stone") continue;
                 for (int id = 1; id < 400; ++id) {
                     const ItemDef* d = findItem(id);
                     if (d && d->name == name) giveOrDrop(world, u, id, std::string(name) == "Stone" ? 10 : 1);
@@ -401,6 +413,22 @@ std::string App::controlCommand(const std::string& line) {
             play::session.contextMenu = play::ContextMenu{ true, 0.0f, 0.0f, p, offered };
             pickMenuAction(it->second);
             return "land menu: " + act + " picked on " + propName(p) + (notice.empty() ? "" : " (" + notice + ")");
+        }
+        if (sub == "npc") {
+            // The once-a-day roads and the hourly replanting run now
+            layNpcRoads(world, terrain);
+            replantClaims(world, terrain);
+            int marks = 0;
+            std::map<int, int> byFaction;
+            for (ObjectId p : world.view<Prop, Owner>()) {
+                if (propInfo(world.get<Prop>(p)->kind).roadMark) {
+                    ++marks;
+                    ++byFaction[world.get<Owner>(p)->faction];
+                }
+            }
+            std::string out = "land npc: road marks " + std::to_string(marks) + ", replanting " + std::to_string(world.view<ReplantAt>().size());
+            for (const auto& [f, n] : byFaction) out += " f" + std::to_string(f) + "=" + std::to_string(n);
+            return out;
         }
         if (sub == "push") {
             long long id = 0;
@@ -455,15 +483,16 @@ std::string App::controlCommand(const std::string& line) {
             {
                 // Planted wood by faction: trees and Saplings with an owner (land_work.h's replanting)
                 std::map<int, int> planted;
-                int mounds = 0, sulfurNodes = 0, oreNodes = 0;
+                int mounds = 0, sulfurNodes = 0, oreNodes = 0, marks = 0, replanting = (int)world.view<ReplantAt>().size();
                 for (ObjectId p : world.view<Prop>()) {
                     const PropInfo& pi = propInfo(world.get<Prop>(p)->kind);
                     if (pi.mound) ++mounds;
+                    if (pi.roadMark) ++marks;
                     if (pi.key == "SulfurDeposit") ++sulfurNodes;
                     if (pi.key == "Ore") ++oreNodes;
                     if ((pi.fellable || pi.sapling) && world.has<Owner>(p)) ++planted[world.get<Owner>(p)->faction];
                 }
-                out << " | mounds " << mounds << " | ore " << oreNodes << " sulfur " << sulfurNodes << " | planted";
+                out << " | road marks " << marks << " replanting " << replanting << " | mounds " << mounds << " | ore " << oreNodes << " sulfur " << sulfurNodes << " | planted";
                 for (const auto& [f, n] : planted) out << " f" << f << "=" << n;
             }
             out << "\n";

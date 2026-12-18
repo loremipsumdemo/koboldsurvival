@@ -154,6 +154,11 @@ float toolWorkFactor(World& w, ObjectId u, PropKind kind, StatId stat) {
     return s > 0.0f ? s : 1.0f;
 }
 
+float toolOrBareSpeed(World& w, ObjectId u, ToolKind kind) {
+    const float s = toolSpeed(w, u, kind);
+    return s > 0.0f ? s : NO_TOOL_SPEED;
+}
+
 ObjectId unitWithTool(World& w, const std::vector<ObjectId>& units, ToolKind kind) {
     for (ObjectId u : units) {
         if (hasTool(w, u, kind)) return u;
@@ -187,11 +192,11 @@ bool landJobFits(World& w, ObjectId u, ObjectId prop, LandJob job, const char** 
     switch (job) {
     case LandJob::DigUp:
     case LandJob::DigRoad:
+        break;   // by hand, very slowly, with no Shovel
     case LandJob::DigMound:
         if (!hasTool(w, u, ToolKind::Shovel)) return no("MISC_NEEDS_SHOVEL");
         break;
     case LandJob::Load:
-        if (!hasTool(w, u, ToolKind::Pickaxe)) return no("MISC_NEEDS_PICKAXE");
         if (cargoRoom(w, barrowOf(w, u)) <= 0) return no("MISC_NEEDS_EMPTY_VEHICLE");
         break;
     case LandJob::FeedStone:
@@ -233,7 +238,12 @@ bool landJobWork(World& w, ObjectId prop, std::vector<ObjectId>& workers, double
         return true;
     }
     double perHour = 0.0;
-    for (ObjectId u : workers) perHour += 1.0 / workHoursFor(levelOf(statsOf(w, u), jobStat(job)));
+    for (ObjectId u : workers) {
+        // Prying a node loose goes at a Pickaxe's pace, or very slowly by hand
+        const double pace = job == LandJob::Load ? toolOrBareSpeed(w, u, ToolKind::Pickaxe)
+                          : job == LandJob::FeedStone ? 1.0 : toolOrBareSpeed(w, u, ToolKind::Shovel);
+        perHour += pace / workHoursFor(levelOf(statsOf(w, u), jobStat(job)));
+    }
     pw.progress += gameSeconds / 3600.0 * perHour / jobHours(job);
     if (pw.progress < 1.0) return true;
 
@@ -247,6 +257,7 @@ bool landJobWork(World& w, ObjectId prop, std::vector<ObjectId>& workers, double
     switch (job) {
     case LandJob::DigUp:
         giveOrDrop(w, doer, saplingItem(), 1);
+        if (w.has<ReplantAt>(doer)) w.resource<RoadsNext>().planters.push_back(doer);
         queueLog(w, langf("MISC_DIGS_UP", { nameOf(w, doer) }), LogKind::Pickup, who);
         queueSoundFrom(w, Sfx::Drop, prop);
         removeProp(w, prop);
@@ -481,6 +492,9 @@ void replantClaims(World& w, Terrain& t) {
         for (ObjectId u : w.view<PlantOrder>()) {
             if (factionOf(w, u) == c.owner) ++own;   // one on its way already
         }
+        for (ObjectId u : w.view<ReplantAt>()) {
+            if (factionOf(w, u) == c.owner) ++own;
+        }
         if (own >= REPLANT_TREES || stump == NO_OBJECT) continue;
         // An idle unit of the faction, in the claim
         ObjectId planter = NO_OBJECT;
@@ -488,8 +502,7 @@ void replantClaims(World& w, Terrain& t) {
             if (w.has<Mob>(u) || factionOf(w, u) != c.owner || w.has<Working>(u) || w.has<PropOrder>(u) || hasPlayerOrder(w, u)) continue;
             const Transform* ut = w.get<Transform>(u);
             if (std::hypot(ut->x - c.x, ut->z - c.z) > c.radius) continue;
-            planter = u;
-            break;
+            if (planter == NO_OBJECT || (hasTool(w, u, ToolKind::Shovel) && !hasTool(w, planter, ToolKind::Shovel))) planter = u;   // one with a Shovel first
         }
         if (planter == NO_OBJECT) continue;
         // A spot in the outer ring, tried round the claim from the hour
@@ -499,10 +512,80 @@ void replantClaims(World& w, Terrain& t) {
             const float r = c.radius * (0.78f + 0.04f * (float)(k % 4));
             const float x = std::floor(c.x + std::cos(turn) * r) + 0.5f, z = std::floor(c.z + std::sin(turn) * r) + 0.5f;
             if (!plantSpotOk(w, t, x, z, 0, c.owner)) continue;
-            removeProp(w, stump);
-            giveOrDrop(w, planter, saplingItem(), 1);
-            orderPlant(w, t, planter, x, z);
+            // It digs the Stump up (a Shovel's job, slow by hand), then plants the Sapling there
+            if (orderLandJob(w, t, planter, stump, LandJob::DigUp)) {
+                if (PropOrder* po = w.get<PropOrder>(planter)) po->automatic = false;   // its own tasks wait for it
+                w.add(planter, ReplantAt{ x, z });
+            }
             break;
+        }
+    }
+}
+namespace {
+bool autoConstructs(World& w, ObjectId u) {
+    const Behaviors* b = w.get<Behaviors>(u);
+    if (!b || b->busy) return false;
+    for (const BehaviorRule& r : b->rules) {
+        if (r.kind == BehaviorKind::AutoConstruct && r.on) return true;
+    }
+    return false;
+}
+}
+
+// Once a second: Road Marks nobody is digging are taken by units of their faction on Auto-Construct with nothing else to do,
+// one with a Shovel first (by hand is slow), within ROAD_DIGGER_REACH tiles; a few a second
+constexpr float ROAD_DIGGER_REACH = 40.0f;
+void autoDigRoads(World& w, Terrain& t) {
+    int sent = 0;
+    for (ObjectId m : w.view<Prop, Transform, Owner>()) {
+        if (sent >= 4) return;
+        if (!propInfo(w.get<Prop>(m)->kind).roadMark || w.has<LandJobMark>(m)) continue;
+        const int faction = w.get<Owner>(m)->faction;
+        const Transform* mt = w.get<Transform>(m);
+        ObjectId best = NO_OBJECT;
+        float bestScore = 1e30f;
+        for (ObjectId u : w.view<Entity, Transform, Behaviors>()) {
+            if (w.has<Mob>(u) || factionOf(w, u) != faction || w.has<Working>(u) || w.has<PropOrder>(u) || hasPlayerOrder(w, u)) continue;
+            if (w.has<Commandable>(u) && !w.has<Citizen>(u)) continue;   // your military take orders, not tasks
+            if (!autoConstructs(w, u)) continue;
+            const Transform* ut = w.get<Transform>(u);
+            const float d = std::hypot(ut->x - mt->x, ut->z - mt->z);
+            if (d > ROAD_DIGGER_REACH) continue;
+            const float score = d + (hasTool(w, u, ToolKind::Shovel) ? 0.0f : 1000.0f);
+            if (score < bestScore) {
+                bestScore = score;
+                best = u;
+            }
+        }
+        if (best == NO_OBJECT || !orderLandJob(w, t, best, m, LandJob::DigRoad)) continue;
+        if (PropOrder* po = w.get<PropOrder>(best)) po->automatic = false;   // its own tasks wait while it digs
+        ++sent;
+    }
+}
+
+// Once a game day, a faction that runs by itself (an NPC faction, or yours in DEMO play) lays a road from each Gate of its
+// Perimeter toward its Altar, stopping short of the Altar's spot, on the tiles that may take one; its units on Auto-Construct
+// dig it (autoDigRoads)
+constexpr int NPC_ROAD_TILES = 40;
+void layNpcRoads(World& w, Terrain& t) {
+    for (const Claim& c : cachedClaims(w)) {
+        if (c.camp || isMobFaction(c.owner) || !runsByItself(w, c.owner)) continue;
+        int marks = 0;
+        for (ObjectId m : w.view<Prop, Owner>()) {
+            if (propInfo(w.get<Prop>(m)->kind).roadMark && w.get<Owner>(m)->faction == c.owner) ++marks;
+        }
+        if (marks > 0) continue;   // the last road is not dug yet
+        for (ObjectId g : w.view<Prop, Transform, Owner>()) {
+            const PropInfo& gi = propInfo(w.get<Prop>(g)->kind);
+            if (!gi.perimeter || gi.solid || w.has<Blueprint>(g) || w.get<Owner>(g)->faction != c.owner) continue;
+            const Transform* gt = w.get<Transform>(g);
+            const float dx = c.x - gt->x, dz = c.z - gt->z, len = std::hypot(dx, dz);
+            if (len < 4.0f || len > c.radius * 1.5f) continue;
+            const int steps = std::min(NPC_ROAD_TILES, (int)len - 3);
+            for (int i = 1; i <= steps; ++i) {
+                const int x = (int)std::floor(gt->x + dx / len * (float)i), z = (int)std::floor(gt->z + dz / len * (float)i);
+                if (roadMarkOk(w, t, x, z)) placeRoadMarks(w, t, x, z, x, z, c.owner);
+            }
         }
     }
 }
@@ -517,6 +600,12 @@ void landWorkSystem(World& w, Terrain& t, float dt) {
         if (w.has<Entity>(u) && w.has<Prop>(mark) && !hasPlayerOrder(w, u)) orderLandJob(w, t, u, mark, LandJob::DigRoad);
     }
     next.orders.clear();
+    for (ObjectId u : next.planters) {
+        const ReplantAt* at = w.get<ReplantAt>(u);
+        if (at && w.has<Entity>(u)) orderPlant(w, t, u, at->x, at->z);
+        w.remove<ReplantAt>(u);
+    }
+    next.planters.clear();
 
     // Mounds sink back after their minute (counted in seconds of play)
     // (only those with a MoundLife: Prospecting gives one, and the hourly pass below gives one to a Mound loaded or placed otherwise)
@@ -594,6 +683,7 @@ void landWorkSystem(World& w, Terrain& t, float dt) {
         for (ObjectId p : w.view<LandJobMark>()) {
             if (!meant.count(p)) w.remove<LandJobMark>(p);
         }
+        autoDigRoads(w, t);
     }
     // Once a game hour: a Sapling put down some other way (a level, the Developer panel) starts growing
     const long long hour = (long long)std::floor(clock / SECONDS_PER_HOUR);
@@ -607,6 +697,7 @@ void landWorkSystem(World& w, Terrain& t, float dt) {
             }
         }
         replantClaims(w, t);
+        if (hour % 24 == 6) layNpcRoads(w, t);   // once a day, in the morning
     }
 }
 

@@ -180,9 +180,13 @@ Tested through the control channel (`land ...` verbs, docs/debug-room.md) in fou
 - C: Fell (Hatchet) leaves a Stump; Dig Up (Shovel) gives a Sapling; Plant puts it in the ground, where it grows into a tree.
 - D: the Build tab's Road is dragged out like a foundation; one Dig Road order digs the whole drag, tile after tile.
 - E: Ore ran out after 8 items into Spent Ore; 5 Stone fed to a Spent Dragon Crystal grew it back after 96 hours.
-- F: NPC factions (and yours in DEMO play) keep the trees they planted, and replant from a Stump when they have fewer than 3.
-  Not built: NPCs making tools, moving Boulders, feeding Stone or digging roads, and Auto-Construct citizens digging your
-  Road marks. The replanting rule did not get a chance to fire in the test runs.
+- F: NPC factions (and yours in DEMO play) keep the trees they planted, and when they have fewer than 3, a unit digs up a
+  Stump and plants the Sapling in the outer claim. Once a day they lay a road from each Gate toward the Altar, and units on
+  Auto-Construct (yours too) dig any Road Marks of their faction. Tested: your faction in DEMO play laid 21 marks from its Gate
+  and its citizens dug them all. The replanting never fired in a test (no faction fell under 3 planted trees).
+  Not built: NPCs moving Boulders or feeding Stone to spent nodes (they harvest out past the claim, where these matter little).
+- No tool locks (owner, 2026-12-18): Fell, Load, Dig Up and Dig Road work without the tool at a quarter of the pace (NO_TOOL_SPEED);
+  only Prospecting and digging a Mound need a Shovel. Tested: bare hands felled a tree and loaded a Boulder.
 - G: Packed Wheelbarrow, Wagon and Airship items; Set Down from the item's menu, like Plant.
 - H: the Research tree at the Altar (18 nodes, 4 branches), with Widgets spent from your stores and packs.
 - I: Prospect: 5 Mounds found 34 to 94 tiles away, all dug in time, 1 to 5 Widgets each. A heavily loaded unit (speed 0.8)

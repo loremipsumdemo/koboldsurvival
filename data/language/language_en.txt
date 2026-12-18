@@ -1071,6 +1071,9 @@ MISC_LAND_JOB_GONE	That can't be done there any more
 MISC_NEEDS_SHOVEL	Needs a unit carrying a Shovel (made at a Tool Workbench)
 MISC_NEEDS_PICKAXE	Needs a unit carrying a Pickaxe (made at a Tool Workbench)
 MISC_NEEDS_HATCHET	Needs a unit carrying a Hatchet or an Axe (made at a Tool Workbench)
+MISC_NO_HATCHET_SLOW	No Hatchet: felled by hand, very slowly
+MISC_NO_PICKAXE_SLOW	No Pickaxe: pried loose by hand, very slowly
+MISC_NO_SHOVEL_SLOW	No Shovel: dug by hand, very slowly
 MISC_NEEDS_EMPTY_VEHICLE	Needs a unit holding an empty Wheelbarrow or Wagon with room
 MISC_NEEDS_STONE_TO_FEED	Needs a unit with {0} Stone, in its pack or the vehicle it holds
 MISC_DIGS_UP	{0} digs up a Sapling
@@ -2129,11 +2132,11 @@ ITEM_168_DESC	A yellow Bomb with twice the blast: plant it beside a building and
 ITEM_169_NAME	Omega Bomb
 ITEM_169_DESC	A red Bomb with three times the blast: plant it beside a building and it blows up after a few seconds, reaching further still. Four break an iron or Dragon Crystal door.
 ITEM_170_NAME	Shovel
-ITEM_170_DESC	A spade on a long handle. Carried, it digs up stumps for Saplings, clears stumps faster and digs roads. Held in hand, its unit can Prospect for Widgets.
+ITEM_170_DESC	A spade on a long handle. Carried, it digs up stumps for Saplings and digs roads four to six times as fast as bare hands, and clears stumps faster. Held in hand, its unit can Prospect for Widgets.
 ITEM_171_NAME	Pickaxe
-ITEM_171_DESC	Carried, it makes Mining half again as fast, and pries a Boulder, Ore or Dragon Crystal loose to load into a Wheelbarrow or Wagon.
+ITEM_171_DESC	Carried, it makes Mining half again as fast, and pries a Boulder, Ore or Dragon Crystal loose for a Wheelbarrow or Wagon six times as fast as bare hands.
 ITEM_172_NAME	Hatchet
-ITEM_172_DESC	A small axe. Carried, it makes Woodcutting half again as fast, and fells a tree to a stump on your order.
+ITEM_172_DESC	A small axe. Carried, it makes Woodcutting half again as fast, and fells a tree on your order six times as fast as bare hands.
 ITEM_173_NAME	Stone Shovel
 ITEM_173_DESC	A flat stone lashed to a stick. Does what a Shovel does, a little slower, Prospecting too.
 ITEM_174_NAME	Stone Pickaxe
