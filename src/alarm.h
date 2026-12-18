@@ -37,9 +37,12 @@ struct Sheltering {
     float x = 0.0f, z = 0.0f;
 };
 // On a unit asleep on the ground (no bed was free in its hours for sleep): it rests at GROUND_SLEEP_SHARE of a bedroll's
-// rate (needs.cpp) and lies where it is till morning, or till it is too scared to sleep. Not saved.
+// rate (needs.cpp) and lies where it is till morning, till it is too scared to sleep, or till a bed comes free (looked for every
+// GROUND_BED_LOOK_SECONDS; its faction lays the bedrolls it is short, npc_camps.h), when it gets up and goes to sleep in that.
+// Shown with the Sleeping emote. Not saved.
 struct GroundSleep {};
 constexpr double GROUND_SLEEP_SHARE = 0.5;
+constexpr float GROUND_BED_LOOK_SECONDS = 5.0f;
 
 bool villageAlarm(World& w, int faction);
 // Too scared to sleep: its village is on alarm, or a hostile is near (hostileNear)

@@ -1,4 +1,5 @@
 #include "profile.h"
+#include "airship.h"
 #include "bombs.h"
 #include "systems_internal.h"
 #include "alarm.h"
@@ -192,10 +193,44 @@ ObjectId harvestTarget(World& w, const std::vector<Claim>& claims, ObjectId u, i
     if (!yieldsItems(kind)) return NO_OBJECT;
     const int faction = factionOf(w, u);
     const std::vector<ObjectId> worked = workedProps(w);
-    return nearestProp(w, *ut, [&](ObjectId p) {
-        return w.get<Prop>(p)->kind == kind && inOwnClaim(w, claims, p, faction) && !lockShutFor(w, claims, p, u) &&
-               countIn(worked, p) < propInfo(kind).workers;
-    });
+    const int workers = propInfo(kind).workers;
+    if (!factionRunsItself(faction)) {
+        return nearestProp(w, *ut, [&](ObjectId p) {
+            return w.get<Prop>(p)->kind == kind && inOwnClaim(w, claims, p, faction) && !lockShutFor(w, claims, p, u) &&
+                   countIn(worked, p) < workers;
+        });
+    }
+    // A faction that runs itself finds its trees, boulders and ore past its claim too (behavior.h HARVEST_ROAM): the nearest to the
+    // unit round the claim it is nearest, never in another faction's claim nor marked by another faction to clear
+    const Claim* home = nullptr;
+    float homeD2 = 0.0f;
+    for (const Claim& c : claims) {
+        if (c.owner != faction) continue;
+        const float d2 = distSq(c.x, c.z, ut->x, ut->z);
+        if (!home || d2 < homeD2) {
+            home = &c;
+            homeD2 = d2;
+        }
+    }
+    if (!home) return NO_OBJECT;
+    const float reach = home->radius + HARVEST_ROAM;
+    std::vector<ObjectId> near;
+    propsNear(w, home->x, home->z, reach, near);
+    ObjectId best = NO_OBJECT;
+    float bestD2 = 0.0f;
+    for (ObjectId p : near) {
+        const Prop* pp = w.get<Prop>(p);
+        const Transform* pt = w.get<Transform>(p);
+        if (!pp || !pt || pp->kind != kind || w.has<Blueprint>(p) || storeyOf(w, p) != 0) continue;
+        const float d2 = distSq(pt->x, pt->z, ut->x, ut->z);
+        if (best != NO_OBJECT && d2 >= bestD2) continue;
+        if (distSq(pt->x, pt->z, home->x, home->z) > reach * reach || countIn(worked, p) >= workers || lockShutFor(w, claims, p, u)) continue;
+        if (!claimAt(claims, pt->x, pt->z, faction) && claimAt(claims, pt->x, pt->z)) continue;   // another faction's land
+        if (const FellMark* m = w.get<FellMark>(p); m && m->faction != faction) continue;
+        best = p;
+        bestD2 = d2;
+    }
+    return best;
 }
 
 bool onOtherOrder(World& w, ObjectId u, const Behaviors& b) {
@@ -821,9 +856,9 @@ bool startStep(World& w, Terrain& t, const std::vector<Claim>& claims, ObjectId 
         jr.why = BehaviorWait::None;
         if (w.has<Mob>(u) || w.has<Carrying>(u) || w.has<Occupying>(u)) return false;
         // A Fortified unit clears only what stands where its faction is laying a piece (felling.h), and once the Perimeter is secure,
-        // not while it holds a gate or a Guard Post
+        // not while it holds a gate, a Guard Post or a Watchtower
         const bool guard = w.has<Fortified>(u);
-        if (guard && (w.has<GateKeeper>(u) || w.has<GuardPostDuty>(u)) && perimeterState(w, factionOf(w, u)) == 1) return false;
+        if (guard && (w.has<GateKeeper>(u) || w.has<GuardPostDuty>(u) || w.has<TowerDuty>(u)) && perimeterState(w, factionOf(w, u)) == 1) return false;
         const ObjectId junk = junkTarget(w, claims, u, guard || inWayOnly);
         if (junk == NO_OBJECT) {
             jr.why = BehaviorWait::NoProp;
@@ -1725,7 +1760,19 @@ void thinkUnits(World& w, Terrain& t, float stepDt, Rng& rng, unsigned thinkTick
         if (b->busy && b->step.kind == BehaviorKind::Sleep) {
             const bool scared = tooScaredToSleep(w, u);
             if (w.has<GroundSleep>(u)) {
-                if (night && !scared) continue;
+                if (night && !scared) {
+                    // On the ground only till a bed comes free (a bedroll laid for it finishes, or another gets up): it looks now and
+                    // then, and goes to sleep in it
+                    if (BehaviorRule* r = stepRule(*b); r && r->cooldown <= 0.0f && storeyOf(w, u) == 0) {
+                        r->cooldown = GROUND_BED_LOOK_SECONDS;
+                        if (const ObjectId bed = restTarget(w, claims, u); bed != NO_OBJECT) {
+                            w.remove<GroundSleep>(u);
+                            b->stepProp = bed;
+                            autoGo(w, t, u, bed, PropAction::Occupy);
+                        }
+                    }
+                    continue;
+                }
                 w.remove<GroundSleep>(u);
                 b->busy = false;
                 if (BehaviorRule* r = stepRule(*b)) r->cooldown = scared ? NO_BED_RETRY_SECONDS : BEHAVIOR_RETRY_SECONDS;
@@ -1832,6 +1879,15 @@ void thinkUnits(World& w, Terrain& t, float stepDt, Rng& rng, unsigned thinkTick
             const Transform* pt = w.get<Transform>(duty->post);
             if (onPerimeterTop(w, u)) climbDownPerimeter(w, t, u);
             else if (ut && pt && storeyOf(w, u) == 0 && std::hypot(ut->x - pt->x, ut->z - pt->z) > GATE_KEEP_REACH) fortWalk(w, t, u, Vec2{ pt->x, pt->z }, 0);
+        } else if (const TowerDuty* tower = w.get<TowerDuty>(u); tower && w.has<Fortified>(u)) {
+            // Holds a Watchtower: up it, shooting from there (below a Guard Post, above the route)
+            b->idleFor = 0.0f;
+            w.remove<Patrolling>(u);
+            const Occupying* oc = w.get<Occupying>(u);
+            if (!(oc && oc->prop == tower->tower) && !w.has<PropOrder>(u) && !w.has<Boarding>(u)) {
+                if (onPerimeterTop(w, u)) climbDownPerimeter(w, t, u);
+                else if (storeyOf(w, u) == 0) autoGo(w, t, u, tower->tower, PropAction::Occupy);
+            }
         } else if (w.has<Fortified>(u)) {
             const PerimeterRoute& route = perimeterRoute(w, factionOf(w, u));
             if (route.available && !route.points.empty()) {

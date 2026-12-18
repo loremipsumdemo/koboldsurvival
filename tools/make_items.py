@@ -911,10 +911,19 @@ def log(c, m, dark=False):
     c.circ(d, 7.5, 23, 0.7)
 
 
-def oak_log(c):
-    log(c, ((112, 76, 44), (146, 104, 64), (72, 46, 26)))
-    c.ell(GREEN[0], 18, 1, 26, 7)
-    c.line(GREEN[2], 0.8, (19, 6), (25, 2))
+def rotten_log(c):
+    # Rubbish: the Wood Log's shape gone grey and soft, its end crumbled dark with holes, moss on top and pale fungus on its side
+    log(c, ((96, 86, 70), (122, 110, 90), (60, 52, 42)))
+    c.ell((92, 74, 52), 2, 16, 13, 30)
+    c.ell((124, 100, 70), 3.5, 18, 11.5, 28)
+    c.circ((52, 40, 30), 6.2, 21.5, 1.6)
+    c.circ((52, 40, 30), 9.2, 25.2, 1.0)
+    c.ell(GREEN[2], 10, 6, 21, 12.5)
+    c.ell(GREEN[0], 12, 6.6, 19, 10.8)
+    c.ell(GREEN[2], 18.5, 3.6, 25, 8)
+    for x, y in ((19.5, 19.5), (23.5, 16.5)):
+        c.line((206, 196, 170), 0.9, (x, y + 2.2), (x, y))
+        c.ell((236, 226, 200), x - 2, y - 1.6, x + 2, y + 0.8)
 
 
 def wood_log(c):
@@ -1743,7 +1752,7 @@ def bomb(c):
 
 PLAIN = {
     'Gizmo': gizmo, 'Torch': torch,
-    'Iron Ore': ore, 'Oak Log': oak_log, 'Healing Herb': healing_herb, 'Gold Coin': gold_coin, 'Wolf Pelt': wolf_pelt,
+    'Iron Ore': ore, 'Rotten Log': rotten_log, 'Healing Herb': healing_herb, 'Gold Coin': gold_coin, 'Wolf Pelt': wolf_pelt,
     'Ancient Relic': relic, 'Health Potion': health_potion, 'Mana Potion': mana_potion, 'Elixir of Might': elixir, 'Bread': bread,
     'Antidote': antidote, 'Apple': apple, 'Wild Berries': berries, 'Hard Biscuit': biscuit, 'Cheese Wedge': cheese,
     'Smoked Fish': smoked_fish, 'Honey Cake': honey_cake, 'Mutton Pie': pie, 'Stew Bowl': stew, 'Roast Boar Leg': roast_leg,

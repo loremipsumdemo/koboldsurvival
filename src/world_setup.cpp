@@ -558,8 +558,11 @@ struct LevelBuilder {
             bool high;       // keeps to the higher ground, else the lower
             bool inland;     // keeps RESOURCE_SHORE_GAP tiles from water
         };
+        // Ore comes a quarter as often as boulders (measured on the first Freeplay map: 179 ore to 729 boulders; 0.034 gave 163). Each
+        // kind rolls on its own stream (k below), so changing one kind's chance moves no other kind's nodes, and a lower chance keeps a
+        // subset of the same nodes: a map still has the same nodes every time it is started.
         std::vector<Resource> kinds{ { PropKind::Tree, 0.22f, false, true }, { PropKind::Boulder, 0.09f, false, false },
-                                     { PropKind::Ore, 0.06f, true, false }, { PropKind::Mushroom, 0.03f, false, false } };
+                                     { PropKind::Ore, 0.038f, true, false }, { PropKind::Mushroom, 0.03f, false, false } };
         PropKind crystal = PropKind::Ore;
         if (propKindNamed("DragonCrystal", crystal)) kinds.push_back({ crystal, 0.008f, true, false });
 

@@ -73,6 +73,9 @@ constexpr float BEHAVIOR_RETRY_SECONDS = 1.0f;
 // With no bed to be had (none free, or the one chosen could not be reached), the Sleep and Rest tasks are not looked at again for an
 // in-game hour (real seconds, from the length of the day in calendar.h)
 constexpr float NO_BED_RETRY_SECONDS = (float)(SECONDS_PER_HOUR / GAME_SECONDS_PER_REAL_SECOND);
+// Auto-Harvest for a faction that runs itself (an NPC faction): what its claim has none of (its claim is cleared to build on,
+// felling.h), it goes out for, to the nearest within this far past the edge of its claim, outside every other faction's claim
+constexpr float HARVEST_ROAM = 40.0f;
 
 struct BehaviorRule {
     bool on = true;

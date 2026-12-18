@@ -7,8 +7,10 @@
 //    Altar or camp, or away from your claims to make a camp, and rests in a bed or bedroll till it is back to full health.
 //  - A camp is a campfire with no one but the faction's own units within CAMP_CLEAR_RANGE; it claims CAMP_CLAIM_RADIUS
 //    of land (claims.h).
-//  - Every claim of another faction, Altar's or camp's, has a bed, bedroll or bedroll blueprint for each of its units in it: one
-//    short, and a free bedroll blueprint (building.h) is laid round the middle of the claim (claimBedSystem), never more.
+//  - Every claim, yours too, Altar's or camp's, has a bed, bedroll or bedroll blueprint for each unit that calls it home (its
+//    faction's nearest claim, wherever the unit is now): the ones missing are laid all at once as free bedroll blueprints
+//    (building.h) round the middle of the claim (claimBedSystem), which finish themselves an hour later. A unit sleeps on the
+//    ground only when no bed is free when it lies down, and gets up for one that comes free in the night (automation.cpp).
 //  - Below half hunger and not busy, a unit goes for food: on the ground, or in its own faction's stores. Your units
 //    (military and citizens) do the same when their Eat task is on and they are below its percent with no food on them.
 //  - A bedroll or campfire out in the open (off buildings, outside every Altar's claim) is gone after
@@ -22,6 +24,8 @@ inline constexpr int FORAGE_BELOW_PERCENT = 50;
 inline constexpr int HUNGER_FLOOR_PERCENT = 10;           // other factions' units never go hungrier, unless caged
 inline constexpr float FORAGE_RANGE = 40.0f;
 inline constexpr float FORAGE_SECONDS = 60.0f;            // a trip for food is given up after this long
+inline constexpr int CLAIM_BEDROLLS_MOST = 40;            // the most bedroll blueprints one claim gets in one look
+inline constexpr float CLAIM_BEDROLL_REACH = 14.0f;       // how far from the middle of a claim they are laid
 
 // A unit of a faction that keeps camps and retreats (not yours, not a mob's, not the Factionless)
 bool campNpc(World& w, ObjectId u);
@@ -30,6 +34,6 @@ void startRetreat(World& w, ObjectId u);
 void npcCampSystem(World& w, Terrain& t, float dt, double gameSeconds);
 void outdoorDecaySystem(World& w, double gameSeconds);
 
-// Looks at every other faction's claim: fewer beds, bedrolls and bedroll blueprints than units of the faction in it gets one more
-// bedroll blueprint round the middle of it. Called as the NPC builders look around.
+// Looks at every claim, yours too: fewer beds, bedrolls and bedroll blueprints than the units that call it home gets the bedroll
+// blueprints missing round the middle of it. Called as the NPC builders look around.
 void claimBedSystem(World& w, Terrain& t);

@@ -19,6 +19,7 @@ int App::init() {
     }
     settings = loadSettings(settingsFilePath());
     logFilterFromText(logFilter, settings.logFilter);   // the Game tab's filter as it was left
+    mapLayersFromText(mapLayers, settings.mapLayers);   // and the world map's layers
     fonts =openUiFonts(settings.fontScale, settings.fontPath, settings.language);
     appliedFontScale = settings.fontScale;
     appliedFontPath = settings.fontPath;

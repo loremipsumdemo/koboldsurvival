@@ -390,7 +390,12 @@ bool App::gameLogHovered(int W, int H) {
 }
 
 WorldMapLayout App::worldMapFor(int W, int H) {
-    return layoutWorldMap(W, H, mapDragX, mapDragY);
+    // Each layer button: a square for its mark, then its name
+    const float s = uiScaleFor((float)H);
+    const float rowH = std::floor(renderer.listTextHeight("Ag") + 8.0f * s);
+    float widths[MAP_LAYER_COUNT];
+    for (int i = 0; i < MAP_LAYER_COUNT; ++i) widths[i] = std::ceil(rowH + renderer.listTextWidth(lang(MAP_LAYER_LABELS[i])) + 10.0f * s);
+    return layoutWorldMap(W, H, mapDragX, mapDragY, widths, rowH);
 }
 
 bool App::mapGroundAt(int W, int H, float x, float y, float& gx, float& gz) {

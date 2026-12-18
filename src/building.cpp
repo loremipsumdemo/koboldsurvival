@@ -18,6 +18,7 @@
 #include "inventory.h"
 #include "items.h"
 #include "calendar.h"
+#include "recipes.h"
 #include "squads.h"
 #include "systems_internal.h"
 #include "world_labels.h"
@@ -1176,9 +1177,10 @@ PieceCheck checkPiece(World& w, PropKind kind, int x, int z, int owner, int leve
 }
 
 void collapseCheck(World& w) {
-    // Floor by floor up each building: an upper floor tile is held up by a finished wall, door, ladder or stairs under it on the floor
-    // below, or by such a tile of its own floor at most FLOOR_SPAN tiles away across floor tiles. One that is not falls in, with
-    // everything on it and above it on that tile. Then it is looked at again, as what stood on it held up the floors above.
+    // Floor by floor up each building: a finished upper floor tile is held up by a finished wall, door, ladder or stairs under it on the
+    // floor below, or by such a tile of its own floor at most FLOOR_SPAN tiles away across floor tiles (finished ones, or ones still
+    // being laid). One that is not falls in, with everything on it and above it on that tile. Then it is looked at again, as what stood
+    // on it held up the floors above. Floors not built yet never fall (they wait for their walls).
     for (int pass = 0; pass < STOREY_MAX + 1; ++pass) {
         const BuildingMap& m = cachedBuildingMap(w);   // nothing is taken away until it has been read through
         std::unordered_set<long long> seen;
@@ -1189,19 +1191,25 @@ void collapseCheck(World& w) {
             seen.insert(tiles.begin(), tiles.end());
             for (int level = 1; level <= STOREY_MAX; ++level) {
                 std::unordered_map<long long, int> reach;   // floor tile -> tiles from a held-up one (-1: not reached)
+                std::unordered_set<long long> unbuilt;      // of those, the ones not built yet
                 std::vector<long long> frontier;
                 bool any = false;
                 for (long long tk : tiles) {
                     const ObjectId fl = mapGet(m.floor, levelKey(keyX(tk), keyZ(tk), level));
                     if (fl == NO_OBJECT) continue;
-                    any = true;
+                    // Only a finished floor falls. One not built yet (a blueprint, or a ghost waiting for its stage) never does, but it
+                    // carries the hold across to its finished neighbours, as the scaffolding of a floor being laid would: a floor is built
+                    // a tile at a time in any order, and a finished tile in its middle is not yet joined to the walls by finished ones.
+                    // Without this, every building laid from a plan with an upper floor lost it, and all above it, as it was built.
+                    if (w.has<Blueprint>(fl)) unbuilt.insert(tk);
+                    else any = true;
                     const ObjectId p = mapGet(m.piece, levelKey(keyX(tk), keyZ(tk), level - 1));
                     const bool holds = p != NO_OBJECT && !w.has<Blueprint>(p) &&
                                        (isWallOrDoor(w, p) || propInfo(w.get<Prop>(p)->kind).ladder || propInfo(w.get<Prop>(p)->kind).stairs);
                     reach[tk] = holds ? 0 : -1;
                     if (holds) frontier.push_back(tk);
                 }
-                if (!any) break;
+                if (!any) continue;   // the floors above are still looked at: one left over a level that has none is held by nothing
                 for (size_t i = 0; i < frontier.size(); ++i) {
                     const long long tk = frontier[i];
                     const int d = reach[tk];
@@ -1216,7 +1224,7 @@ void collapseCheck(World& w) {
                 }
                 bool fell = false;
                 for (const auto& [tk, d] : reach) {
-                    if (d >= 0) continue;
+                    if (d >= 0 || unbuilt.count(tk)) continue;
                     fallen.insert(levelKey(keyX(tk), keyZ(tk), level));
                     fell = true;
                 }
@@ -2027,7 +2035,7 @@ bool startBuildStep(World& w, Terrain& t, ObjectId u, Behaviors& b, BehaviorRule
     // (they come first then; until the ring is whole there is nothing to keep shut, and every hand builds it). An order of yours to build
     // one blueprint is not held to that.
     const bool fortified = w.has<Fortified>(u);
-    if (only == NO_OBJECT && fortified && (w.has<GateKeeper>(u) || w.has<GuardPostDuty>(u)) && perimeterState(w, factionOf(w, u)) == 1) return false;
+    if (only == NO_OBJECT && fortified && (w.has<GateKeeper>(u) || w.has<GuardPostDuty>(u) || w.has<TowerDuty>(u)) && perimeterState(w, factionOf(w, u)) == 1) return false;
     // An NPC faction builds in the order its Build Priority rule says (Faction Rules): its Perimeter before anything else while any piece of it
     // waits to be built, or the base before the Perimeter
     bool perimeterOnly = fortified && only == NO_OBJECT, baseOnly = false;
@@ -2057,99 +2065,109 @@ bool startBuildStep(World& w, Terrain& t, ObjectId u, Behaviors& b, BehaviorRule
         auto wallAt = [&](int ax, int az) { return isWallOrDoor(w, mapGet(pieces.piece, levelKey(ax, az, lv))); };
         return (wallAt(x - 1, z) || wallAt(x + 1, z)) && (wallAt(x, z - 1) || wallAt(x, z + 1));
     };
-    std::vector<std::pair<float, ObjectId>> wanted, rest;
-    for (ObjectId e : w.view<Blueprint, Prop, Transform>()) {
-        // A ghost waits for its stage; nobody builds what is being pulled down
-        if (only != NO_OBJECT && e != only) continue;
-        if (ownerOf(w, e) != faction || w.get<Blueprint>(e)->ghost || w.has<Condemned>(e) || w.has<FreeBuild>(e)) continue;
-        if (perimeterOnly && !isPerimeterWork(w, e)) continue;
-        if (baseOnly && isPerimeterWork(w, e)) continue;
-        const Vec2 at = approachOf(w, u, e);
-        const float floors = (float)std::abs(workStorey(w, e) - storeyOf(w, u)) * 20.0f;
-        const float d2 = (at.x - ut->x) * (at.x - ut->x) + (at.z - ut->z) * (at.z - ut->z) + floors * floors;
-        (corner(e) ? wanted : rest).push_back({ d2, e });
-    }
-    // Builders are spread: a blueprint nobody else is working comes before one that has builders, the nearest first among
-    // equals. The count is of live units' jobs, so a unit that dies, is ordered away, gives up or whose blueprint is gone
-    // frees its claim with no clean-up.
-    std::unordered_map<ObjectId, int> builders;
-    for (ObjectId o : w.view<BuildJob>()) {
-        const BuildJob* j = w.get<BuildJob>(o);
-        if (o == u || w.has<Corpse>(o) || j->target == NO_OBJECT || !w.has<Blueprint>(j->target)) continue;
-        ++builders[j->target];
-    }
-    auto spread = [&](const std::pair<float, ObjectId>& a, const std::pair<float, ObjectId>& b) {
-        const auto ca = builders.find(a.second), cb = builders.find(b.second);
-        const int na = ca == builders.end() ? 0 : ca->second, nb = cb == builders.end() ? 0 : cb->second;
-        if (na != nb) return na < nb;
-        return a < b;
-    };
-    std::sort(wanted.begin(), wanted.end(), spread);
-    std::sort(rest.begin(), rest.end(), spread);
-    wanted.insert(wanted.end(), rest.begin(), rest.end());
-    // Blueprints on another floor than the unit's are left out when no ladders or stairs lead there (a few checks at most)
-    {
-        int checks = 0;
-        std::vector<std::pair<float, ObjectId>> reachable;
-        for (const auto& pe : wanted) {
-            const int ws = workStorey(w, pe.second), us = storeyOf(w, u);
-            if (ws == 0 && us == 0) {
-                reachable.push_back(pe);
-                continue;
-            }
-            if (gapTo(w, u, pe.second) <= BLUEPRINT_REACH) {
-                reachable.push_back(pe);
-                continue;
-            }
-            if (checks >= 12) continue;
-            ++checks;
-            Route r;
-            if (planRoute(w, t, u, approachOf(w, u, pe.second), ws, r)) reachable.push_back(pe);
-        }
-        wanted.swap(reachable);
-    }
+    // The Build Priority rule is an order of work, not a bar to it: with nothing it can build or bring anything to of what comes first
+    // (none of it in reach, or nothing to make it of), the unit looks again at all of its faction's blueprints
+    const bool fortifiedOnly = fortified && only == NO_OBJECT;
+    const bool byOrder = perimeterOnly != fortifiedOnly || baseOnly;
     BuildJob job;
     bool hungry = false;
-    for (const auto& [d2, e] : wanted) {
-        const Blueprint* bp = w.get<Blueprint>(e);
-        if (bp->supplied < materialsNeeded(w, e) || bp->retryIn > 0.0f) continue;
-        job.phase = BuildJob::Phase::Build;
-        job.target = e;
-        break;
-    }
-    if (job.target == NO_OBJECT) {
-        const std::vector<Claim> claims = claimsOf(w);
+    for (int pass = 0; pass < (byOrder ? 2 : 1) && job.target == NO_OBJECT; ++pass) {
+        if (pass == 1) {
+            perimeterOnly = fortifiedOnly;
+            baseOnly = false;
+        }
+        std::vector<std::pair<float, ObjectId>> wanted, rest;
+        for (ObjectId e : w.view<Blueprint, Prop, Transform>()) {
+            // A ghost waits for its stage; nobody builds what is being pulled down
+            if (only != NO_OBJECT && e != only) continue;
+            if (ownerOf(w, e) != faction || w.get<Blueprint>(e)->ghost || w.has<Condemned>(e) || w.has<FreeBuild>(e)) continue;
+            if (perimeterOnly && !isPerimeterWork(w, e)) continue;
+            if (baseOnly && isPerimeterWork(w, e)) continue;
+            const Vec2 at = approachOf(w, u, e);
+            const float floors = (float)std::abs(workStorey(w, e) - storeyOf(w, u)) * 20.0f;
+            const float d2 = (at.x - ut->x) * (at.x - ut->x) + (at.z - ut->z) * (at.z - ut->z) + floors * floors;
+            (corner(e) ? wanted : rest).push_back({ d2, e });
+        }
+        // Builders are spread: a blueprint nobody else is working comes before one that has builders, the nearest first among
+        // equals. The count is of live units' jobs, so a unit that dies, is ordered away, gives up or whose blueprint is gone
+        // frees its claim with no clean-up.
+        std::unordered_map<ObjectId, int> builders;
+        for (ObjectId o : w.view<BuildJob>()) {
+            const BuildJob* j = w.get<BuildJob>(o);
+            if (o == u || w.has<Corpse>(o) || j->target == NO_OBJECT || !w.has<Blueprint>(j->target)) continue;
+            ++builders[j->target];
+        }
+        auto spread = [&](const std::pair<float, ObjectId>& a, const std::pair<float, ObjectId>& b) {
+            const auto ca = builders.find(a.second), cb = builders.find(b.second);
+            const int na = ca == builders.end() ? 0 : ca->second, nb = cb == builders.end() ? 0 : cb->second;
+            if (na != nb) return na < nb;
+            return a < b;
+        };
+        std::sort(wanted.begin(), wanted.end(), spread);
+        std::sort(rest.begin(), rest.end(), spread);
+        wanted.insert(wanted.end(), rest.begin(), rest.end());
+        // Blueprints on another floor than the unit's are left out when no ladders or stairs lead there (a few checks at most)
+        {
+            int checks = 0;
+            std::vector<std::pair<float, ObjectId>> reachable;
+            for (const auto& pe : wanted) {
+                const int ws = workStorey(w, pe.second), us = storeyOf(w, u);
+                if (ws == 0 && us == 0) {
+                    reachable.push_back(pe);
+                    continue;
+                }
+                if (gapTo(w, u, pe.second) <= BLUEPRINT_REACH) {
+                    reachable.push_back(pe);
+                    continue;
+                }
+                if (checks >= 12) continue;
+                ++checks;
+                Route r;
+                if (planRoute(w, t, u, approachOf(w, u, pe.second), ws, r)) reachable.push_back(pe);
+            }
+            wanted.swap(reachable);
+        }
         for (const auto& [d2, e] : wanted) {
-            if (w.get<Blueprint>(e)->supplied >= materialsNeeded(w, e)) continue;
-            hungry = true;
-            const int item = materialItem(materialOf(w, e));
-            if (inv && carriedCount(*inv, item) > 0) {
-                job.phase = BuildJob::Phase::Deliver;
+            const Blueprint* bp = w.get<Blueprint>(e);
+            if (bp->supplied < materialsNeeded(w, e) || bp->retryIn > 0.0f) continue;
+            job.phase = BuildJob::Phase::Build;
+            job.target = e;
+            break;
+        }
+        if (job.target == NO_OBJECT) {
+            const std::vector<Claim> claims = claimsOf(w);
+            for (const auto& [d2, e] : wanted) {
+                if (w.get<Blueprint>(e)->supplied >= materialsNeeded(w, e)) continue;
+                hungry = true;
+                const int item = materialItem(materialOf(w, e));
+                if (inv && carriedCount(*inv, item) > 0) {
+                    job.phase = BuildJob::Phase::Deliver;
+                    job.target = e;
+                    job.item = item;
+                    break;
+                }
+                ObjectId source = NO_OBJECT;
+                float sourceD2 = 0.0f;
+                for (ObjectId s : w.view<Storage, Prop, Transform>()) {
+                    const PropInfo& info = propInfo(w.get<Prop>(s)->kind);
+                    if (info.claimsLand || info.stall || w.has<Blueprint>(s) || lockShutFor(w, claims, s, u)) continue;
+                    const Transform* st = w.get<Transform>(s);
+                    if (ownerOf(w, s) != faction && !claimAt(claims, st->x, st->z, faction)) continue;
+                    const Storage* sto = w.get<Storage>(s);
+                    if (countInSlots(sto->slots.data(), (int)sto->slots.size(), item) <= 0) continue;
+                    const float sd2 = (st->x - ut->x) * (st->x - ut->x) + (st->z - ut->z) * (st->z - ut->z);
+                    if (source == NO_OBJECT || sd2 < sourceD2) {
+                        source = s;
+                        sourceD2 = sd2;
+                    }
+                }
+                if (source == NO_OBJECT) continue;
+                job.phase = BuildJob::Phase::Fetch;
                 job.target = e;
+                job.source = source;
                 job.item = item;
                 break;
             }
-            ObjectId source = NO_OBJECT;
-            float sourceD2 = 0.0f;
-            for (ObjectId s : w.view<Storage, Prop, Transform>()) {
-                const PropInfo& info = propInfo(w.get<Prop>(s)->kind);
-                if (info.claimsLand || info.stall || w.has<Blueprint>(s) || lockShutFor(w, claims, s, u)) continue;
-                const Transform* st = w.get<Transform>(s);
-                if (ownerOf(w, s) != faction && !claimAt(claims, st->x, st->z, faction)) continue;
-                const Storage* sto = w.get<Storage>(s);
-                if (countInSlots(sto->slots.data(), (int)sto->slots.size(), item) <= 0) continue;
-                const float sd2 = (st->x - ut->x) * (st->x - ut->x) + (st->z - ut->z) * (st->z - ut->z);
-                if (source == NO_OBJECT || sd2 < sourceD2) {
-                    source = s;
-                    sourceD2 = sd2;
-                }
-            }
-            if (source == NO_OBJECT) continue;
-            job.phase = BuildJob::Phase::Fetch;
-            job.target = e;
-            job.source = source;
-            job.item = item;
-            break;
         }
     }
     if (job.target == NO_OBJECT) {
@@ -2286,8 +2304,10 @@ void buildJobSystem(World& w, Terrain& t, float dt) {
             const float each = def ? std::max(0.01f, def->weight) : 1.0f;
             const float spare = ENCUMBERED_SHARE * carryLimit(statsOf(w, u)) - carriedWeightOf(w, u);
             const int byWeight = std::max(0, (int)std::floor(spare / each));
-            const int want = std::min({ materialsNeeded(w, job.target) - bp->supplied, byWeight,
-                                        slotsRoomFor(inv->slots.data(), INVENTORY_SLOTS, log) });
+            int want = std::min({ materialsNeeded(w, job.target) - bp->supplied, byWeight,
+                                  slotsRoomFor(inv->slots.data(), INVENTORY_SLOTS, log) });
+            // An NPC faction saving up to arm a tower guard (gates.h TowerArming): what that needs stays in its stores
+            if (const int keep = armingKeeps(w, u, log); keep > 0) want = std::min(want, factionStock(w, factionOf(w, u), log) - keep);
             const int took = takeFromSlots(s->slots.data(), (int)s->slots.size(), log, std::max(0, want));
             if (took <= 0) {
                 end(BEHAVIOR_RETRY_SECONDS);

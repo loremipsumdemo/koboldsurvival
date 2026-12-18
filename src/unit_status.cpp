@@ -60,6 +60,7 @@ std::string taskNameOf(World& w, ObjectId u) {
     if (w.has<Fortified>(u)) {
         if (w.has<GateKeeper>(u)) return lang("UILABEL_TASK_GUARDING_GATE");
         if (w.has<GuardPostDuty>(u)) return lang("UILABEL_TASK_GUARDING_POST");
+        if (w.has<TowerDuty>(u)) return lang("UILABEL_TASK_MANNING_TOWER");
         if (w.has<Patrolling>(u)) return lang("UILABEL_TASK_PATROLLING");
     }
     const SoloMove* so = w.get<SoloMove>(u);
@@ -88,6 +89,7 @@ std::vector<EmoteId> emotesOf(World& w, ObjectId u) {
         else if (propEmoteOf(wk->prop) != EmoteId::None) out.push_back(propEmoteOf(wk->prop));
     }
     if (const Occupying* oc = w.get<Occupying>(u); oc && propEmoteOf(oc->prop) != EmoteId::None) out.push_back(propEmoteOf(oc->prop));
+    if (w.has<GroundSleep>(u)) out.push_back(EmoteId::Sleeping);   // asleep on the ground (no bed was free): asleep all the same
     if (lockedIn(w, u)) out.push_back(EmoteId::LockedIn);
     if (const BuildJob* job = w.get<BuildJob>(u)) {
         const SoloMove* so = w.get<SoloMove>(u);

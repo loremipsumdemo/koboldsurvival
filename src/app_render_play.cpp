@@ -1,4 +1,5 @@
 #include "app.h"
+#include "claims.h"
 #include "prop_info.h"
 #include "motivation.h"
 #include "profile.h"
@@ -229,20 +230,42 @@ void App::updateDisbandHold() {
 }
 
 void App::drawWorldMapPopup() {
+    // Only the marks of the layers shown (the buttons under the map)
     std::vector<MapDot> mapDots;
-    for (ObjectId e : world.view<GroundItem, Transform>()) {
-        const Transform* t = world.get<Transform>(e);
-        mapDots.push_back(MapDot{ Vec2{ t->x, t->z }, MapDotKind::Item });
+    if (mapLayers.shows(MapLayer::Items)) {
+        for (ObjectId e : world.view<GroundItem, Transform>()) {
+            const Transform* t = world.get<Transform>(e);
+            mapDots.push_back(MapDot{ Vec2{ t->x, t->z }, MapDotKind::Item });
+        }
     }
     for (ObjectId e : world.view<Prop, Transform>()) {
         const Transform* t = world.get<Transform>(e);
         const PropKind kind = world.get<Prop>(e)->kind;
         const PropInfo& info = propInfo(kind);
         MapDotKind mark = MapDotKind::Prop;
-        if (kind == PropKind::Altar) mark = MapDotKind::Altar;
-        else if (info.airship || info.wheelbarrow) mark = MapDotKind::Vehicle;
-        else if (world.has<Storage>(e)) mark = MapDotKind::Storage;
-        mapDots.push_back(MapDot{ Vec2{ t->x, t->z }, mark });
+        MapLayer layer = MapLayer::Props;
+        RGBA tint{ 1.0f, 1.0f, 1.0f, 1.0f };
+        if (kind == PropKind::Altar) {
+            mark = MapDotKind::Altar;
+            layer = MapLayer::Altars;
+        } else if (info.airship || info.wheelbarrow) {
+            mark = MapDotKind::Vehicle;
+            layer = MapLayer::Vehicles;
+        } else if (world.has<Storage>(e)) {
+            mark = MapDotKind::Storage;
+            layer = MapLayer::Stores;
+        } else if (info.use == PropUse::Resource) {
+            // A resource node, in its kind's colour: trees green, boulders grey, ore copper, mushrooms pink, the rest pale blue
+            mark = MapDotKind::Resource;
+            layer = MapLayer::Resources;
+            tint = kind == PropKind::Tree      ? RGBA{ 0.30f, 0.78f, 0.30f, 1.0f }
+                   : kind == PropKind::Boulder ? RGBA{ 0.72f, 0.72f, 0.74f, 1.0f }
+                   : kind == PropKind::Ore     ? RGBA{ 0.90f, 0.52f, 0.22f, 1.0f }
+                   : kind == PropKind::Mushroom ? RGBA{ 0.95f, 0.55f, 0.75f, 1.0f }
+                                                : RGBA{ 0.55f, 0.85f, 1.0f, 1.0f };
+        }
+        if (!mapLayers.shows(layer)) continue;
+        mapDots.push_back(MapDot{ Vec2{ t->x, t->z }, mark, tint });
     }
     for (ObjectId e : world.view<Entity, Transform>()) {
         const Transform* t = world.get<Transform>(e);
@@ -251,9 +274,17 @@ void App::drawWorldMapPopup() {
         else if (world.has<Hostile>(e)) kind = MapDotKind::Hostile;
         else if (world.has<Neutral>(e)) kind = MapDotKind::Neutral;
         else if (!world.has<Commandable>(e)) continue;
+        if (!mapLayers.shows(kind == MapDotKind::Player ? MapLayer::Yours : MapLayer::Others)) continue;
         mapDots.push_back(MapDot{ Vec2{ t->x, t->z }, kind });
     }
     WorldMapMarks marks;
+    marks.layers = mapLayers;
+    // The claims: the Altars' and the campfires', each in its owner's colour
+    for (const Claim& c : cachedClaims(world)) {
+        if (!mapLayers.shows(c.camp ? MapLayer::CampClaims : MapLayer::AltarClaims)) continue;
+        const FactionColor fc = factionColor(c.owner);
+        marks.zones.push_back(MapZone{ Vec2{ c.x, c.z }, c.radius, c.camp, RGBA{ fc.r, fc.g, fc.b, 1.0f } });
+    }
     marks.camX = cam.focusX;
     marks.camZ = cam.focusZ;
     marks.camYaw = cam.yaw;

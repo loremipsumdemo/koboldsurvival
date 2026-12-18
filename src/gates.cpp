@@ -1,7 +1,14 @@
 #include "gates.h"
 #include <algorithm>
 #include <cmath>
+#include "airship.h"
 #include "building.h"
+#include "claims.h"
+#include "combat.h"
+#include "equip.h"
+#include "inventory.h"
+#include "prop_index.h"
+#include "recipes.h"
 #include "calendar.h"
 #include "components.h"
 #include "factions.h"
@@ -28,6 +35,60 @@ bool ableToWork(World& w, ObjectId u, int faction) {
     if (w.has<Mob>(u) || outCold(w, u) || w.has<Carried>(u) || w.has<Occupying>(u)) return false;
     return faction < 0 || factionOf(w, u) == faction;
 }
+
+constexpr int TOWER_ARROW_BATCHES = 2;   // the arrows an NPC tower guard is armed with: two of the recipe's batches (20)
+
+// An NPC faction with an empty Watchtower and no one to shoot from it arms one of its Fortified: a Short Bow and TOWER_ARROW_BATCHES batches
+// of Wood Arrows, paid for at their recipes' cost from its stores (NPC factions work no workbenches; the gear is made at once). What the unit
+// held in its hands goes into its pack, or to the ground. False, and nothing taken, if the stores hold too little.
+// What arming a tower guard costs, item -> count (empty if either recipe is missing)
+std::map<int, int> armingCost() {
+    std::map<int, int> cost;
+    const int bowAt = recipeNamed("ShortBow"), arrowsAt = recipeNamed("WoodArrows");
+    if (bowAt < 0 || arrowsAt < 0) return cost;
+    for (const RecipeInput& in : recipes()[(size_t)bowAt].inputs) cost[in.item] += in.count;
+    for (const RecipeInput& in : recipes()[(size_t)arrowsAt].inputs) cost[in.item] += in.count * TOWER_ARROW_BATCHES;
+    return cost;
+}
+
+bool armForTower(World& w, ObjectId u, int faction) {
+    const int bowAt = recipeNamed("ShortBow"), arrowsAt = recipeNamed("WoodArrows");
+    Inventory* inv = w.get<Inventory>(u);
+    Equipment* worn = w.get<Equipment>(u);
+    if (bowAt < 0 || arrowsAt < 0 || !inv || !worn) return false;
+    const Recipe& bow = recipes()[(size_t)bowAt];
+    const Recipe& arrows = recipes()[(size_t)arrowsAt];
+    const std::map<int, int> cost = armingCost();
+    for (const auto& [item, n] : cost) {
+        if (factionStock(w, faction, item) < n) return false;
+    }
+    const std::vector<Claim> claims = claimsOf(w);
+    for (auto [item, n] : cost) {
+        for (ObjectId s : w.view<Prop>()) {
+            if (n <= 0) break;
+            if (w.has<Blueprint>(s) || !systems_detail::propOfFaction(w, claims, s, faction)) continue;
+            if (Storage* st = w.get<Storage>(s)) n -= takeFromSlots(st->slots.data(), (int)st->slots.size(), item, n);
+            if (Output* out = w.get<Output>(s); out && n > 0) n -= takeFromSlots(out->slots.data(), (int)out->slots.size(), item, n);
+        }
+    }
+    for (const int slot : { (int)GearSlot::MainHand, (int)GearSlot::OffHand }) {
+        const int held = worn->items[(size_t)slot];
+        if (held == 0) continue;
+        worn->items[(size_t)slot] = 0;
+        if (addToInventory(*inv, held, 1) > 0) dropAtUnit(w, u, held, 1);
+    }
+    worn->items[(size_t)GearSlot::MainHand] = bow.item;
+    giveOrDrop(w, u, arrows.item, arrows.count * TOWER_ARROW_BATCHES);
+    return true;
+}
+}
+
+int armingKeeps(World& w, ObjectId u, int item) {
+    const auto& keep = w.resource<TowerArming>().keep;
+    const auto f = keep.find(factionOf(w, u));
+    if (f == keep.end()) return 0;
+    const auto k = f->second.find(item);
+    return k == f->second.end() ? 0 : k->second;
 }
 
 Vec2 gateOutward(World& w, ObjectId gate) {
@@ -443,6 +504,12 @@ namespace {
 // holds a gate gives it up, so someone free takes it.
 bool onOtherTask(World& w, ObjectId u) {
     if (w.has<GateWork>(u)) return false;
+    // Going up its Watchtower, or up it, is its duty too
+    if (const TowerDuty* td = w.get<TowerDuty>(u)) {
+        const Occupying* oc = w.get<Occupying>(u);
+        const PropOrder* po = w.get<PropOrder>(u);
+        if ((oc && oc->prop == td->tower) || (!oc && po && po->prop == td->tower && po->automatic)) return false;
+    }
     if (const Behaviors* b = w.get<Behaviors>(u); b && (b->busy || b->seeking)) return true;
     return w.has<Occupying>(u) || w.has<Working>(u) || w.has<PropOrder>(u) || w.has<Carrying>(u) || w.has<CarryOrder>(u) || w.has<LootOrder>(u) ||
            w.has<DefendOrder>(u) || w.has<FollowOrder>(u) || w.has<AttackOrder>(u) || w.has<TalkOrder>(u) || w.has<PickupOrder>(u) || w.has<PickupChain>(u);
@@ -471,6 +538,7 @@ void gateSystem(World& w, double clockSeconds, float dt) {
     const int hourNow = clockOf(clockSeconds).hour;
 
     for (const int faction : factions) {
+        w.resource<TowerArming>().keep.erase(faction);   // saving up again only while a tower still waits for a guard (below)
         const std::vector<ObjectId> gates = ownGates(w, faction);
         // A unit with no claim of its faction around it (outside the Perimeter altogether) takes no duty, and keeps none: it is sent in first
         auto inClaim = [&](ObjectId u) {
@@ -499,15 +567,33 @@ void gateSystem(World& w, double clockSeconds, float dt) {
                 w.remove<GuardPostDuty>(u);
             }
         }
+        // Its finished Watchtowers, and the duties at them that have lost what they were for (one that has lost its bow or its
+        // arrows comes down: it is no use up there)
+        std::vector<ObjectId> towers;
+        for (ObjectId p : propsWhere(w, [](PropKind k) { return propInfo(k).tower; })) {
+            if (!w.has<Blueprint>(p) && systems_detail::ownerOf(w, p) == faction) towers.push_back(p);
+        }
+        std::sort(towers.begin(), towers.end());
+        for (ObjectId u : w.view<TowerDuty>()) {
+            if (factionOf(w, u) != faction) continue;
+            const TowerDuty* d = w.get<TowerDuty>(u);
+            if (!w.has<Fortified>(u) || outCold(w, u) || !inClaim(u) || w.has<GateKeeper>(u) || w.has<GuardPostDuty>(u) || !rangedNow(w, u) ||
+                !std::binary_search(towers.begin(), towers.end(), d->tower) || onOtherTask(w, u)) {
+                const ObjectId tower = d->tower;
+                w.remove<TowerDuty>(u);
+                if (const Occupying* oc = w.get<Occupying>(u); oc && oc->prop == tower) startLeaving(w, u);
+            }
+        }
 
-        // The Fortified are given their duties in order: each gate's keeper first, then a guard at each Guard Post. What is left over marches
-        // the route.
+        // The Fortified are given their duties in order: each gate's keeper first, then an archer up each Watchtower, then a guard at each
+        // Guard Post. What is left over marches the route.
         const std::vector<ObjectId> fortified = fortifiedUnits(w, faction);
         {
             std::vector<ObjectId> free;
             for (ObjectId u : fortified) {
                 if (outCold(w, u) || w.has<Carried>(u) || !w.get<Transform>(u) || !inClaim(u)) continue;
-                if (!w.has<GateKeeper>(u) && !w.has<GuardPostDuty>(u) && !onOtherTask(w, u)) free.push_back(u);
+                // One up a Watchtower is on its duty: never also given a gate or a post (it was, and went back and forth between them)
+                if (!w.has<GateKeeper>(u) && !w.has<GuardPostDuty>(u) && !w.has<TowerDuty>(u) && !onOtherTask(w, u)) free.push_back(u);
             }
             auto nearestFree = [&](float x, float z) {
                 size_t best = 0;
@@ -568,6 +654,85 @@ void gateSystem(World& w, double clockSeconds, float dt) {
                 w.remove<Patrolling>(free[i]);
                 w.add(free[i], GateKeeper{ g });
                 free.erase(free.begin() + (long)i);
+            }
+            // Then a guard up each Watchtower: the nearest free one that fights at range (a blade is no use up there). Archers are
+            // few, so the towers have first pick of them, before the posts, and one at a Guard Post is taken from it for an empty
+            // tower (the post waits for the next free unit).
+            for (ObjectId p : towers) {
+                bool held = false;
+                for (ObjectId u : w.view<TowerDuty>()) held = held || w.get<TowerDuty>(u)->tower == p;
+                if (held) continue;
+                const Transform* pt = w.get<Transform>(p);
+                size_t best = free.size();
+                float bestD = -1.0f;
+                for (size_t i = 0; i < free.size(); ++i) {
+                    if (!rangedNow(w, free[i])) continue;
+                    const Transform* ft = w.get<Transform>(free[i]);
+                    const float d = distSq(ft->x, ft->z, pt->x, pt->z);
+                    if (bestD < 0.0f || d < bestD) {
+                        bestD = d;
+                        best = i;
+                    }
+                }
+                if (best < free.size()) {
+                    w.remove<Patrolling>(free[best]);
+                    w.add(free[best], TowerDuty{ p });
+                    free.erase(free.begin() + (long)best);
+                    continue;
+                }
+                ObjectId from = NO_OBJECT;
+                for (ObjectId u : fortified) {
+                    if (!w.has<GuardPostDuty>(u) || w.has<GateKeeper>(u) || w.has<TowerDuty>(u) || outCold(w, u) || w.has<Carried>(u) || !inClaim(u) ||
+                        onOtherTask(w, u) || !rangedNow(w, u)) continue;
+                    const Transform* ft = w.get<Transform>(u);
+                    const float d = ft ? distSq(ft->x, ft->z, pt->x, pt->z) : 0.0f;
+                    if (bestD < 0.0f || d < bestD) {
+                        bestD = d;
+                        from = u;
+                    }
+                }
+                if (from == NO_OBJECT && !factionPlayerControlled(faction)) {
+                    // No one who shoots: an NPC faction arms the nearest free one (or, with none free, one from a Guard Post), once an
+                    // hour at most, if its stores can pay
+                    const long long hourCount = (long long)(clockSeconds / SECONDS_PER_HOUR);
+                    TowerArming& arming = w.resource<TowerArming>();
+                    arming.keep[faction] = armingCost();   // its builders leave this much in its stores until a guard is armed
+                    auto [it, fresh] = arming.hour.try_emplace(faction, hourCount - 1);
+                    (void)fresh;
+                    if (it->second != hourCount) {
+                        it->second = hourCount;
+                        ObjectId pick = NO_OBJECT;
+                        size_t pickFree = free.size();
+                        if (!free.empty()) {
+                            pickFree = nearestFree(pt->x, pt->z);
+                            pick = free[pickFree];
+                        } else {
+                            float pickD = -1.0f;
+                            for (ObjectId u : fortified) {
+                                if (!w.has<GuardPostDuty>(u) || w.has<GateKeeper>(u) || w.has<TowerDuty>(u) || outCold(w, u) || w.has<Carried>(u) ||
+                                    !inClaim(u) || onOtherTask(w, u)) continue;
+                                const Transform* ft = w.get<Transform>(u);
+                                const float d = ft ? distSq(ft->x, ft->z, pt->x, pt->z) : 0.0f;
+                                if (pickD < 0.0f || d < pickD) {
+                                    pickD = d;
+                                    pick = u;
+                                }
+                            }
+                        }
+                        if (pick != NO_OBJECT) ++arming.tries[faction];
+                        if (pick != NO_OBJECT && armForTower(w, pick, faction)) {
+                            ++arming.armed[faction];
+                            w.remove<Patrolling>(pick);
+                            w.remove<GuardPostDuty>(pick);
+                            w.add(pick, TowerDuty{ p });
+                            if (pickFree < free.size()) free.erase(free.begin() + (long)pickFree);
+                            continue;
+                        }
+                    }
+                }
+                if (from == NO_OBJECT) break;   // no one who shoots
+                w.remove<GuardPostDuty>(from);
+                w.add(from, TowerDuty{ p });
             }
             for (ObjectId p : posts) {
                 if (free.empty()) break;

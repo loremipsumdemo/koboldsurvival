@@ -86,6 +86,13 @@ constexpr float PERIMETER_MIN_RADIUS = 10.0f;   // a claim this small or smaller
 constexpr int PERIMETER_MOST_LAID = 24;         // pieces laid in one look
 constexpr float PERIMETER_EXPAND = 8.0f;        // a claim this much bigger than its finished ring gets another
 constexpr int PERIMETER_MOST_PENDING = 16;      // Perimeter blueprints waiting to be built at once
+constexpr int PERIMETER_LOW_WOOD_PIECES = 4;    // wood in store for fewer pieces than this, and stone in store: it builds in stone
+constexpr int NPC_LOW_WOOD = 20;                // less wood than this in store, and
+constexpr int NPC_STONE_FOR_HOUSE = 60;         // this much stone: its next house is of stone
+// The defences laid once a ring is whole, built, gated and secure (layDefences)
+constexpr int DEFENCE_MOST_PENDING = 2;         // defence blueprints waiting to be built at once
+constexpr float GATE_POST_IN = 3.0f;            // a Gate's Guard Post: this far inside the Gate,
+constexpr float GATE_POST_SIDE = 3.0f;          // and this far to one side of its middle, clear of the way through
 
 struct RingCell {
     int i, j;      // the cell, in 2 by 2 tiles from the Altar
@@ -410,6 +417,95 @@ void slopeUpkeep(World& w, Terrain& t, const std::vector<Claim>& claims, const C
     }
 }
 
+PropKind towerKind() {
+    PropKind out = PropKind::Wagon;
+    for (int k = 0; k < propKindCount(); ++k) {
+        if (propInfo((PropKind)k).tower) out = (PropKind)k;
+    }
+    return out;
+}
+
+// A faction's defences, laid once its ring is whole, built, gated and secure: a Guard Post just inside each Gate, to one side of the
+// way through; a Watchtower just inside each of the ring's four diagonal corners, where it overlooks two runs of wall, and a Guard Post
+// at its foot. Its Fortified man them (gates.h: the posts, and the towers for those that shoot). At most DEFENCE_MOST_PENDING wait to be
+// built at once. place lays a piece as the ring's own are laid, clearing what is in its way. Nothing is remembered: one lost is laid
+// again at the next look.
+void layDefences(World& w, const Claim& c, const std::vector<RingCell>& ring, float ax, float az, const std::vector<ObjectId>& gates,
+                 const std::vector<ObjectId>& nearby, const std::function<bool(PropKind, float, float, float)>& place) {
+    PropKind postKind = PropKind::Wagon;
+    const bool posts = propKindNamed("GuardPost", postKind);
+    const PropKind tower = towerKind();
+    const bool towers = propInfo(tower).tower;
+    // What it has of them already, and how many of those wait to be built
+    int pending = 0;
+    std::vector<std::pair<PropKind, Vec2>> have;
+    for (ObjectId p : nearby) {
+        const Prop* pp = w.get<Prop>(p);
+        if (!pp || ownerOf(w, p) != c.owner) continue;
+        if (!(posts && pp->kind == postKind) && !(towers && pp->kind == tower)) continue;
+        const Transform* tr = w.get<Transform>(p);
+        have.push_back({ pp->kind, Vec2{ tr->x, tr->z } });
+        if (w.has<Blueprint>(p)) ++pending;
+    }
+    auto haveNear = [&](PropKind kind, float x, float z, float reach) -> const Vec2* {
+        for (const auto& [k, at] : have) {
+            if (k == kind && std::abs(at.x - x) <= reach && std::abs(at.z - z) <= reach) return &at;
+        }
+        return nullptr;
+    };
+    // Lays one at (x, z), snapped, unless one is there already; false if it could not
+    auto lay = [&](PropKind kind, float x, float z, float yaw, Vec2* at = nullptr) {
+        float sx = 0.0f, sz = 0.0f;
+        snapBuildSpot(kind, x, z, sx, sz);
+        if (at) *at = Vec2{ sx, sz };
+        if (haveNear(kind, sx, sz, 1.5f)) return true;
+        if (pending >= DEFENCE_MOST_PENDING || !place(kind, sx, sz, yaw)) return false;
+        have.push_back({ kind, Vec2{ sx, sz } });
+        ++pending;
+        return true;
+    };
+    if (posts) {
+        for (ObjectId g : gates) {
+            const Transform* gt = w.get<Transform>(g);
+            const Prop* gp = w.get<Prop>(g);
+            if (!gt || !gp) continue;
+            const int d = dirOfYaw(gp->yaw);
+            const float fx = (float)STAIRS_DX[d], fz = (float)STAIRS_DZ[d];   // out through the Gate
+            for (const float side : { GATE_POST_SIDE, -GATE_POST_SIDE }) {
+                if (lay(postKind, gt->x - fx * GATE_POST_IN - fz * side, gt->z - fz * GATE_POST_IN + fx * side, gp->yaw)) break;
+            }
+        }
+    }
+    if (!towers) return;
+    for (const int sx : { 1, -1 }) {
+        for (const int sz : { 1, -1 }) {
+            // The ring's cell furthest out that way, and the tower a cell or two in from it along the diagonal
+            const RingCell* far = nullptr;
+            for (const RingCell& cell : ring) {
+                if (!far || sx * cell.i + sz * cell.j > sx * far->i + sz * far->j) far = &cell;
+            }
+            if (!far) continue;
+            Vec2 spots[2];
+            for (int in = 1; in <= 2; ++in) {
+                float x = 0.0f, z = 0.0f;
+                cellSpot(tower, ax, az, RingCell{ far->i - sx * in, far->j - sz * in, far->dx, far->dz, false }, x, z);
+                spots[in - 1] = Vec2{ x, z };
+            }
+            Vec2 at{ 0.0f, 0.0f };
+            if (const Vec2* there = haveNear(tower, spots[0].x, spots[0].z, 4.5f)) {
+                at = *there;
+            } else {
+                bool laid = false;
+                for (const Vec2& s : spots) {
+                    if ((laid = lay(tower, s.x, s.z, facingYaw(far->dx, far->dz), &at))) break;
+                }
+                if (!laid) continue;
+            }
+            if (posts) lay(postKind, at.x - sx * 2.0f, at.z - sz * 2.0f, 0.0f);
+        }
+    }
+}
+
 // What each faction's Perimeter pieces were as last looked at, so that a piece added, finished or taken away (any prop with the perimeter_part tag) is
 // seen at once rather than at the next hour
 struct PerimeterWatch {
@@ -579,13 +675,33 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
             }
             int gatesIn = 0;
             bool unbuilt = false;
-            std::vector<ObjectId> stale;
+            std::vector<ObjectId> stale, ringGates;
             for (const Piece& pc : pieces) {
                 const bool on = std::any_of(pc.tiles.begin(), pc.tiles.end(), [&](long long k) { return ringTiles.count(k) > 0; });
                 if (!on) stale.push_back(pc.e);
                 else {
-                    if (pc.gate) ++gatesIn;
+                    if (pc.gate) {
+                        ++gatesIn;
+                        ringGates.push_back(pc.e);
+                    }
                     if (pc.pending) unbuilt = true;
+                }
+            }
+            // Short of wood with stone in its stores: what it lays now is stone, and so are its pieces laid that nothing has been brought
+            // to yet and nobody is bringing anything to, so the ring is finished with what it has (and a stone wall holds longer)
+            if (material == BuildMaterial::Wood && (missing > 0 || unbuilt)) {
+                const int per = std::max(1, (int)std::lround(propInfo(wallKind).materials));
+                const int wood = stockOf(w, claims, c.owner, materialItem(BuildMaterial::Wood));
+                const int stone = stockOf(w, claims, c.owner, materialItem(BuildMaterial::Stone));
+                if (wood < per * PERIMETER_LOW_WOOD_PIECES && stone >= per) {
+                    material = BuildMaterial::Stone;
+                    std::unordered_set<ObjectId> brought;
+                    for (ObjectId o : w.view<BuildJob>()) brought.insert(w.get<BuildJob>(o)->target);
+                    for (const Piece& pc : pieces) {
+                        Blueprint* bp = pc.pending ? w.get<Blueprint>(pc.e) : nullptr;
+                        Material* m = w.get<Material>(pc.e);
+                        if (bp && m && bp->supplied == 0 && m->kind == BuildMaterial::Wood && !brought.count(pc.e)) m->kind = BuildMaterial::Stone;
+                    }
                 }
             }
             auto place = [&](PropKind kind, float x, float z, float yaw) {
@@ -617,7 +733,7 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
                 const ObjectId e = PROFILED("perimeter: placeCostedProp", placeCostedProp(w, t, kind, x, z, yaw, c.owner));
                 if (e == NO_OBJECT) return false;
                 nearby.push_back(e);
-                w.add(e, Material{ material });
+                if (takesMaterial(kind)) w.add(e, Material{ material });
                 int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
                 propTileRect(propInfo(kind), x, z, yaw, x0, z0, x1, z1);
                 for (int tz = z0; tz <= z1; ++tz) {
@@ -667,8 +783,13 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
             };
             if (housed && missing > 0 && laidBefore < PERIMETER_MOST_PENDING) {
                 PROFILE_SCOPE("perimeter: laying");
-                // The Gate first: two cells beside each other on a straight run facing the same way, nearest the middle of that side
+                // The Gate first: two cells beside each other on a straight run facing the same way, nearest the middle of that side. It
+                // is of stone when the stores have enough (the raid tests: the Gate is where a stone piece is worth the most).
                 if (gatesIn == 0) {
+                    const BuildMaterial ringMaterial = material;
+                    if (stockOf(w, claims, c.owner, materialItem(BuildMaterial::Stone)) >= (int)std::lround(propInfo(gateKind).materials)) {
+                        material = BuildMaterial::Stone;
+                    }
                     const int faces[4][2] = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } };
                     for (const auto& f : faces) {
                         if (gatesIn > 0) break;
@@ -694,6 +815,7 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
                             }
                         }
                     }
+                    material = ringMaterial;
                 }
                 // No walls before a Gate that can be walked out of: they would only wall the faction in
                 for (const RingCell& cell : ring) {
@@ -715,6 +837,8 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
                     if (w.has<Blueprint>(e)) destroyBuilding(w, e);
                     else deconstructBuilding(w, e);
                 }
+                // And its defences: Guard Posts, and Watchtowers at the corners
+                PROFILED("perimeter: defences", layDefences(w, c, ring, ax, az, ringGates, nearby, place));
             }
             PROFILED("perimeter: slopeUpkeep", slopeUpkeep(w, t, claims, c));
             if (!housed && built == 0) continue;   // nothing built yet: nothing said
@@ -914,6 +1038,12 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
         }
         BuildMaterial material = BuildMaterial::Wood;
         if (!npcNextMaterial(have, material)) continue;
+        // Out of wood with stone in its stores: a stone house, built with what it has while its citizens fetch more trees
+        if (material == BuildMaterial::Wood && have.stone < NPC_BUILDINGS_STONE &&
+            stockOf(w, claims, c.owner, materialItem(BuildMaterial::Wood)) < NPC_LOW_WOOD &&
+            stockOf(w, claims, c.owner, materialItem(BuildMaterial::Stone)) >= NPC_STONE_FOR_HOUSE) {
+            material = BuildMaterial::Stone;
+        }
         // Wood is what it can always try for. Stone and metal buildings wait until it has some of that in its stores, so that a
         // faction with none does not lay one it will never finish, have it condemned, and lay it again.
         if (material != BuildMaterial::Wood && stockOf(w, claims, c.owner, materialItem(material)) <= 0) continue;

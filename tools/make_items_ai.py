@@ -71,7 +71,7 @@ NEG_BONES = ', living animal, creature, fur, feathers, skin, flesh'
 # What each item shows. Keys are the full item name (material + name). Items not listed use their name in lower case.
 SUBJECTS = {
     'Iron Ore': 'rough grey rock chunk with rusty orange iron ore veins',
-    'Oak Log': 'short cut oak log with brown bark, light end grain with rings, small green leaf sprig',
+    'Rotten Log': 'short cut rotten log, grey-brown crumbling bark with holes, patches of green moss on top, two small pale mushrooms on its side, dark soft rotted end grain',
     'Healing Herb': 'bundle of green healing herb leaves with a small pink flower, tied with twine',
     'Gold Coin': 'single shiny gold coin with a star emblem',
     'Wolf Pelt': 'folded grey wolf fur pelt with the wolf head',
@@ -253,7 +253,7 @@ SEEDS = {'Leather Breeches': 1, 'Sulfur Ore': 1,
 # Items the model can't draw from words alone (it paints orbs and gems for "cuisses"): these start from the item's
 # make_items.py drawing at 1024 px and are repainted by this much (1 = from scratch), keeping the object and framing.
 FROM_OLD = {name: 0.75 for name in (
-    'Gold Coin', 'Wolf Pelt', 'Wood Log', 'Iron Ingot', 'Bones', 'Wild Berries', 'Hard Biscuit', 'Trail Ration',
+    'Gold Coin', 'Wolf Pelt', 'Wood Log', 'Rotten Log', 'Iron Ingot', 'Bones', 'Wild Berries', 'Hard Biscuit', 'Trail Ration',
     'Leather Cap', 'Steel Visor', 'Steel Sallet', 'Silver Circlet', 'Silver Crown', 'Bone Lamellar Vest', 'Bronze Brigandine',
     'Leather Breeches', 'Leather Trousers', 'Bone Leggings', 'Bronze Chausses', 'Bronze Tassets', 'Iron Cuisses',
     'Iron Greaves', 'Steel Plate Leggings', 'Iron Mail Leggings', 'Silver Gilded Greaves', 'Bone Wrappings',
@@ -264,7 +264,7 @@ FROM_OLD = {name: 0.75 for name in (
     'Raw Duck Meat', 'Raw Turtle Meat', 'Cooked Turtle Meat', 'Raw Bat Meat', 'Raw Frog Meat', 'Cooked Frog Meat',
     'Cooked Fish',
     'Chicken Bones', 'Boar Bones', 'Rabbit Bones', 'Crab Bones', 'Turtle Bones', 'Frog Bones')}
-GREEN_THINGS = ('Herb', 'Tunic', 'Antidote', 'Amulet', 'Oak', 'Turtle', 'Lizard', 'Frog', 'Apple')
+GREEN_THINGS = ('Herb', 'Tunic', 'Antidote', 'Amulet', 'Rotten', 'Turtle', 'Lizard', 'Frog', 'Apple')
 
 # Third pass (review of all 166): items that came out as grids, bars, rakes, faces in hoods or the wrong thing start
 # from a drawn shape (tools/item_shapes.py: true silhouette, shaded, real material pattern) instead of make_items.py's

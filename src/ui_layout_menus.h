@@ -88,9 +88,13 @@ struct WorldMapLayout {
     Rect bar;
     Rect close;
     Rect map;
+    Rect layers[MAP_LAYER_COUNT] = {};   // the layer buttons under the map, in MapLayer order
 };
 
-inline WorldMapLayout layoutWorldMap(int W, int H, float dx = 0.0f, float dy = 0.0f) {
+// layerW: each layer button's width (its mark and its name), layerH their height; without them the map has no buttons. The buttons
+// are a column down the right of the window, as wide as the widest: the world is square and the window wider than tall, so the map
+// beside them loses little.
+inline WorldMapLayout layoutWorldMap(int W, int H, float dx = 0.0f, float dy = 0.0f, const float* layerW = nullptr, float layerH = 0.0f) {
     const float s = uiScaleFor(H);
     const float barH = 22.0f * s, pad = 4.0f * s;
     const float w = std::max(0.0f, std::min(WORLD_MAP_W, (float)W));
@@ -102,7 +106,16 @@ inline WorldMapLayout layoutWorldMap(int W, int H, float dx = 0.0f, float dy = 0
     L.bar = Rect{ x, y, w, barH };
     L.close = BarToggle(L.bar, s);
     const float mapTop = L.bar.y + barH + pad;
-    L.map = Rect{ x + pad, mapTop, std::max(0.0f, w - 2.0f * pad), std::max(0.0f, y + h - pad - mapTop) };
+    float mapRight = x + w - pad;
+    if (layerW && layerH > 0.0f) {
+        float colW = 0.0f;
+        for (int i = 0; i < MAP_LAYER_COUNT; ++i) colW = std::max(colW, layerW[i]);
+        colW = std::min(colW, w * 0.4f);
+        const float gap = 4.0f * s, colX = x + w - pad - colW;
+        for (int i = 0; i < MAP_LAYER_COUNT; ++i) L.layers[i] = Rect{ colX, mapTop + i * (layerH + gap), colW, layerH };
+        mapRight = colX - pad;
+    }
+    L.map = Rect{ x + pad, mapTop, std::max(0.0f, mapRight - (x + pad)), std::max(0.0f, y + h - pad - mapTop) };
     return L;
 }
 

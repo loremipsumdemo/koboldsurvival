@@ -22,6 +22,7 @@ struct LogLine {
     float x = 0.0f, y = 0.0f, z = 0.0f;
     int storey = 0;   // the floor it happened on
     int replay = -1;  // a line of the Diplomats tab: which dialogue its * plays again (App::diplomatMemory), else -1
+    int repeats = 1;  // how many times it was said, one soon after another (GameLog::add): shown as "(x26)" after it
 };
 
 // Who a message is about: whether it is only about other factions' business (shown only with the NPC messages), and whose place
@@ -70,8 +71,12 @@ struct GameLog {
     size_t kindCount[LOG_KIND_COUNT] = {};
     void say(const std::string& text);
     void add(const std::string& text, Tint tint = Tint::Gray, LogKind kind = LogKind::Other, bool npc = false);
+    // A message said again while it is still among the last LOG_MERGE_BACK lines of its kind (the same text, kind, colour and side)
+    // is not added again: that line is counted up and moved to the end, with the place of the latest. Twenty-six Bedrolls finished
+    // one after another are one line, "A Bedroll is finished (x26)".
     void add(const LogLine& line);
 };
+inline constexpr size_t LOG_MERGE_BACK = 6;
 
 void queueLog(World& w, const std::string& text, LogKind kind, LogWho who = {}, Tint tint = Tint::Gray);
 

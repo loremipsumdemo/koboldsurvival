@@ -2,8 +2,10 @@
 #include "build.h"
 #include "building.h"
 #include "hostility.h"
+#include "prop_index.h"
 #include "systems_internal.h"
 #include "useitem.h"
+#include <map>
 
 using namespace systems_detail;
 
@@ -449,29 +451,62 @@ void outdoorDecaySystem(World& w, double gameSeconds) {
 }
 
 void claimBedSystem(World& w, Terrain& t) {
-    for (const Claim& c : claimsOf(w)) {
-        if (c.owner == FACTION_PLAYER || isMobFaction(c.owner)) continue;
-        int units = 0, beds = 0;
-        for (ObjectId u : w.view<Entity, Transform>()) {
-            if (w.has<Corpse>(u) || w.has<Mob>(u) || factionOf(w, u) != c.owner || inPrisonerCage(w, u)) continue;
-            if (dist(*w.get<Transform>(u), c.x, c.z) <= c.radius) ++units;
+    const std::vector<Claim> claims = claimsOf(w);
+    if (claims.empty()) return;
+    // Each claim's units: those of its faction that call it home (their nearest claim), wherever they are now, so that the ones out
+    // working are counted too. Prisoners are not.
+    std::vector<int> homed(claims.size(), 0);
+    std::map<int, int> unitsOf, bedsOf;   // by faction, wherever they are: no faction gets more beds than it has units
+    for (ObjectId u : w.view<Entity, Transform>()) {
+        if (w.has<Corpse>(u) || w.has<Mob>(u) || inPrisonerCage(w, u)) continue;
+        const int faction = factionOf(w, u);
+        if (isMobFaction(faction)) continue;
+        if (const Claim* home = homeClaim(claims, faction, *w.get<Transform>(u))) {
+            ++homed[(size_t)(home - claims.data())];
+            ++unitsOf[faction];
         }
-        for (ObjectId p : w.view<Prop, Transform, Owner>()) {
-            if (!isBed(w.get<Prop>(p)->kind) || w.get<Owner>(p)->faction != c.owner) continue;
-            if (dist(*w.get<Transform>(p), c.x, c.z) <= c.radius) ++beds;   // bedroll blueprints count: no more are laid for them
+    }
+    std::vector<ObjectId> beds;
+    for (ObjectId p : w.view<Prop, Transform, Owner>()) {
+        if (!isBed(w.get<Prop>(p)->kind)) continue;
+        beds.push_back(p);   // bedroll blueprints count: no more are laid for them
+        ++bedsOf[w.get<Owner>(p)->faction];
+    }
+    std::vector<ObjectId> nearby;
+    for (size_t i = 0; i < claims.size(); ++i) {
+        const Claim& c = claims[i];
+        if (isMobFaction(c.owner) || homed[i] == 0) continue;
+        int have = 0;
+        for (ObjectId p : beds) {
+            if (w.get<Owner>(p)->faction == c.owner && dist(*w.get<Transform>(p), c.x, c.z) <= c.radius) ++have;
         }
-        if (beds >= units) continue;
-        // One more bedroll blueprint somewhere round the middle of the claim, nearest the middle first
-        const float reach = std::min(c.radius - 1.0f, 10.0f);
-        bool laid = false;
-        for (int r = 2; r <= (int)reach && !laid; ++r) {
-            for (int i = 0; i < 16 && !laid; ++i) {
-                const float a = (float)i * 0.3927f + (float)r * 0.7f;
+        const int missing = std::min({ homed[i] - have, unitsOf[c.owner] - bedsOf[c.owner], CLAIM_BEDROLLS_MOST });
+        if (missing <= 0) continue;
+        // As many bedroll blueprints as there are beds missing, all at once, round the middle of the claim, nearest the middle first:
+        // each finishes itself an hour later, before the night if it is laid by day
+        const float reach = std::min(c.radius - 3.0f, CLAIM_BEDROLL_REACH);
+        nearby.clear();
+        propsNear(w, c.x, c.z, reach + 2.0f, nearby);
+        auto clear = [&](float x, float z) {
+            if (!openTile(t, x, z) || foundationAt(w, (int)std::floor(x), (int)std::floor(z)) != NO_OBJECT) return false;
+            for (ObjectId e : nearby) {
+                const Transform* tr = w.get<Transform>(e);
+                if (tr && std::fabs(tr->x - x) < 1.0f && std::fabs(tr->z - z) < 1.0f) return false;
+            }
+            return true;
+        };
+        int laid = 0;
+        for (int r = 2; r <= (int)reach && laid < missing; ++r) {
+            for (int k = 0; k < 16 && laid < missing; ++k) {
+                const float a = (float)k * 0.3927f + (float)r * 0.7f;
                 const float x = std::floor(c.x + std::cos(a) * (float)r) + 0.5f, z = std::floor(c.z + std::sin(a) * (float)r) + 0.5f;
-                if (!tileClear(w, t, x, z)) continue;
-                placeFreeBlueprint(w, t, PropKind::Bedroll, x, z, a, c.owner);
-                laid = true;
+                if (!clear(x, z)) continue;
+                const ObjectId e = placeFreeBlueprint(w, t, PropKind::Bedroll, x, z, a, c.owner);
+                if (e == NO_OBJECT) continue;
+                nearby.push_back(e);
+                ++laid;
             }
         }
+        bedsOf[c.owner] += laid;
     }
 }

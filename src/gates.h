@@ -58,6 +58,24 @@ struct HomewardLook {
 struct GuardPostDuty {
     ObjectId post = NO_OBJECT;
 };
+// On a Fortified unit that holds a Watchtower of its faction: it goes up it and shoots from there, out of reach of blades. Only one
+// that fights at range is given one, after the gates' keepers and before the Guard Posts (one at a post is moved to an empty tower).
+// An NPC faction with none who shoot arms one, once a game hour at most: a Short Bow and 20 Wood Arrows, paid for at their recipes'
+// cost (5 Wood Logs) from its stores. Not saved.
+struct TowerDuty {
+    ObjectId tower = NO_OBJECT;
+};
+// World resource: each NPC faction's arming of tower guards, by faction id: the game hour it last tried (once an hour at most), how often it
+// tried, and how often its stores could pay (the control verb `builds` shows them). While a faction has an empty Watchtower and no one to
+// shoot from it, `keep` holds what arming one costs (item -> count), and its builders leave that much in its stores (they would spend
+// every log as it came in, and the guard would never be paid for). Not saved.
+struct TowerArming {
+    std::map<int, long long> hour;
+    std::map<int, int> tries, armed;
+    std::map<int, std::map<int, int>> keep;
+};
+// How many of this item u's faction is saving in its stores to arm a tower guard (TowerArming::keep), or 0
+int armingKeeps(World& w, ObjectId u, int item);
 // On a Fortified unit marching the perimeter route (below the gate and the posts): where on it, and whether it is on the move, which
 // is when it hops and shows the marching emote. Not saved.
 struct Patrolling {

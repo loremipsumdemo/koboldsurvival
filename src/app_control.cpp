@@ -1,6 +1,11 @@
 #include "alarm.h"
+#include "base_design.h"
 #include "calendar.h"
 #include "claims.h"
+#include "felling.h"
+#include "gates.h"
+#include "recipes.h"
+#include "items.h"
 #include "npc_builders.h"
 #include "play_state.h"
 #include "squads.h"
@@ -12,6 +17,7 @@
 #include "story.h"
 #include <algorithm>
 #include <map>
+#include <set>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -49,6 +55,7 @@
 //   view <n>                the camera on the scene's view n (1 is the first)
 //   menus on | off          show or hide the menus, panels and names
 //   shot <name>             save a screenshot as screenshots/<name>.png and answer with where it went
+//   key <name>              press and let go a key in the game window, by its SDL name (M opens the world map)
 //   quit                    close the game
 // Documented in docs/debug-room.md.
 
@@ -261,6 +268,16 @@ std::string App::controlCommand(const std::string& line) {
         }
         const double hours = gs.clockSeconds / SECONDS_PER_HOUR;
         std::string out = "hour " + std::to_string((int)hours);
+        {
+            // The resource nodes on the whole map, by kind
+            std::map<std::string, int> nodes;
+            for (ObjectId p : world.view<Prop>()) {
+                const PropInfo& info = propInfo(world.get<Prop>(p)->kind);
+                if (info.use == PropUse::Resource && !world.has<Owner>(p)) nodes[info.key] += 1;
+            }
+            out += " | nodes:";
+            for (const auto& [k, n] : nodes) out += " " + k + "=" + std::to_string(n);
+        }
         for (const Claim& c : cachedClaims(world)) {
             if (c.camp) continue;
             out += "\nfaction " + std::to_string(c.owner) + " radius " + std::to_string((int)c.radius) + " perimeter " +
@@ -269,6 +286,232 @@ std::string App::controlCommand(const std::string& line) {
             for (const auto& [key, n] : owned[c.owner]) rows.push_back({ n, key });
             std::sort(rows.rbegin(), rows.rend());
             for (size_t i = 0; i < rows.size() && i < 14; ++i) out += " " + rows[i].second + "=" + std::to_string(rows[i].first);
+            // Why it might not be building: blueprints waiting (the Perimeter's among them), trees marked to fell, its stock, and
+            // what its units are doing (citizens by the task they are at; the Auto-Construct task's reason to wait)
+            int bp = 0, bpPerimeter = 0, fell = 0, wood = 0, stone = 0;
+            const int woodItem = itemTagged(ITEM_TAG_WOOD_LOG), stoneItem = itemTagged(ITEM_TAG_STONE);
+            for (ObjectId p : world.view<Prop, Owner>()) {
+                if (world.get<Owner>(p)->faction != c.owner) continue;
+                if (world.has<Blueprint>(p)) {
+                    ++bp;
+                    if (propInfo(world.get<Prop>(p)->kind).perimeter) ++bpPerimeter;
+                }
+                if (const Storage* st = world.get<Storage>(p)) {
+                    for (const ItemStack& s : st->slots) {
+                        if (s.item == woodItem) wood += s.count;
+                        if (s.item == stoneItem) stone += s.count;
+                    }
+                }
+            }
+            for (ObjectId p : world.view<FellMark>()) fell += world.get<FellMark>(p)->faction == c.owner ? 1 : 0;
+            int citizens = 0, fortified = 0, military = 0, idle = 0, groundSleep = 0, bedSleep = 0;
+            std::map<std::string, int> doing, constructWhy;
+            for (ObjectId u : world.view<Entity, Faction, Behaviors>()) {
+                if (world.get<Faction>(u)->id != c.owner || world.has<Mob>(u) || world.has<Corpse>(u)) continue;
+                const Behaviors* b = world.get<Behaviors>(u);
+                if (world.has<GroundSleep>(u)) ++groundSleep;
+                else if (const Occupying* oc = world.get<Occupying>(u); oc && world.has<Prop>(oc->prop) && isBed(world.get<Prop>(oc->prop)->kind)) ++bedSleep;
+                if (world.has<Fortified>(u)) ++fortified;
+                else if (world.has<Citizen>(u)) ++citizens;
+                else ++military;
+                if (!world.has<Citizen>(u) || world.has<Fortified>(u)) continue;
+                if (b->busy) doing[behaviorKey(b->step.kind)] += 1;
+                else ++idle;
+                for (const BehaviorRule& r : b->rules) {
+                    if (isBuildTask(r.kind)) constructWhy[std::to_string((int)r.why)] += 1;
+                }
+            }
+            out += "\n   bp " + std::to_string(bp) + " (perimeter " + std::to_string(bpPerimeter) + ") fell " + std::to_string(fell) + " wood " +
+                   std::to_string(wood) + " stone " + std::to_string(stone) + " | citizens " + std::to_string(citizens) + " fortified " +
+                   std::to_string(fortified) + " military " + std::to_string(military) + " | asleep ground " + std::to_string(groundSleep) + " bed " +
+                   std::to_string(bedSleep) + " | idle " + std::to_string(idle) + ":";
+            for (const auto& [k, n] : doing) out += " " + k + "=" + std::to_string(n);
+            out += " | construct wait:";
+            for (const auto& [k, n] : constructWhy) out += " " + k + "=" + std::to_string(n);
+            // The blueprints that are not ghosts (a few): kind, material supplied of what it needs, retrying, its stage; and how many
+            // ghosts wait for a stage
+            int ghosts = 0, listed = 0, ghostsListed = 0;
+            std::string bps, ghostList;
+            for (ObjectId p : world.view<Blueprint, Prop, Owner>()) {
+                if (world.get<Owner>(p)->faction != c.owner) continue;
+                const Blueprint* b = world.get<Blueprint>(p);
+                const Transform* tr = world.get<Transform>(p);
+                const std::string where = " f" + std::to_string(storeyOf(world, p)) + " at " + std::to_string((int)tr->x) + "," + std::to_string((int)tr->z);
+                if (b->ghost) {
+                    if (ghostsListed++ < 3) ghostList += " " + propInfo(world.get<Prop>(p)->kind).key + "(s" + std::to_string(b->stage) + where + ")";
+                    ++ghosts;
+                    continue;
+                }
+                if (listed++ >= 5) continue;
+                bps += " " + propInfo(world.get<Prop>(p)->kind).key + "(" + std::to_string(b->supplied) + "/" + std::to_string(materialsNeeded(world, p)) +
+                       (b->retryIn > 0.0f ? " retry" : "") + (world.has<Condemned>(p) ? " condemned" : "") + (world.has<FreeBuild>(p) ? " free" : "") +
+                       " s" + std::to_string(b->stage) + (b->autoPlaced ? " auto" : "") + where + ")";
+            }
+            out += "\n   ghosts " + std::to_string(ghosts) + ghostList + " | blueprints:" + bps;
+            // Its defences: Watchtowers (built, and with someone up them) and Guard Posts, and its Fortified's duties
+            {
+                int towers = 0, towersBuilt = 0, manned = 0, posts = 0, postsBuilt = 0, gateDuty = 0, postDuty = 0, towerDuty = 0, archers = 0;
+                for (ObjectId p : world.view<Prop, Owner>()) {
+                    if (world.get<Owner>(p)->faction != c.owner) continue;
+                    const PropInfo& info = propInfo(world.get<Prop>(p)->kind);
+                    const bool built = !world.has<Blueprint>(p);
+                    if (info.tower) {
+                        ++towers;
+                        towersBuilt += built ? 1 : 0;
+                        for (ObjectId u : world.view<Occupying>()) manned += world.get<Occupying>(u)->prop == p ? 1 : 0;
+                    } else if (info.key == "GuardPost") {
+                        ++posts;
+                        postsBuilt += built ? 1 : 0;
+                    }
+                }
+                for (ObjectId u : world.view<Fortified, Faction>()) {
+                    if (world.get<Faction>(u)->id != c.owner) continue;
+                    gateDuty += world.has<GateKeeper>(u) ? 1 : 0;
+                    postDuty += world.has<GuardPostDuty>(u) ? 1 : 0;
+                    towerDuty += world.has<TowerDuty>(u) ? 1 : 0;
+                    archers += rangedNow(world, u) ? 1 : 0;
+                }
+                TowerArming& arming = world.resource<TowerArming>();
+                const int woodLog = recipeNamed("WoodArrows") >= 0 && !recipes()[(size_t)recipeNamed("WoodArrows")].inputs.empty()
+                                        ? recipes()[(size_t)recipeNamed("WoodArrows")].inputs[0].item : 0;
+                out += "\n   defences: towers " + std::to_string(towersBuilt) + "/" + std::to_string(towers) + " manned " + std::to_string(manned) +
+                       " | posts " + std::to_string(postsBuilt) + "/" + std::to_string(posts) + " | duties gate " + std::to_string(gateDuty) +
+                       " post " + std::to_string(postDuty) + " tower " + std::to_string(towerDuty) + " | Fortified who shoot " + std::to_string(archers) +
+                       " | arming tried " + std::to_string(arming.tries[c.owner]) + " armed " + std::to_string(arming.armed[c.owner]) +
+                       " | Wood Logs in store " + std::to_string(woodLog ? factionStock(world, c.owner, woodLog) : 0);
+            }
+            // The village alarm: the foes that keep it on (a few), each with its faction, what it is doing and how far it stands past
+            // the claim's edge (negative: inside)
+            const VillageAlarm& alarm = world.resource<VillageAlarm>();
+            if (const auto ai = alarm.byFaction.find(c.owner); ai != alarm.byFaction.end() && ai->second.on) {
+                out += "\n   alarm: " + std::to_string(ai->second.threats.size()) + " foes:";
+                int shown = 0;
+                for (ObjectId f : ai->second.threats) {
+                    if (shown++ >= 4) break;
+                    const Transform* tf = world.get<Transform>(f);
+                    if (!tf) continue;
+                    const Behaviors* fb = world.get<Behaviors>(f);
+                    const std::string role = world.has<Mob>(f) ? "mob" : world.has<Fortified>(f) ? "fortified" : world.has<Citizen>(f) ? "citizen" : "soldier";
+                    out += " " + role + "(faction " + std::to_string(factionOf(world, f)) + (fb && fb->busy ? std::string(" ") + behaviorKey(fb->step.kind) : std::string()) +
+                           " edge " + std::to_string((int)std::lround(std::hypot(tf->x - c.x, tf->z - c.z) - c.radius)) + " at " +
+                           std::to_string((int)tf->x) + "," + std::to_string((int)tf->z) + ")";
+                }
+            }
+        }
+        return out;
+    }
+    // cityhash [seed]: the raid town's plan for a seed (7 if not given) as a fingerprint: how many pieces, and a hash of every piece (kind,
+    // tile, level, turn) and of its roads, boulders and trees, to check that moving its code changed nothing
+    if (verb == "cityhash") {
+        unsigned seed = 7;
+        words >> seed;
+        std::vector<std::pair<int, int>> roads, boulders, trees;
+        const BaseDesign d = designCityBase(seed, roads, boulders, trees);
+        uint64_t h = 1469598103934665603ull;
+        auto mix = [&](long long v) {
+            h ^= (uint64_t)v;
+            h *= 1099511628211ull;
+        };
+        for (const PlanPiece& p : d.plan.pieces) {
+            mix((long long)p.kind);
+            mix(std::lround(p.x * 100.0f));
+            mix(std::lround(p.z * 100.0f));
+            mix(p.level);
+            mix(std::lround(p.yaw * 1000.0f));
+        }
+        for (const auto* list : { &roads, &boulders, &trees }) {
+            mix((long long)list->size());
+            for (const auto& [x, z] : *list) {
+                mix(x);
+                mix(z);
+            }
+        }
+        mix(d.doors);
+        mix(d.storeSpots);
+        mix(d.floors);
+        char hex[32];
+        std::snprintf(hex, sizeof(hex), "%016llx", (unsigned long long)h);
+        return "seed " + std::to_string(seed) + ": " + d.plan.name + ", " + std::to_string(d.plan.pieces.size()) + " pieces, " + std::to_string(d.doors) + " doors, " +
+               std::to_string(d.floors) + " floors, hash " + hex;
+    }
+    // near <x> <z> [r]: the ground round a tile, r tiles each way (3 if not given): a map of it ('#' a tile no one can stand on, '.' open,
+    // 'U' a unit on an open tile, '!' a unit on a closed one), then every prop there (its key, owner, tile, whether it is a blueprint)
+    if (verb == "near") {
+        int x = 0, z = 0, r = 3;
+        if (!(words >> x >> z)) return "usage: near <x> <z> [r]";
+        words >> r;
+        r = std::clamp(r, 1, 12);
+        std::set<long long> unitAt;
+        for (ObjectId u : world.view<Entity, Transform>()) {
+            const Transform* ut = world.get<Transform>(u);
+            unitAt.insert(((long long)(int)std::floor(ut->x) << 32) ^ (unsigned)(int)std::floor(ut->z));
+        }
+        std::string out = "around " + std::to_string(x) + "," + std::to_string(z) + " (a row a z, rising down; x rising right):";
+        for (int tz = z - r; tz <= z + r; ++tz) {
+            out += "\n  ";
+            for (int tx = x - r; tx <= x + r; ++tx) {
+                const bool open = terrain.walkable(tx, tz);
+                const bool unit = unitAt.count(((long long)tx << 32) ^ (unsigned)tz) > 0;
+                out += unit ? (open ? 'U' : '!') : (open ? '.' : '#');
+            }
+        }
+        for (ObjectId p : world.view<Prop, Transform>()) {
+            const Transform* pt = world.get<Transform>(p);
+            if (std::abs(pt->x - (float)x - 0.5f) > (float)r + 0.5f || std::abs(pt->z - (float)z - 0.5f) > (float)r + 0.5f) continue;
+            const Owner* own = world.get<Owner>(p);
+            out += "\n  " + propInfo(world.get<Prop>(p)->kind).key + " at " + std::to_string((int)std::floor(pt->x)) + "," + std::to_string((int)std::floor(pt->z)) +
+                   (own ? " of " + std::to_string(own->faction) : std::string()) + (world.has<Blueprint>(p) ? " (blueprint)" : "");
+        }
+        return out;
+    }
+    if (verb == "logcount") {
+        // How many of the game log's messages (the information feed, every kind) hold the text, of how many in all; with no text,
+        // the five messages said most often. A line that stands for a message said several times over (GameLog::add) counts each
+        // time; the lines are how many show.
+        std::string text;
+        std::getline(words, text);
+        text.erase(0, text.find_first_not_of(' '));
+        int all = 0;
+        for (const LogLine& l : gameLog.lines) all += l.repeats;
+        const std::string shown = std::to_string(all) + " messages on " + std::to_string(gameLog.lines.size()) + " lines";
+        if (!text.empty()) {
+            int n = 0;
+            std::vector<const LogLine*> hits;
+            for (const LogLine& l : gameLog.lines) {
+                if (l.text.find(text) == std::string::npos) continue;
+                n += l.repeats;
+                hits.push_back(&l);
+            }
+            std::string out = std::to_string(n) + " of " + shown + " hold \"" + text + "\"";
+            // The last few in full, with where each happened
+            for (size_t i = hits.size() > 4 ? hits.size() - 4 : 0; i < hits.size(); ++i) {
+                const LogLine& l = *hits[i];
+                out += "\n  " + l.text + (l.npc ? " [npc" : " [yours") +
+                       (l.located ? " at " + std::to_string((int)l.x) + "," + std::to_string((int)l.z) + " storey " + std::to_string(l.storey) : std::string()) + "]";
+            }
+            return out;
+        }
+        std::map<std::string, int> said;
+        std::map<std::string, const LogLine*> last;
+        for (const LogLine& l : gameLog.lines) {
+            said[l.text] += l.repeats;
+            last[l.text] = &l;
+        }
+        std::vector<std::pair<int, std::string>> most;
+        for (const auto& [t, n] : said) most.push_back({ -n, t });
+        std::sort(most.begin(), most.end());
+        std::string out = shown + "; said most (the last one: whose, and where):";
+        for (size_t i = 0; i < most.size() && i < 5; ++i) {
+            const LogLine* l = last[most[i].second];
+            out += "\n  " + std::to_string(-most[i].first) + "x " + most[i].second + (l->npc ? " [npc" : " [yours");
+            if (l->located) {
+                const Claim* in = nullptr;
+                for (const Claim& c : cachedClaims(world)) {
+                    if (std::hypot(c.x - l->x, c.z - l->z) <= c.radius) in = &c;
+                }
+                out += " at " + std::to_string((int)l->x) + "," + std::to_string((int)l->z) + (in ? " in faction " + std::to_string(in->owner) + "'s claim" : "");
+            }
+            out += "]";
         }
         return out;
     }
@@ -349,6 +592,25 @@ std::string App::controlCommand(const std::string& line) {
             SDL_PushEvent(&ev);
         }
         return "clicked " + std::to_string((int)x) + " " + std::to_string((int)y);
+    }
+    // key <name>: a key pressed and let go in the game window, by its SDL name (M, Escape, F1, Space)
+    if (verb == "key") {
+        std::string name;
+        words >> name;
+        const SDL_Scancode sc = SDL_GetScancodeFromName(name.c_str());
+        if (sc == SDL_SCANCODE_UNKNOWN) return "key needs an SDL key name (M, Escape, F1, Space)";
+        const SDL_WindowID id = SDL_GetWindowID(window);
+        for (const bool down : { true, false }) {
+            SDL_Event ev{};
+            ev.key.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            ev.key.windowID = id;
+            ev.key.scancode = sc;
+            ev.key.key = SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false);
+            ev.key.mod = SDL_KMOD_NONE;
+            ev.key.down = down;
+            SDL_PushEvent(&ev);
+        }
+        return "pressed " + name;
     }
     if (verb == "shot") {
         std::string name;

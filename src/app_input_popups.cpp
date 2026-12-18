@@ -59,8 +59,18 @@ bool App::pressOnWorldMap() {
         worldMapFor(winW, winH).window.contains(e.button.x, e.button.y)) {
         const WorldMapLayout wm = worldMapFor(winW, winH);
         float mgx = 0.0f, mgz = 0.0f;
+        int layer = -1;
+        for (int i = 0; i < MAP_LAYER_COUNT; ++i) {
+            if (wm.layers[i].contains(e.button.x, e.button.y)) layer = i;
+        }
         if (e.button.button == SDL_BUTTON_LEFT && wm.close.contains(e.button.x, e.button.y)) {
             mapOpen = false;
+            playSfx(Sfx::UiClick);
+        } else if (e.button.button == SDL_BUTTON_LEFT && layer >= 0) {
+            // A layer button: shows or hides that kind of mark, remembered in the settings file
+            mapLayers.on[layer] = !mapLayers.on[layer];
+            settings.mapLayers = mapLayersText(mapLayers);
+            saveSettingsFile();
             playSfx(Sfx::UiClick);
         } else if (e.button.button == SDL_BUTTON_LEFT && wm.bar.contains(e.button.x, e.button.y)) {
             const float dx = wm.window.x - std::floor((winW - wm.window.w) * 0.5f);

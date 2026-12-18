@@ -239,12 +239,21 @@ inline bool withinOverlay(const Camera& cam, float x, float y, float z) {
 constexpr RGBA MISSING_PROP_PINK{ 1.0f, 0.35f, 0.75f, 1.0f };
 float missingPropSide(PropKind kind);
 
-// What the world map marks. Altars, vehicles and stores each have a shape of their own; other props are small squares,
-// and items lying on the ground little red dots.
-enum class MapDotKind { Player, Hostile, Neutral, Prop, Altar, Vehicle, Storage, Item };
+// What the world map marks. Altars, vehicles and stores each have a shape of their own; resource nodes are small triangles in their
+// kind's colour (tint), other props small squares, and items lying on the ground little red dots.
+enum class MapDotKind { Player, Hostile, Neutral, Prop, Altar, Vehicle, Storage, Item, Resource };
 struct MapDot {
     Vec2 at{ 0.0f, 0.0f };
     MapDotKind kind = MapDotKind::Player;
+    RGBA tint{ 1.0f, 1.0f, 1.0f, 1.0f };
+};
+// A claim on the world map: its middle, its radius in tiles, whether it is a campfire's (drawn fainter than an Altar's), and its
+// owner's colour
+struct MapZone {
+    Vec2 at{ 0.0f, 0.0f };
+    float radius = 0.0f;
+    bool camp = false;
+    RGBA color{ 1.0f, 1.0f, 1.0f, 1.0f };
 };
 
 struct WorldMapMarks {
@@ -252,6 +261,8 @@ struct WorldMapMarks {
     float camYaw = 0.0f;
     float moveX = 0.0f, moveZ = 0.0f;
     float moveAlpha = 0.0f;
+    MapLayers layers;              // which layer buttons are lit (the dots and zones given are only those of shown layers)
+    std::vector<MapZone> zones;    // the claims
 };
 
 struct BuildPreview {

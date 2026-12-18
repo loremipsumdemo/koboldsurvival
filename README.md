@@ -74,7 +74,7 @@ Run `out/build/x64-Release/koboldsurvival.exe`. Settings, saves and the debug lo
 | Q / E, Z | Show the floor below or above; Z goes back to Auto, which follows the camera's unit |
 | R | Turn stairs, a Perimeter piece or a blueprint while placing it |
 | Space | Pause or resume |
-| M | Open or close the world map |
+| M | Open or close the world map (the buttons down its right side show or hide each kind of mark: units, Altars, claims, stores, vehicles, props, resource nodes, items; your choice is kept) |
 | Esc | Go back, or open the game menu |
 | F12 | Take a screenshot |
 

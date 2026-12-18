@@ -1,6 +1,7 @@
-# Plan: NPC defences and buildings, Raid Mode, DEMO-play, emotes
+# Plan: NPC defences and buildings, Raid Mode, DEMO-play, emotes, world generation
 
-Six updates asked for on 18 December 2026. **Nothing here is built yet.** Each part says what exists today (with the files),
+Seven updates asked for on 18 December 2026. **Part 1 is being built (its section says what is done); the rest is not built
+yet.** Each part says what exists today (with the files),
 what would change, which code is reused rather than rewritten, and how it is tested (every test 3 real minutes at most).
 Questions are at the end.
 
@@ -12,6 +13,7 @@ Questions are at the end.
 | 4 | Raid Mode | A title-screen mode: the town, your raiders, a time limit, loot to the Raider Barrel, a score, high scores | The `raid.city` test's set-up, `raid.cpp`, the Raider Barrel prop, `valueOf` | large |
 | 5 | DEMO-play | A Faction setting: Off / Non-military / Whole faction, in Freeplay and Raid Mode | The NPC systems themselves, one switch instead of ~15 "not yours" checks; the Faction tab's rule rows | medium |
 | 6 | Emotes | All 43 repainted with ComfyUI, inside one fixed bubble (white fill, thick black outline) | `make_items_ai.py`'s ComfyUI client, `drawEmotes` | medium (GPU time) |
+| 7 | World generation | Eight new map styles made by math (one a black Dungeon Cavern), sliders named per style, painting on the map before the Map Editor | `styledHeight` and its helpers, the theme presets, the World Generation tabs | large |
 
 ---
 
@@ -105,6 +107,42 @@ trees.
 
 **Tests** (3 minutes each): a Freeplay game at x8 for 2.5 real minutes (about 35 game hours), `builds` before and after; the Debug
 Room Siege scene once, to see that the kit's towers are manned and the gatehouse holds the boss at the airlock.
+
+### Done so far
+
+Measured each time on the first Freeplay map at x8 (`freeplay 0`, `gamespeed 8`, `builds` at game hours 21 and 35):
+
+- **The stall (step 0).** Three causes, all fixed in the simulation:
+  - *No wood.* The stores ran dry and nobody cut more. NPC citizens now Auto-Harvest trees, boulders and ore
+    (`behavior_groups.cpp`), out to 40 tiles past their claim, never in another faction's claim or at another's marked trees
+    (`automation.cpp`, `harvestTarget`). The Perimeter and the next house switch to stone when wood runs low and stone is in store
+    (`npc_builders.cpp`).
+  - *Floors falling as they were laid.* The collapse check counted floors not built yet, so every house with an upper floor lost
+    it at once. Since 17 December (commit 032f635) nothing stopped it. Now an unbuilt floor never falls, and it carries the hold
+    to the finished tiles beside it, as scaffolding would, so a tile finished in the middle of a floor stands (`building.cpp`,
+    `collapseCheck`). "Part of a floor falls in" went from 47 to 51 messages a run to none.
+  - *Build Priority was a bar, not an order.* Builders now take the prioritised piece in a second pass (`building.cpp`).
+  - Result: every faction keeps building between hours 21 and 35; upper floors stand (47 to 153 tiles a faction, against 1 to 7).
+- **Bedrolls.** A claim lays all the bedrolls it lacks at once (yours too), at most one for each of the faction's units across
+  all its claims. A unit asleep on the ground gets up for a free bed it can reach (every 5 s), and shows the Sleeping emote.
+  No unit slept on the ground in the last runs.
+- **Step 1**: the 17 November shares are back in `data/factions.txt`.
+- **Step 2, the kit, in part.** Once a ring is whole, built, gated and secure, `perimeterHour` lays a Guard Post inside each Gate,
+  a Watchtower just inside each of the ring's four diagonal corners, and a Guard Post at each tower's foot, at most two waiting at
+  a time (`layDefences`). The Gate is of stone when the stores hold enough. Fortified who shoot man the towers (`TowerDuty`, before
+  the posts; one at a post moves to an empty tower). Measured: no NPC guard could shoot, because an NPC sheds weight at spawn from
+  the last inventory slots first, so an armoured archer lost all its arrows and kept the bow. Archers now keep their arrows at
+  spawn (`unit_spawn.cpp`), and a faction with an empty tower and no archer arms a guard once an hour: a Short Bow and 20 Wood
+  Arrows, paid for at the recipes' cost (5 Wood Logs) from its stores (`gates.cpp`, `armForTower`). Measured again: arming was
+  tried every hour but the stores held no logs, because builders spend each log as it comes in. While a tower waits for a guard,
+  the builders now leave the 5 logs in store (`TowerArming::keep`): by hour 30, 8 guards armed instead of 2, one faction with all 4
+  towers on duty. A tower guard is never also handed a post (it went back and forth between them). Still to do: the gatehouse
+  plan, and the second ring.
+- **The feed.** The same message again among the last six of its kind is one line with a count ("A Bedroll is finished (x26)")
+  instead of a new line each time (`game_log.cpp`).
+- **Ore** is a quarter of the boulders (179 to 729), seed-safe (see part 7).
+- The `builds` report gained the resource nodes, the alarm, the defences and the duties; `logcount` counts feed messages and
+  names the most said; `key` presses a key.
 
 ---
 
@@ -351,6 +389,79 @@ Carrying and Sharing.
 
 ---
 
+## 7. World generation: eight math-made styles, labelled sliders, painting, the Dungeon Cavern
+
+### What exists
+
+- **A map is a recipe** (`world_gen.h`): a seed, a size, a style and eight numbers from 0 to 100 (Land, Continents, Coast warp,
+  Hills, Mountains, Moisture, Temperature, Forests), plus a theme. `WorldGenerator::heightAt` works out any tile from the recipe
+  alone, in whole numbers, so the same recipe gives bit-identical ground on every machine, and chunks are made on any thread in
+  any order. `WORLD_GEN_VERSION` (1) must go up, with the old path kept, if what an existing recipe makes changes.
+- **Seven styles** (`MapStyle`): Overworld (layered noise), Walled Valley, Archipelago, Cavern, Galaxy Sea, Void Islands, Caldera.
+  All but the Caldera's radial sea are noise fields bent by noise. The walled ones get a cliff at the map's edge
+  (`insideWall`, `WALL_RISE`).
+- **Themes** (`map_theme.h`): sky kind and colours, stars, sun, moon, clouds, day cycle or a fixed hour, light, fog, water. A black
+  sky is already possible: every sky colour 0x000000, no stars, sun, moon or clouds.
+- **Story Mode's maps** (`tools/make_story_maps.py`) are laid out by hand from shapes: rivers with fords, a canyon, a plateau ring
+  with one road up, fields in a grid, sandbars. That is the look asked for here, but made by the generator from the seed.
+- **Resource nodes** (`world_setup.cpp`, `placeResourceNodes`) are placed from the seed alone, each kind on its own random stream,
+  so a map has the same trees, boulders and ore every time it is started or loaded. Ore is now a quarter of the boulders (179 to
+  729 on the first map); lowering ore's chance kept a subset of the same ore nodes and moved nothing else.
+
+### What changes
+
+1. **Eight new styles, each a shape made by math**, written beside the old ones in `styledHeight` (new `case`s; no old line
+   changes):
+
+   | Style | The shape | The math |
+   |---|---|---|
+   | Dungeon Cavern | A black cavern, high walls at the edge, stone halls and rooms across it, oasis patches | A lattice of halls and rooms decided per edge by the seed's hash (below) |
+   | River Delta | A river from the high side to the sea, splitting into branches, islands and marsh between, fords | Distance to branching polylines, each bend hashed |
+   | Mesa Canyons | Flat-topped plateaus in steps, canyons between, a few ramps up | Ridged field cut into terraces (`shelved`), ramps where the hash says |
+   | Crater Field | Overlapping craters: raised rims, bowls, central peaks; some flooded | Radial profiles at hashed points of a jittered grid |
+   | Fjord Coast | High coast cut by long narrow inlets | Bent stripes across the coast, sheer sides |
+   | Shattered Plateaus | Flat cells at different heights, cliffs between, ramps on some borders | Nearest-point cells (Voronoi), one height per cell |
+   | Atoll | A ring of land round a lagoon, broken by channels, islets inside | Distance from a ring, broken where the hash says |
+   | Mountain Pass | Two lowlands split by a range, crossed by two to four passes | A ridge along a bent line, notched at the passes |
+
+   Each is local (a tile needs only its neighbourhood's hashes), so chunks still come out in any order on any thread.
+2. **Each style names its sliders.** `MapStyleInfo` gains one label per slider (none: the usual name), so the Dungeon's
+   Continents reads *Halls*, its Moisture *Oasis*, the Delta's Warp *Meander*, and so on. The recipe keeps the same eight numbers,
+   so the `.map` format does not change for this.
+3. **Painting on the map in World Generation**, before the Map Editor: a **Paint** tab beside World and Theme, with brushes
+   (Land, Water, Mountain, Forest, Hall wall, Clear) and a size. The paint is a coarse grid over the whole map (128 by 128 cells,
+   whatever the map's size), saved in the recipe as one compressed `paint` line, so the map stays a recipe of a few kilobytes. The
+   generator reads it smoothly (whole-number blending between cells) and pushes the ground toward what was painted. The preview
+   is made again when a stroke ends; Ctrl+Z takes back strokes. The Map Editor's brushes stay as they are, for fine work after.
+4. **The Dungeon Cavern**, as asked:
+   - **Black sky**: a new theme preset, *Abyss*: every sky colour black, no stars, sun, moon or clouds, a fixed hour, low ambient
+     light, black fog, so torches and fires light the way.
+   - **High walls at the edges**: the walled styles' cliff, twice as high (`WALL_RISE` times a per-style factor).
+   - **Stone halls**: a lattice every 32 to 96 tiles (the *Halls* slider); each lattice edge, by the seed's hash, is a hall (two
+     walls 2 tiles thick, 6 tiles of floor between, a few doorways) or open; each lattice point is a room 10 to 18 tiles across,
+     doorways where halls meet it. Walls are Rock and cannot be walked; floors are cave stone.
+   - **Oasis segments**: some of the cells between halls (the *Oasis* slider, about one in six) are grass and forest round a pool
+     of water; the rest are open cavern with stalagmites and acid pools, as the Cavern style has.
+   - **Resources**: ore and crystal favour the cavern floor and the hall walls' feet, trees the oases. The style carries its own
+     resource weights; the old styles keep 1.0 for every kind, so their nodes do not move.
+
+### Keeping old maps the same
+
+No existing recipe's ground may change. Before the new styles are added, a control command (`genhash <style> <seed> <size>`) hashes
+`heightAt` over a grid for each old style and a few seeds; the same hashes must come out after. With no `paint` line, the generator
+takes exactly the old path. `WORLD_GEN_VERSION` stays 1 unless that check fails somewhere it cannot be avoided, and then the old
+path is kept behind the version.
+
+### Reuse
+
+`styledHeight`'s helpers (`layered`, `ridged`, `shardInside`, `shoreAt`, `shelved`, `insideWall`), the style picker and slider rows
+of the World tab, the theme presets table, `preview()` for the picture, and the map file reader and writer (one new optional line).
+
+**Tests** (3 minutes each): World Generation shows each new style's preview (one screenshot sheet of all eight); a Freeplay game on
+a Dungeon Cavern map walks from the camp through two halls; the old-style hashes match.
+
+---
+
 ## Order and commits
 
 1. Part 1 (defences), then commit and push.
@@ -359,6 +470,7 @@ Carrying and Sharing.
 4. Part 4 (Raid Mode), commit.
 5. Part 5 (DEMO-play), commit.
 6. Emotes stand alone and can go at any point; they use the GPU, so not while the game is running.
+7. Part 7 (world generation) after Part 1; it touches none of the other parts' files.
 
 Each part is built, tested in the game as described, checked for garbled text and language-file order (every new string a key in
 both language files), and pushed to `main` before the next one starts.

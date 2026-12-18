@@ -124,6 +124,7 @@ struct AppSession {
     bool mapDragging = false;
     float mapGrabX = 0.0f, mapGrabY = 0.0f;
     bool mapOpen = false;
+    MapLayers mapLayers;   // what the world map shows, as its layer buttons were left (settings.mapLayers)
     bool rightHold = false;
     bool formationDrag = false;   // Alt and the right mouse button: placing the selected units
     float dragFromX = 0.0f, dragFromZ = 0.0f, dragToX = 0.0f, dragToZ = 0.0f;

@@ -278,6 +278,16 @@ CONTROL_DOES_17	Show the floor below or above (Manual); Z goes back to Auto
 # World Generation, Level Editor and map pick
 # ----------------------------------------------------------------------
 UILABEL_WORLD_MAP	World Map
+UILABEL_MAP_LAYER_YOURS	Your units
+UILABEL_MAP_LAYER_OTHERS	Other units
+UILABEL_MAP_LAYER_ALTARS	Altars
+UILABEL_MAP_LAYER_ALTAR_CLAIMS	Altar claims
+UILABEL_MAP_LAYER_CAMP_CLAIMS	Campfire claims
+UILABEL_MAP_LAYER_STORES	Stores
+UILABEL_MAP_LAYER_VEHICLES	Vehicles
+UILABEL_MAP_LAYER_PROPS	Buildings and props
+UILABEL_MAP_LAYER_RESOURCES	Resource nodes
+UILABEL_MAP_LAYER_ITEMS	Items on the ground
 UILABEL_LEVEL	Level
 UILABEL_LEVELS_HINT	Levels run from 1 to 99.
 MISC_MAP_MISSING	The map for "{0}" is missing
@@ -520,6 +530,7 @@ UILABEL_MESSAGE	Message
 UILABEL_GAME	Game
 UILABEL_FILTER	Filter
 UILABEL_LOG_GO_TO	Go to where this happened
+UILABEL_LOG_REPEATS	{0} (x{1})
 UILABEL_MONTH_NAME	{0} Month
 MISC_UNIT	Unit
 MISC_YOU	You
@@ -910,6 +921,7 @@ UILABEL_TASK	Task: {0}
 UILABEL_TASK_IDLE	Idle
 UILABEL_TASK_GUARDING_GATE	Gatekeeping
 UILABEL_TASK_GUARDING_POST	Guarding a Post
+UILABEL_TASK_MANNING_TOWER	Manning a Watchtower
 UILABEL_TASK_HIDING	Hiding
 UILABEL_TASK_SLEEPING_GROUND	Sleeping on the ground
 UILABEL_TASK_PATROLLING	Patrolling the Perimeter
@@ -1694,14 +1706,14 @@ UILABEL_MOB_INVENTORY_HIDDEN	Not available
 # ----------------------------------------------------------------------
 ITEM_1_NAME	Iron Ore
 ITEM_1_DESC	Raw ore that can be smelted into iron ingots.
-ITEM_2_NAME	Oak Log
-ITEM_2_DESC	A sturdy log used in crafting and construction.
+ITEM_2_NAME	Rotten Log
+ITEM_2_DESC	Wood gone soft and crumbly with rot. It builds nothing and crafts nothing: rubbish.
 ITEM_3_NAME	Healing Herb
 ITEM_3_DESC	A common herb with mild restorative properties.
 ITEM_4_NAME	Gold Coin
 ITEM_4_DESC	Standard currency of the realm.
 ITEM_5_NAME	Wolf Pelt
-ITEM_5_DESC	A rough pelt taken from a slain wolf. Sought by tanners.
+ITEM_5_DESC	A rough pelt taken from a slain wolf. Sewn into a Coif, a Jerkin, Chausses or Riding Boots at an Armor Workbench.
 ITEM_6_NAME	Ancient Relic
 ITEM_6_DESC	A mysterious artifact humming with faint energy.
 ITEM_7_NAME	Health Potion
@@ -1865,7 +1877,7 @@ ITEM_86_DESC	Needs both hands. The off hand must be empty.
 ITEM_87_NAME	Battleaxe
 ITEM_87_DESC	Needs both hands. The off hand must be empty.
 ITEM_88_NAME	Wood Log
-ITEM_88_DESC	Wood cut from a tree, used in crafting and building.
+ITEM_88_DESC	Wood cut from a tree. Builds walls, floors and most props, and goes into weapons, shields, bows, arrows and torches at the workbenches.
 ITEM_89_NAME	Raw Bear Meat
 ITEM_89_DESC	Uncooked meat. Cook it at a campfire.
 ITEM_90_NAME	Cooked Bear Meat
@@ -1873,7 +1885,7 @@ ITEM_90_DESC	Meat cooked over a fire. Restores health and hunger.
 ITEM_91_NAME	Water
 ITEM_91_DESC	Fresh water from a pump.
 ITEM_92_NAME	Iron Ingot
-ITEM_92_DESC	A bar of iron smelted from ore at a forge.
+ITEM_92_DESC	A bar of iron smelted from Iron Ore at a Forge. Goes into weapons, armor and ammunition at the workbenches, and builds walls, doors and foundations tougher than stone.
 ITEM_93_NAME	Raw Cow Meat
 ITEM_93_DESC	Uncooked meat. Cook it at a campfire.
 ITEM_94_NAME	Cooked Cow Meat
@@ -1957,61 +1969,61 @@ ITEM_132_DESC	Burning arrows for a Short Bow or a Long Bow. The hardest-hitting 
 ITEM_133_NAME	Crossbow Bolts
 ITEM_133_DESC	Short, heavy bolts for a Crossbow.
 ITEM_134_NAME	Bear Bones
-ITEM_134_DESC	Bones from a bear. Good for crafting.
+ITEM_134_DESC	Bones from a bear. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_135_NAME	Cow Bones
-ITEM_135_DESC	Bones from a cow. Good for crafting.
+ITEM_135_DESC	Bones from a cow. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_136_NAME	Chicken Bones
-ITEM_136_DESC	Bones from a chicken. Good for crafting.
+ITEM_136_DESC	Bones from a chicken. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_137_NAME	Boar Bones
-ITEM_137_DESC	Bones from a boar. Good for crafting.
+ITEM_137_DESC	Bones from a boar. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_138_NAME	Wolf Bones
-ITEM_138_DESC	Bones from a wolf. Good for crafting.
+ITEM_138_DESC	Bones from a wolf. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_139_NAME	Deer Bones
-ITEM_139_DESC	Bones from a deer. Good for crafting.
+ITEM_139_DESC	Bones from a deer. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_140_NAME	Rabbit Bones
-ITEM_140_DESC	Bones from a rabbit. Good for crafting.
+ITEM_140_DESC	Bones from a rabbit. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_141_NAME	Fish Bones
-ITEM_141_DESC	Bones from a fish. Good for crafting.
+ITEM_141_DESC	Bones from a fish. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_142_NAME	Crab Bones
-ITEM_142_DESC	Bones from a crab. Good for crafting.
+ITEM_142_DESC	Bones from a crab. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_143_NAME	Lizard Bones
-ITEM_143_DESC	Bones from a lizard. Good for crafting.
+ITEM_143_DESC	Bones from a lizard. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_144_NAME	Snake Bones
-ITEM_144_DESC	Bones from a snake. Good for crafting.
+ITEM_144_DESC	Bones from a snake. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_145_NAME	Pig Bones
-ITEM_145_DESC	Bones from a pig. Good for crafting.
+ITEM_145_DESC	Bones from a pig. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_146_NAME	Sheep Bones
-ITEM_146_DESC	Bones from a sheep. Good for crafting.
+ITEM_146_DESC	Bones from a sheep. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_147_NAME	Duck Bones
-ITEM_147_DESC	Bones from a duck. Good for crafting.
+ITEM_147_DESC	Bones from a duck. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_148_NAME	Turtle Bones
-ITEM_148_DESC	Bones from a turtle. Good for crafting.
+ITEM_148_DESC	Bones from a turtle. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_149_NAME	Bat Bones
-ITEM_149_DESC	Bones from a bat. Good for crafting.
+ITEM_149_DESC	Bones from a bat. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_150_NAME	Frog Bones
-ITEM_150_DESC	Bones from a frog. Good for crafting.
+ITEM_150_DESC	Bones from a frog. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_151_NAME	Gorlicorn Bones
-ITEM_151_DESC	Bones from a gorlicorn. Good for crafting.
+ITEM_151_DESC	Bones from a gorlicorn. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_152_NAME	Raw Gorlicorn Meat
 ITEM_152_DESC	Uncooked meat. Cook it at a campfire.
 ITEM_153_NAME	Cooked Gorlicorn Meat
 ITEM_153_DESC	Rich meat cooked over a fire. Restores a great deal of health and hunger.
 ITEM_154_NAME	Bones
-ITEM_154_DESC	Old bones, picked clean. Good for crafting.
+ITEM_154_DESC	Old bones, picked clean. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_155_NAME	Griffin Bones
-ITEM_155_DESC	Bones from a griffin. Good for crafting.
+ITEM_155_DESC	Bones from a griffin. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_156_NAME	Raw Griffin Meat
 ITEM_156_DESC	Uncooked meat. Cook it at a campfire.
 ITEM_157_NAME	Cooked Griffin Meat
 ITEM_157_DESC	Rich meat cooked over a fire. Restores a great deal of health and hunger.
 ITEM_158_NAME	Manticore Bones
-ITEM_158_DESC	Bones from a manticore. Good for crafting.
+ITEM_158_DESC	Bones from a manticore. An Altar burns them to stay whole, and a Ghost is appeased with one.
 ITEM_159_NAME	Raw Manticore Meat
 ITEM_159_DESC	Uncooked meat. Cook it at a campfire.
 ITEM_160_NAME	Cooked Manticore Meat
 ITEM_160_DESC	Rich meat cooked over a fire. Restores a great deal of health and hunger.
 ITEM_161_NAME	Stone
-ITEM_161_DESC	A rough block of stone, broken from a boulder.
+ITEM_161_DESC	A rough block of stone, broken from a boulder. Builds walls twice as tough as wood, and goes into Bone Arrows and Bombs.
 ITEM_162_NAME	Dragon Crystal
 ITEM_162_DESC	A rare crystal that glows with a dragon's heat. The toughest thing to build with.
 ITEM_163_NAME	Gizmo

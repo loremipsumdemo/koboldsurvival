@@ -148,8 +148,29 @@ void systems_detail::finishUnit(World& w, Rng& rng, ObjectId u, std::vector<std:
     if (Inventory* inv = w.get<Inventory>(u)) {
         Equipment* worn = w.get<Equipment>(u);
         GearItems gear = worn ? worn->items : GearItems{};
-        // Your units may start well loaded; everyone else carries little enough to give chase at near full speed
-        keepUnderEncumbrance(inv->slots, gear, *w.get<Stats>(u), w.has<Commandable>(u) ? -1.0f : NPC_MOST_LOAD);
+        // Your units may start well loaded; everyone else carries little enough to give chase at near full speed. An archer keeps
+        // its arrows: they are set aside while the rest is lightened, the room they take kept for them. Shed first (the last
+        // slots go first), they left most NPC archers with a bow and nothing to shoot.
+        const Stats& stats = *w.get<Stats>(u);
+        float share = w.has<Commandable>(u) ? ENCUMBERED_SHARE : NPC_MOST_LOAD;
+        ItemStack ammo{};
+        int ammoSlot = -1;
+        if (const RangedProfile* rp = rangedProfileOf(gear[GearSlot::MainHand])) {
+            for (int i = 0; i < INVENTORY_SLOTS && ammoSlot < 0; ++i) {
+                const ItemDef* d = findItem(inv->slots[(size_t)i].item);
+                if (d && inv->slots[(size_t)i].count > 0 && hasTag(*d, rp->ammoTag)) ammoSlot = i;
+            }
+            if (ammoSlot >= 0) {
+                ammo = inv->slots[(size_t)ammoSlot];
+                inv->slots[(size_t)ammoSlot] = ItemStack{};
+                const ItemDef* d = findItem(ammo.item);
+                share = std::max(0.0f, share - (d ? std::max(0.0f, d->weight) : 0.0f) * (float)ammo.count / std::max(1.0f, carryLimit(stats)));
+            }
+        }
+        keepUnderEncumbrance(inv->slots, gear, stats, share);
+        if (ammoSlot >= 0) {
+            if (rangedProfileOf(gear[GearSlot::MainHand])) inv->slots[(size_t)ammoSlot] = ammo;
+        }
         if (worn) worn->items = gear;
     }
     if (!w.has<Body>(u)) w.add(u, Body{ randomBodyType(rng) });

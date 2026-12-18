@@ -1,4 +1,5 @@
 #include "game_log.h"
+#include <iterator>
 #include "components.h"
 
 LogWho npcOnly(World& w, ObjectId a, ObjectId b) {
@@ -67,8 +68,19 @@ void GameLog::add(const std::string& text, Tint tint, LogKind kind, bool npc) {
 }
 
 void GameLog::add(const LogLine& line) {
-    lines.push_back(line);
     const LogKind bucket = line.npc ? LogKind::Npc : line.kind;
+    size_t back = 0;
+    for (auto it = lines.rbegin(); it != lines.rend() && back < LOG_MERGE_BACK; ++it) {
+        if ((it->npc ? LogKind::Npc : it->kind) != bucket) continue;
+        ++back;
+        if (it->text != line.text || it->kind != line.kind || it->tint != line.tint || it->replay != line.replay) continue;
+        LogLine merged = line;
+        merged.repeats = it->repeats + line.repeats;
+        lines.erase(std::next(it).base());
+        lines.push_back(merged);
+        return;
+    }
+    lines.push_back(line);
     if (++kindCount[(int)bucket] > LOG_LIMIT) {
         for (auto it = lines.begin(); it != lines.end(); ++it) {
             if ((it->npc ? LogKind::Npc : it->kind) == bucket) {

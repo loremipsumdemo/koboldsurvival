@@ -64,6 +64,35 @@ struct Rect {
 
 inline float uiScaleFor(float H) { return H / 720.0f; }
 
+// The world map's layers, each shown or hidden by its button under the map. The settings file keeps them as one 1 or 0 a layer in
+// this order, so a new layer goes at the end. Resource nodes and items lying on the ground start hidden.
+enum class MapLayer : int { Yours = 0, Others, Altars, AltarClaims, CampClaims, Stores, Vehicles, Props, Resources, Items, Count };
+constexpr int MAP_LAYER_COUNT = (int)MapLayer::Count;
+inline constexpr const char* MAP_LAYER_LABELS[MAP_LAYER_COUNT] = {
+    "UILABEL_MAP_LAYER_YOURS", "UILABEL_MAP_LAYER_OTHERS", "UILABEL_MAP_LAYER_ALTARS", "UILABEL_MAP_LAYER_ALTAR_CLAIMS",
+    "UILABEL_MAP_LAYER_CAMP_CLAIMS", "UILABEL_MAP_LAYER_STORES", "UILABEL_MAP_LAYER_VEHICLES", "UILABEL_MAP_LAYER_PROPS",
+    "UILABEL_MAP_LAYER_RESOURCES", "UILABEL_MAP_LAYER_ITEMS" };
+struct MapLayers {
+    bool on[MAP_LAYER_COUNT];
+    MapLayers() {
+        for (bool& b : on) b = true;
+        on[(int)MapLayer::Resources] = false;
+        on[(int)MapLayer::Items] = false;
+    }
+    bool shows(MapLayer l) const { return on[(int)l]; }
+};
+inline std::string mapLayersText(const MapLayers& m) {
+    std::string s;
+    for (bool b : m.on) s += b ? '1' : '0';
+    return s;
+}
+// A text from before a layer was added leaves that layer at its default
+inline void mapLayersFromText(MapLayers& m, const std::string& s) {
+    for (size_t i = 0; i < s.size() && i < (size_t)MAP_LAYER_COUNT; ++i) {
+        if (s[i] == '1' || s[i] == '0') m.on[i] = s[i] == '1';
+    }
+}
+
 // A window's title line along the top of its box, with the close button at its right end. Every window lays these out the same way.
 inline void layoutTitleClose(const Rect& box, float pad, float line, Rect& title, Rect& close) {
     title = Rect{ box.x + pad, box.y + pad, box.w - 2.0f * pad - line, line };

@@ -87,7 +87,7 @@ void Renderer::drawWorldMap(const WorldMapLayout& L, const std::vector<MapDot>& 
                                   { x0 + nx, y0 + ny, c }, { x1 - nx, y1 - ny, c }, { x0 - nx, y0 - ny, c } });
     };
     auto ring = [&](float x, float y, float radius, float width, RGBA c) {
-        const int segs = 32;
+        const int segs = std::clamp((int)(radius * 0.5f), 32, 128);
         const float rIn = radius - width * 0.5f, rOut = radius + width * 0.5f;
         for (int i = 0; i < segs; ++i) {
             const float a0 = TWO_PI * i / segs, a1 = TWO_PI * (i + 1) / segs;
@@ -110,13 +110,50 @@ void Renderer::drawWorldMap(const WorldMapLayout& L, const std::vector<MapDot>& 
         tris.insert(tris.end(), { { x, y - half, c }, { x + half, y, c }, { x, y + half, c },
                                   { x, y - half, c }, { x, y + half, c }, { x - half, y, c } });
     };
+    auto disc = [&](float x, float y, float radius, RGBA c) {
+        const int segs = std::clamp((int)(radius * 0.5f), 24, 128);
+        for (int i = 0; i < segs; ++i) {
+            const float a0 = TWO_PI * i / segs, a1 = TWO_PI * (i + 1) / segs;
+            tris.insert(tris.end(), { { x, y, c }, { x + std::cos(a0) * radius, y + std::sin(a0) * radius, c },
+                                      { x + std::cos(a1) * radius, y + std::sin(a1) * radius, c } });
+        }
+    };
+    auto triangle = [&](float x, float y, float half, RGBA c) {
+        tris.insert(tris.end(), { { x, y - half, c }, { x + half, y + half * 0.8f, c }, { x - half, y + half * 0.8f, c } });
+    };
     auto inMap = [&](float px, float py) { return r.contains(px, py); };
     auto isMark = [](MapDotKind k) {
         return k == MapDotKind::Prop || k == MapDotKind::Altar || k == MapDotKind::Vehicle || k == MapDotKind::Storage ||
-               k == MapDotKind::Item;
+               k == MapDotKind::Item || k == MapDotKind::Resource;
     };
 
     const float rim = std::max(1.0f, s);
+
+    // The claims, under every mark and clipped to the map: the campfires' first, faint, then the Altars' over them, each in its
+    // owner's colour, filled lightly and ringed. Zoomed out, a claim is drawn no smaller than a ring round its Altar's mark (a dot
+    // for a campfire's), so every one shows where it is.
+    if (!marks.zones.empty()) {
+        const float perTile = r.h / span;
+        const float altarLeast = std::max(7.0f, 9.5f * s) + 1.6f * rim + 4.0f * s, campLeast = std::max(3.0f, 4.0f * s);
+        beginClip(r);
+        for (int pass = 0; pass < 2; ++pass) {
+            for (const MapZone& zone : marks.zones) {
+                if (zone.camp != (pass == 0)) continue;
+                const float px = sx(zone.at.x), py = sy(zone.at.z);
+                const float rad = std::max(zone.radius * perTile, zone.camp ? campLeast : altarLeast);
+                if (rad <= 0.0f || px + rad < r.x || px - rad > r.x + r.w || py + rad < r.y || py - rad > r.y + r.h) continue;
+                const RGBA c = zone.color;
+                disc(px, py, rad, RGBA{ c.r, c.g, c.b, zone.camp ? 0.10f : 0.22f });
+                const float lw = zone.camp ? std::max(1.0f, 1.2f * s) : std::max(2.0f, 2.2f * s);
+                if (!zone.camp) ring(px, py, rad, lw + 2.0f * rim, RGBA{ 0.0f, 0.0f, 0.0f, 0.55f });
+                ring(px, py, rad, lw, RGBA{ c.r, c.g, c.b, zone.camp ? 0.50f : 0.95f });
+            }
+        }
+        drawUiTris(tris);
+        tris.clear();
+        endClip();
+    }
+
     const RGBA purple{ 0.62f, 0.25f, 0.88f, 1.0f };
     const RGBA itemRed{ 0.95f, 0.18f, 0.16f, 1.0f };
     const RGBA crate{ 0.86f, 0.56f, 0.22f, 1.0f }, crateLid{ 0.52f, 0.30f, 0.10f, 1.0f };
@@ -124,71 +161,89 @@ void Renderer::drawWorldMap(const WorldMapLayout& L, const std::vector<MapDot>& 
     const RGBA gold{ 1.0f, 0.80f, 0.20f, 1.0f }, altarHeart{ 0.75f, 0.10f, 0.12f, 1.0f };
     const float propSide = std::max(4.0f, 6.0f * s);
     const float itemSide = std::max(3.0f, 4.0f * s);
-    // Drawn in this order, so the rarer and more important marks sit on top: items, plain props, stores, vehicles, altars
-    const MapDotKind layers[] = { MapDotKind::Item, MapDotKind::Prop, MapDotKind::Storage, MapDotKind::Vehicle, MapDotKind::Altar };
+    const float nodeHalf = std::max(3.0f, 4.0f * s);
+    // One mark, at (px, py); fade < 1 draws it see-through (a hidden layer's button)
+    auto mark = [&](MapDotKind kind, float px, float py, RGBA tint, float fade) {
+        auto f = [&](RGBA c) { return RGBA{ c.r, c.g, c.b, c.a * fade }; };
+        const RGBA k = f(black);
+        switch (kind) {
+        case MapDotKind::Item:
+            square(px, py, itemSide + 2.0f * rim, k);
+            square(px, py, itemSide, f(itemRed));
+            break;
+        case MapDotKind::Resource:
+            triangle(px, py, nodeHalf + 1.6f * rim, k);
+            triangle(px, py, nodeHalf, f(tint));
+            break;
+        case MapDotKind::Prop:
+            square(px, py, propSide + 2.0f * rim, k);
+            square(px, py, propSide, f(purple));
+            break;
+        case MapDotKind::Storage: {
+            // A crate: a box with its lid
+            const float h = std::max(4.5f, 6.0f * s);
+            rect(px, py, h + rim, h + rim, k);
+            rect(px, py, h, h, f(crate));
+            rect(px, py - h * 0.45f, h, h * 0.22f, f(crateLid));
+            rect(px, py + h * 0.25f, h * 0.15f, h * 0.55f, f(crateLid));
+            break;
+        }
+        case MapDotKind::Vehicle: {
+            // A cart: a long body on two wheels
+            const float bodyW = std::max(5.5f, 7.5f * s), h = std::max(3.0f, 4.0f * s), wheel = std::max(2.0f, 2.6f * s);
+            const RGBA hub = f(RGBA{ 0.85f, 0.85f, 0.85f, 1.0f });
+            rect(px, py - h * 0.3f, bodyW + rim, h + rim, k);
+            rect(px, py - h * 0.3f, bodyW, h, f(cart));
+            square(px - bodyW * 0.55f, py + h * 0.85f, 2.0f * wheel + 2.0f * rim, k);
+            square(px + bodyW * 0.55f, py + h * 0.85f, 2.0f * wheel + 2.0f * rim, k);
+            square(px - bodyW * 0.55f, py + h * 0.85f, 2.0f * wheel, hub);
+            square(px + bodyW * 0.55f, py + h * 0.85f, 2.0f * wheel, hub);
+            break;
+        }
+        case MapDotKind::Altar: {
+            // A gold diamond with a red heart
+            const float h = std::max(7.0f, 9.5f * s);
+            diamond(px, py, h + 1.6f * rim, k);
+            diamond(px, py, h, f(gold));
+            diamond(px, py, h * 0.4f, f(altarHeart));
+            break;
+        }
+        default:
+            break;
+        }
+    };
+    // Drawn in this order, so the rarer and more important marks sit on top: items, resource nodes, plain props, stores, vehicles,
+    // altars
+    const MapDotKind layers[] = { MapDotKind::Item, MapDotKind::Resource, MapDotKind::Prop, MapDotKind::Storage, MapDotKind::Vehicle,
+                                  MapDotKind::Altar };
     for (MapDotKind layer : layers) {
         for (const MapDot& dot : dots) {
             if (dot.kind != layer) continue;
             const float px = sx(dot.at.x), py = sy(dot.at.z);
-            if (!inMap(px, py)) continue;
-            switch (layer) {
-            case MapDotKind::Item:
-                square(px, py, itemSide + 2.0f * rim, black);
-                square(px, py, itemSide, itemRed);
-                break;
-            case MapDotKind::Prop:
-                square(px, py, propSide + 2.0f * rim, black);
-                square(px, py, propSide, purple);
-                break;
-            case MapDotKind::Storage: {
-                // A crate: a box with its lid
-                const float h = std::max(4.5f, 6.0f * s);
-                rect(px, py, h + rim, h + rim, black);
-                rect(px, py, h, h, crate);
-                rect(px, py - h * 0.45f, h, h * 0.22f, crateLid);
-                rect(px, py + h * 0.25f, h * 0.15f, h * 0.55f, crateLid);
-                break;
-            }
-            case MapDotKind::Vehicle: {
-                // A cart: a long body on two wheels
-                const float bodyW = std::max(5.5f, 7.5f * s), h = std::max(3.0f, 4.0f * s), wheel = std::max(2.0f, 2.6f * s);
-                rect(px, py - h * 0.3f, bodyW + rim, h + rim, black);
-                rect(px, py - h * 0.3f, bodyW, h, cart);
-                square(px - bodyW * 0.55f, py + h * 0.85f, 2.0f * wheel + 2.0f * rim, black);
-                square(px + bodyW * 0.55f, py + h * 0.85f, 2.0f * wheel + 2.0f * rim, black);
-                square(px - bodyW * 0.55f, py + h * 0.85f, 2.0f * wheel, RGBA{ 0.85f, 0.85f, 0.85f, 1.0f });
-                square(px + bodyW * 0.55f, py + h * 0.85f, 2.0f * wheel, RGBA{ 0.85f, 0.85f, 0.85f, 1.0f });
-                break;
-            }
-            case MapDotKind::Altar: {
-                // A gold diamond with a red heart
-                const float h = std::max(7.0f, 9.5f * s);
-                diamond(px, py, h + 1.6f * rim, black);
-                diamond(px, py, h, gold);
-                diamond(px, py, h * 0.4f, altarHeart);
-                break;
-            }
-            default:
-                break;
-            }
+            if (inMap(px, py)) mark(layer, px, py, dot.tint, 1.0f);
         }
     }
     drawUiTris(tris);
     tris.clear();
 
     const float d = std::max(6.0f, 9.0f * s);
+    // A unit's dot: yours the plain dot, foes red, the rest grey
+    auto unitDot = [&](MapDotKind kind, float px, float py, float fade) {
+        const float h = d * 0.5f;
+        if (kind == MapDotKind::Player) {
+            if (!dotTex_) dotTex_ = MakeDotTexture();
+            drawUiQuad(dotTex_, px - h, py - h, px + h, py + h, 0.0f, 0.0f, 1.0f, 1.0f, RGBA{ 1.0f, 1.0f, 1.0f, fade });
+            return;
+        }
+        if (!dotWhiteTex_) dotWhiteTex_ = MakeDotTexture(true);
+        RGBA tint = kind == MapDotKind::Hostile ? RGBA{ 1.0f, 0.25f, 0.25f, 1.0f } : RGBA{ 0.6f, 0.6f, 0.6f, 1.0f };
+        tint.a *= fade;
+        drawUiQuad(dotWhiteTex_, px - h, py - h, px + h, py + h, 0.0f, 0.0f, 1.0f, 1.0f, tint);
+    };
     for (const MapDot& dot : dots) {
         if (isMark(dot.kind)) continue;
         const float px = sx(dot.at.x), py = sy(dot.at.z);
-        if (!inMap(px, py)) continue;
-        if (dot.kind == MapDotKind::Player) {
-            drawDot(px, py, d);
-            continue;
-        }
-        if (!dotWhiteTex_) dotWhiteTex_ = MakeDotTexture(true);
-        const RGBA tint = dot.kind == MapDotKind::Hostile ? RGBA{ 1.0f, 0.25f, 0.25f, 1.0f } : RGBA{ 0.6f, 0.6f, 0.6f, 1.0f };
-        const float h = d * 0.5f;
-        drawUiQuad(dotWhiteTex_, px - h, py - h, px + h, py + h, 0.0f, 0.0f, 1.0f, 1.0f, tint);
+        if (inMap(px, py)) unitDot(dot.kind, px, py, 1.0f);
     }
 
     const float edge = std::max(1.0f, 1.0f * s);
@@ -231,6 +286,50 @@ void Renderer::drawWorldMap(const WorldMapLayout& L, const std::vector<MapDot>& 
         }
     }
     drawUiTris(tris);
+    tris.clear();
+
+    // The layer buttons: lit while their layer shows, each with its layer's mark (faded while hidden) and its name
+    for (int i = 0; i < MAP_LAYER_COUNT; ++i) {
+        const Rect& b = L.layers[i];
+        if (b.w <= 0.0f) continue;
+        const bool on = marks.layers.on[i];
+        drawRow(b, mouseOver(b), on);
+        const float textX = b.x + b.h, textW = std::max(0.0f, b.x + b.w - textX - 4.0f * s);
+        drawTextIn(Rect{ textX, b.y, textW, b.h }, fitText(lang(MAP_LAYER_LABELS[i]), textW, false), on ? theme::TEXT : theme::TEXT_DIM);
+    }
+    const RGBA claimTint{ 1.0f, 0.86f, 0.45f, 1.0f };
+    for (int i = 0; i < MAP_LAYER_COUNT; ++i) {
+        const Rect& b = L.layers[i];
+        if (b.w <= 0.0f) continue;
+        const float fade = marks.layers.on[i] ? 1.0f : 0.35f;
+        const float px = b.x + b.h * 0.5f, py = b.y + b.h * 0.5f;
+        switch ((MapLayer)i) {
+        case MapLayer::Altars: mark(MapDotKind::Altar, px, py, WHITE, fade); break;
+        case MapLayer::AltarClaims:
+        case MapLayer::CampClaims: {
+            const bool camp = (MapLayer)i == MapLayer::CampClaims;
+            const float zr = b.h * 0.32f;
+            disc(px, py, zr, RGBA{ claimTint.r, claimTint.g, claimTint.b, (camp ? 0.18f : 0.40f) * fade });
+            ring(px, py, zr, camp ? std::max(1.0f, 1.2f * s) : std::max(2.0f, 2.2f * s),
+                 RGBA{ claimTint.r, claimTint.g, claimTint.b, (camp ? 0.55f : 1.0f) * fade });
+            break;
+        }
+        case MapLayer::Stores: mark(MapDotKind::Storage, px, py, WHITE, fade); break;
+        case MapLayer::Vehicles: mark(MapDotKind::Vehicle, px, py, WHITE, fade); break;
+        case MapLayer::Props: mark(MapDotKind::Prop, px, py, WHITE, fade); break;
+        case MapLayer::Resources: mark(MapDotKind::Resource, px, py, RGBA{ 0.30f, 0.78f, 0.30f, 1.0f }, fade); break;
+        case MapLayer::Items: mark(MapDotKind::Item, px, py, WHITE, fade); break;
+        default: break;
+        }
+    }
+    drawUiTris(tris);
+    for (int i = 0; i < MAP_LAYER_COUNT; ++i) {
+        const MapLayer layer = (MapLayer)i;
+        const Rect& b = L.layers[i];
+        if (b.w <= 0.0f || (layer != MapLayer::Yours && layer != MapLayer::Others)) continue;
+        unitDot(layer == MapLayer::Yours ? MapDotKind::Player : MapDotKind::Hostile, b.x + b.h * 0.5f, b.y + b.h * 0.5f,
+                marks.layers.on[i] ? 1.0f : 0.35f);
+    }
 }
 
 void Renderer::drawUnitPanel(World& w, const UnitPanelLayout& L, const std::vector<ObjectId>& units, bool running,
@@ -722,7 +821,8 @@ void Renderer::drawGameLog(const GameLogLayout& L, const std::vector<const LogLi
             }
             drawListText("*", star.x + (star.w - listTextWidth("*")) * 0.5f, y, live ? theme::GOLD : theme::alpha(gray, 0.45f));
         }
-        drawListText(fitText(ln.text, startW, false), startX, y, logTint(ln.tint));
+        const std::string text = ln.repeats > 1 ? langf("UILABEL_LOG_REPEATS", { ln.text, std::to_string(ln.repeats) }) : ln.text;
+        drawListText(fitText(text, startW, false), startX, y, logTint(ln.tint));
     }
     if (L.scrollable()) drawScrollBar(L.track, L.thumb);
 }

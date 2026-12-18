@@ -82,6 +82,14 @@ void resetBehaviorGroups(BehaviorGroups& g) {
 void resetNpcBehaviorGroups(BehaviorGroups& g) {
     g.military = npcMilitaryBehaviors();
     g.citizen = defaultCitizenBehaviors();
+    // Its citizens fetch what it builds with: trees, then boulders, then ore, in its claim or out past it (harvestTarget), after
+    // building and hauling. Each waits while its kind's stockpile is full or missing (automation.cpp), so a full store stops it.
+    for (PropKind kind : { PropKind::Tree, PropKind::Boulder, PropKind::Ore }) {
+        BehaviorRule harvest;
+        harvest.kind = BehaviorKind::AutoHarvest;
+        harvest.propKind = idx(kind);
+        addBehavior(g.citizen, harvest, BEHAVIOR_TASKS_MAX);
+    }
     g.schedule = defaultSchedule();
     g.groupSchedules.clear();
     // Group 1 is the default; Groups 2 and 3 keep the Irregular schedules (the default with Sleep swapped with Recreation, or Work)

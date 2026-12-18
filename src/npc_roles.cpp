@@ -1,6 +1,7 @@
 #include "npc_roles.h"
 #include <algorithm>
 #include <cmath>
+#include "airship.h"
 #include "behavior.h"
 #include "behavior_groups.h"
 #include "schedule.h"
@@ -26,6 +27,11 @@ struct RoleClock {
 void leaveDuties(World& w, ObjectId u) {
     w.remove<GateKeeper>(u);
     w.remove<GuardPostDuty>(u);
+    if (const TowerDuty* td = w.get<TowerDuty>(u)) {
+        // Up its Watchtower: it comes down
+        if (const Occupying* oc = w.get<Occupying>(u); oc && oc->prop == td->tower) startLeaving(w, u);
+        w.remove<TowerDuty>(u);
+    }
     w.remove<Patrolling>(u);
     w.remove<AskingEntry>(u);
     w.remove<GateWork>(u);
