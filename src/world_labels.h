@@ -33,11 +33,15 @@ struct Puff {
     float age = 0.0f;
     PuffKind kind = PuffKind::Smoke;
     ObjectId on = NO_OBJECT;   // a Hit puff: what was struck
+    float scale = 1.0f;        // a Blast or Hit puff: how big (a Mega or Omega Bomb's are bigger, and last a little longer)
 };
-inline float puffLife(const Puff& p) { return p.kind == PuffKind::Hit ? HIT_SMOKE_LIFE : p.kind == PuffKind::Blast ? BLAST_LIFE : PUFF_LIFE; }
-void queuePuff(World& w, float x, float y, float z, PuffKind kind = PuffKind::Smoke);
-// Dark smoke over something taking damage (a prop: its middle, a bit up)
-void queueHitSmoke(World& w, ObjectId e);
+inline float puffLife(const Puff& p) {
+    const float longer = 0.5f + 0.5f * p.scale;
+    return p.kind == PuffKind::Hit ? HIT_SMOKE_LIFE * longer : p.kind == PuffKind::Blast ? BLAST_LIFE * longer : PUFF_LIFE;
+}
+void queuePuff(World& w, float x, float y, float z, PuffKind kind = PuffKind::Smoke, float scale = 1.0f);
+// Dark smoke over something taking damage (a prop: its middle, a bit up), this big
+void queueHitSmoke(World& w, ObjectId e, float scale = 1.0f);
 
 void queueUnitLabel(World& w, ObjectId unit, const std::string& text, bool red = false);
 void queueFloatingNumber(World& w, const FloatingNumber& number);

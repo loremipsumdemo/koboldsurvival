@@ -786,7 +786,7 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
 
 bool keptOnHand(World& w, ObjectId unit, int item) {
     if (item <= 0) return false;
-    if (item == bombItem()) return true;
+    if (isBombItem(item)) return true;
     const Equipment* q = w.get<Equipment>(unit);
     const RangedProfile* rp = q ? rangedProfileOf(q->items[GearSlot::MainHand]) : nullptr;
     const ItemDef* d = rp && rp->ammoTag && *rp->ammoTag ? findItem(item) : nullptr;

@@ -17,6 +17,7 @@ How a drawing is chosen: the script reads data/itemdb.txt and looks at each item
   - PLAIN holds materials, food and potions, which have one fixed look.
   - "Raw <animal> Meat" and "Cooked <animal> Meat" use the animal's cut in MEAT, in raw or cooked colors.
   - "<animal> Bones" uses the animal's drawing in BONES.
+  - RECOLOURED items are not drawn: each is another item's finished sprite in a new colour (the Mega Bomb is the Bomb in yellow).
 
 To add an item: add it to data/itemdb.txt, write a function, and add its name to GEAR or PLAIN (a new animal goes in MEAT
 and BONES), then run this script. An item with no drawing stops the script with an error that names it.
@@ -24,6 +25,7 @@ and BONES), then run this script. An item with no drawing stops the script with 
 Running this overwrites the sprite of every item in itemdb.txt, including any replaced by hand; name items to write only\nthose (python tools/make_items.py Sulfur Bomb). A preview of them all,
 with their ids, is written to out/art_preview/items.png. make_emotes.py borrows the helpers and colors in this file.
 """
+import colorsys
 import math
 import os
 import re
@@ -1750,6 +1752,50 @@ def bomb(c):
     c.circ((255, 240, 160), 27, 3.2, 1.0)
 
 
+# Items whose sprite is another item's recoloured: the source's picture as it is in data/item (so the painted one, from
+# make_items_ai.py), its body put on a ramp of the new colour by brightness, dark to light, so the outline stays dark and the
+# shine stays light. Bright warm pixels (a lit fuse's flame and sparks) are kept. They are written after the item they come from.
+MEGA_YELLOW = ((44, 34, 6), (146, 116, 10), (226, 192, 26), (252, 226, 64), (255, 250, 184))
+OMEGA_RED = ((34, 6, 6), (112, 14, 14), (192, 32, 26), (236, 74, 52), (255, 192, 172))
+RECOLOURED = {'Mega Bomb': ('Bomb', MEGA_YELLOW), 'Omega Bomb': ('Bomb', OMEGA_RED)}
+
+
+def recolour(src, ramp):
+    out = src.convert('RGBA')
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            if v >= 0.35 and s >= 0.35 and (h <= 70 / 360 or h >= 320 / 360):
+                continue
+            t = min(1.0, max(0.0, (v - 0.04) / 0.30)) ** 0.7
+            k = min(len(ramp) - 2, int(t * (len(ramp) - 1)))
+            f = t * (len(ramp) - 1) - k
+            px[x, y] = tuple(round(ramp[k][i] + (ramp[k + 1][i] - ramp[k][i]) * f) for i in range(3)) + (a,)
+    return out
+
+
+def write_recoloured(items, sources=None):
+    """Writes the recoloured items' sprites from their sources' pictures in data/item: all of them, or with sources (a set of
+    names) only those named or made from one named. Returns [(id, name, image)]."""
+    pictures = {name: picture for n, name, material, picture in items}
+    out = []
+    for n, name, material, picture in items:
+        if name not in RECOLOURED:
+            continue
+        source, ramp = RECOLOURED[name]
+        if sources is not None and name not in sources and source not in sources:
+            continue
+        img = recolour(Image.open(os.path.join(OUT, pictures[source])), ramp)
+        img.save(os.path.join(OUT, picture))
+        print('wrote', picture, '(%s recoloured)' % source)
+        out.append((n, name, img))
+    return out
+
+
 PLAIN = {
     'Gizmo': gizmo, 'Torch': torch,
     'Iron Ore': ore, 'Rotten Log': rotten_log, 'Healing Herb': healing_herb, 'Gold Coin': gold_coin, 'Wolf Pelt': wolf_pelt,
@@ -1801,25 +1847,32 @@ def draw_item(c, name, material):
 def main():
     # With names given (python tools/make_items.py Sulfur Bomb), only those sprites are written; the preview is skipped
     only = set(sys.argv[1:])
+    items = read_items()
     if only:
-        for n, name, material, picture in read_items():
-            if name in only:
+        for n, name, material, picture in items:
+            if name in only and name not in RECOLOURED:
                 c = C()
                 draw_item(c, name, material)
                 finish(c).save(os.path.join(OUT, picture))
                 print('wrote', picture)
+        write_recoloured(items, only)
         return
-    items = read_items()
     cols = 16
     CELL = 72
     rows = (len(items) + cols - 1) // cols
     sheet = Image.new('RGB', (cols * CELL, rows * (CELL + 12)), (41, 18, 22))
     dr = ImageDraw.Draw(sheet)
-    for i, (n, name, material, picture) in enumerate(items):
+    drawn = {}
+    for n, name, material, picture in items:
+        if name in RECOLOURED:
+            continue
         c = C()
         draw_item(c, name, material)
-        out = finish(c)
-        out.save(os.path.join(OUT, picture))
+        drawn[n] = finish(c)
+        drawn[n].save(os.path.join(OUT, picture))
+    drawn.update({n: img for n, name, img in write_recoloured(items)})
+    for i, (n, name, material, picture) in enumerate(items):
+        out = drawn[n]
         x, y = (i % cols) * CELL + 4, (i // cols) * (CELL + 12) + 2
         sheet.paste(out, (x, y), out)
         dr.text((x, y + 64), str(n), fill=(255, 255, 255))

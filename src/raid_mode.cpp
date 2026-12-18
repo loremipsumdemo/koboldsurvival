@@ -184,7 +184,11 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town
     // It takes anything brought home, the town's logs and stone too (a store's Allowed Items leave those out at first)
     if (rm.barrel != NO_OBJECT) w.add(rm.barrel, StoreFilter{ STORE_ALL });
     rm.bombBarrel = homeProp(w, t, PropKind::Barrel, hx + 1.5f, hz - 2.0f);
-    if (Storage* st = w.get<Storage>(rm.bombBarrel)) fillWith(*st, bombItem(), RAID_MODE_SPARE_BOMBS);
+    // Every kind of bomb: the Bombs, then the Mega and Omega Bombs (bombItems(), weakest first)
+    const std::vector<int>& kinds = bombItems();
+    if (Storage* st = w.get<Storage>(rm.bombBarrel)) {
+        for (int b : kinds) fillWith(*st, b, b == bombItem() ? RAID_MODE_SPARE_BOMBS : RAID_MODE_SPARE_BIG_BOMBS);
+    }
     for (int k = 0; k < RAID_MODE_BOMBERS + RAID_MODE_HAULERS; ++k) {
         const bool hauler = k >= RAID_MODE_BOMBERS;
         const int col = hauler ? k - RAID_MODE_BOMBERS : k;
@@ -192,12 +196,14 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town
         const ObjectId u = spawnUnit(w, t, rng, FACTION_PLAYER, x, z);
         if (u == NO_OBJECT) continue;
         if (!hauler) {
-            if (Inventory* inv = w.get<Inventory>(u)) addToInventory(*inv, bombItem(), RAID_MODE_BOMBS);
+            if (Inventory* inv = w.get<Inventory>(u)) {
+                for (int b : kinds) addToInventory(*inv, b, b == bombItem() ? RAID_MODE_BOMBS : RAID_MODE_BIG_BOMBS);
+            }
         } else if (const ObjectId wagon = homeProp(w, t, PropKind::Wagon, x, z + 2.0f); wagon != NO_OBJECT) {
             startPushing(w, u, wagon);   // already holding it
         }
     }
-    rm.bombsStart = RAID_MODE_BOMBERS * RAID_MODE_BOMBS + RAID_MODE_SPARE_BOMBS;
+    rm.bombsStart = raidBombsLeft(w);
 
     // The defenders: never asleep in a raid (every hour a work hour); guards at posts spread over the roads, away from the way in;
     // citizens in buildings spread over the town
@@ -221,15 +227,14 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town
 }
 
 int raidBombsLeft(World& w) {
-    const int bomb = bombItem();
     int n = 0;
     for (ObjectId u : w.view<Entity, Faction, Inventory>()) {
-        if (w.get<Faction>(u)->id == FACTION_PLAYER) n += countInSlots(w.get<Inventory>(u)->slots.data(), INVENTORY_SLOTS, bomb);
+        if (w.get<Faction>(u)->id == FACTION_PLAYER) n += bombsIn(*w.get<Inventory>(u));
     }
     for (ObjectId e : w.view<Prop, Owner, Storage>()) {
         if (w.get<Owner>(e)->faction != FACTION_PLAYER) continue;
         const Storage* st = w.get<Storage>(e);
-        n += countInSlots(st->slots.data(), (int)st->slots.size(), bomb);
+        for (int b : bombItems()) n += countInSlots(st->slots.data(), (int)st->slots.size(), b);
     }
     return n;
 }

@@ -30,8 +30,10 @@ inline constexpr int RAID_TOWN_BARREL_INGOTS = 4;     // each barrel of the town
 inline constexpr float RAID_HOME_SOUTH = 30.0f;       // the raiders' home: this far south of the town's way in
 inline constexpr unsigned RAID_TOWN_TEST_SEED = 7;    // the town of the raid test (raid.city)
 inline constexpr int RAID_MODE_BOMBERS = 4, RAID_MODE_HAULERS = 4;
-inline constexpr int RAID_MODE_BOMBS = 8;             // each bomber's
-inline constexpr int RAID_MODE_SPARE_BOMBS = 32;      // in the barrel at home
+inline constexpr int RAID_MODE_BOMBS = 8;             // each bomber's Bombs...
+inline constexpr int RAID_MODE_BIG_BOMBS = 4;         // ...and Mega Bombs, and Omega Bombs
+inline constexpr int RAID_MODE_SPARE_BOMBS = 32;      // in the barrel at home: Bombs...
+inline constexpr int RAID_MODE_SPARE_BIG_BOMBS = 8;   // ...and Mega Bombs, and Omega Bombs
 inline constexpr int RAID_TOWN_GUARDS = 12;
 inline constexpr float RAID_GUARD_SPACING = 28.0f;    // guard posts at least this far apart...
 inline constexpr float RAID_GUARD_FROM_HOME = 30.0f;  // ...and this far from the way in

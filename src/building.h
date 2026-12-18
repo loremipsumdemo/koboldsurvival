@@ -46,10 +46,10 @@ inline constexpr double BUILD_SPEED = 4.0;           // every piece builds this 
 inline constexpr float BLOCKED_RETRY_SECONDS = 4.0f; // a piece with a unit in the way waits this long before it is tried again
 inline constexpr float BUILD_GIVE_UP_SECONDS = 12.0f;
 inline constexpr double DOOR_HEALTH = 60.0;
-inline constexpr double WALL_HEALTH = 10.0 * DOOR_HEALTH;   // a wall (and the foundation under it) takes ten times the breaking a door does
+inline constexpr double WALL_HEALTH = 4.0 * DOOR_HEALTH;    // a wall (and the foundation under it) takes four times the breaking a door does
 inline constexpr float SIGHT_BLOCK_PERIMETER = 2.54f;       // a Perimeter Wall or Watchtower base blocks sight up to a floor's height
-inline constexpr double PERIMETER_STRENGTH = 10.0;
-inline constexpr int FLOOR_SPAN = 4;   // how far an upper floor reaches out from what holds it up (collapseCheck)           // a Perimeter Wall or Gate takes ten times what a wall or door does
+inline constexpr double PERIMETER_STRENGTH = 10.0;   // a Perimeter Wall or Gate takes ten times what a wall or door does
+inline constexpr int FLOOR_SPAN = 4;   // how far an upper floor reaches out from what holds it up (collapseCheck)
 inline constexpr float AT_DOOR_FORGET_SECONDS = 0.5f;
 // A foundation is laid only on ground it can be levelled from: its corners, the rest of its building's and (once one of
 // its tiles is finished) the building's level may differ by at most this much

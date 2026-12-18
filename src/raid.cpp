@@ -56,7 +56,7 @@ bool raidable(World& w, ObjectId e) {
 
 int bombsOn(World& w, ObjectId u) {
     const Inventory* inv = w.get<Inventory>(u);
-    return inv ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem()) : 0;
+    return inv ? bombsIn(*inv) : 0;
 }
 
 // Whether a band may raid this faction's things

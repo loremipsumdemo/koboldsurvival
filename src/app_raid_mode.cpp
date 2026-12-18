@@ -258,7 +258,8 @@ void App::drawRaidScreen() {
                L.note, accent);
     paragraphs({ langf("UILABEL_RAID_ABOUT", { std::to_string(RAID_MODE_BOMBERS), std::to_string(RAID_MODE_BOMBS),
                                                std::to_string(RAID_MODE_HAULERS), std::to_string(RAID_MODE_SPARE_BOMBS),
-                                               std::to_string(BOMB_BUNDLE) }) },
+                                               std::to_string(BOMB_BUNDLE), std::to_string(RAID_MODE_BIG_BOMBS),
+                                               std::to_string(RAID_MODE_SPARE_BIG_BOMBS) }) },
                L.about, white);
     // The high scores for this town and these settings
     label(langf("UILABEL_RAID_SCORES", { std::to_string(raidUi.seed) }), L.scoresHeading, accent);

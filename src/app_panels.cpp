@@ -234,35 +234,39 @@ std::vector<std::string> App::menuLabels() {
     if (!itemMenu.open || !inv || itemMenu.slot < 0 || itemMenu.slot >= INVENTORY_SLOTS) return labels;
     const ItemDef* def = findItem(inv->slots[itemMenu.slot].item);
     if (!def) return labels;
-    if ((def->typeId == "consumable" && !def->onUse.empty()) || def->id == bombItem()) labels.push_back(lang("UILABEL_USE"));
-    // Bombs planted together blow as one, a wooden door's worth (bombs.h)
-    if (const int bundle = bombBundleOf(itemMenu.unit); def->id == bombItem() && bundle > 1) {
+    const bool bomb = isBombItem(def->id);
+    if ((def->typeId == "consumable" && !def->onUse.empty()) || bomb) labels.push_back(lang("UILABEL_USE"));
+    // Bombs of a kind planted together blow as one: a wooden door's worth of Bombs (bombs.h)
+    if (const int bundle = bomb ? bombBundleOf(itemMenu.unit, def->id) : 0; bundle > 1) {
         labels.push_back(langf("UILABEL_PLANT_BUNDLE", { std::to_string(bundle) }));
     }
     labels.push_back(lang("UILABEL_DROP"));
     return labels;
 }
 
-int App::bombBundleOf(ObjectId unit) {
+int App::bombBundleOf(ObjectId unit, int item) {
     const Inventory* inv = world.get<Inventory>(unit);
-    return inv ? std::min(BOMB_BUNDLE, countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem())) : 0;
+    return inv && isBombItem(item) ? std::min(BOMB_BUNDLE, countInSlots(inv->slots.data(), INVENTORY_SLOTS, item)) : 0;
 }
 
 void App::useSlot(ObjectId unit, int slot, int bundle) {
     const Inventory* inv = world.get<Inventory>(unit);
     if (!inv || slot < 0 || slot >= INVENTORY_SLOTS) return;
-    const std::string itemName = itemNameOf(inv->slots[slot].item);
-    if (inv->slots[slot].item == bombItem() && inv->slots[slot].count > 0) {
-        // A Bomb: the spot to plant it is picked as a prop's is, and the unit walks there and plants it (bombs.h); a bundle of them
-        // as many as it carries, up to the number asked for
+    const int item = inv->slots[slot].item;
+    const std::string itemName = itemNameOf(item);
+    if (isBombItem(item) && inv->slots[slot].count > 0) {
+        // A Bomb, Mega Bomb or Omega Bomb: the spot to plant it is picked as a prop's is, and the unit walks there and plants it
+        // (bombs.h); a bundle of them as many as it carries, up to the number asked for
         if (!world.has<Commandable>(unit)) {
             refuse(lang("MISC_BOMB_NO_UNIT"));
             return;
         }
-        session.buildPick = BuildPick::place(bombKind());
+        session.buildPick = BuildPick::place(bombKindOf(item));
         session.bombUnit = unit;
-        session.bombCount = std::clamp(std::min(bundle, bombBundleOf(unit)), 1, BOMB_BUNDLE);
-        showNotice(session.bombCount > 1 ? langf("MISC_BOMB_BUNDLE_HINT", { std::to_string(session.bombCount) }) : lang("MISC_BOMB_PLACE_HINT"));
+        session.bombItem = item;
+        session.bombCount = std::clamp(std::min(bundle, bombBundleOf(unit, item)), 1, BOMB_BUNDLE);
+        showNotice(session.bombCount > 1 ? langf("MISC_BOMB_BUNDLE_HINT", { std::to_string(session.bombCount), itemName })
+                                         : langf("MISC_BOMB_PLACE_HINT", { itemName }));
         return;
     }
     switch (useStackInSlot(world, unit, slot)) {
@@ -635,7 +639,7 @@ UnitPanelLayout App::squadPanelLayout(int W, int H) {
 }
 
 bool App::bombPlacing() {
-    if (session.bombUnit == NO_OBJECT || !session.buildPick.placing() || session.buildPick.kind != bombKind()) return false;
+    if (session.bombUnit == NO_OBJECT || !session.buildPick.placing() || !propInfo(session.buildPick.kind).bomb) return false;
     if (!world.has<Entity>(session.bombUnit) || outCold(world, session.bombUnit)) {
         session.bombUnit = NO_OBJECT;
         session.buildPick = {};

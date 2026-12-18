@@ -283,56 +283,60 @@ void Renderer::drawPuffs(const std::vector<Puff>& puffs, const Camera& cam, int 
     const Mat4 vp = cam.viewProj((float)winW / (float)winH);
     for (const Puff& p : puffs) {
         if (!withinOverlay(cam, p.x, p.y, p.z)) continue;
+        const float big = std::max(0.25f, p.scale);   // a Mega or Omega Bomb's blast and smoke are bigger
+        const float life = puffLife(p);
         if (p.kind == PuffKind::Hit) {
             // A little dark smoke rising off what was struck
-            const float t = std::clamp(p.age / HIT_SMOKE_LIFE, 0.0f, 1.0f);
+            const float t = std::clamp(p.age / life, 0.0f, 1.0f);
             const float alpha = (t < 0.15f ? t / 0.15f : (1.0f - t) / 0.85f) * 0.75f;
             for (int k = 0; k < 4; ++k) {
                 const float a = (float)k * 1.5707963f + 0.6f;
                 float sx = 0.0f, sy = 0.0f;
-                if (!worldToScreen(vp, p.x + std::cos(a) * 0.35f * t, p.y + 1.0f + 1.1f * t + 0.15f * (float)k, p.z + std::sin(a) * 0.35f * t, winW, winH, sx, sy)) continue;
-                const float r = (8.0f + 12.0f * t + 2.0f * (float)k) * s;
+                if (!worldToScreen(vp, p.x + std::cos(a) * 0.35f * t * big, p.y + 1.0f + 1.1f * t * big + 0.15f * (float)k, p.z + std::sin(a) * 0.35f * t * big, winW, winH, sx, sy)) continue;
+                const float r = (8.0f + 12.0f * t + 2.0f * (float)k) * s * big;
                 const float g = 0.22f + 0.05f * (float)k;
                 drawRoundedRect(Rect{ sx - r, sy - r, 2.0f * r, 2.0f * r }, r, RGBA{ g, g, g, alpha });
             }
             continue;
         }
         if (p.kind == PuffKind::Blast) {
-            // A Bomb going off: a flash of fire swelling out, sparks thrown up and falling, then dark smoke rising
-            const float t = std::clamp(p.age / BLAST_LIFE, 0.0f, 1.0f);
-            const float fire = std::clamp(1.0f - p.age / 0.45f, 0.0f, 1.0f);
-            for (int k = 0; k < 14; ++k) {
-                const float a = (float)k * 0.4487989f;
-                const float smokeT = std::clamp((p.age - 0.15f) / (BLAST_LIFE - 0.15f), 0.0f, 1.0f);
-                const float spread = 0.4f + 1.6f * std::sqrt(smokeT) + 0.3f * (float)(k % 3);
+            // A Bomb going off: a flash of fire swelling out, sparks thrown up and falling, then dark smoke rising. A bigger one's fire
+            // burns a little longer and every part reaches further, with more clouds, flames and sparks.
+            const float fireTime = 0.45f * std::sqrt(big);
+            const float fire = std::clamp(1.0f - p.age / fireTime, 0.0f, 1.0f);
+            const float smokeT = std::clamp((p.age - 0.15f) / (life - 0.15f), 0.0f, 1.0f);
+            const int clouds = (int)std::lround(14.0f * big), flames = (int)std::lround(10.0f * big), sparks = (int)std::lround(16.0f * big);
+            for (int k = 0; k < clouds; ++k) {
+                const float a = (float)k * 6.2831853f / (float)clouds;
+                const float spread = (0.4f + 1.6f * std::sqrt(smokeT) + 0.3f * (float)(k % 3)) * big;
                 float sx = 0.0f, sy = 0.0f;
-                if (!worldToScreen(vp, p.x + std::cos(a) * spread, p.y + 0.6f + 2.6f * smokeT + 0.3f * (float)(k % 4), p.z + std::sin(a) * spread, winW, winH, sx, sy)) continue;
-                const float r = (16.0f + 34.0f * smokeT + 5.0f * (float)(k % 3)) * s;
+                if (!worldToScreen(vp, p.x + std::cos(a) * spread, p.y + 0.6f + (2.6f * smokeT + 0.3f * (float)(k % 4)) * big, p.z + std::sin(a) * spread, winW, winH, sx, sy)) continue;
+                const float r = (16.0f + 34.0f * smokeT + 5.0f * (float)(k % 3)) * s * big;
                 const float g = 0.16f + 0.05f * (float)(k % 3);
                 const float alpha = (smokeT < 0.1f ? smokeT / 0.1f : (1.0f - smokeT) / 0.9f) * 0.85f;
                 drawRoundedRect(Rect{ sx - r, sy - r, 2.0f * r, 2.0f * r }, r, RGBA{ g, g, g, alpha });
             }
             if (fire > 0.0f) {
-                for (int k = 0; k < 10; ++k) {
-                    const float a = (float)k * 0.6283185f + 0.3f;
-                    const float out = 0.2f + 1.3f * (1.0f - fire);
+                for (int k = 0; k < flames; ++k) {
+                    const float a = (float)k * 6.2831853f / (float)flames + 0.3f;
+                    const float out = (0.2f + 1.3f * (1.0f - fire)) * big;
                     float sx = 0.0f, sy = 0.0f;
-                    if (!worldToScreen(vp, p.x + std::cos(a) * out, p.y + 0.5f + 0.9f * (1.0f - fire) + 0.25f * (float)(k % 3), p.z + std::sin(a) * out, winW, winH, sx, sy)) continue;
-                    const float r = (20.0f + 30.0f * (1.0f - fire)) * s * (k % 2 ? 0.8f : 1.0f);
+                    if (!worldToScreen(vp, p.x + std::cos(a) * out, p.y + 0.5f + (0.9f * (1.0f - fire) + 0.25f * (float)(k % 3)) * big, p.z + std::sin(a) * out, winW, winH, sx, sy)) continue;
+                    const float r = (20.0f + 30.0f * (1.0f - fire)) * s * big * (k % 2 ? 0.8f : 1.0f);
                     drawRoundedRect(Rect{ sx - r, sy - r, 2.0f * r, 2.0f * r }, r, k % 3 == 0 ? RGBA{ 1.0f, 0.92f, 0.55f, fire } : RGBA{ 1.0f, 0.5f, 0.12f, fire * 0.9f });
                 }
             }
-            for (int k = 0; k < 16; ++k) {
+            for (int k = 0; k < sparks; ++k) {
                 // Sparks: out and up, then down under their weight
-                const float a = (float)k * 0.3926991f + 0.2f;
+                const float a = (float)k * 6.2831853f / (float)sparks + 0.2f;
                 const float st = std::min(p.age, 1.2f);
-                const float v = 3.0f + 1.5f * (float)(k % 4);
-                const float up = 4.0f + 2.0f * (float)(k % 3);
+                const float v = (3.0f + 1.5f * (float)(k % 4)) * big;
+                const float up = (4.0f + 2.0f * (float)(k % 3)) * std::sqrt(big);
                 float sx = 0.0f, sy = 0.0f;
                 const float y = p.y + 0.5f + up * st - 6.0f * st * st;
                 if (y < p.y - 0.2f || p.age > 1.2f) continue;
                 if (!worldToScreen(vp, p.x + std::cos(a) * v * st, y, p.z + std::sin(a) * v * st, winW, winH, sx, sy)) continue;
-                const float r = 3.0f * s;
+                const float r = 3.0f * s * std::sqrt(big);
                 drawRoundedRect(Rect{ sx - r, sy - r, 2.0f * r, 2.0f * r }, r, RGBA{ 1.0f, 0.8f, 0.3f, 1.0f - st / 1.2f });
             }
             continue;

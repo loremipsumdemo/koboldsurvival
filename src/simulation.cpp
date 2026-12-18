@@ -77,14 +77,14 @@ void queueUnitLabel(World& w, ObjectId unit, const std::string& text, bool red) 
     events(w).labels.push_back(TradeLabel{ unit, text, 0.0f, red });
 }
 
-void queuePuff(World& w, float x, float y, float z, PuffKind kind) {
-    events(w).puffs.push_back(Puff{ x, y, z, 0.0f, kind });
+void queuePuff(World& w, float x, float y, float z, PuffKind kind, float scale) {
+    events(w).puffs.push_back(Puff{ x, y, z, 0.0f, kind, NO_OBJECT, scale });
 }
 
-void queueHitSmoke(World& w, ObjectId e) {
+void queueHitSmoke(World& w, ObjectId e, float scale) {
     const Transform* tr = w.get<Transform>(e);
     if (!tr) return;
-    events(w).puffs.push_back(Puff{ tr->x, tr->y, tr->z, 0.0f, PuffKind::Hit, e });
+    events(w).puffs.push_back(Puff{ tr->x, tr->y, tr->z, 0.0f, PuffKind::Hit, e, scale });
 }
 
 void queueItemMove(World& w, ObjectId from, ObjectId to, int item, int count) {

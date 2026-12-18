@@ -636,8 +636,8 @@ struct App : AppSession {
     std::vector<std::string> menuLabels();
     // Uses the item in the slot; a Bomb is planted, bundle of them together (as many as the unit carries, up to BOMB_BUNDLE)
     void useSlot(ObjectId unit, int slot, int bundle = 1);
-    // How many Bombs the unit would plant together (Plant 4 Together): what it carries, up to BOMB_BUNDLE
-    int bombBundleOf(ObjectId unit);
+    // How many bombs of a kind the unit would plant together (Plant 4 Together): what it carries of it, up to BOMB_BUNDLE
+    int bombBundleOf(ObjectId unit, int item);
     // Whether a Bomb's spot is being picked (bombs.h): its carrier is still yours and up, and the Bomb is what is being placed
     bool bombPlacing();
     GameLogLayout gameLogPanel(int W, int H);

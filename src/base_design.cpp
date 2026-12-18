@@ -350,7 +350,8 @@ BaseDesign designRingBase(const DefenseStrategy& s, int stores, int stockpiles) 
 
 // ---- Designs of small rooms ("cells"), each behind its own door
 //
-// With walls ten doors strong, what a raider pays to reach loot is the doors on its way (4 bombs each), so these designs cut the
+// With walls four doors strong (16 bombs), what a raider pays to reach loot is the doors on its way (4 bombs each), or a wall where
+// that saves more than four of them, so these designs cut the
 // base into rooms of 3 by 3 tiles (a grid, 4 tiles from wall to wall), join them by doors in a tree (one way to each room, no loops)
 // and spread the loot one barrel to a room, the deepest rooms first: every barrel past the first costs the raiders more doors.
 // Each door is put where it is farthest from every door placed before it, so one blast (3 by 3) opens only one door when it can.

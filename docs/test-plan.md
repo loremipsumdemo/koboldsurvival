@@ -127,6 +127,9 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
   bombs-and-raiding.md, Stage 1. Every piece is laid built at once; the bombs are put down by the case (`placeBomb`) except in
   bomb.plant.
 - `bomb.make`: a Forge smelts Iron Ore and Sulfur Ore; a Bomb Machine makes a Bomb from 2 Sulfur and 1 Stone.
+- `bomb.tiers`: a door of wood, stone, iron and Dragon Crystal for each kind of bomb (Bomb, Mega, Omega), bombs one after another
+  till it breaks: 4/2/2, 8/4/3, 10/5/4, 12/6/4. `bomb.reach`: the three set off at once on 9x9 foundations with 6 units round
+  each: 9, 13 and 21 foundation tiles hit, and 2, 3 and 4 units, losing 40, 80 and 120 health (or all they had).
 - `raid.tunnel` (10 game days, run with -Stats: longer than 3 minutes by design): a sprawling base from `designTunnelBase(7)`, put
   down finished by `buildPlanNow`: a main tunnel from the way in forks into west and east arms, lined by 32 rooms, each its own
   size (3-7 tiles inside), 1-4 storeys, reached by a tunnel door, a corridor or only through its neighbour, many with doors between

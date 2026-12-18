@@ -492,7 +492,7 @@ std::string App::controlCommand(const std::string& line) {
             h *= 1099511628211ull;
         };
         for (const PlanPiece& p : d.plan.pieces) {
-            mix((long long)p.kind);
+            for (const char c : propInfo(p.kind).key) mix(c);   // by key: a row added to props.txt renumbers the kinds after it
             mix(std::lround(p.x * 100.0f));
             mix(std::lround(p.z * 100.0f));
             mix(p.level);

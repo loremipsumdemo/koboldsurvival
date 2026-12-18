@@ -33,7 +33,9 @@ bool App::mouseDownOnPanels() {
                 const ObjectId unit = itemMenu.unit;
                 const int slot = itemMenu.slot;
                 itemMenu.open = false;
-                const std::string bundle = langf("UILABEL_PLANT_BUNDLE", { std::to_string(bombBundleOf(unit)) });
+                const Inventory* inv = world.get<Inventory>(unit);
+                const int held = inv && slot >= 0 && slot < INVENTORY_SLOTS ? inv->slots[slot].item : 0;
+                const std::string bundle = langf("UILABEL_PLANT_BUNDLE", { std::to_string(bombBundleOf(unit, held)) });
                 if (hit >= 0 && (labels[hit] == lang("UILABEL_USE") || labels[hit] == bundle)) {
                     useSlot(unit, slot, labels[hit] == bundle ? BOMB_BUNDLE : 1);
                     playSfx(Sfx::UiClick);
@@ -284,12 +286,13 @@ bool App::mouseDownOnPanels() {
                 // Planting a Bomb: the unit carrying it is sent there
                 if (auto hit = buildPickAt(mx, my)) {
                     float bx = 0.0f, bz = 0.0f;
-                    snapBuildSpot(bombKind(), hit->first, hit->second, bx, bz);
+                    snapBuildSpot(session.buildPick.kind, hit->first, hit->second, bx, bz);
                     if (bombSpotOk(world, terrain, bx, bz, session.buildLevel)) {
-                        orderPlantBomb(world, session.bombUnit, bx, bz, session.buildLevel, session.bombCount);
+                        orderPlantBomb(world, session.bombUnit, bx, bz, session.buildLevel, session.bombCount, session.bombItem);
                         session.buildPick = {};
                         session.bombUnit = NO_OBJECT;
                         session.bombCount = 1;
+                        session.bombItem = 0;
                         playSfx(Sfx::UiOrder);
                     } else {
                         refuse(lang(buildRefusalKey(BuildCheck::Blocked)));

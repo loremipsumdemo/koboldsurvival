@@ -8,12 +8,27 @@ raiding behaviour, then NPC base designs built around being raided.
 - Building pieces' health (building.h): a wall 120 (WALL_HEALTH), a door 60 (DOOR_HEALTH, half a wall), times the material's
   toughness. New: a foundation tile has a wall's health (120), an upper floor tile a door's (60). Perimeter pieces stay 10x, and a blast reaches them too (they stand on open ground, not on a foundation). A piece a Bomb hurt does
   not mend by itself for an hour after (BombStruck), so a siege adds up.
-- A bomb does BOMB_DAMAGE = DOOR_HEALTH / 4 = 15 to every piece in its blast: **4 bombs break a wooden door**, 8 a wooden wall or
-  foundation tile. Iron and Dragon Crystal pieces take as many more as their toughness.
+- A bomb does BOMB_DAMAGE = DOOR_HEALTH / 4 = 15 to every piece in its blast: **4 bombs break a wooden door**, 16 a wooden wall or
+  foundation tile (WALL_HEALTH = 4 doors = 240; it was 10 doors until 2026-12-18, and save version 22 scales older saves' walls).
+  Stone, iron and Dragon Crystal pieces take 2, 2.5 and 3 times as many (materialToughness).
 - The blast: the 3x3 tiles round the bomb, on its own floor, the floor below and the floor above (27 cells). Every living thing in
   it loses BOMB_UNIT_DAMAGE = 40 health. Anyone within BOMB_DODGE_RADIUS = 3.5 tiles of a lit bomb runs 5 tiles clear and waits
   (BombDodge; no work is picked up meanwhile); units of yours under an order of yours stay put.
 - Fuse: BOMB_FUSE_SECONDS = 4 game seconds, flickering red faster as it runs down.
+- **Three kinds** (props.txt's `bomb:item:power:reach` flag; all made at the Bomb Machine). Power multiplies both damages; reach is
+  in tiles from the bomb's own, so 1.5 is the 3x3, 2 adds the tiles 2 straight off (13), 2.5 those a knight's move off too (21).
+  The fireball, sparks and smoke grow with the reach (Puff::scale), both of the material's booms play for the bigger two, and
+  those near a lit one run as much further.
+
+  | Bomb | item | made of | power | reach | wood / stone / iron / crystal door | sprite |
+  |---|---|---|---|---|---|---|
+  | Bomb | 166 | 2 Sulfur, 1 Stone | 1 | 1.5 | 4 / 8 / 10 / 12 | bomb.png |
+  | Mega Bomb | 168 | 4 Sulfur, 2 Stone | 2 | 2 | 2 / 4 / 5 / 6 | bomb.png in yellow |
+  | Omega Bomb | 169 | 6 Sulfur, 3 Stone | 3 | 2.5 | 2 / 3 / 4 / 4 | bomb.png in red |
+
+  So one bundle of four (Plant 4 Together) of the right kind breaks a door of each material: Bombs wood, Mega Bombs stone, Omega
+  Bombs iron and crystal. The yellow and red sprites are made by `tools/make_items.py "Mega Bomb" "Omega Bomb"` (RECOLOURED);
+  tests `bomb.tiers` and `bomb.reach`.
 
 ## Stage 1: the bomb (done; `test bomb`, `test stability` all pass)
 

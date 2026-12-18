@@ -651,8 +651,15 @@ def main():
         keep_tries(args.keep)
         return
     ids = parse_ids(args.ids)
-    items = [it for it in make_items.read_items()
-             if args.all or it[0] in ids or it[1] in args.names or full_name(it[1], it[2]) in args.names]
+    chosen = [it for it in make_items.read_items()
+              if args.all or it[0] in ids or it[1] in args.names or full_name(it[1], it[2]) in args.names]
+    # A recoloured item (make_items.RECOLOURED: the Mega Bomb is the Bomb in yellow) is not painted: it is made again from its
+    # source's sprite once that is painted, or now if only it was chosen
+    items = [it for it in chosen if it[1] not in make_items.RECOLOURED]
+    recoloured = {it[1] for it in chosen if it[1] in make_items.RECOLOURED}
+    if not items and recoloured and not args.dry:
+        make_items.write_recoloured(make_items.read_items(), recoloured)
+        return
     if not items:
         raise SystemExit('no items chosen: give names, --ids or --all')
     if args.dry:
@@ -671,6 +678,8 @@ def main():
     finally:
         if proc:
             proc.terminate()
+    if not args.preview and args.tries <= 1:
+        rows += make_items.write_recoloured(make_items.read_items(), {it[1] for it in items} | recoloured)
     sheet = os.path.join(PREVIEW, args.sheet + '.png')
     contact_sheet(rows, sheet)
     print('sheet', sheet)

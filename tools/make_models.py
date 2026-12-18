@@ -194,13 +194,21 @@ def stump():
             cyl(0, 0.425, 0, 0.2, 0.02, 0.2, WOOD)]
 
 
-def bomb():
+def bomb(body=(38, 38, 44), shine=(90, 90, 100)):
     # A planted Bomb (src/bombs.h): a black ball on the ground, an iron cap and a short fuse with a spark at its end. The game
-    # flickers it red while the fuse burns.
-    black = (38, 38, 44)
-    return [ball(0, 0.0, 0, 0.5, 0.5, 0.5, black), ball(-0.09, 0.3, -0.09, 0.12, 0.1, 0.12, (90, 90, 100)),
+    # flickers it red while the fuse burns. A Mega Bomb is the same in yellow and an Omega Bomb in red (props.txt draws them a
+    # little bigger).
+    return [ball(0, 0.0, 0, 0.5, 0.5, 0.5, body), ball(-0.09, 0.3, -0.09, 0.12, 0.1, 0.12, shine),
             cyl(0, 0.44, 0, 0.14, 0.1, 0.14, IRON), rod((0, 0.52, 0), (0.08, 0.66, 0.04), 0.035, PALE_WOOD, 'cylinder'),
             ball(0.09, 0.65, 0.045, 0.08, 0.08, 0.08, FLAME_CORE)]
+
+
+def mega_bomb():
+    return bomb((214, 176, 26), (252, 232, 120))
+
+
+def omega_bomb():
+    return bomb((176, 26, 24), (240, 120, 100))
 
 
 def trap():
@@ -1322,7 +1330,7 @@ def stair_step(pal=WOOD_PAL):
 
 
 BUILDERS = {
-    'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump, 'Bomb': bomb, 'Trap': trap,
+    'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump, 'Bomb': bomb, 'MegaBomb': mega_bomb, 'OmegaBomb': omega_bomb, 'Trap': trap,
     'Boulder': boulder, 'Mushroom': mushroom, 'Boneheap': bones, 'Stall': stall, 'LockedChest': locked_chest,
     'PrisonerCage': prisoner_cage, 'Chair': chair, 'Bench': bench, 'Stool': stool, 'Table': table, 'GameTable': game_table, 'EndTable': end_table,
     'RoundTable': round_table, 'ResearchTable': research_table, 'StandingTorch': standing_torch, 'WallTorch': wall_torch, 'Painting': wall_painting, 'WallBanner': wall_banner, 'AntlerMount': wall_antlers, 'CrossedSwords': wall_swords, 'SupportBeam': support_beam, 'GuardPost': guard_post,

@@ -200,7 +200,10 @@ struct PropInfo {
     bool debris = false;
     bool fellable = false;   // a tree: when something a faction builds needs its ground, it is marked and chopped to a stump (felling.h)
     bool stump = false;      // what a felled tree leaves (felling.h); Debris, so worked clear
-    bool bomb = false;       // a planted Bomb (bombs.h)
+    bool bomb = false;       // a planted Bomb (bombs.h), from props.txt's bomb:item:power:reach flag:
+    int bombItemId = 0;      //   the item it is planted from (the Bomb, Mega Bomb or Omega Bomb)
+    int bombPower = 1;       //   how many Bombs' worth it blows: its damage to building pieces and living things
+    float bombReach = 1.5f;  //   how far its blast reaches, in tiles from its own (1.5: the 3x3 round it)
     bool trap = false;       // a Trap (trap.h)
     bool junk = false;   // Clear Junk (a citizen task) clears it: a Debris is worked clear, any other is broken (props.txt flag junk)
     bool sleeping = false;       // a Sleeping prop (a bed or bedroll): an occupant lies in it and sleeps

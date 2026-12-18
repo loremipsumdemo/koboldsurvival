@@ -7,7 +7,8 @@ their loot. This is the design, the rules that follow from the bomb numbers, and
 ## What a bomb can and cannot do (bombs.h)
 
 - 15 damage to every building piece in its 3x3 tiles, on its floor and the floors next to it. A wooden door (60) takes 4 bombs, a
-  wooden wall or foundation tile (600, ten doors) 40. Stone takes 2x, iron 2.5x, crystal 3x. Perimeter pieces 10x (a wooden Perimeter Gate 40).
+  wooden wall or foundation tile (240, four doors) 16. Stone takes 2x, iron 2.5x, crystal 3x. Perimeter pieces 10x (a wooden Perimeter Gate 40).
+  A Mega Bomb does twice that and reaches 2 tiles, an Omega Bomb three times and 2.5 tiles (bombs.h).
 - 40 damage to every living thing in its 3x3. Anyone within 3.5 tiles of a lit bomb runs clear: a bomb clears its own spot.
 - A bomb is put down on a free tile on the ground or a finished floor, beside what it is meant for.
 
@@ -50,7 +51,8 @@ reach of any blast outside.
 | walls_first | as vault | walls rebuilt before doors; a trap inside a breach |
 | vault_adapts | as vault | a piece that broke is rebuilt one material tougher (wood, stone, iron) while the stock lasts; a trap goes on the tile inside it |
 
-**Rooms, not halls.** With a wall ten doors strong, what a raider pays to reach loot is the doors on its way, 4 bombs each. A
+**Rooms, not halls.** With a wall four doors strong (16 bombs; these designs were made when it was ten), what a raider pays to
+reach loot is the doors on its way, 4 bombs each, or a wall where that saves more than four doors. A
 big open area behind one door costs one door, however big. So halls, maze and courtyard cut the base into rooms of 3 by 3, each
 behind its own door, joined in a tree (one way to each room). Each door goes where it is farthest from every other door, so one
 blast opens one door. The loot is spread one barrel to a room, deepest rooms first, then a second barrel to each, and so on, and

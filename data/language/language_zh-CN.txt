@@ -1284,11 +1284,11 @@ UILABEL_CLIMB_UP	向上爬
 UILABEL_CLIMB_DOWN	向下爬
 MISC_BUILT	{0}建好了
 MISC_DOOR_SMASHED	{0} 砸坏了{1}
-MISC_BOMB_PLANTED	{0} 放置了一颗炸弹
-MISC_BOMBS_PLANTED	{0} 一起放置了 {1} 颗炸弹
-MISC_BOMB_BLAST	一颗炸弹爆炸了
-MISC_BOMB_PLACE_HINT	点击放置炸弹的位置；右键取消
-MISC_BOMB_BUNDLE_HINT	点击一起放置 {0} 颗炸弹的位置；右键取消
+MISC_BOMB_PLANTED	{0} 放置了一颗{1}
+MISC_BOMBS_PLANTED	{0} 一起放置了 {1} 颗{2}
+MISC_BOMB_BLAST	{0}爆炸了
+MISC_BOMB_PLACE_HINT	点击放置{0}的位置；右键取消
+MISC_BOMB_BUNDLE_HINT	点击一起放置 {0} 颗{1}的位置；右键取消
 MISC_BOMB_NO_UNIT	只有你携带炸弹的单位才能放置它
 MISC_TRAP_SNAPS	{0} 被捕兽夹夹住了
 MISC_TRAP_RESET	{0} 重新张开了捕兽夹
@@ -1606,6 +1606,8 @@ PROP_ALTAR	祭坛
 PROP_DEBRIS	残骸
 PROP_STUMP	树桩
 PROP_BOMB	炸弹
+PROP_MEGA_BOMB	超级炸弹
+PROP_OMEGA_BOMB	终极炸弹
 PROP_TRAP	捕兽夹
 MISC_NO_UPKEEP	无维护：没有骨头
 MISC_UPKEEP_LEFT	维护：剩余 {0} 分钟
@@ -2040,11 +2042,15 @@ ITEM_163_DESC	一个由弹簧和齿轮组成的小装置。在研究台消耗它
 ITEM_164_NAME	火把
 ITEM_164_DESC	可用任意一只手持握。它的火焰照亮持有者周围的地面，因此在它附近的黑暗中挥击也不会更难命中。可装备在主手或副手。
 ITEM_165_NAME	硫磺
-ITEM_165_DESC	在熔炉中由硫磺矿熔炼而成的黄色矿物。两块硫磺加一块石头可在炸弹机上做一颗炸弹。
+ITEM_165_DESC	在熔炉中由硫磺矿熔炼而成的黄色矿物。可与石头在炸弹机上做成炸弹：两块硫磺加一块石头做炸弹，四块加两块做超级炸弹，六块加三块做终极炸弹。
 ITEM_166_NAME	炸弹
 ITEM_166_DESC	使用后放在建筑旁：几秒后爆炸，损坏周围、上方和下方的所有建筑部件。四颗可炸开一扇木门。
 ITEM_167_NAME	硫磺矿
 ITEM_167_DESC	带黄色纹路的岩石，矿石有时会产出。熔炉可将其熔炼成硫磺。
+ITEM_168_NAME	超级炸弹
+ITEM_168_DESC	威力加倍的黄色炸弹：放在建筑旁，几秒后爆炸，波及周围两格。四颗可炸开一扇石门。
+ITEM_169_NAME	终极炸弹
+ITEM_169_DESC	威力三倍的红色炸弹：放在建筑旁，几秒后爆炸，波及得更远。四颗可炸开一扇铁门或龙晶门。
 UILABEL_EDITOR_KOBOLD	狗头人
 UILABEL_SPAWN_FACTION	阵营
 UILABEL_SPAWN_FACTION_TIP	放置的单位、生物或建筑所属的阵营。无派系的生物即野生生物。
@@ -2388,7 +2394,7 @@ UILABEL_RAID_TIME	时间
 UILABEL_RAID_TIME_HALF_DAY	半天
 UILABEL_RAID_TIME_DAY	一天
 UILABEL_RAID_TIME_TWO_DAYS	两天
-UILABEL_RAID_ABOUT	你的突袭者：{0} 名爆破手，每人带 {1} 枚炸弹；{2} 名搬运工，各拉着一辆货车；家里的桶中还有 {3} 枚炸弹。城里的门都锁着，而且撬不开：右键点击爆破手的炸弹，选择“一起放置 {4} 颗”，再点击门旁边的位置。拿走你找到的东西带回家，在时间用完之前对掠夺者木桶使用“全部存入”：每件物品按交易价值计分。只有从城里抢来的东西才计分。
+UILABEL_RAID_ABOUT	你的突袭者：{0} 名爆破手，每人带 {1} 枚炸弹、{5} 枚超级炸弹和 {5} 枚终极炸弹；{2} 名搬运工，各拉着一辆货车；家里的桶中还有 {3} 枚炸弹、{6} 枚超级炸弹和 {6} 枚终极炸弹。城里的门都锁着，而且撬不开：右键点击爆破手的炸弹，选择“一起放置 {4} 颗”，再点击门旁边的位置。超级炸弹的威力是炸弹的两倍，终极炸弹是三倍，而且波及得更远。拿走你找到的东西带回家，在时间用完之前对掠夺者木桶使用“全部存入”：每件物品按交易价值计分。只有从城里抢来的东西才计分。
 UILABEL_RAID_LASTS	突袭从黄昏开始，持续 {0} 个游戏小时：正常速度下为 {1} 分钟。
 UILABEL_RAID_SCORES	最高分：城镇 {0}
 UILABEL_RAID_NO_SCORES	这个城镇在这些设置下还没有突袭记录。

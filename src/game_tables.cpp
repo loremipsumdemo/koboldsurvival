@@ -382,7 +382,16 @@ bool readPropFlags(const std::string& text, PropInfo& p, std::string& why) {
         else if (flag == "junk") p.junk = true;
         else if (flag == "fellable") p.fellable = true;
         else if (flag == "stump") p.stump = true;
-        else if (flag == "bomb") p.bomb = true;
+        else if (flag.rfind("bomb:", 0) == 0) {
+            // bomb:item:power:reach, a planted Bomb (src/bombs.h): the item it is planted from, how many Bombs' worth it blows, and
+            // how far its blast reaches, in tiles from its own
+            p.bomb = std::sscanf(flag.c_str(), "bomb:%d:%d:%f", &p.bombItemId, &p.bombPower, &p.bombReach) == 3 && p.bombItemId > 0 &&
+                     p.bombPower >= 1 && p.bombReach >= 1.0f && p.bombReach <= 4.0f;
+            if (!p.bomb) {
+                why = "a bomb flag that is not bomb:item:power:reach (an item id, a power of 1 or more, a reach of 1 to 4 tiles)";
+                return false;
+            }
+        }
         else if (flag == "trap") p.trap = true;
         else if (flag == "sleeping") p.sleeping = true;
         else if (flag == "resting") p.resting = true;

@@ -47,7 +47,8 @@ struct PlaySession {
     int speed = 1;   // how many times real time the game runs (the Information panel's Speed tab: 1, 2, 4 or 8)
     BuildPick buildPick;
     ObjectId bombUnit = NO_OBJECT;   // planting a Bomb (bombs.h): the unit of yours that carries it, while the spot is picked
-    int bombCount = 1;               // ...and how many it plants there together (the Bomb's menu: Plant 4 Together)
+    int bombCount = 1;               // ...how many it plants there together (the Bomb's menu: Plant 4 Together)...
+    int bombItem = 0;                // ...and which kind: the Bomb, Mega Bomb or Omega Bomb
     // A foundation being dragged out from this tile, and the tile last painted with a piece
     bool foundationDrag = false;
     bool floorDrag = false;   // upper floors being dragged out, from dragTileX, dragTileZ

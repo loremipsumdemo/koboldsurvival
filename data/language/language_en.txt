@@ -1284,11 +1284,11 @@ UILABEL_CLIMB_UP	Climb Up
 UILABEL_CLIMB_DOWN	Climb Down
 MISC_BUILT	A {0} is finished
 MISC_DOOR_SMASHED	{0} smashes the {1}
-MISC_BOMB_PLANTED	{0} plants a Bomb
-MISC_BOMBS_PLANTED	{0} plants {1} Bombs together
-MISC_BOMB_BLAST	A Bomb blows up
-MISC_BOMB_PLACE_HINT	Click where to plant the Bomb; right-click to stop
-MISC_BOMB_BUNDLE_HINT	Click where to plant the {0} Bombs together; right-click to stop
+MISC_BOMB_PLANTED	{0} plants one {1}
+MISC_BOMBS_PLANTED	{0} plants {1} {2}s together
+MISC_BOMB_BLAST	The {0} blows up
+MISC_BOMB_PLACE_HINT	Click where to plant the {0}; right-click to stop
+MISC_BOMB_BUNDLE_HINT	Click where to plant the {0} {1}s together; right-click to stop
 MISC_BOMB_NO_UNIT	Only a unit of yours carrying a Bomb can plant it
 MISC_TRAP_SNAPS	{0} is caught in a Trap
 MISC_TRAP_RESET	{0} resets a Trap
@@ -1606,6 +1606,8 @@ PROP_ALTAR	Altar
 PROP_DEBRIS	Debris
 PROP_STUMP	Stump
 PROP_BOMB	Bomb
+PROP_MEGA_BOMB	Mega Bomb
+PROP_OMEGA_BOMB	Omega Bomb
 PROP_TRAP	Trap
 MISC_NO_UPKEEP	No upkeep: no bones
 MISC_UPKEEP_LEFT	Upkeep: {0} min left
@@ -2040,11 +2042,15 @@ ITEM_163_DESC	A small device of springs and cogs. Spent at a Research Table to w
 ITEM_164_NAME	Torch
 ITEM_164_DESC	Held in either hand. Its flame lights the ground around the one who holds it, so a swing is no harder to land in the dark near it. Fits the main hand or the off hand.
 ITEM_165_NAME	Sulfur
-ITEM_165_DESC	A yellow mineral smelted from Sulfur Ore at a Forge. Two of it and a stone make a Bomb at a Bomb Machine.
+ITEM_165_DESC	A yellow mineral smelted from Sulfur Ore at a Forge. With Stone it makes bombs at a Bomb Machine: two and one for a Bomb, four and two for a Mega Bomb, six and three for an Omega Bomb.
 ITEM_166_NAME	Bomb
 ITEM_166_DESC	Use it to plant it beside a building: after a few seconds it blows up, damaging every building piece next to it, above and below. Four break a wooden door.
 ITEM_167_NAME	Sulfur Ore
 ITEM_167_DESC	Yellow-streaked rock that Ore sometimes gives. A Forge smelts it into Sulfur.
+ITEM_168_NAME	Mega Bomb
+ITEM_168_DESC	A yellow Bomb with twice the blast: plant it beside a building and it blows up after a few seconds, reaching two tiles round. Four break a stone door.
+ITEM_169_NAME	Omega Bomb
+ITEM_169_DESC	A red Bomb with three times the blast: plant it beside a building and it blows up after a few seconds, reaching further still. Four break an iron or Dragon Crystal door.
 UILABEL_EDITOR_KOBOLD	Kobold
 UILABEL_SPAWN_FACTION	Faction
 UILABEL_SPAWN_FACTION_TIP	What a unit, mob or built prop placed belongs to. A Factionless mob is a wild one.
@@ -2388,7 +2394,7 @@ UILABEL_RAID_TIME	Time
 UILABEL_RAID_TIME_HALF_DAY	Half a day
 UILABEL_RAID_TIME_DAY	One day
 UILABEL_RAID_TIME_TWO_DAYS	Two days
-UILABEL_RAID_ABOUT	Your raiders: {0} bombers with {1} Bombs each, {2} haulers pulling Wagons, and {3} more Bombs in the barrel at home. The town's doors are locked and can't be picked: right-click a bomber's Bombs, pick Plant {4} Together, then click beside a door. Take what you find, bring it home, and use Deposit All on the Raider Barrel before time runs out: each item scores its trading value. Only what came from the town scores.
+UILABEL_RAID_ABOUT	Your raiders: {0} bombers, each with {1} Bombs, {5} Mega Bombs and {5} Omega Bombs; {2} haulers pulling Wagons; and {3} Bombs, {6} Mega and {6} Omega Bombs in the barrel at home. The town's doors are locked and can't be picked: right-click a bomber's bombs, pick Plant {4} Together, then click beside a door. A Mega Bomb blows twice as hard as a Bomb and an Omega Bomb three times, each reaching further. Take what you find, bring it home, and use Deposit All on the Raider Barrel before time runs out: each item scores its trading value. Only what came from the town scores.
 UILABEL_RAID_LASTS	The raid lasts {0} game hours from dusk: {1} minutes at normal speed.
 UILABEL_RAID_SCORES	High scores: town {0}
 UILABEL_RAID_NO_SCORES	No raids on this town with these settings yet.

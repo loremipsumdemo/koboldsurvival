@@ -33,6 +33,19 @@ std::vector<std::string> gameDataProblems() {
         needItem(p.item, "prop " + p.key + "'s item");
         needItem(p.input, "prop " + p.key + "'s input");
         needItem(p.altItem, "prop " + p.key + "'s other item");
+        if (!p.bomb) continue;
+        needItem(p.bombItemId, "prop " + p.key + "'s bomb flag");
+        for (int j = 0; j < i; ++j) {
+            const PropInfo& o = propInfo((PropKind)j);
+            if (o.bomb && o.bombItemId == p.bombItemId)
+                out.push_back("props " + o.key + " and " + p.key + " are both planted from item " + std::to_string(p.bombItemId));
+        }
+    }
+    // The Bomb (the item tagged bomb, which NPC raiders make and carry) plants one of them
+    if (const int bomb = itemTagged("bomb"); bomb > 0) {
+        bool planted = false;
+        for (int i = 0; i < propKindCount(); ++i) planted = planted || (propInfo((PropKind)i).bomb && propInfo((PropKind)i).bombItemId == bomb);
+        if (!planted) out.push_back("item " + std::to_string(bomb) + " (tag bomb) is no prop's bomb item in data/props.txt");
     }
     for (const char* tag : { ITEM_TAG_COMMON_BONES, ITEM_TAG_GOLD_COIN, ITEM_TAG_IRON_ORE, ITEM_TAG_WOOD_LOG, ITEM_TAG_STONE,
                              ITEM_TAG_IRON_INGOT, ITEM_TAG_DRAGON_CRYSTAL }) {

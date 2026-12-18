@@ -1,4 +1,5 @@
 #include "savegame.h"
+#include <cmath>
 #include <sstream>
 
 // Each step turns the lines of one version's file into the next version's. A step describes files that already exist, so
@@ -157,6 +158,46 @@ bool upgrade19to20(Lines&) { return true; }
 // none) and adds "plandone" (an NPC building finished, kept for its repairs). An older save's finished buildings kept no site.
 bool upgrade20to21(Lines&) { return true; }
 
+// Version 22 makes a wall four doors strong, not ten: the health a version 21 file keeps for a finished piece with a wall's health
+// (walls, foundation tiles, stairs and slopes, Perimeter Walls and Watchtowers: anything built on WALL_HEALTH) is 0.4 of what it
+// was, hurt or not. Such a piece's greatest health was a wall's 600 times its material's toughness (1, 2, 2.5 or 3), and ten
+// times that for a Perimeter Wall or four for a Watchtower; a blueprint of one has the prop's own (30 times its size), which
+// stays. Its "health" lines name the prop by its place among the "prop" lines.
+const char* const V21_WALL_STRONG[] = { "Foundation", "WoodWall", "Stairs", "PerimeterWall", "Slope", "Watchtower" };
+constexpr double V21_WALL_SCALE = 4.0 / 10.0;
+bool v21WallHealth(double most) {
+    for (double tough : { 1.0, 2.0, 2.5, 3.0 }) {
+        for (double times : { 1.0, 4.0, 10.0 }) {
+            if (std::abs(most - 600.0 * tough * times) < 0.01) return true;
+        }
+    }
+    return false;
+}
+bool upgrade21to22(Lines& lines) {
+    std::vector<bool> wallStrong;   // by prop, in file order
+    for (std::string& line : lines) {
+        std::istringstream in(line);
+        std::string key;
+        in >> key;
+        if (key == "prop") {
+            std::string prop;
+            in >> prop;
+            bool strong = false;
+            for (const char* k : V21_WALL_STRONG) strong = strong || prop == k;
+            wallStrong.push_back(strong);
+        } else if (key == "health") {
+            long long i = -1;
+            double value = 0.0, most = 0.0;
+            if (!(in >> i >> value >> most)) return false;
+            if (i < 0 || i >= (long long)wallStrong.size() || !wallStrong[(size_t)i] || !v21WallHealth(most)) continue;
+            std::ostringstream out;
+            out << "health " << i << ' ' << value * V21_WALL_SCALE << ' ' << most * V21_WALL_SCALE;
+            line = out.str();
+        }
+    }
+    return true;
+}
+
 struct Step {
     int from;
     bool (*upgrade)(Lines&);
@@ -177,6 +218,7 @@ constexpr Step STEPS[] = {
     { 18, upgrade18to19 },
     { 19, upgrade19to20 },
     { 20, upgrade20to21 },
+    { 21, upgrade21to22 },
 };
 }
 
