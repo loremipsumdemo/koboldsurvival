@@ -67,7 +67,7 @@ BehaviorWait haulWait(World& w, const std::vector<Claim>& claims, ObjectId u, co
     if (lockShutFor(w, claims, r.prop, u)) return BehaviorWait::Locked;
     bool carries = false;
     for (const ItemStack& s : inv->slots) {
-        if (s.item <= 0 || s.count <= 0 || (item != 0 && s.item != item) || !haulCarries(w, r, r.prop, s.item)) continue;
+        if (s.item <= 0 || s.count <= 0 || (item != 0 && s.item != item) || !haulCarries(w, r, r.prop, s.item) || keptOnHand(w, u, s.item)) continue;
         carries = true;
         if (storeRoomFor(*st, s.item) > 0) return BehaviorWait::None;
     }

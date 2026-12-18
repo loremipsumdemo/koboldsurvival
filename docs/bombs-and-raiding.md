@@ -45,7 +45,13 @@ Built (raid.h, raid.cpp; test `raid.breach` passes): every 3 s an NPC faction wh
 factions' finished walls, doors, Gates and Perimeter pieces within 80 tiles, the one that takes the fewest Bombs it has (at most
 40), the nearer first among equals; its nearest carrier plants at a free spot beside it on open ground outside, one bomb at a time,
 running clear each time, until the piece is down. In the test, 4 raiders with 2 bombs each walk round a house to its far-side door
-and break it with exactly 4 bombs in 64 s.
+and break it with exactly 4 bombs in 64 s (70 s on 2026-12-18).
+
+Raiders keep their Bombs: an NPC faction's raiders are its citizens, and their Auto-Haul task used to put everything they carried
+into their own store, Bombs too (the test once read "5 bombs used" with 2 of them in the raiders' store and the door still
+standing). A haul task now leaves on a unit what it carries to fight with (`keptOnHand`, prop_use.cpp): its Bombs and the
+ammunition of the ranged weapon in its hand, so a citizen archer keeps its arrows too. A store order given by hand still stores
+everything.
 
 Still to do:
 - A faction at war with another, with Bombs in its stores, sends a raid squad: carriers pick the weakest way in (a door: 4 bombs,

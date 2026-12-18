@@ -318,7 +318,7 @@ std::vector<PropArrival> propOrderSystem(World& w, Terrain& t) {
                 if (off > WORK_SPOT_SLACK && !straight) wp->none = true;
             }
             if (action == PropAction::Store) {
-                if (!lockShutFor(w, prop, u)) storeCarried(w, u, prop, 0);
+                if (!lockShutFor(w, prop, u)) storeCarried(w, u, prop, 0, automatic);
                 continue;
             }
             if (action == PropAction::Climb) {
@@ -779,7 +779,16 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
     return gains;
 }
 
-int storeCarried(World& w, ObjectId unit, ObjectId prop, int item) {
+bool keptOnHand(World& w, ObjectId unit, int item) {
+    if (item <= 0) return false;
+    if (item == bombItem()) return true;
+    const Equipment* q = w.get<Equipment>(unit);
+    const RangedProfile* rp = q ? rangedProfileOf(q->items[GearSlot::MainHand]) : nullptr;
+    const ItemDef* d = rp && rp->ammoTag && *rp->ammoTag ? findItem(item) : nullptr;
+    return d && hasTag(*d, rp->ammoTag);
+}
+
+int storeCarried(World& w, ObjectId unit, ObjectId prop, int item, bool automatic) {
     Inventory* inv = w.get<Inventory>(unit);
     Storage* st = w.get<Storage>(prop);
     const Prop* p = w.get<Prop>(prop);
@@ -789,7 +798,7 @@ int storeCarried(World& w, ObjectId unit, ObjectId prop, int item) {
     for (ItemStack& s : inv->slots) {
         if (s.item <= 0 || s.count <= 0) continue;
         if (item != 0 && s.item != item) continue;
-        if (!propTakesItem(w, prop, s.item)) continue;
+        if (!propTakesItem(w, prop, s.item) || (automatic && keptOnHand(w, unit, s.item))) continue;
         const int left = addToStore(*st, s.item, s.count);
         queueItemMove(w, unit, prop, s.item, s.count - left);
         moved += s.count - left;

@@ -124,7 +124,11 @@ struct PropArrival {
     bool automatic = false;
 };
 std::vector<PropArrival> propOrderSystem(World& w, Terrain& t);
-int storeCarried(World& w, ObjectId unit, ObjectId prop, int item);
+// What a unit keeps on it when it hauls by itself: its Bombs, and the ammunition of the ranged weapon in its hand. An
+// NPC raider stays armed, and a citizen archer keeps its arrows. A store order you give stores those too.
+bool keptOnHand(World& w, ObjectId unit, int item);
+// Puts what the unit carries (that item only, if not 0) into the store; a haul task (automatic) leaves keptOnHand items
+int storeCarried(World& w, ObjectId unit, ObjectId prop, int item, bool automatic = false);
 
 constexpr int AUTO_LOAD = 10;
 constexpr float AUTO_RESUME_SECONDS = 8.0f;

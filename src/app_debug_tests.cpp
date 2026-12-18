@@ -1747,8 +1747,16 @@ int App::testCheck() {
         if (used > 0) mark("first");
         if (!world.has<Prop>(door)) mark("broken");
         const Health* h = world.get<Health>(door);
-        std::snprintf(line, sizeof line, "first bomb at %.0f s, door broken at %.0f s; %d bombs used, %d on the way; door health %.0f; raid: %s",
-                      at("first"), at("broken"), used, planting, h ? h->value : 0.0, world.resource<RaidState>().last.c_str());
+        // Where the Bombs are: put down (on a fuse or not), lying on the ground, in stores
+        int down = 0, lying = 0, stored = 0;
+        for (ObjectId e : world.view<Prop>()) down += propInfo(world.get<Prop>(e)->kind).bomb ? 1 : 0;
+        for (ObjectId e : world.view<GroundItem>()) lying += world.get<GroundItem>(e)->item == bombItem() ? world.get<GroundItem>(e)->count : 0;
+        for (ObjectId e : world.view<Storage>()) {
+            const Storage* st = world.get<Storage>(e);
+            stored += countInSlots(st->slots.data(), (int)st->slots.size(), bombItem());
+        }
+        std::snprintf(line, sizeof line, "first bomb at %.0f s, door broken at %.0f s; %d bombs used, %d on the way; door health %.0f; bombs put down %d, on the ground %d, in stores %d; raid: %s",
+                      at("first"), at("broken"), used, planting, h ? h->value : 0.0, down, lying, stored, world.resource<RaidState>().last.c_str());
         s.note = line;
         if (at("broken") >= 0.0) return used == 4 ? 1 : -1;
         return used > 4 ? -1 : 0;
