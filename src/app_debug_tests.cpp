@@ -70,7 +70,7 @@ enum CaseId {
     BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, BombMake, StabilityOverhang,
     BossWallReach, BossUnitReach,
     RaidBreach, RaidDefense, RaidAttack, RaidTunnel, RaidCity,
-    BuildingCatalog,
+    BuildingCatalog, ClimbDrop,
     CaseCount
 };
 constexpr int CATALOG_TEST_X = 16, CATALOG_TEST_Z = 16;   // building.catalog: the corner of its rows
@@ -111,6 +111,7 @@ const Case CASES[CaseCount] = {
     { "raid.tunnel", 7300, 0, "a sprawling base: a main tunnel forking into west and east arms, 32 rooms of their own sizes, 1-4 storeys, doors and kinds (stores, vaults, armories, barracks, workshops, halls, pantries, decoys), nobody home; 3 bombers (8 Bombs, more at home) and 7 loot carriers take all they can in 10 days; stopped as broken if nothing is taken by day 5" },
     { "raid.city", 7300, 0, "a whole town: a main road from the south crossed by 4 streets, 64 buildings along them (5x5 to 20x20, most L, T, U or cross shaped, inner walls and doors, 1-3 storeys, each a kind: stores, vaults, armories, barracks, workshops, halls, pantries, decoys), nobody home; 3 bombers (8 Bombs, more at home) and 7 loot carriers take all they can in 10 days; stopped as broken if nothing is taken by day 5" },
     { "building.catalog", 10, 12, "the 64 catalog buildings (8 purposes in 8 shapes) built finished: no piece missed, no floor falls, every room lit and reached, and each has the rooms its purpose promises (a Cottage a bedroom, Barracks barracks, a Kitchen a kitchen, a Great Hall a great hall, a Storehouse or Vault storerooms, a Workshop a forge or workshop, a Guardhouse beds)" },
+    { "climb.drop", 60, 12, "units of yours upstairs sent to the ground: one with a gap in its upper wall and no ladder drops through it (losing a storey's fall, 15% of its health) and walks on; one behind whole walls stays up, unhurt; one with the gap and a ladder takes the ladder, unhurt; one whose floor breaks under it falls to the ground floor, hurt the same" },
 };
 
 bool up(World& w, ObjectId e) {
@@ -1134,6 +1135,63 @@ void App::buildTestScene() {
         spot((float)(CATALOG_TEST_X + x1) * 0.5f, (float)(CATALOG_TEST_Z + z1) * 0.5f, (float)(x1 - CATALOG_TEST_X) * 0.6f);
         break;
     }
+    case ClimbDrop: {
+        // Houses of yours, each with a unit of yours on its upper floor: A a gap in its upper east wall and no other way down, B whole upper
+        // walls and no way down, D the gap and a ladder, C (3x3, no upper walls) whose floor is broken under its unit at the start. Each
+        // house's ground floor has a door on its east side. tests.units and spots in that order: A, B, D, C.
+        const int x0 = (int)TEST_X, z0 = (int)TEST_Z;
+        tests.faction = FACTION_PLAYER;
+        auto house = [&](int hx, int hz, int size, bool gap, bool ladder, bool upperWalls) {
+            const int last = size - 1, mid = size / 2;
+            auto ring = [&](int x, int z) { return x == hx || x == hx + last || z == hz || z == hz + last; };
+            placeFoundation(world, terrain, hx, hz, hx + last, hz + last, FACTION_PLAYER);
+            finishAllBlueprints(world, terrain);
+            for (int z = hz; z <= hz + last; ++z) {
+                for (int x = hx; x <= hx + last; ++x) {
+                    if (!ring(x, z)) continue;
+                    const bool door = x == hx + last && z == hz + mid;
+                    placePiece(world, terrain, door ? PropKind::WoodDoor : PropKind::WoodWall, x, z, FACTION_PLAYER, BuildMaterial::Wood, 0, door ? 1 : 0);
+                }
+            }
+            if (ladder) placePiece(world, terrain, PropKind::Ladder, hx + 1, hz + 1, FACTION_PLAYER, BuildMaterial::Wood, 0, 0);
+            finishAllBlueprints(world, terrain);
+            for (int z = hz; z <= hz + last; ++z) {
+                for (int x = hx; x <= hx + last; ++x) {
+                    if (!(ladder && x == hx + 1 && z == hz + 1)) placePiece(world, terrain, PropKind::UpperFloor, x, z, FACTION_PLAYER, BuildMaterial::Wood, 0);
+                }
+            }
+            finishAllBlueprints(world, terrain);
+            if (!upperWalls) return;
+            for (int z = hz; z <= hz + last; ++z) {
+                for (int x = hx; x <= hx + last; ++x) {
+                    if (ring(x, z) && !(gap && x == hx + last && z == hz + mid)) placePiece(world, terrain, PropKind::WoodWall, x, z, FACTION_PLAYER, BuildMaterial::Wood, 1);
+                }
+            }
+            finishAllBlueprints(world, terrain);
+        };
+        auto upstairs = [&](float x, float z) {
+            const ObjectId u = spawnUnit(world, terrain, rng, FACTION_PLAYER, x + 12.0f, z);
+            if (u == NO_OBJECT) return;
+            Transform* tr = world.get<Transform>(u);
+            tr->x = x;
+            tr->z = z;
+            tr->y = terrain.heightAt(x, z) + storeyBaseHeight(1);
+            world.add(u, Upstairs{ foundationAt(world, tileOf(x), tileOf(z)), 1 });
+            tests.units.push_back(u);
+        };
+        house(x0, z0, 5, true, false, true);
+        house(x0, z0 + 10, 5, false, false, true);
+        house(x0, z0 + 20, 5, true, true, true);
+        house(x0 + 20, z0, 3, false, false, false);
+        upstairs((float)x0 + 2.5f, (float)z0 + 2.5f);
+        upstairs((float)x0 + 2.5f, (float)z0 + 12.5f);
+        upstairs((float)x0 + 2.5f, (float)z0 + 22.5f);
+        upstairs((float)x0 + 21.5f, (float)z0 + 1.5f);
+        for (int k = 0; k < 3; ++k) tests.state.spots.push_back(Vec2{ (float)x0 + 12.5f, (float)z0 + 2.5f + 10.0f * k });
+        tests.state.spots.push_back(Vec2{ (float)x0 + 21.5f, (float)z0 + 1.5f });
+        spot((float)x0 + 10.0f, (float)z0 + 11.0f, 34.0f);
+        break;
+    }
     case CaseCount:
         break;
     }
@@ -1444,7 +1502,14 @@ int App::testCheck() {
             for (ObjectId u : tests.units) s.at["hp" + std::to_string(u)] = world.get<Needs>(u)->hp;
             const ObjectId b = placeBomb(world, terrain, f, s.spots[0].x, s.spots[0].z, 0);
             if (b == NO_OBJECT) return -1;
-            if (tests.current == BombHurt) blastBomb(world, b);
+            if (tests.current == BombHurt) {
+                // The loss is taken at once: a citizen with something to heal with (the Heal behavior) uses it within the game second
+                blastBomb(world, b);
+                for (ObjectId u : tests.units) {
+                    s.at["hp" + std::to_string(u)] -= world.get<Needs>(u)->hp;   // now what it lost
+                    s.at["lost" + std::to_string(u)] = 1;
+                }
+            }
             mark("set");
             return 0;
         }
@@ -1455,7 +1520,7 @@ int App::testCheck() {
             const Needs* n = world.get<Needs>(u);
             const Transform* tr = world.get<Transform>(u);
             if (!n || !tr) continue;
-            const int d = (int)s.at["hp" + std::to_string(u)] - n->hp;
+            const int d = s.at.count("lost" + std::to_string(u)) ? (int)s.at["hp" + std::to_string(u)] : (int)s.at["hp" + std::to_string(u)] - n->hp;
             hurt += d > 0 ? 1 : 0;
             clear += std::hypot(tr->x - s.spots[0].x, tr->z - s.spots[0].z) > 2.2f ? 1 : 0;
             lost += (lost.empty() ? "" : ",") + std::to_string(d);
@@ -1559,6 +1624,58 @@ int App::testCheck() {
         return good == (int)catalog.size() && low == 0 && missed == 0 && standing == planFloors && unheld == 0 && cut == 0 && added == 0 && shut == 0
                    ? 1
                    : -1;
+    }
+    case ClimbDrop: {
+        if (tests.units.size() < 4 || s.spots.size() < 4) {
+            s.note = "set-up: " + std::to_string(tests.units.size()) + " units";
+            return -1;
+        }
+        // At the start: A, B and D sent to the ground east of their houses, C's floor broken under it
+        if (!s.at.count("sent")) {
+            for (size_t k = 0; k < 4; ++k) {
+                if (const Needs* n = world.get<Needs>(tests.units[k])) s.at["hp" + std::to_string(k)] = n->hp;
+                if (k < 3) moveToFloor(world, terrain, tests.units[k], s.spots[k], 0);
+            }
+            const Vec2 c = s.spots[3];
+            for (ObjectId e : world.view<Prop, Transform>()) {
+                const Transform* tr = world.get<Transform>(e);
+                if (propInfo(world.get<Prop>(e)->kind).upperFloor && tileOf(tr->x) == tileOf(c.x) && tileOf(tr->z) == tileOf(c.z)) {
+                    breakBuilding(world, e, false);
+                    break;
+                }
+            }
+            mark("sent");
+            return 0;
+        }
+        const char* names[4] = { "A", "B", "D", "C" };
+        std::string how;
+        int lost[4] = {}, storey[4] = {}, hurt[4] = {};
+        float off[4] = {};
+        for (size_t k = 0; k < 4; ++k) {
+            const ObjectId u = tests.units[k];
+            const Needs* n = world.get<Needs>(u);
+            const Transform* tr = world.get<Transform>(u);
+            if (!n || !tr) return -1;
+            lost[k] = (int)s.at["hp" + std::to_string(k)] - n->hp;
+            storey[k] = world.has<Climbing>(u) ? -1 : storeyOf(world, u);
+            hurt[k] = fallDamage(world, u, 1);
+            off[k] = std::hypot(tr->x - s.spots[k].x, tr->z - s.spots[k].z);
+            // What it lost is taken when it is first down on the ground: health comes back over the game hours the case runs
+            const std::string down = std::string("down") + names[k];
+            if (storey[k] == 0 && !s.at.count(down)) s.at[down] = lost[k];
+            if (s.at.count(down)) lost[k] = (int)s.at[down];
+            const bool there = storey[k] == 0 && (k == 3 || off[k] < 1.5f);
+            if (there) mark(names[k]);
+            std::snprintf(line, sizeof line, "%s%s storey %d, %.1f from its spot, lost %d (a storey's fall %d), there at %.0f s", k ? "; " : "", names[k],
+                          storey[k], off[k], lost[k], hurt[k], at(names[k]));
+            how += line;
+        }
+        s.note = how;
+        // A dropped (hurt) and walked on, D took the ladder (unhurt), C fell (hurt), B stayed up (unhurt)
+        if (lost[1] != 0 || lost[2] != 0 || storey[1] == 0) return -1;
+        if (at("A") < 0.0 || at("D") < 0.0 || at("C") < 0.0) return 0;
+        if (t < std::max({ at("A"), at("D"), at("C") }) + 2.0) return 0;
+        return lost[0] == hurt[0] && lost[3] == hurt[3] && storey[1] == 1 ? 1 : -1;
     }
     case BossWallReach: {
         if (s.foes.empty() || s.ids.empty()) {

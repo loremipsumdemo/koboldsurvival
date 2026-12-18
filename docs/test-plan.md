@@ -147,6 +147,11 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
   pass finds no room shut in, every room `roomsOf` finds is lit, and each building has the rooms its purpose promises (a Cottage a
   bedroom, Barracks barracks, a Kitchen a kitchen, a Great Hall a great hall, a Storehouse or Vault storerooms, a Workshop a forge
   or workshop, a Guardhouse beds).
+- `climb.drop` (a few real seconds): drops off upper floors (`startDrop`, `building.h`). Four houses of yours, a unit of yours on
+  each upper floor, three sent to the ground outside: A has a gap in its upper wall and no ladder, so it drops through the gap,
+  loses a storey's fall (15% of its greatest health) and walks on; B has whole upper walls and no ladder, so it stays up, unhurt;
+  D has the gap and a ladder, so it takes the ladder, unhurt (a drop is only planned when nothing else gets a unit down). C's floor
+  is broken under it, so it falls to the ground floor of its house, hurt the same as A.
 
 ### 8. Combat
 - `combat.duel`: two equal melee units → a result, deterministic with the same seed (cap 120).

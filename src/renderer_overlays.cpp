@@ -86,6 +86,7 @@ void Renderer::drawPropProgress(World& w, const Camera& cam, int winW, int winH)
     for (ObjectId u : w.view<Climbing, Transform>()) {
         const Climbing* c = w.get<Climbing>(u);
         const Transform* tr = w.get<Transform>(u);
+        if (c->drop) continue;   // a fall is over in a moment
         if (const Prop* lp = w.get<Prop>(c->ladder); lp && propInfo(lp->kind).stairs) continue;
         if (!withinOverlay(cam, tr->x, tr->y, tr->z) || cutAway(w, u) || c->whole <= 0.0f) continue;
         float sx = 0.0f, sy = 0.0f;

@@ -545,6 +545,7 @@ MISC_LOG_SHOOTS	{0} 射中 {1}
 MISC_LOG_HITS_BLOCKED	{0} 击中 {1}(被格挡)
 MISC_LOG_SHOOTS_BLOCKED	{0} 射中 {1}(被格挡)
 MISC_LOG_DAMAGE	{0} 受到 {1} 点伤害
+MISC_LOG_FALL	{0} 摔落到下一层，受到 {1} 点伤害
 MISC_LOG_ELIXIR_ENDS	{0} 的 {1} 效果消失了
 MISC_LOG_NOTICES	{0} 发现了 {1}
 

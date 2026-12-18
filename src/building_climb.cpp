@@ -20,6 +20,8 @@
 #include "systems_internal.h"
 #include "world_labels.h"
 #include "building_internal.h"
+#include "game_log.h"
+#include "language.h"
 
 using namespace systems_detail;
 using namespace building_detail;
@@ -183,6 +185,84 @@ bool startClimb(World& w, const Terrain& t, ObjectId u, ObjectId ladder, const V
         leaveSquad(w, u);
     }
     if (!routed) w.remove<SoloMove>(u);
+    w.add(u, std::move(c));
+    return true;
+}
+
+// ---- Drops off the edge of an upper floor
+
+bool building_detail::dropBlocked(World& w, const BuildingMap& m, int x, int z, int level) {
+    const ObjectId p = mapGet(m.piece, levelKey(x, z, level));
+    if (p == NO_OBJECT || w.has<Blueprint>(p)) return false;
+    const PropInfo* info = infoOf(w, p);
+    return info && (info->wallRule || info->door || info->stairs || info->perimeter);
+}
+
+namespace {
+// How long a drop's fall takes, after its step off the edge
+float fallSeconds(const Climbing& c) {
+    return std::sqrt(2.0f * std::max(0.0f, c.startHeight - c.endHeight) / FALL_GRAVITY);
+}
+
+// A fall from where u is (startHeight its height now) to the middle of tile (x, z) on storey `landing`: a step off the edge first, of
+// FALL_STEP_SECONDS a tile, when that tile is not the one it stands on
+Climbing fallTo(World& w, const Terrain& t, ObjectId u, int x, int z, int landing, int storeys) {
+    const Transform* ut = w.get<Transform>(u);
+    Climbing c;
+    c.ladder = NO_OBJECT;
+    c.drop = true;
+    c.landing = landing;
+    c.hurt = fallDamage(w, u, storeys);
+    const Vec2 to{ x + 0.5f, z + 0.5f };
+    const bool step = tileOf(ut->x) != x || tileOf(ut->z) != z;
+    c.path = { Vec2{ ut->x, ut->z }, step ? to : Vec2{ ut->x, ut->z } };
+    c.startHeight = ut->y;
+    c.endHeight = landing <= 0 ? t.standHeight(c.path[1].x, c.path[1].z) : t.heightAt(c.path[1].x, c.path[1].z) + storeyBaseHeight(landing);
+    const float across = std::hypot(c.path[1].x - c.path[0].x, c.path[1].z - c.path[0].z);
+    c.whole = c.left = (step ? FALL_STEP_SECONDS * std::max(1.0f, across) : 0.0f) + fallSeconds(c);
+    return c;
+}
+}
+
+bool dropLanding(World& w, const Terrain& t, int x, int z, int level, int& landing) {
+    const BuildingMap& m = cachedBuildingMap(w);
+    for (int k = level - 1; k >= 0; --k) {
+        if (dropBlocked(w, m, x, z, k)) return false;
+        if (k == 0) {
+            if (t.navPieceAt(x, z) == 0) return false;
+            landing = 0;
+            return true;
+        }
+        if (mapFloorSurface(w, m, x, z, k, -1)) {
+            if (!floorWalkable(w, m, x, z, k)) return false;
+            landing = k;
+            return true;
+        }
+    }
+    return false;
+}
+
+int fallDamage(World& w, ObjectId u, int storeys) {
+    const Needs* n = w.get<Needs>(u);
+    if (!n || storeys <= 0) return 0;
+    return std::max(1, (int)std::lround(n->maxHp * FALL_DAMAGE_PER_STOREY * storeys));
+}
+
+bool startDrop(World& w, const Terrain& t, ObjectId u, Vec2 edge, Vec2 to, int landing) {
+    const Upstairs* up = w.get<Upstairs>(u);
+    const Transform* ut = w.get<Transform>(u);
+    if (!up || !ut || w.has<Climbing>(u) || outCold(w, u) || w.has<Carried>(u) || w.has<Occupying>(u)) return false;
+    const int level = up->level, ex = tileOf(edge.x), ez = tileOf(edge.z), x = tileOf(to.x), z = tileOf(to.z);
+    if (std::hypot(ut->x - (ex + 0.5f), ut->z - (ez + 0.5f)) > 1.0f || std::abs(ex - x) + std::abs(ez - z) != 1 || landing >= level) return false;
+    const BuildingMap& m = cachedBuildingMap(w);
+    int now = -1;
+    if (!floorWalkable(w, m, ex, ez, level) || mapFloorSurface(w, m, x, z, level, -1) || dropBlocked(w, m, x, z, level) ||
+        !dropLanding(w, t, x, z, level, now) || now != landing) {
+        return false;
+    }
+    if (w.has<Carrying>(u)) putDown(w, u);
+    Climbing c = fallTo(w, t, u, x, z, landing, level - landing);
+    if (!w.has<Route>(u)) w.remove<SoloMove>(u);
     w.add(u, std::move(c));
     return true;
 }
@@ -355,6 +435,25 @@ void climbSystem(World& w, Terrain& t, float dt) {
     std::vector<ObjectId> done;
     for (ObjectId u : w.view<Climbing, Transform>()) {
         Climbing& c = *w.get<Climbing>(u);
+        if (c.drop) {
+            // A fall goes on, out cold or not: a step off the edge with a little hop, then down, faster and faster
+            if (w.has<Carried>(u) || c.path.size() < 2) {
+                w.remove<Climbing>(u);
+                continue;
+            }
+            c.left -= dt;
+            if (c.left <= 0.0f) done.push_back(u);
+            constexpr float DROP_HOP = 0.3f;
+            Transform* ut = w.get<Transform>(u);
+            const float stepTime = std::max(0.0f, c.whole - fallSeconds(c));
+            const float gone = std::max(0.0f, c.whole - std::max(c.left, 0.0f));
+            const float k = stepTime > 0.0f ? std::clamp(gone / stepTime, 0.0f, 1.0f) : 1.0f;
+            ut->x = c.path[0].x + (c.path[1].x - c.path[0].x) * k;
+            ut->z = c.path[0].z + (c.path[1].z - c.path[0].z) * k;
+            const float s = gone - stepTime;
+            ut->y = s < 0.0f ? c.startHeight + DROP_HOP * 4.0f * k * (1.0f - k) : std::max(c.endHeight, c.startHeight - 0.5f * FALL_GRAVITY * s * s);
+            continue;
+        }
         const Transform* lt = w.get<Transform>(c.ladder);
         if (!lt || outCold(w, u) || w.has<Carried>(u)) {
             w.remove<Climbing>(u);
@@ -428,6 +527,36 @@ void climbSystem(World& w, Terrain& t, float dt) {
             w.add(u, Upstairs{ mapGet(m.foundation, tileKey(tileOf(spot.x), tileOf(spot.z))), ls + 1 });
         }
     };
+    // A unit at the end of a drop: on the floor or ground it fell to, hurt by the fall
+    auto landDrop = [&](const BuildingMap& m, ObjectId u, const Climbing& c) {
+        Transform* ut = w.get<Transform>(u);
+        ut->x = c.path.back().x;
+        ut->z = c.path.back().z;
+        if (c.landing <= 0) {
+            w.remove<Upstairs>(u);
+            ut->y = t.standHeight(ut->x, ut->z);
+        } else {
+            w.add(u, Upstairs{ mapGet(m.foundation, tileKey(tileOf(ut->x), tileOf(ut->z))), c.landing });
+            ut->y = t.heightAt(ut->x, ut->z) + storeyBaseHeight(c.landing);
+        }
+        queueSoundFrom(w, Sfx::PutDown, u);
+        if (Needs* n = w.get<Needs>(u); n && c.hurt > 0 && !w.has<Corpse>(u)) {
+            const int before = n->hp;
+            n->hp = std::max(0, before - c.hurt);
+            if (n->hp != before) {
+                n->changed |= NEEDS_HP_CHANGED;
+                queueFloatingNumber(w, FloatingNumber{ ut->x, ut->y, ut->z, before - n->hp, Tint::Red, 0.0f });
+                queueLog(w, langf("MISC_LOG_FALL", { nameOf(w, u), std::to_string(before - n->hp) }), LogKind::Damage, LogWho(!w.has<Commandable>(u), u));
+                if (n->hp == 0) queueLog(w, langf("MISC_IS_DOWN", { nameOf(w, u) }), LogKind::Damage, LogWho(!w.has<Commandable>(u), u));
+            }
+        }
+        // A walk planned again while it fell (an order given in the air) goes on from where it landed
+        if (const Route* r = w.get<Route>(u); r && r->leg < r->legs.size() && r->legs[r->leg].storey != c.landing) {
+            const Vec2 goal = r->goal;
+            const int storey = r->legs.back().storey;
+            walkSoloTo(w, t, u, goal, storey);
+        }
+    };
     if (!done.empty()) {
         const BuildingMap& m = cachedBuildingMap(w);
         for (ObjectId u : done) {
@@ -435,6 +564,10 @@ void climbSystem(World& w, Terrain& t, float dt) {
             w.remove<Climbing>(u);
             w.remove<IdleSpot>(u);
             if (!w.has<Route>(u)) w.remove<SoloMove>(u);
+            if (c.drop) {
+                landDrop(m, u, c);
+                continue;
+            }
             if (c.wall) {
                 landOnWall(w, t, m, u, c.ladder);
                 continue;
@@ -484,7 +617,8 @@ void climbSystem(World& w, Terrain& t, float dt) {
             }
         }
     }
-    // Upstairs with no floor under it any more: it comes down to the ground
+    // Upstairs with no floor under it any more (it fell in): it falls to what is under it, the floor below or the ground, and is hurt
+    // as by a drop. One in a bed or carried, or with a wall under it, is put on the ground.
     const std::vector<ObjectId> ups = w.view<Upstairs, Transform>();
     if (ups.empty()) return;
     const BuildingMap& m = cachedBuildingMap(w);
@@ -492,12 +626,18 @@ void climbSystem(World& w, Terrain& t, float dt) {
         if (w.has<Climbing>(u)) continue;
         Transform* ut = w.get<Transform>(u);
         const int level = w.get<Upstairs>(u)->level;
-        if (mapFloorSurface(w, m, tileOf(ut->x), tileOf(ut->z), level, -1)) {
+        const int x = tileOf(ut->x), z = tileOf(ut->z);
+        if (mapFloorSurface(w, m, x, z, level, -1)) {
             if (!w.has<Occupying>(u) && !w.has<Carried>(u)) ut->y = t.heightAt(ut->x, ut->z) + storeyBaseHeight(level);
             continue;
         }
-        w.remove<Upstairs>(u);
         w.remove<Route>(u);
+        int landing = 0;
+        if (w.has<Entity>(u) && !w.has<Occupying>(u) && !w.has<Carried>(u) && dropLanding(w, t, x, z, level, landing)) {
+            w.add(u, fallTo(w, t, u, x, z, landing, level - landing));
+            continue;
+        }
+        w.remove<Upstairs>(u);
         ut->y = t.standHeight(ut->x, ut->z);
     }
 }
@@ -625,6 +765,24 @@ void routeSystem(World& w, Terrain& t, float dt) {
             continue;
         }
         const bool arrived = so->next >= so->waypoints.size();
+        if (leg.drop) {
+            // At the edge: over it, down to the floor or ground below
+            const Transform* ut = w.get<Transform>(u);
+            const float near = ut ? std::hypot(ut->x - leg.to.x, ut->z - leg.to.z) : 1e9f;
+            if (!arrived && near > 0.6f) continue;
+            const Vec2 goal = r.goal;
+            if (startDrop(w, t, u, leg.to, leg.off, leg.landing)) {
+                ++r.leg;
+                r.planned = false;
+                so->waypoints = { goal };
+                so->next = 0;
+                so->held = false;
+            } else {
+                w.remove<Route>(u);
+                so->next = so->waypoints.size();
+            }
+            continue;
+        }
         if (leg.ladder != NO_OBJECT) {
             const Transform* ut = w.get<Transform>(u);
             const float near = ut ? std::hypot(ut->x - leg.to.x, ut->z - leg.to.z) : 1e9f;

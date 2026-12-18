@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <map>
+#include <set>
 #include <unordered_set>
 #include "airship.h"
 #include "stuck.h"
@@ -335,6 +337,58 @@ const std::unordered_map<long long, int>& cachedFloorParts(World& w, int level) 
     return it->second;
 }
 
+// The edges of each part of a floor (DropEdge), worked out for the whole floor the first time one is asked for, in a fixed order: the first
+// a few times DROP_SPOTS_PER_PART of them each the furthest from those before it, so the first few are spread over the part, then the rest
+const std::vector<DropEdge>& cachedDropEdges(World& w, int level, int part) {
+    static const std::vector<DropEdge> NONE;
+    RouteLinks& c = routeLinks(w);
+    auto it = c.drops.find(level);
+    if (it == c.drops.end()) {
+        const BuildingMap& m = cachedBuildingMap(w);
+        const std::unordered_map<long long, int>& parts = cachedFloorParts(w, level);
+        std::map<int, std::vector<std::pair<long long, DropEdge>>> found;
+        for (const auto& [tk, p] : parts) {
+            const int x = keyX(tk), z = keyZ(tk);
+            const int dxs[4] = { 1, -1, 0, 0 }, dzs[4] = { 0, 0, 1, -1 };
+            for (int i = 0; i < 4; ++i) {
+                const int nx = x + dxs[i], nz = z + dzs[i];
+                if (mapFloorSurface(w, m, nx, nz, level, -1) || dropBlocked(w, m, nx, nz, level)) continue;
+                found[p].push_back({ tk * 4 + i, DropEdge{ Vec2{ x + 0.5f, z + 0.5f }, Vec2{ nx + 0.5f, nz + 0.5f } } });
+            }
+        }
+        std::unordered_map<int, std::vector<DropEdge>> byPart;
+        for (auto& [p, list] : found) {
+            std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            std::vector<DropEdge> edges;
+            std::vector<char> taken(list.size(), 0);
+            std::vector<float> apart(list.size(), 1e30f);
+            const size_t spread = std::min(list.size(), (size_t)DROP_SPOTS_PER_PART * 4);
+            size_t pick = 0;
+            while (edges.size() < spread) {
+                taken[pick] = 1;
+                edges.push_back(list[pick].second);
+                size_t next = list.size();
+                for (size_t i = 0; i < list.size(); ++i) {
+                    if (taken[i]) continue;
+                    const DropEdge& a = list[i].second;
+                    const DropEdge& b = list[pick].second;
+                    apart[i] = std::min(apart[i], (a.edge.x - b.edge.x) * (a.edge.x - b.edge.x) + (a.edge.z - b.edge.z) * (a.edge.z - b.edge.z));
+                    if (next == list.size() || apart[i] > apart[next]) next = i;
+                }
+                if (next == list.size()) break;
+                pick = next;
+            }
+            for (size_t i = 0; i < list.size(); ++i) {
+                if (!taken[i]) edges.push_back(list[i].second);
+            }
+            byPart.emplace(p, std::move(edges));
+        }
+        it = c.drops.emplace(level, std::move(byPart)).first;
+    }
+    const auto p = it->second.find(part);
+    return p == it->second.end() ? NONE : p->second;
+}
+
 // Plans a walk from the unit to goal on goalStorey by way of ladders. False if there is no way. A goal on an upper floor
 // that can't be reached, as a corner tile walled in, is swapped for the nearest tile that can, near enough to work from.
 bool planRoute(World& w, const Terrain& t, ObjectId u, Vec2 goal, int goalStorey, Route& out) {
@@ -410,13 +464,22 @@ bool planRouteTo(World& w, const Terrain& t, ObjectId u, Vec2 goal, int goalStor
         const auto p = parts.find(tileKey(x, z));
         return p == parts.end() ? 0 : p->second;
     };
-    const size_t n = nodes.size();
-    std::vector<long long> part(n);
-    for (size_t i = 0; i < n; ++i) part[i] = partOf(nodes[i]);
-    auto climbPair = [&](size_t a, size_t b) { return a >= 2 && b >= 2 && a / 2 == b / 2 && a != b; };
+    // Past the ladders' nodes, drops (DropEdge): each the floor tile stepped off and where it lands, side by side, gone down only. A walk is
+    // given them only when it is stranded upstairs, nothing else it can get to coming to the ground: then the floors' parts it can get to
+    // give their edges, and it is planned again, round by round as it gets lower. Never a drop that would knock it out.
+    const size_t linkNodes = nodes.size();
+    std::vector<float> dropCost;
+    std::vector<long long> part;
+    for (const Node& node : nodes) part.push_back(partOf(node));
+    auto climbPair = [&](size_t a, size_t b) { return a >= 2 && b >= 2 && a < linkNodes && b < linkNodes && a / 2 == b / 2 && a != b; };
+    auto dropPair = [&](size_t a, size_t b) { return a >= linkNodes && (a - linkNodes) % 2 == 0 && b == a + 1; };
     auto linked = [&](size_t a, size_t b, float& cost) {
         if (climbPair(a, b)) {
             cost = isStairs(w, nodes[a].ladder) ? 3.0f : CLIMB_SECONDS * 2.0f;
+            return true;
+        }
+        if (dropPair(a, b)) {
+            cost = dropCost[(a - linkNodes) / 2];
             return true;
         }
         if (nodes[a].level != nodes[b].level) return false;
@@ -425,25 +488,77 @@ bool planRouteTo(World& w, const Terrain& t, ObjectId u, Vec2 goal, int goalStor
         cost = std::hypot(nodes[a].p.x - nodes[b].p.x, nodes[a].p.z - nodes[b].p.z);
         return true;
     };
-    std::vector<float> dist(n, 1e30f);
-    std::vector<int> prev(n, -1);
-    std::vector<char> done(n, 0);
-    dist[0] = 0.0f;
-    for (size_t round = 0; round < n; ++round) {
-        size_t best = n;
-        for (size_t i = 0; i < n; ++i) {
-            if (!done[i] && dist[i] < 1e29f && (best == n || dist[i] < dist[best])) best = i;
-        }
-        if (best == n || best == 1) break;
-        done[best] = 1;
-        for (size_t j = 0; j < n; ++j) {
-            float cost = 0.0f;
-            if (done[j] || !linked(best, j, cost)) continue;
-            if (dist[best] + cost < dist[j]) {
-                dist[j] = dist[best] + cost;
-                prev[j] = (int)best;
+    std::vector<float> dist;
+    std::vector<int> prev;
+    std::vector<char> done;
+    auto search = [&]() {
+        const size_t n = nodes.size();
+        dist.assign(n, 1e30f);
+        prev.assign(n, -1);
+        done.assign(n, 0);
+        dist[0] = 0.0f;
+        for (size_t round = 0; round < n; ++round) {
+            size_t best = n;
+            for (size_t i = 0; i < n; ++i) {
+                if (!done[i] && dist[i] < 1e29f && (best == n || dist[i] < dist[best])) best = i;
+            }
+            if (best == n || best == 1) break;
+            done[best] = 1;
+            for (size_t j = 0; j < n; ++j) {
+                float cost = 0.0f;
+                if (done[j] || !linked(best, j, cost)) continue;
+                if (dist[best] + cost < dist[j]) {
+                    dist[j] = dist[best] + cost;
+                    prev[j] = (int)best;
+                }
             }
         }
+    };
+    search();
+    const Needs* needs = w.get<Needs>(u);
+    std::set<std::pair<int, long long>> given;
+    for (int round = 0; prev[1] < 0 && round <= STOREY_MAX; ++round) {
+        bool ground = false;
+        std::vector<std::pair<int, long long>> parts;
+        for (size_t i = 0; i < nodes.size() && !ground; ++i) {
+            if (dist[i] >= 1e29f) continue;
+            if (nodes[i].level <= 0) ground = true;
+            else if (part[i] != 0 && given.insert({ nodes[i].level, part[i] }).second) parts.push_back({ nodes[i].level, part[i] });
+        }
+        if (ground || parts.empty()) break;
+        size_t added = 0;
+        for (const auto& [level, onPart] : parts) {
+            const std::vector<DropEdge>& edges = cachedDropEdges(w, level, (int)onPart);
+            auto offer = [&](const DropEdge& d) {
+                int landing = 0;
+                if (!dropLanding(w, t, tileOf(d.below.x), tileOf(d.below.z), level, landing)) return false;
+                if (needs && fallDamage(w, u, level - landing) >= needs->hp) return false;
+                nodes.push_back({ level, d.edge, NO_OBJECT });
+                nodes.push_back({ landing, d.below, NO_OBJECT });
+                part.push_back(onPart);
+                part.push_back(partOf(nodes.back()));
+                dropCost.push_back(DROP_COST * (float)(level - landing));
+                ++added;
+                return true;
+            };
+            // On the part it stands on, the edge nearest it first; then edges spread over the part
+            if (nodes[0].level == level && part[0] == onPart && !edges.empty()) {
+                const DropEdge* nearest = nullptr;
+                float bestD2 = 0.0f;
+                for (const DropEdge& d : edges) {
+                    const float d2 = (d.edge.x - ut->x) * (d.edge.x - ut->x) + (d.edge.z - ut->z) * (d.edge.z - ut->z);
+                    if (!nearest || d2 < bestD2) nearest = &d, bestD2 = d2;
+                }
+                offer(*nearest);
+            }
+            int offered = 0;
+            for (const DropEdge& d : edges) {
+                if (offered >= DROP_SPOTS_PER_PART) break;
+                if (offer(d)) ++offered;
+            }
+        }
+        if (added == 0) break;
+        search();
     }
     if (prev[1] < 0) return false;
     std::vector<size_t> path;
@@ -454,10 +569,14 @@ bool planRouteTo(World& w, const Terrain& t, ObjectId u, Vec2 goal, int goalStor
     for (size_t i = 0; i + 1 < path.size(); ++i) {
         const Node& a = nodes[path[i]];
         const Node& b = nodes[path[i + 1]];
-        if (climbPair(path[i], path[i + 1])) {
-            if (out.legs.empty() || out.legs.back().ladder != NO_OBJECT) out.legs.push_back(RouteLeg{ a.level, a.p, NO_OBJECT });
-            out.legs.back().ladder = a.ladder;
-            out.legs.back().off = b.p;
+        const bool drop = dropPair(path[i], path[i + 1]);
+        if (drop || climbPair(path[i], path[i + 1])) {
+            if (out.legs.empty() || out.legs.back().ladder != NO_OBJECT || out.legs.back().drop) out.legs.push_back(RouteLeg{ a.level, a.p, NO_OBJECT });
+            RouteLeg& leg = out.legs.back();
+            leg.ladder = a.ladder;
+            leg.off = b.p;
+            leg.drop = drop;
+            leg.landing = b.level;
         } else {
             out.legs.push_back(RouteLeg{ a.level, b.p, NO_OBJECT });
         }

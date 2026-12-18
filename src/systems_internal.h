@@ -64,7 +64,7 @@ inline void cancelPickup(World& w, ObjectId u) {
 inline void clearOrdersButFight(World& w, ObjectId u) {
     w.remove<BuildJob>(u);
     w.remove<StallJob>(u);
-    w.remove<Climbing>(u);
+    if (const Climbing* c = w.get<Climbing>(u); c && !c->drop) w.remove<Climbing>(u);   // a fall is not stopped by an order
     w.remove<Route>(u);
     leaveSquad(w, u);
     w.remove<SoloMove>(u);

@@ -27,6 +27,12 @@ struct ClimbLink {
     Vec2 top{};             // where, on the floor above
     bool stairs = false;    // stairs or a Slope, walked up; else a ladder, climbed
 };
+// An edge of an upper floor a unit can step off (building.h, startDrop): from the middle of a floor tile into the tile beside it, which has
+// no floor and nothing standing on that storey. Where it lands is looked at (dropLanding) when a walk would use it.
+struct DropEdge {
+    Vec2 edge{};
+    Vec2 below{};
+};
 struct RouteLinks {
     const World* world = nullptr;
     BuildingStamp stamp;
@@ -34,9 +40,14 @@ struct RouteLinks {
     bool filled = false;
     std::vector<ClimbLink> links;
     std::unordered_map<int, std::unordered_map<long long, int>> parts;   // by floor
+    // By floor, then the floor's part: its edges, those spread furthest apart first. Made the first time a stranded walk asks.
+    std::unordered_map<int, std::unordered_map<int, std::vector<DropEdge>>> drops;
 };
 RouteLinks& routeLinks(World& w);
 bool planRoute(World& w, const Terrain& t, ObjectId u, Vec2 goal, int goalStorey, Route& out);
+// Whether a wall, door, stairs or Perimeter Wall stands on this tile of this storey: nothing falls or steps through it
+bool dropBlocked(World& w, const BuildingMap& m, int x, int z, int level);
+const std::vector<DropEdge>& cachedDropEdges(World& w, int level, int part);
 
 // Units walking up or down stairs last step, and the stairs: to catch any stopped partway. Not saved.
 struct StairWalkers {

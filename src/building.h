@@ -30,6 +30,15 @@ inline constexpr float FLOOR_HEIGHT = 2.4f;          // walls' height: the upper
 inline constexpr float FLOOR_THICK = 0.14f;          // an upper floor's slab
 inline constexpr float FLOOR_TOP = FLOOR_HEIGHT + FLOOR_THICK;   // where a unit on the first upper floor stands
 inline constexpr float CLIMB_SECONDS = 1.5f;
+// A drop off the edge of an upper floor (a unit with no other way down, or one whose floor falls in): a step off the edge in
+// FALL_STEP_SECONDS with a little hop, then a fall at FALL_GRAVITY tiles per second per second, and FALL_DAMAGE_PER_STOREY of its
+// greatest health lost for each storey it falls (at least 1). A walk plans a drop only when nothing else gets it down from where it
+// is (planRoute), never one that would knock it out, and at most DROP_SPOTS_PER_PART edges of a floor's part are offered.
+inline constexpr float FALL_STEP_SECONDS = 0.3f;
+inline constexpr float FALL_GRAVITY = 20.0f;
+inline constexpr float FALL_DAMAGE_PER_STOREY = 0.15f;
+inline constexpr int DROP_SPOTS_PER_PART = 6;
+inline constexpr float DROP_COST = 40.0f;   // what a drop counts for in planning a route, as tiles walked, on top of the walk
 inline constexpr float WALL_CLIMB_SECONDS = 30.0f;   // up the outside of a Perimeter Wall, by a unit of its faction that cannot get to a Gate
 inline constexpr float WALL_CLIMB_SEARCH = 24.0f;    // how far from a unit a wall is looked for to send it up
 inline constexpr float WALL_CLIMB_REACH = 1.6f;      // how near the wall's edge a unit must be to start up it
@@ -113,6 +122,11 @@ struct Climbing {
     float endHeight = 0.0f;
     // The outside of a Perimeter Wall (WALL_CLIMB_SECONDS): `ladder` is the wall, and the unit ends on its walkway
     bool wall = false;
+    // A drop (startDrop): `ladder` is NO_OBJECT; `path` is the spot it steps off from and the one it lands on, startHeight and
+    // endHeight heights in the world, and it lands on storey `landing` (0 the ground), losing `hurt` health
+    bool drop = false;
+    int landing = 0;
+    int hurt = 0;
 };
 
 // A unit's building task under way: fetching logs from a store, bringing them to a blueprint, or building it. Not saved.
@@ -146,6 +160,8 @@ struct RouteLeg {
     Vec2 to{ 0.0f, 0.0f };
     ObjectId ladder = NO_OBJECT;
     Vec2 off{ 0.0f, 0.0f };   // a leg that climbs: where it gets off (stairs down: the tile beside the bottom step)
+    bool drop = false;        // a leg that ends in a drop off the floor's edge at `to`, landing at `off` on storey `landing`
+    int landing = 0;
 };
 struct Route {
     std::vector<RouteLeg> legs;
@@ -423,6 +439,18 @@ bool climbTop(World& w, ObjectId ladder, Vec2& out);
 bool atClimbSpot(World& w, ObjectId u, ObjectId ladder);
 // off: stairs down, the tile beside the bottom step to get off onto (else the one nearest the unit)
 bool startClimb(World& w, const Terrain& t, ObjectId u, ObjectId ladder, const Vec2* off = nullptr);
+// Drops (FALL_STEP_SECONDS and on, above):
+//   dropLanding  where something over tile (x, z), above storey `level`, comes down: the first floor under it that a unit can stand on
+//                (a floor, a stairs' top, a Perimeter walkway), or else the ground (0). False if a wall, a door, stairs or a Perimeter
+//                Wall stands in the way first, or the ground there is closed.
+//   fallDamage   the health a unit loses falling this many storeys
+//   startDrop    u, upstairs within a tile of the middle of floor tile `edge`, steps off it into the open tile beside it whose middle is
+//                `to`, and falls to storey `landing` there. False if u is further, the edge tile is no longer a floor it can stand on, the
+//                open tile is not beside it, has floor on u's storey or no longer comes down on `landing`, or u is out cold or already
+//                climbing. A unit whose floor is gone from under it falls the same way, by itself, straight down (climbSystem).
+bool dropLanding(World& w, const Terrain& t, int x, int z, int level, int& landing);
+int fallDamage(World& w, ObjectId u, int storeys);
+bool startDrop(World& w, const Terrain& t, ObjectId u, Vec2 edge, Vec2 to, int landing);
 // Up the outside of a Perimeter Wall, for a unit of the wall's own faction that can reach the wall but has no way to any Gate of that
 // faction (a walk there would be planned over the ground or by a Slope to the walkways, and finds none). It takes WALL_CLIMB_SECONDS and
 // ends on the wall's walkway, from where Climb Down brings the unit to the inside (a unit of an NPC faction goes on down by itself).
