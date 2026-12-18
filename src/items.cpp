@@ -100,8 +100,7 @@ bool finishItem(ItemDef& item, std::string& err) {
     }
     if (item.maxStackSize < 1) { err = "max_stack_size must be at least 1" + where; return false; }
 
-    item.name = item.material.empty() ? item.baseName : item.material + " " + item.baseName;
-    if (item.tier > 0) item.name += " +" + std::to_string(item.tier);
+    item.name = item.material.empty() ? item.baseName : item.material + " " + item.baseName;   // the tier is no part of it: the tooltip's color shows it
     if (item.picture.empty()) item.picture = fileSlug(item.material.empty() ? item.baseName : item.material + " " + item.baseName) + ".png";
     return true;
 }
@@ -218,7 +217,6 @@ std::string itemDisplayName(const ItemDef& d) {
         if (material == matKey) material = d.material;
         out = langf("MISC_ITEM_NAME_FORMAT", { material, base });
     }
-    if (d.tier > 0) out += " +" + std::to_string(d.tier);
     return out;
 }
 
