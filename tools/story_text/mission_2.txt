@@ -1,0 +1,69 @@
+# Mission 2: No Quarter. You are Garnet (Rook Ashfang); Verdant (Fenn Willow); Jade (Thistle Fen) and Thicket (Maelis Briar), voices.
+# In a CALL, {0} is the faction answering; in a RESPONSE, {0} is the faction that called.
+STORY_2_TITLE
+No Quarter
+绝不留情
+
+STORY_2_BRIEF
+Rook Ashfang does not forgive a hiding place. Verdant's scout was sheltered by Jade, so Verdant will pay: cross the Greywater at its one ford, down the four guards of the watch post on the hill, take their blades as trophies, and bring at least three raiders home.
+罗克·灰牙从不原谅藏身之处。翡翠收留了翠绿的斥候，那就让翠绿付出代价：从灰水河唯一的浅滩渡河，击倒山上哨所的四名守卫，夺走他们的刀刃作为战利品，并至少带三名突袭者回家。
+
+STORY_2_GOAL_GUARDS
+Down the 4 Verdant guards
+击倒 4 名翠绿守卫
+
+STORY_2_GOAL_BLADES
+Take their 4 Daggers
+夺走他们的 4 把匕首
+
+STORY_2_GOAL_HOME
+Bring 3 raiders home to your Altar
+带 3 名突袭者回到你的祭坛
+
+STORY_2_FAIL_LOST
+Too many raiders fell. Garnet will not hear the end of it.
+倒下的突袭者太多了。石榴红会被人笑话很久。
+
+STORY_2_FAIL_DARK
+Night caught the raid on the wrong side of the river.
+夜幕降临时，突袭队还困在河的另一边。
+
+STORY_2_START_CALL
+{0}, you let Jade hide your scout. Hiding is a debt. I have come to collect.
+{0}，你让翡翠藏起你的斥候。藏身就是欠债，我来讨债了。
+
+STORY_2_START_RESPONSE
+We hid no one, {0}. We were saved. You would not know the difference.
+我们没有藏谁，{0}。我们是被救了。你分不清这两者的区别。
+
+STORY_2_GUARDS_CALL
+You were warned what kindness costs, {0}. You made Verdant pay it instead.
+你早就知道善意的代价，{0}。你却让翠绿替你付了。
+
+STORY_2_GUARDS_RESPONSE
+Kindness is cheap, {0}. I only charge for it.
+善意很便宜，{0}。我只是给它标了价。
+
+STORY_2_BLADES_CALL
+Your blades are mine now, {0}. Grow better ones.
+你们的刀刃现在归我了，{0}。去锻造更好的吧。
+
+STORY_2_BLADES_RESPONSE
+Take them, {0}. We will grow more than blades.
+拿去吧，{0}。我们会长出比刀刃更多的东西。
+
+STORY_2_WIN_CALL
+I saw your band cross the river, {0}. It passed very close to my wall.
+我看见你的队伍过河了，{0}。离我的城墙可真近。
+
+STORY_2_WIN_RESPONSE
+Did it, {0}? Then you know which wall is next.
+是吗，{0}？那你该知道下一堵墙是谁的了。
+
+STORY_2_FAIL_CALL
+Go home, {0}. The river remembers who crossed it.
+回家吧，{0}。河流记得谁曾渡过它。
+
+STORY_2_FAIL_RESPONSE
+So do I, {0}. I will be back.
+我也记得，{0}。我还会回来的。

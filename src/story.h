@@ -71,6 +71,9 @@ struct StoryPlace {
     int count = 1;
     float x = 0.0f, z = 0.0f, yaw = 0.0f;
     std::string tag;           // a name the goals, fills and demo steps use for it (for Fill, Gear, Down, Role, Cage: whose)
+    double at = -1.0;          // "at=<hour>": a unit or beast that arrives at that hour of the mission's day, not at the start
+    float goX = -1.0f, goZ = -1.0f;   // "go=<x>,<z>": where it walks to once it is there
+    std::string gear;          // "gear=<item>+<item>": what each unit of it wears or carries (for units that arrive later)
 };
 
 // One step of the DEMO-NPC's route for a goal, as words: verb then its arguments (see story.cpp, demoStep)
@@ -158,6 +161,8 @@ void setUpStoryMission(World& w, Terrain& t, Rng& rng, const StoryMission& m);
 ObjectId storyTagged(World& w, const std::string& tag);
 // Whether a faction is in the mission being played (yours, on the map or a voice); always true outside Story Mode
 bool storyHasFaction(World& w, int faction);
+// The units or props tagged so, or a group tagged so with a number after (guard: guard1, guard2...), by id
+std::vector<ObjectId> storyGroup(World& w, const std::string& tag);
 // The goal's state for the HUD: whether done
 bool storyGoalDone(const StoryState& s, int goal);
 // A mission's state as one line of a save, and back (false if it can't be read)

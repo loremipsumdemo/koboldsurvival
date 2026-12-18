@@ -1,0 +1,42 @@
+# Story Mode, mission 3: The Wall Holds. Read by src/story.cpp (every line kind is in src/story.h).
+# Thicket saw Garnet's band pass its wall in mission 2. Now Garnet comes up the east road, in two waves.
+title STORY_3_TITLE
+brief STORY_3_BRIEF
+map map_3
+play thicket
+onmap garnet
+voice verdant
+day 230
+hour 7
+par 150
+stand thicket garnet -100
+
+altar you 60 66
+prop WoodStockpile you 56 60 tag=store
+fill store wood_log 10
+unit you 64 62 count=3 tag=spear
+unit you 62 66 count=3 tag=archer
+gear spear short_sword
+gear spear kite_shield
+gear archer short_bow
+gear archer wood_arrows 40
+unit garnet 118 56 count=3 tag=first at=9 go=66,63 gear=short_sword+cap+tunic
+unit garnet 120 58 count=3 tag=second at=9.6 go=66,63 gear=mace+cap+tunic
+
+goal built GuardPost 2 STORY_3_GOAL_POSTS
+demo build GuardPost 76 60 3
+demo build GuardPost 76 66 3
+goal down garnet 6 STORY_3_GOAL_RAID
+demo attack garnet
+goal survive 11 STORY_3_GOAL_HOLD
+demo move 64 63
+
+fail lost 4 STORY_3_FAIL_LOST
+fail hour 16 STORY_3_FAIL_DARK
+
+line start garnet you STORY_3_START_CALL STORY_3_START_RESPONSE
+line goal 1 verdant you STORY_3_POSTS_CALL STORY_3_POSTS_RESPONSE
+line hour 9 garnet you STORY_3_WAVE_CALL STORY_3_WAVE_RESPONSE
+line goal 2 you garnet STORY_3_RAID_CALL STORY_3_RAID_RESPONSE
+line win verdant you STORY_3_WIN_CALL STORY_3_WIN_RESPONSE
+line fail garnet you STORY_3_FAIL_CALL STORY_3_FAIL_RESPONSE

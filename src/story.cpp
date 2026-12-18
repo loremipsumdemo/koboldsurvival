@@ -152,6 +152,27 @@ bool parseMission(const std::string& text, StoryMission& m, std::string& err) {
             p.tag = option(w, "tag");
             const std::string count = option(w, "count");
             if (!count.empty() && p.kind != StoryPlace::Kind::Item) p.count = std::max(1, std::atoi(count.c_str()));
+            const std::string atText = option(w, "at");
+            if (!atText.empty()) {
+                if (p.kind != StoryPlace::Kind::Unit && p.kind != StoryPlace::Kind::Mob) { err = at + "only units and beasts arrive later"; return false; }
+                p.at = std::atof(atText.c_str());
+            }
+            const std::string go = option(w, "go");
+            if (!go.empty()) {
+                const size_t comma = go.find(',');
+                if (comma == std::string::npos) { err = at + "go=<x>,<z>"; return false; }
+                p.goX = (float)std::atof(go.c_str());
+                p.goZ = (float)std::atof(go.c_str() + comma + 1);
+            }
+            p.gear = option(w, "gear");
+            for (size_t from = 0; !p.gear.empty() && from <= p.gear.size();) {
+                size_t plus = p.gear.find('+', from);
+                if (plus == std::string::npos) plus = p.gear.size();
+                std::string one = p.gear.substr(from, plus - from);
+                one = one.substr(0, one.find(':'));
+                if (storyItemNamed(one) == 0) { err = at + "no item '" + one + "'"; return false; }
+                from = plus + 1;
+            }
             m.places.push_back(p);
         } else if (v == "fill" || v == "gear" || v == "down" || v == "role" || v == "cage") {
             StoryPlace p;
@@ -278,11 +299,16 @@ bool standing(World& w, ObjectId u) {
     return w.has<Entity>(u) && !outCold(w, u) && !lockedIn(w, u);
 }
 
-// Units of a faction set out by the mission: how many there were
-int placedUnits(const StoryMission& m, int faction) {
+std::string arriveCue(size_t place) { return "arrive " + std::to_string(place); }
+
+// Units of a faction set out by the mission so far (those yet to arrive are not counted)
+int placedUnits(const StoryMission& m, const StoryState& s, int faction) {
     int n = 0;
-    for (const StoryPlace& p : m.places) {
-        if (p.kind == StoryPlace::Kind::Unit && p.faction == faction) n += p.count;
+    for (size_t i = 0; i < m.places.size(); ++i) {
+        const StoryPlace& p = m.places[i];
+        if (p.kind != StoryPlace::Kind::Unit || p.faction != faction) continue;
+        if (p.at >= 0.0 && std::find(s.said.begin(), s.said.end(), arriveCue(i)) == s.said.end()) continue;
+        n += p.count;
     }
     return n;
 }
@@ -338,7 +364,7 @@ bool goalMet(World& w, const StoryMission& m, const StoryState& s, const StoryGo
     }
     case StoryGoalKind::Down: {
         const int f = std::atoi(g.what.c_str());
-        return placedUnits(m, f) - standingOf(w, f) >= g.count;
+        return placedUnits(m, s, f) - standingOf(w, f) >= g.count;
     }
     case StoryGoalKind::Caged: {
         const int f = std::atoi(g.what.c_str());
@@ -633,6 +659,46 @@ void demoStep(World& w, Terrain& t, const StoryMission& m, const StoryDemoStep& 
         }
         const std::vector<ObjectId> free = idleUnits(w);
         if (!free.empty()) issueLootOrder(w, t, { free.front() }, p);
+    } else if (verb == "lootall") {
+        // lootall <faction>: each idle unit loots the nearest of the faction knocked out (or dead) that still carries something
+        int f = 0;
+        if (a.size() < 2 || !storyFactionNamed(a[1], m.play, f)) return;
+        std::vector<ObjectId> taken;
+        for (ObjectId u : yourUnits(w)) {
+            if (const LootOrder* o = w.get<LootOrder>(u)) taken.push_back(o->target);
+        }
+        auto carries = [&](ObjectId e) {
+            if (const Inventory* inv = w.get<Inventory>(e)) {
+                for (const ItemStack& s : inv->slots) {
+                    if (s.count > 0) return true;
+                }
+            }
+            if (const Equipment* q = w.get<Equipment>(e)) {
+                for (int item : q->items) {
+                    if (item != 0) return true;
+                }
+            }
+            return false;
+        };
+        auto lootable = [&](ObjectId e) {
+            const Faction* ef = w.get<Faction>(e);
+            return ef && ef->id == f && outCold(w, e) && !w.has<Carried>(e) && carries(e);
+        };
+        // At a body: the loot window's Take All
+        for (ObjectId u : yourUnits(w)) {
+            if (w.has<LootOrder>(u)) continue;
+            const Vec2 at = posOf(w, u);
+            const ObjectId body = nearestTo(w, at.x, at.z, lootable);
+            if (body != NO_OBJECT && flatGap(w, u, body) <= CARRY_REACH + 0.3f) lootAll(w, u, body);
+        }
+        for (ObjectId u : idleUnits(w)) {
+            const Vec2 at = posOf(w, u);
+            const ObjectId body = nearestTo(w, at.x, at.z, [&](ObjectId e) {
+                return lootable(e) && std::find(taken.begin(), taken.end(), e) == taken.end();
+            });
+            if (body == NO_OBJECT) break;
+            if (issueLootOrder(w, t, { u }, body)) taken.push_back(body);
+        }
     } else if (verb == "craft") {
         // craft <tag> <recipe> <keep>: the craft order on a crafting prop (its window's recipe and stock to keep)
         const ObjectId p = storyTagged(w, a.size() > 1 ? a[1] : std::string());
@@ -705,6 +771,24 @@ ObjectId storyTagged(World& w, const std::string& tag) {
     return NO_OBJECT;
 }
 
+std::vector<ObjectId> storyGroup(World& w, const std::string& tag) {
+    std::vector<ObjectId> out;
+    if (tag.empty()) return out;
+    for (ObjectId e : w.view<StoryTag>()) {
+        const std::string& tg = w.get<StoryTag>(e)->tag;
+        if (tg == tag) {
+            out.push_back(e);
+            continue;
+        }
+        // tag followed by a number only: guard1, guard12
+        if (tg.size() > tag.size() && tg.compare(0, tag.size(), tag) == 0 &&
+            std::all_of(tg.begin() + (long)tag.size(), tg.end(), [](char c) { return std::isdigit((unsigned char)c) != 0; }))
+            out.push_back(e);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 bool storyHasFaction(World& w, int faction) {
     const StoryState& s = w.resource<StoryState>();
     if (s.mission == 0) return true;
@@ -754,17 +838,39 @@ bool readStoryState(const std::string& text, StoryState& s) {
     return true;
 }
 
-void setUpStoryMission(World& w, Terrain& t, Rng& rng, const StoryMission& m) {
-    // The nature the map lays: trees, boulders, ore, mushrooms
-    for (const StoryMapProp& np : storyMapProps(m.map)) {
-        PropKind k;
-        if (!propKindNamed(np.key, k)) continue;
-        makeProp(w, k, Transform{ np.x, t.heightAt(np.x, np.z), np.z }, rng.unit() * 6.2831853f);
+namespace {
+// An item put on a unit: worn in a free slot it fits, else in any slot it fits, else carried; count above one carried
+void wearOrCarry(World& w, ObjectId u, int item, int count) {
+    Equipment* q = w.get<Equipment>(u);
+    bool worn = false;
+    if (q) {
+        for (int slot = 0; slot < GEAR_SLOTS && !worn; ++slot) {
+            std::string why;
+            if (q->items[slot] == 0 && canEquip(*q, item, slot, why)) {
+                q->items[slot] = item;
+                worn = true;
+            }
+        }
+        for (int slot = 0; slot < GEAR_SLOTS && !worn; ++slot) {
+            std::string why;
+            if (canEquip(*q, item, slot, why)) {
+                q->items[slot] = item;
+                worn = true;
+            }
+        }
     }
+    if (!worn || count > 1) {
+        if (Inventory* inv = w.get<Inventory>(u)) addToInventory(*inv, item, worn ? count - 1 : count);
+    }
+}
+
+// One line of the mission's placements, put out on the world
+void putPlace(World& w, Terrain& t, Rng& rng, const StoryPlace& p) {
     auto tag = [&](ObjectId e, const std::string& name) {
         if (e != NO_OBJECT && !name.empty()) w.add(e, StoryTag{ name });
     };
-    for (const StoryPlace& p : m.places) {
+    std::vector<ObjectId> arrived;   // the units or beasts it made
+    {
         switch (p.kind) {
         case StoryPlace::Kind::Altar: {
             const CampKit kit = placeCampKit(w, t, p.faction, p.x, p.z, p.yaw, true, 0);
@@ -792,6 +898,7 @@ void setUpStoryMission(World& w, Terrain& t, Rng& rng, const StoryMission& m) {
             for (int i = 0; i < p.count; ++i) {
                 const float a = (float)i * 2.3999632f, r = i == 0 ? 0.0f : 1.1f * std::sqrt((float)i);
                 const ObjectId u = spawnUnit(w, t, rng, p.faction, p.x + r * std::cos(a), p.z + r * std::sin(a));
+                arrived.push_back(u);
                 if (p.count == 1) tag(u, p.tag);
                 else if (!p.tag.empty()) tag(u, p.tag + std::to_string(i + 1));
             }
@@ -803,7 +910,9 @@ void setUpStoryMission(World& w, Terrain& t, Rng& rng, const StoryMission& m) {
             for (int i = 0; i < p.count; ++i) {
                 const float a = (float)i * 2.3999632f, r = i == 0 ? 0.0f : 1.3f * std::sqrt((float)i);
                 const ObjectId e = spawnMob(w, t, rng, k, mobFaction(k), p.x + r * std::cos(a), p.z + r * std::sin(a));
+                arrived.push_back(e);
                 if (p.count == 1) tag(e, p.tag);
+                else if (!p.tag.empty()) tag(e, p.tag + std::to_string(i + 1));
             }
             break;
         }
@@ -830,37 +939,13 @@ void setUpStoryMission(World& w, Terrain& t, Rng& rng, const StoryMission& m) {
             propStorageChanged(w, e);
             break;
         }
-        case StoryPlace::Kind::Gear: {
-            const ObjectId u = storyTagged(w, p.tag);
-            const int item = storyItemNamed(p.key);
-            Equipment* q = u != NO_OBJECT ? w.get<Equipment>(u) : nullptr;
-            bool worn = false;
-            if (q) {
-                for (int slot = 0; slot < GEAR_SLOTS && !worn; ++slot) {
-                    std::string why;
-                    if (q->items[slot] == 0 && canEquip(*q, item, slot, why)) {
-                        q->items[slot] = item;
-                        worn = true;
-                    }
-                }
-                for (int slot = 0; slot < GEAR_SLOTS && !worn; ++slot) {
-                    std::string why;
-                    if (canEquip(*q, item, slot, why)) {
-                        q->items[slot] = item;
-                        worn = true;
-                    }
-                }
-            }
-            if (!worn || p.count > 1) {
-                if (Inventory* inv = u != NO_OBJECT ? w.get<Inventory>(u) : nullptr) addToInventory(*inv, item, worn ? p.count - 1 : p.count);
-            }
+        case StoryPlace::Kind::Gear:
+            // The unit tagged, or each of a group tagged (guard: guard1, guard2...)
+            for (ObjectId u : storyGroup(w, p.tag)) wearOrCarry(w, u, storyItemNamed(p.key), p.count);
             break;
-        }
-        case StoryPlace::Kind::Down: {
-            const ObjectId u = storyTagged(w, p.tag);
-            if (u != NO_OBJECT) knockOut(w, u);
+        case StoryPlace::Kind::Down:
+            for (ObjectId u : storyGroup(w, p.tag)) knockOut(w, u);
             break;
-        }
         case StoryPlace::Kind::Role: {
             // Every unit whose tag starts with this one (a group tagged guard is guard1, guard2...)
             for (ObjectId u : w.view<StoryTag, Entity>()) {
@@ -883,6 +968,33 @@ void setUpStoryMission(World& w, Terrain& t, Rng& rng, const StoryMission& m) {
         case StoryPlace::Kind::Cage:
             break;
         }
+    }
+    // What those who arrive wear and carry, and where they head
+    for (ObjectId u : arrived) {
+        for (size_t from = 0; !p.gear.empty() && from <= p.gear.size();) {
+            size_t plus = p.gear.find('+', from);
+            if (plus == std::string::npos) plus = p.gear.size();
+            const std::string one = p.gear.substr(from, plus - from);
+            const size_t colon = one.find(':');
+            const int n = colon == std::string::npos ? 1 : std::max(1, std::atoi(one.c_str() + colon + 1));
+            wearOrCarry(w, u, storyItemNamed(one.substr(0, colon)), n);
+            from = plus + 1;
+        }
+        if (p.goX >= 0.0f) walkSolo(w, t, u, Vec2{ p.goX, p.goZ });
+    }
+}
+}
+
+void setUpStoryMission(World& w, Terrain& t, Rng& rng, const StoryMission& m) {
+    // The nature the map lays: trees, boulders, ore, mushrooms
+    for (const StoryMapProp& np : storyMapProps(m.map)) {
+        PropKind k;
+        if (!propKindNamed(np.key, k)) continue;
+        makeProp(w, k, Transform{ np.x, t.heightAt(np.x, np.z), np.z }, rng.unit() * 6.2831853f);
+    }
+    // All but those who arrive later
+    for (const StoryPlace& p : m.places) {
+        if (p.at < 0.0) putPlace(w, t, rng, p);
     }
     settleClaimOwnership(w);
     // Your schedule, where the mission sets one
@@ -947,7 +1059,18 @@ void storySystem(World& w, Terrain& t, double clock, double realDt) {
             s.talkedTo = tg->tag;
         }
     }
-    const int yoursPlaced = placedUnits(*m, FACTION_PLAYER), yoursStanding = standingOf(w, FACTION_PLAYER);
+    // Those who arrive later: at their hour, once (the cue is kept in said, so a loaded game does not bring them twice)
+    for (size_t i = 0; i < m->places.size(); ++i) {
+        const StoryPlace& p = m->places[i];
+        if (p.at < 0.0 || hours < p.at) continue;
+        const std::string cue = arriveCue(i);
+        if (std::find(s.said.begin(), s.said.end(), cue) != s.said.end()) continue;
+        s.said.push_back(cue);
+        Rng rng;
+        rng.gen.seed((unsigned)(s.mission * 1000 + i));
+        putPlace(w, t, rng, p);
+    }
+    const int yoursPlaced = placedUnits(*m, s, FACTION_PLAYER), yoursStanding = standingOf(w, FACTION_PLAYER);
     if (yoursStanding < yoursPlaced) say(w, s, *m, "down");
     // The goals: the next in order, and any bonus
     for (size_t i = 0; i < m->goals.size(); ++i) {

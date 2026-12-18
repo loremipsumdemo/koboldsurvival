@@ -2353,3 +2353,58 @@ STORY_1_WIN_CALL	原来{0}会收留石榴红猎杀的人。我看见了，我会
 STORY_1_WIN_RESPONSE	好好记住，{0}。我记得每一份善意，也记得每一次残忍。
 STORY_1_FAIL_CALL	黑暗还是先来了，{0}。这不是你的错。
 STORY_1_FAIL_RESPONSE	可感觉就是，{0}。让我再试一次。
+STORY_2_TITLE	绝不留情
+STORY_2_BRIEF	罗克·灰牙从不原谅藏身之处。翡翠收留了翠绿的斥候，那就让翠绿付出代价：从灰水河唯一的浅滩渡河，击倒山上哨所的四名守卫，夺走他们的刀刃作为战利品，并至少带三名突袭者回家。
+STORY_2_GOAL_GUARDS	击倒 4 名翠绿守卫
+STORY_2_GOAL_BLADES	夺走他们的 4 把匕首
+STORY_2_GOAL_HOME	带 3 名突袭者回到你的祭坛
+STORY_2_FAIL_LOST	倒下的突袭者太多了。石榴红会被人笑话很久。
+STORY_2_FAIL_DARK	夜幕降临时，突袭队还困在河的另一边。
+STORY_2_START_CALL	{0}，你让翡翠藏起你的斥候。藏身就是欠债，我来讨债了。
+STORY_2_START_RESPONSE	我们没有藏谁，{0}。我们是被救了。你分不清这两者的区别。
+STORY_2_GUARDS_CALL	你早就知道善意的代价，{0}。你却让翠绿替你付了。
+STORY_2_GUARDS_RESPONSE	善意很便宜，{0}。我只是给它标了价。
+STORY_2_BLADES_CALL	你们的刀刃现在归我了，{0}。去锻造更好的吧。
+STORY_2_BLADES_RESPONSE	拿去吧，{0}。我们会长出比刀刃更多的东西。
+STORY_2_WIN_CALL	我看见你的队伍过河了，{0}。离我的城墙可真近。
+STORY_2_WIN_RESPONSE	是吗，{0}？那你该知道下一堵墙是谁的了。
+STORY_2_FAIL_CALL	回家吧，{0}。河流记得谁曾渡过它。
+STORY_2_FAIL_RESPONSE	我也记得，{0}。我还会回来的。
+STORY_3_TITLE	城墙屹立
+STORY_3_BRIEF	荆棘谷的悬崖城墙上只有一道宽阔的缺口，而石榴红的突袭者正沿着东路向它逼近。梅莉丝·荆棘只有一个上午来准备：在缺口处建造两座岗哨，然后击倒两波突袭者，坚守山谷直到十一点。
+STORY_3_GOAL_POSTS	在东侧缺口建造 2 座岗哨
+STORY_3_GOAL_RAID	击倒 6 名石榴红突袭者
+STORY_3_GOAL_HOLD	坚守山谷直到 11:00
+STORY_3_FAIL_LOST	倒下的守卫者太多了。山谷失守了。
+STORY_3_FAIL_DARK	这场突袭一直拖到了夜里。
+STORY_3_START_CALL	你的城墙上有个洞，{0}。我看着我的队伍从它旁边走过。
+STORY_3_START_RESPONSE	缺口不是洞，{0}。它是一扇门，由我决定谁能走过。
+STORY_3_POSTS_CALL	石榴红从我们这里夺走了四把刀，{0}。别让他们再从你那里夺走更多。
+STORY_3_POSTS_RESPONSE	他们会在缺口处看到岗哨，{0}，每一座都有人醒着守望。
+STORY_3_WAVE_CALL	我们来了，{0}。打开你的门吧。
+STORY_3_WAVE_RESPONSE	门开着呢，{0}。小心脚下。
+STORY_3_RAID_CALL	你的突袭者正躺在我的缺口里，{0}。来把他们领回去吧。
+STORY_3_RAID_RESPONSE	留着吧，{0}。我还有更多人，而你只有一堵墙。
+STORY_3_WIN_CALL	山谷守住了，{0}。翠绿不会忘记是谁站出来对抗石榴红。
+STORY_3_WIN_RESPONSE	以后也要记得，{0}，等石榴红再来找你的时候。
+STORY_3_FAIL_CALL	门就是门，{0}。谢谢你为我打开。
+STORY_3_FAIL_RESPONSE	它还会再关上的，{0}。正好夹住你的手指。
+STORY_4_TITLE	谈判
+STORY_4_BRIEF	这一切始于翡翠不愿丢在沼泽里的一名斥候。如今突袭必须结束。蓟·芬穿过灰色荒原，在立石阵与荆棘的使者商谈条件，然后让石榴红的队长为突袭负责：建造一座囚笼，击倒队长和守卫，并把队长活着关进笼中。
+STORY_4_GOAL_TALK	在立石阵与荆棘的使者交谈
+STORY_4_GOAL_CAGE	在营地建造一座囚笼
+STORY_4_GOAL_DOWN	击倒石榴红的队长和 2 名守卫
+STORY_4_GOAL_CAGED	把队长关进你的囚笼
+STORY_4_FAIL_LOST	太多翡翠的人倒在了荒原上。
+STORY_4_FAIL_DEAD	队长死了。没有人能再为此负责了。
+STORY_4_FAIL_DARK	队长还没被关进笼子，荒原就入夜了。
+STORY_4_START_CALL	我们都遭过突袭，{0}。你愿意站到立石阵来谈一谈吗？
+STORY_4_START_RESPONSE	我已经在那儿了，{0}。走快些，荒原上到处是耳朵。
+STORY_4_TALK_CALL	荆棘不会替你去打石榴红，{0}。但我们也不会挡你的路。
+STORY_4_TALK_RESPONSE	我只求这么多，{0}。看着东边吧。
+STORY_4_DOWN_CALL	原来翡翠也有獠牙啊，{0}。接下来呢？
+STORY_4_DOWN_RESPONSE	现在你跟我们走，{0}，为沼泽、浅滩和山谷的事负责。
+STORY_4_WIN_CALL	队长被关起来了，{0}。我从没想过一名斥候会让石榴红付出这么大的代价。
+STORY_4_WIN_RESPONSE	从来不是那名斥候的缘故，{0}。是每一个不愿丢下同伴的人。
+STORY_4_FAIL_CALL	随你怎么谈，{0}。荒原属于能走出去的人。
+STORY_4_FAIL_RESPONSE	那我就再走回来，{0}。

@@ -1,0 +1,77 @@
+# Mission 3: The Wall Holds. You are Thicket (Maelis Briar); Garnet (Rook Ashfang); Verdant (Fenn Willow), a voice.
+# In a CALL, {0} is the faction answering; in a RESPONSE, {0} is the faction that called.
+STORY_3_TITLE
+The Wall Holds
+城墙屹立
+
+STORY_3_BRIEF
+Briar Hollow has one wide gap in its cliff wall, and Garnet's raiders are coming up the east road to it. Maelis Briar has a morning to get ready: build two Guard Posts at the gap, then down both waves of raiders, and hold the hollow until the eleventh hour.
+荆棘谷的悬崖城墙上只有一道宽阔的缺口，而石榴红的突袭者正沿着东路向它逼近。梅莉丝·荆棘只有一个上午来准备：在缺口处建造两座岗哨，然后击倒两波突袭者，坚守山谷直到十一点。
+
+STORY_3_GOAL_POSTS
+Build 2 Guard Posts at the east gap
+在东侧缺口建造 2 座岗哨
+
+STORY_3_GOAL_RAID
+Down the 6 Garnet raiders
+击倒 6 名石榴红突袭者
+
+STORY_3_GOAL_HOLD
+Hold the hollow until 11:00
+坚守山谷直到 11:00
+
+STORY_3_FAIL_LOST
+Too many defenders fell. The hollow is open.
+倒下的守卫者太多了。山谷失守了。
+
+STORY_3_FAIL_DARK
+The raid dragged on into the night.
+这场突袭一直拖到了夜里。
+
+STORY_3_START_CALL
+Your wall has a hole in it, {0}. I watched my band walk past it.
+你的城墙上有个洞，{0}。我看着我的队伍从它旁边走过。
+
+STORY_3_START_RESPONSE
+A gap is not a hole, {0}. It is a door, and I choose who walks through.
+缺口不是洞，{0}。它是一扇门，由我决定谁能走过。
+
+STORY_3_POSTS_CALL
+Garnet took four blades from us, {0}. Do not let them take more from you.
+石榴红从我们这里夺走了四把刀，{0}。别让他们再从你那里夺走更多。
+
+STORY_3_POSTS_RESPONSE
+They will find posts at the gap, {0}, and someone awake at each one.
+他们会在缺口处看到岗哨，{0}，每一座都有人醒着守望。
+
+STORY_3_WAVE_CALL
+Here we come, {0}. Open your door.
+我们来了，{0}。打开你的门吧。
+
+STORY_3_WAVE_RESPONSE
+It is open, {0}. Mind the step.
+门开着呢，{0}。小心脚下。
+
+STORY_3_RAID_CALL
+Your raiders are lying in my gap, {0}. Come and fetch them.
+你的突袭者正躺在我的缺口里，{0}。来把他们领回去吧。
+
+STORY_3_RAID_RESPONSE
+Keep them, {0}. I have more, and you have only one wall.
+留着吧，{0}。我还有更多人，而你只有一堵墙。
+
+STORY_3_WIN_CALL
+The hollow held, {0}. Verdant will not forget who stood up to Garnet.
+山谷守住了，{0}。翠绿不会忘记是谁站出来对抗石榴红。
+
+STORY_3_WIN_RESPONSE
+Remember it later, {0}, when Garnet comes for you again.
+以后也要记得，{0}，等石榴红再来找你的时候。
+
+STORY_3_FAIL_CALL
+A door is a door, {0}. Thank you for opening it.
+门就是门，{0}。谢谢你为我打开。
+
+STORY_3_FAIL_RESPONSE
+It will shut again, {0}. On your fingers.
+它还会再关上的，{0}。正好夹住你的手指。

@@ -15,6 +15,18 @@ How it is made:
   `tools/story_text.py`.
 - `src/app_story.cpp`: the mission list, the start, the goals on screen and the end window.
 
+Missions as built (DEMO-NPC times at x4, par in brackets):
+
+| # | Title | Play | Map | Goals | Demo |
+|---|---|---|---|---|---|
+| 1 | What the Herbalist Keeps | Jade | Fen clearing in a forest ring, a stream with one ford | stock 8 logs, build a Bed, carry the downed Verdant scout to it | 1:21 (2:30) |
+| 2 | No Quarter | Garnet | The Greywater: a wide river with one gravel ford, Verdant's post on a rise | down 4 guards, loot their 4 Daggers, bring 3 raiders home | 2:22 (2:40) |
+| 3 | The Wall Holds | Thicket | Briar Hollow: a cliff-ringed bowl with a west gate and an east gap | build 2 Guard Posts, down 2 arriving Garnet waves, hold to 11:00 | 2:00 (2:30) |
+| 4 | Terms | Jade | The Grey Moor: peat pools, scree, a ring of standing stones | talk with Thicket's envoy, build a Prisoner Cage, down the captain and 2 guards, cage the captain | 1:36 (3:00) |
+
+Units can arrive later in a mission (`unit ... at=<hour> go=<x>,<z> gear=<item>+<item>`), as Mission 3's raid does. Each
+map's script checks that the camp can walk to every goal (`must_connect`) before it bakes.
+
 The plan below was written first; where the missions differ from it, the mission files are what is played.
 
 ## What it is

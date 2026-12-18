@@ -160,6 +160,23 @@ class Canvas:
                     level += 4
                 self.lift[z][x] = max(self.lift[z][x], int(round(level)))
 
+    def must_connect(self, *places):
+        """Stops the bake unless every place can be walked to from the first (a mission's camp, its goals)"""
+        from collections import deque
+        start = places[0]
+        seen = {start}
+        q = deque([start])
+        while q:
+            x, z = q.popleft()
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                a, b = x + dx, z + dz
+                if self.inside(a, b) and (a, b) not in seen and LEGEND[self.t[b][a]][2]:
+                    seen.add((a, b))
+                    q.append((a, b))
+        cut = [p for p in places[1:] if p not in seen]
+        if cut:
+            sys.exit(f"cannot walk from {start} to {cut}")
+
     def write(self, name, step=0.25):
         used = sorted({c for row in self.t for c in row})
         lines = ["# Baked by tools/make_story_maps.py: edit the script, not this file", f"size {self.n}"]
@@ -244,10 +261,123 @@ def map_1():
     c.scatter('t', '.', 0.012, spacing=4)
     c.scatter('o', 'm', 0.02, spacing=5)
     c.hills(18.0, 3, keep_flat=[(46, 64, 9), (104, 70, 5)])
+    c.must_connect((44, 61), (104, 70))
     c.write("map_1")
 
 
-MAPS = {1: map_1}
+def map_2():
+    """No Quarter: the Greywater, a wide river crossing the map west to east with a single gravel ford. Garnet's raiding
+    camp sits on red clay and dry scrub to the south; Verdant's watch post stands on a green rise to the north, a road
+    climbing to it from the ford, woods on both flanks to hide an approach."""
+    c = canvas(128, '.', 22)
+    c.border(5)
+    # The south: dry clay and scrub, Garnet's side
+    for z in range(c.n):
+        for x in range(c.n):
+            if z < 50 + c.noise(x, z, 7.0) * 14 and c.t[z][x] == '.':
+                c.t[z][x] = 'a'
+    for (x, z, r) in ((26, 26, 14), (60, 18, 10), (96, 30, 12)):
+        c.disc(x, z, r, 'c', only='a')
+    # The river, wide, with shelving banks, and the one ford
+    river = c.wander((2, 60), (125, 66), 6)
+    c.path(river, 14, '~', only='.ac')
+    c.path(river, 9, 'w', only='~')
+    c.path(river, 18, 's', only='.ac')
+    fz = min(river, key=lambda p: abs(p[0] - 66))[1]   # where the river runs at the ford
+    c.path([(66, fz - 12), (66, fz + 12)], 10, 'g', only='w~s')
+    # The north: green, a road from the ford up to the post on its rise
+    road = c.wander((67, 66), (88, 100), 4, step=5)
+    c.path(road, 2.2, 'r', only='.s')
+    c.disc(88, 102, 10, 'k', only='.')
+    c.disc(88, 102, 6, '.', only='k')
+    # Woods on the flanks, a scatter of trees on both banks
+    for (x, z, r) in ((40, 92, 14), (116, 96, 12), (30, 112, 10), (100, 40, 9), (12, 40, 8)):
+        c.disc(x, z, r, 'f', only='.a')
+    c.scatter('T', 'f', 0.3, spacing=1)
+    c.scatter('t', '.', 0.01, spacing=5)
+    c.scatter('o', 'ak', 0.012, spacing=6)
+    c.hills(22.0, 4, keep_flat=[(24, 28, 8), (88, 102, 6)])
+    # The post stands raised over the road
+    for z in range(c.n):
+        for x in range(c.n):
+            d = math.hypot(x - 88, z - 102)
+            if d < 12 and c.t[z][x] in '.kr':
+                c.lift[z][x] = max(c.lift[z][x], int(round(6 - d * 0.4)))
+    c.must_connect((27, 31), (88, 99))
+    c.write("map_2")
+
+
+def map_3():
+    """The Wall Holds: Briar Hollow, Thicket's home, a bowl of grass ringed by a cliff wall with only two ways in: a narrow
+    west gate down to the woods and a wider east gap where the road from Garnet's lands comes in. Thicket's camp sits in
+    the middle, groves inside the ring to cut from; the raid comes up the east road."""
+    c = canvas(128, 'f', 33)
+    c.border(5)
+    cx, cz = 64, 64
+    for z in range(c.n):
+        for x in range(c.n):
+            d = math.hypot(x - cx, z - cz) + c.noise(x, z, 6.0) * 5
+            if d < 33:
+                c.t[z][x] = '.'
+            elif d < 40:
+                c.t[z][x] = 'C'
+            elif d < 43:
+                c.t[z][x] = 'x'
+            elif c.noise(x, z, 9.0) < 0.1:
+                c.t[z][x] = '.'
+    # The two ways in: the narrow west gate, the wide east gap and its road
+    c.path([(cx - 44, cz + 4), (cx - 28, cz + 2)], 4, 'g', only='Cx.f')
+    c.path([(cx + 28, cz - 2), (cx + 48, cz - 6)], 9, 'x', only='Cxf')
+    road = c.wander((cx + 8, cz), (122, cz - 8), 3, step=5)
+    c.path(road, 2.2, 'r', only='.xf')
+    # Groves inside the ring to cut from; the woods outside
+    for (x, z, r) in ((50, 80, 6), (76, 82, 5), (48, 48, 5)):
+        c.disc(x, z, r, 'f', only='.')
+    c.scatter('T', 'f', 0.32, spacing=1)
+    c.scatter('o', 'x', 0.03, spacing=4)
+    c.hills(14.0, 2, keep_flat=[(cx, cz, 12)])
+    c.must_connect((cx, cz), (118, cz - 8), (cx - 44, cz + 4))
+    c.write("map_3")
+
+
+def map_4():
+    """Terms: the Grey Moor, open rolling silt and heather with peat pools and scree outcrops, nowhere to hide. A ring of
+    standing stones crowns the middle rise, where Thicket's envoy waits to talk; Jade's camp is to the west on firm
+    ground; Garnet's captain camps among the rocks to the east."""
+    c = canvas(128, '.', 44)
+    c.border(5)
+    for z in range(c.n):
+        for x in range(c.n):
+            if c.t[z][x] == '.' and c.noise(x, z, 8.0) > 0.6:
+                c.t[z][x] = 'm'
+    # Peat pools, shelving
+    for (x, z, r) in ((40, 92, 6), (86, 30, 7), (58, 34, 4), (100, 92, 5), (24, 40, 4)):
+        c.disc(x, z, r + 2, '~', only='.m')
+        c.disc(x, z, r, 'w', only='~')
+    # Scree outcrops, the captain's rocks to the east
+    for (x, z, r) in ((104, 64, 9), (30, 104, 5), (70, 104, 4), (112, 30, 5)):
+        c.disc(x, z, r, 'x', only='.m')
+    c.disc(104, 64, 4, 'k', only='x')
+    # The stone ring on the middle rise, an old track through it
+    track = c.wander((10, 62), (120, 66), 3, step=6)
+    c.path(track, 1.6, 'r', only='.mx')
+    c.disc(64, 64, 7, 'k', only='.mr')
+    for i in range(9):
+        a = i / 9 * math.tau
+        c.t[round(64 + math.sin(a) * 6)][round(64 + math.cos(a) * 6)] = 'o'
+    c.scatter('o', 'x', 0.05, spacing=3)
+    c.scatter('t', '.', 0.006, spacing=6)
+    c.hills(26.0, 3, keep_flat=[(24, 62, 7), (104, 64, 5)])
+    for z in range(c.n):
+        for x in range(c.n):
+            d = math.hypot(x - 64, z - 64)
+            if d < 16:
+                c.lift[z][x] = max(c.lift[z][x], int(round(4 - d * 0.25)))
+    c.must_connect((24, 62), (64, 64), (104, 64))
+    c.write("map_4")
+
+
+MAPS = {1: map_1, 2: map_2, 3: map_3, 4: map_4}
 
 if __name__ == "__main__":
     which = [int(a) for a in sys.argv[1:]] or sorted(MAPS)

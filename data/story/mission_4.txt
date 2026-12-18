@@ -1,0 +1,50 @@
+# Story Mode, mission 4: Terms. Read by src/story.cpp (every line kind is in src/story.h).
+# Jade, who began this by saving Verdant's scout, ends it: talk terms with Thicket, then bring Garnet's captain to answer.
+title STORY_4_TITLE
+brief STORY_4_BRIEF
+map map_4
+play jade
+onmap thicket garnet
+voice verdant
+day 260
+hour 8
+par 180
+stand jade thicket 40
+stand jade garnet -100
+
+altar you 22 62
+prop WoodStockpile you 26 58 tag=store
+fill store wood_log 10
+unit you 25 64 count=3 tag=blade
+unit you 22 66 count=2 tag=bow
+gear blade short_sword
+gear blade kite_shield
+gear blade cap
+gear bow short_bow
+gear bow wood_arrows 30
+unit thicket 64 64 tag=envoy
+role envoy citizen
+altar garnet 108 64
+unit garnet 104 64 tag=captain gear=mace+cap+tunic
+unit garnet 102 61 count=2 tag=guard gear=dagger+cap
+role captain guard
+role guard guard
+
+goal talked envoy STORY_4_GOAL_TALK
+demo talk envoy
+goal built PrisonerCage 1 STORY_4_GOAL_CAGE
+demo build PrisonerCage 30 66 3
+goal down garnet 3 STORY_4_GOAL_DOWN
+demo attack garnet
+goal caged garnet 1 STORY_4_GOAL_CAGED
+demo cage garnet
+
+fail lost 3 STORY_4_FAIL_LOST
+fail dead captain STORY_4_FAIL_DEAD
+fail hour 17 STORY_4_FAIL_DARK
+
+line start you thicket STORY_4_START_CALL STORY_4_START_RESPONSE
+line goal 1 thicket you STORY_4_TALK_CALL STORY_4_TALK_RESPONSE
+line goal 3 garnet you STORY_4_DOWN_CALL STORY_4_DOWN_RESPONSE
+line win verdant you STORY_4_WIN_CALL STORY_4_WIN_RESPONSE
+line fail garnet you STORY_4_FAIL_CALL STORY_4_FAIL_RESPONSE

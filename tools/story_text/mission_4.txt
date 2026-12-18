@@ -1,0 +1,77 @@
+# Mission 4: Terms. You are Jade (Thistle Fen); Thicket (Maelis Briar) and Garnet (Rook Ashfang) on the map; Verdant (Fenn Willow), a voice.
+# In a CALL, {0} is the faction answering; in a RESPONSE, {0} is the faction that called.
+STORY_4_TITLE
+Terms
+谈判
+
+STORY_4_BRIEF
+It began with a scout Jade would not leave in the fen. Now the raids must end. Thistle Fen crosses the Grey Moor to talk terms with Thicket's envoy at the standing stones, then brings Garnet's captain to answer for the raids: build a Prisoner Cage, down the captain and the guards, and cage the captain alive.
+这一切始于翡翠不愿丢在沼泽里的一名斥候。如今突袭必须结束。蓟·芬穿过灰色荒原，在立石阵与荆棘的使者商谈条件，然后让石榴红的队长为突袭负责：建造一座囚笼，击倒队长和守卫，并把队长活着关进笼中。
+
+STORY_4_GOAL_TALK
+Talk with Thicket's envoy at the stones
+在立石阵与荆棘的使者交谈
+
+STORY_4_GOAL_CAGE
+Build a Prisoner Cage at your camp
+在营地建造一座囚笼
+
+STORY_4_GOAL_DOWN
+Down Garnet's captain and 2 guards
+击倒石榴红的队长和 2 名守卫
+
+STORY_4_GOAL_CAGED
+Put the captain in your Prisoner Cage
+把队长关进你的囚笼
+
+STORY_4_FAIL_LOST
+Too many of Jade fell on the moor.
+太多翡翠的人倒在了荒原上。
+
+STORY_4_FAIL_DEAD
+The captain died. There is no one left to answer.
+队长死了。没有人能再为此负责了。
+
+STORY_4_FAIL_DARK
+Night fell on the moor before the captain was caged.
+队长还没被关进笼子，荒原就入夜了。
+
+STORY_4_START_CALL
+We have each been raided, {0}. Will you stand at the stones and talk?
+我们都遭过突袭，{0}。你愿意站到立石阵来谈一谈吗？
+
+STORY_4_START_RESPONSE
+I am already there, {0}. Walk quickly; the moor has ears.
+我已经在那儿了，{0}。走快些，荒原上到处是耳朵。
+
+STORY_4_TALK_CALL
+Thicket will not fight Garnet for you, {0}. But we will not stand in your way.
+荆棘不会替你去打石榴红，{0}。但我们也不会挡你的路。
+
+STORY_4_TALK_RESPONSE
+That is all I ask, {0}. Watch the east.
+我只求这么多，{0}。看着东边吧。
+
+STORY_4_DOWN_CALL
+So Jade has teeth after all, {0}. What now?
+原来翡翠也有獠牙啊，{0}。接下来呢？
+
+STORY_4_DOWN_RESPONSE
+Now you come with us, {0}, and you answer for the fen, the ford and the hollow.
+现在你跟我们走，{0}，为沼泽、浅滩和山谷的事负责。
+
+STORY_4_WIN_CALL
+The captain is caged, {0}. I never thought a scout would cost Garnet so much.
+队长被关起来了，{0}。我从没想过一名斥候会让石榴红付出这么大的代价。
+
+STORY_4_WIN_RESPONSE
+It was never the scout, {0}. It was everyone who would not leave one behind.
+从来不是那名斥候的缘故，{0}。是每一个不愿丢下同伴的人。
+
+STORY_4_FAIL_CALL
+Talk all you like, {0}. The moor belongs to whoever walks off it.
+随你怎么谈，{0}。荒原属于能走出去的人。
+
+STORY_4_FAIL_RESPONSE
+Then I will walk back on, {0}.
+那我就再走回来，{0}。

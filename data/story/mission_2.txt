@@ -1,0 +1,36 @@
+# Story Mode, mission 2: No Quarter. Read by src/story.cpp (every line kind is in src/story.h).
+# The other side of mission 1: Garnet's raiders cross the Greywater to make Verdant pay for hiding behind Jade.
+title STORY_2_TITLE
+brief STORY_2_BRIEF
+map map_2
+play garnet
+onmap verdant
+voice jade thicket
+day 200
+hour 7
+par 160
+
+altar you 24 28
+unit you 27 31 count=5 tag=raider
+gear raider short_sword
+gear raider cap
+gear raider tunic
+altar verdant 88 104
+unit verdant 88 99 count=4 tag=guard
+gear guard dagger
+
+goal down verdant 4 STORY_2_GOAL_GUARDS
+demo attack verdant
+goal bought dagger 4 STORY_2_GOAL_BLADES
+demo lootall verdant
+goal reach 24 28 8 3 STORY_2_GOAL_HOME
+demo move 24 28
+
+fail lost 3 STORY_2_FAIL_LOST
+fail hour 18 STORY_2_FAIL_DARK
+
+line start you verdant STORY_2_START_CALL STORY_2_START_RESPONSE
+line goal 1 jade you STORY_2_GUARDS_CALL STORY_2_GUARDS_RESPONSE
+line goal 2 you verdant STORY_2_BLADES_CALL STORY_2_BLADES_RESPONSE
+line win thicket you STORY_2_WIN_CALL STORY_2_WIN_RESPONSE
+line fail verdant you STORY_2_FAIL_CALL STORY_2_FAIL_RESPONSE

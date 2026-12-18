@@ -2353,3 +2353,58 @@ STORY_1_WIN_CALL	So, {0} shelters what Garnet hunts. I saw. I will remember.
 STORY_1_WIN_RESPONSE	Remember it well, {0}. I keep every kindness, and every cruelty too.
 STORY_1_FAIL_CALL	The dark came first, {0}. It was not your fault.
 STORY_1_FAIL_RESPONSE	It feels like it, {0}. Let me try again.
+STORY_2_TITLE	No Quarter
+STORY_2_BRIEF	Rook Ashfang does not forgive a hiding place. Verdant's scout was sheltered by Jade, so Verdant will pay: cross the Greywater at its one ford, down the four guards of the watch post on the hill, take their blades as trophies, and bring at least three raiders home.
+STORY_2_GOAL_GUARDS	Down the 4 Verdant guards
+STORY_2_GOAL_BLADES	Take their 4 Daggers
+STORY_2_GOAL_HOME	Bring 3 raiders home to your Altar
+STORY_2_FAIL_LOST	Too many raiders fell. Garnet will not hear the end of it.
+STORY_2_FAIL_DARK	Night caught the raid on the wrong side of the river.
+STORY_2_START_CALL	{0}, you let Jade hide your scout. Hiding is a debt. I have come to collect.
+STORY_2_START_RESPONSE	We hid no one, {0}. We were saved. You would not know the difference.
+STORY_2_GUARDS_CALL	You were warned what kindness costs, {0}. You made Verdant pay it instead.
+STORY_2_GUARDS_RESPONSE	Kindness is cheap, {0}. I only charge for it.
+STORY_2_BLADES_CALL	Your blades are mine now, {0}. Grow better ones.
+STORY_2_BLADES_RESPONSE	Take them, {0}. We will grow more than blades.
+STORY_2_WIN_CALL	I saw your band cross the river, {0}. It passed very close to my wall.
+STORY_2_WIN_RESPONSE	Did it, {0}? Then you know which wall is next.
+STORY_2_FAIL_CALL	Go home, {0}. The river remembers who crossed it.
+STORY_2_FAIL_RESPONSE	So do I, {0}. I will be back.
+STORY_3_TITLE	The Wall Holds
+STORY_3_BRIEF	Briar Hollow has one wide gap in its cliff wall, and Garnet's raiders are coming up the east road to it. Maelis Briar has a morning to get ready: build two Guard Posts at the gap, then down both waves of raiders, and hold the hollow until the eleventh hour.
+STORY_3_GOAL_POSTS	Build 2 Guard Posts at the east gap
+STORY_3_GOAL_RAID	Down the 6 Garnet raiders
+STORY_3_GOAL_HOLD	Hold the hollow until 11:00
+STORY_3_FAIL_LOST	Too many defenders fell. The hollow is open.
+STORY_3_FAIL_DARK	The raid dragged on into the night.
+STORY_3_START_CALL	Your wall has a hole in it, {0}. I watched my band walk past it.
+STORY_3_START_RESPONSE	A gap is not a hole, {0}. It is a door, and I choose who walks through.
+STORY_3_POSTS_CALL	Garnet took four blades from us, {0}. Do not let them take more from you.
+STORY_3_POSTS_RESPONSE	They will find posts at the gap, {0}, and someone awake at each one.
+STORY_3_WAVE_CALL	Here we come, {0}. Open your door.
+STORY_3_WAVE_RESPONSE	It is open, {0}. Mind the step.
+STORY_3_RAID_CALL	Your raiders are lying in my gap, {0}. Come and fetch them.
+STORY_3_RAID_RESPONSE	Keep them, {0}. I have more, and you have only one wall.
+STORY_3_WIN_CALL	The hollow held, {0}. Verdant will not forget who stood up to Garnet.
+STORY_3_WIN_RESPONSE	Remember it later, {0}, when Garnet comes for you again.
+STORY_3_FAIL_CALL	A door is a door, {0}. Thank you for opening it.
+STORY_3_FAIL_RESPONSE	It will shut again, {0}. On your fingers.
+STORY_4_TITLE	Terms
+STORY_4_BRIEF	It began with a scout Jade would not leave in the fen. Now the raids must end. Thistle Fen crosses the Grey Moor to talk terms with Thicket's envoy at the standing stones, then brings Garnet's captain to answer for the raids: build a Prisoner Cage, down the captain and the guards, and cage the captain alive.
+STORY_4_GOAL_TALK	Talk with Thicket's envoy at the stones
+STORY_4_GOAL_CAGE	Build a Prisoner Cage at your camp
+STORY_4_GOAL_DOWN	Down Garnet's captain and 2 guards
+STORY_4_GOAL_CAGED	Put the captain in your Prisoner Cage
+STORY_4_FAIL_LOST	Too many of Jade fell on the moor.
+STORY_4_FAIL_DEAD	The captain died. There is no one left to answer.
+STORY_4_FAIL_DARK	Night fell on the moor before the captain was caged.
+STORY_4_START_CALL	We have each been raided, {0}. Will you stand at the stones and talk?
+STORY_4_START_RESPONSE	I am already there, {0}. Walk quickly; the moor has ears.
+STORY_4_TALK_CALL	Thicket will not fight Garnet for you, {0}. But we will not stand in your way.
+STORY_4_TALK_RESPONSE	That is all I ask, {0}. Watch the east.
+STORY_4_DOWN_CALL	So Jade has teeth after all, {0}. What now?
+STORY_4_DOWN_RESPONSE	Now you come with us, {0}, and you answer for the fen, the ford and the hollow.
+STORY_4_WIN_CALL	The captain is caged, {0}. I never thought a scout would cost Garnet so much.
+STORY_4_WIN_RESPONSE	It was never the scout, {0}. It was everyone who would not leave one behind.
+STORY_4_FAIL_CALL	Talk all you like, {0}. The moor belongs to whoever walks off it.
+STORY_4_FAIL_RESPONSE	Then I will walk back on, {0}.

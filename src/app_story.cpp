@@ -356,10 +356,21 @@ void App::drawStoryHud() {
         if (g.bonus) text = langf("UILABEL_STORY_BONUS", { text });
         rows.push_back({ text, isDone ? done : (int)i == st.goal ? white : gray });
     }
+    // A long goal wraps onto more rows rather than being cut short
+    const float pad = 8.0f * s, rowH = 22.0f * s;
+    const float wrapW = layoutStoryHud(winW, winH, 1).goals.w - 2.0f * pad;
+    std::vector<std::pair<std::string, RGBA>> lines;
+    for (const auto& [text, tint] : rows) {
+        bool first = true;
+        for (const std::string& ln : renderer.wrapListText(text, wrapW)) {
+            lines.push_back({ first ? ln : "    " + ln, tint });
+            first = false;
+        }
+    }
+    rows = std::move(lines);
     const StoryHudLayout L = layoutStoryHud(winW, winH, (int)rows.size());
     renderer.beginUi(winW, winH);
     renderer.drawRect(L.goals, RGBA{ 0.05f, 0.04f, 0.06f, 0.78f });
-    const float pad = 8.0f * s, rowH = 22.0f * s;
     renderer.drawListText(renderer.fitListText(lang(m->titleKey), L.goals.w - 80.0f * s), L.goals.x + pad, L.goals.y + pad, accent);
     const std::string clock = clockText(st.seconds) + (st.demo ? " " + lang("UILABEL_STORY_DEMO_TAG") : std::string());
     renderer.drawListText(clock, L.goals.x + L.goals.w - pad - renderer.listTextWidth(clock), L.goals.y + pad, white);
