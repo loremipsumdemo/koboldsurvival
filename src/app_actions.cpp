@@ -16,6 +16,14 @@ void App::enterLevel() {
     cameraLeash = CameraLeash{};
     noUnits = NoUnitsUi{};
     cam.mapSize = (float)terrain.size();
+    // Out of the Debug Room (by its Exit, a load, a mission or a new game): the panels it folded as they were before it
+    if (foldsBeforeDebugRoom && !debugRoom.active) {
+        const std::array<bool, 3> was = *foldsBeforeDebugRoom;
+        foldsBeforeDebugRoom.reset();
+        setFolded(PanelId::Info, was[0], winW, winH);
+        setFolded(PanelId::Squad, was[1], winW, winH);
+        setFolded(PanelId::Unit, was[2], winW, winH);
+    }
     focusCameraOnFirstUnit(world, cam);
     gameActive = true;
     editing = false;

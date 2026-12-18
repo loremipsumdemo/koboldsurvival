@@ -712,7 +712,7 @@ struct App : AppSession {
     GameState gs;
     Camera cam;
     MapChoice currentMap;
-    bool combatCollapsed = true, squadCollapsed = true;   // the Information and Squad panels start folded, out of the way
+    bool combatCollapsed = false, squadCollapsed = false;   // the Information and Squad panels start open (the Debug Room folds them)
     int factionTab = FACTION_TAB_SQUAD;
     bool selectMenuOpen = false;
     bool squadRenaming = false;
@@ -1073,7 +1073,9 @@ struct App : AppSession {
     MapPickUi mapPick;
     std::unique_ptr<OverviewBuilder> mapPreview;
     std::unique_ptr<LayoutPlanner> layoutPlanner;
-    bool unitOpen = false;   // the Unit Panel starts folded, out of the way
+    bool unitOpen = true;   // the Unit Panel starts open (the Debug Room folds it)
+    // The three panels as they were before the Debug Room folded them, put back when it closes: Information, Squad, Unit
+    std::optional<std::array<bool, 3>> foldsBeforeDebugRoom;
     UnitTab unitTab = UnitTab::Inventory;
     PanelPlace squadPlace, unitPlace, logPlace;
     bool panelLocked[PANEL_COUNT] = { true, true, true };

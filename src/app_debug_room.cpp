@@ -394,6 +394,11 @@ void App::openDebugRoom(int scene, int variant) {
     enterLevel();
     debugRoom = DebugRoom{};
     debugRoom.active = true;
+    // The Information, Squad and Unit panels folded, out of the way of the scenes; as they were again when the room closes
+    if (!foldsBeforeDebugRoom) foldsBeforeDebugRoom = std::array<bool, 3>{ combatCollapsed, squadCollapsed, !unitOpen };
+    setFolded(PanelId::Info, true, winW, winH);
+    setFolded(PanelId::Squad, true, winW, winH);
+    setFolded(PanelId::Unit, true, winW, winH);
     buildDebugScene(scene, variant);
 }
 
