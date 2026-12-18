@@ -72,10 +72,14 @@ struct FactionRules {
     int military = 10;
     BuildOrder buildOrder = BuildOrder::PerimeterFirst;
     GateRule gates = GateRule::Sleep;
+    // DEMO play (yours only; an NPC faction always runs itself): 0 off, 1 non-military (your citizens and Fortified run as an NPC
+    // faction's: building by need, the Perimeter, the Fortified share, gate hours; your squads stay yours), 2 the whole faction (your
+    // military too). Your own orders still come first. Raid Mode: 1 your haulers haul by themselves, 2 the whole raid. runsByItself
+    int demo = 0;
     bool operator==(const FactionRules& o) const {
         return factionless == o.factionless && trespass == o.trespass && downedBody == o.downedBody && downedTake == o.downedTake &&
                trade == o.trade && markup == o.markup && recruit == o.recruit && aid == o.aid && fortified == o.fortified &&
-               military == o.military && buildOrder == o.buildOrder && gates == o.gates;
+               military == o.military && buildOrder == o.buildOrder && gates == o.gates && demo == o.demo;
     }
     bool operator!=(const FactionRules& o) const { return !(*this == o); }
 };
@@ -92,8 +96,9 @@ struct RuleChoice {
     int value = 0;
 };
 // The rows of the Faction Rules window, and the language keys of each one's values
-enum class RuleRow : int { Factionless = 0, Trespass, DownedBody, DownedTake, Trade, Markup, Recruit, Aid, Fortified, Military, Build, Gates, Count };
-// The rows of the Faction Rules window (yours): those for outsiders. The rest are for the factions that run themselves (data/factions.txt).
+enum class RuleRow : int { Factionless = 0, Trespass, DownedBody, DownedTake, Trade, Markup, Recruit, Aid, Demo, Fortified, Military, Build, Gates, Count };
+// The rows of the Faction Rules window (yours): those for outsiders, and DEMO play. The rest are for the factions that run themselves
+// (data/factions.txt), which have no DEMO play row.
 inline constexpr int PLAYER_RULE_ROWS = (int)RuleRow::Fortified;
 std::vector<RuleChoice> ruleChoices(RuleRow row);
 bool ruleIsNumber(RuleRow row);
@@ -168,6 +173,10 @@ bool factionPlayerControlled(int id);
 
 // A faction's rules in this world: the table's, or what was set for it in play
 const FactionRules& factionRules(World& w, int faction);
+// Whether the simulation runs this faction's part by itself, as an NPC Avatar would: an NPC faction's always (factionRunsItself), yours
+// where your DEMO play covers it (FactionRules::demo: its citizens and Fortified from Non-military, its military from Whole faction).
+// The NPC systems ask this rather than 'not yours', so no NPC system is copied for DEMO play
+bool runsByItself(World& w, int faction, bool military = false);
 void setFactionRules(World& w, int faction, const FactionRules& r);
 // The factions whose rules were changed in play, for the save
 std::map<int, FactionRules> changedFactionRules(World& w);

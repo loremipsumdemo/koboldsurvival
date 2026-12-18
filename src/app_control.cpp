@@ -332,6 +332,15 @@ std::string App::controlCommand(const std::string& line) {
         play::session.paused = false;
         return "game speed x" + std::to_string(play::session.speed);
     }
+    // rule <word>=<value> ...: your faction's rules, as factionrules words (rule demo=citizens), as the Faction tab's Settings would
+    if (verb == "rule") {
+        std::string rest, err;
+        std::getline(words, rest);
+        FactionRules r = factionRules(world, FACTION_PLAYER);
+        if (!parseFactionRules(rest, r, err)) return "rule: " + err;
+        setFactionRules(world, FACTION_PLAYER, r);
+        return "your rules: " + factionRulesText(r);
+    }
     // builds: each faction with an Altar: its claim, whether its Perimeter is whole (1) or open (2), and how many of each prop it owns
     // (walls, gates, building pieces, the rest), to see how NPC factions build in a real game
     if (verb == "builds") {

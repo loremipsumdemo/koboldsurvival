@@ -1,6 +1,6 @@
 # Plan: NPC defences and buildings, Raid Mode, DEMO-play, emotes, world generation
 
-Seven updates asked for on 18 December 2026. **Parts 1 to 3 are built (each section says what is done); the rest is not built
+Seven updates asked for on 18 December 2026. **Parts 1 to 5 are built (each section says what is done); parts 6 and 7 are not built
 yet.** Each part says what exists today (with the files),
 what would change, which code is reused rather than rewritten, and how it is tested (every test 3 real minutes at most).
 Questions are at the end.
@@ -497,6 +497,20 @@ leaves what it laid as ordinary blueprints you can cancel. A DEMO tag shows on s
 
 **Test**: Freeplay with DEMO-play on Non-military at x8 for 2.5 minutes: `builds` shows your faction's Perimeter and buildings
 growing like an NPC faction's, and your squad stays where you left it.
+
+### Done so far
+
+- **Built 2026-12-18.** The row is `DEMO play` (Off, Non-military, Whole faction; save word `demo=off|citizens|all`, no save version
+  bump: old saves lack the word). `runsByItself(w, faction, military)` in `factions.h` is asked by the house builders and Perimeter
+  (`npcAltarClaim`, the `npc` flag, keeping and un-stalling sites), harvesting past the claim (`automation.cpp`) and trap resetting.
+  `npc_roles.cpp`'s `playerRolesHour` keeps your gate hours and Fortified share (and military share on Whole faction) by your own
+  `makeFortified` / `makeMilitary`, moving only idle units with no order of yours. A tag shows at the top while it is on. In Raid
+  Mode `raidDemoSync` gives the haulers (Non-military) or everyone (Whole faction, which makes it a DEMO raid, off the tables) a
+  `RaidUnit`, and takes it back when the row is turned down. Control: `rule demo=citizens`.
+- **Tested** (Freeplay map 0, x8, 2.5 min): your faction went from nothing to 102 Perimeter pieces, 37 foundations, 39 walls and an
+  Inn by hour 14, its Perimeter whole by hour 35 with a post and tower laid; Fortified 7 to 6 of 30, the 3 in squads untouched.
+- **Not done**: it ran out of wood at hour 14 (the Inn waits at stage 3): your citizens follow your own Behavior Groups, whose
+  default list patrols and gathers nothing. Whole faction keeps only the military share; the military follow your own Military list.
 
 ---
 

@@ -129,7 +129,7 @@ void trapSystem(World& w, Terrain& t, float dt) {
             continue;
         }
         // Shut: an NPC owner sends its nearest free unit to open it again, once no foe is near it
-        if (!lookNow || owner < 0 || owner == FACTION_PLAYER || !factionRunsItself(owner)) continue;
+        if (!lookNow || owner < 0 || !runsByItself(w, owner)) continue;   // an NPC owner, or yours with DEMO play on
         bool taken = false, foeNear = false;
         for (ObjectId u : w.view<ResetTrap>()) taken = taken || w.get<ResetTrap>(u)->trap == trap;
         for (ObjectId u : w.view<TrapHeld>()) taken = taken || w.get<TrapHeld>(u)->trap == trap;

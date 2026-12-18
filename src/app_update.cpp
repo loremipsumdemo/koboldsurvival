@@ -597,7 +597,13 @@ void App::updateHover() {
         }
 
         for (ObjectId e : propsAt(mouseX, mouseY)) {
-            const std::string name = propDisplayName(world, e);
+            std::string name = propDisplayName(world, e);
+            // A building piece says what it is made of: "Wall (Stone)"
+            if (const Material* m = world.get<Material>(e); m && world.has<Prop>(e) && takesMaterial(world.get<Prop>(e)->kind)) {
+                static const char* const KEYS[] = { "MISC_PIECE_WOOD", "MISC_PIECE_STONE", "MISC_PIECE_METAL", "MISC_PIECE_CRYSTAL" };
+                const char* key = m->kind == BuildMaterial::Stone ? KEYS[1] : m->kind == BuildMaterial::Iron ? KEYS[2] : m->kind == BuildMaterial::Crystal ? KEYS[3] : KEYS[0];
+                name = langf("MISC_NAME_WITH_MATERIAL", { name, lang(key) });
+            }
             under.push_back({ lockShutFor(world, e, NO_OBJECT) ? langf("MISC_LOCKED_NAME", { name }) : name, HUD_PROP_COLOR });
             for (const std::string& line : altarInfoLines(world, e)) under.push_back({ line, HUD_PROP_COLOR });
         }

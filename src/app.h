@@ -465,6 +465,7 @@ struct App : AppSession {
     void stepFloor(int by);
     void floorAuto();
     void drawFloorBanner();
+    void drawDemoBanner();   // the DEMO play tag while your faction's DEMO play is on (app_faction_rules.cpp)
     std::optional<std::pair<float, float>> pickFloor(float mx, float my, int& storey);
     std::optional<std::pair<float, float>> pickAbove(float mx, float my, std::optional<std::pair<float, float>> ground, float above);
     int clickStorey = 0;   // the floor the last order's click landed on

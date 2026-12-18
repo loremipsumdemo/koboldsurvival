@@ -124,3 +124,23 @@ void App::drawRuleMenu() {
     if (screen != Screen::Playing || !ruleMenu.open) return;
     renderer.drawItemMenu(ruleMenuLayout(), ruleMenuLabels(), mouseX, mouseY);
 }
+
+// While DEMO play is on (Faction tab, Settings): a tag at the top of the screen saying how much of your faction the game runs, under the
+// notice, the pause bar and the floor banner when they show
+void App::drawDemoBanner() {
+    if (editing || debugRoom.active) return;
+    const int demo = factionRules(world, FACTION_PLAYER).demo;
+    if (demo <= 0) return;
+    const float s = uiScaleFor((float)winH);
+    const std::string text = langf("UILABEL_DEMO_PLAY_TAG", { lang(demo >= 2 ? "UILABEL_RULE_DEMO_ALL" : "UILABEL_RULE_DEMO_CITIZENS") });
+    const float pad = 10.0f * s, th = renderer.listTextHeight("Ag"), tw = renderer.listTextWidth(text);
+    float top = 14.0f * s;
+    if (noticeSec > 0.0f && !notice.empty()) top += th + 12.0f * s + 8.0f * s;
+    if (session.paused) top = std::max(top, renderer.pauseBarHeight(true) + 8.0f * s);
+    if (session.floorManual) top += th + pad + 6.0f * s;
+    const Rect box{ std::floor((winW - tw) * 0.5f - pad), std::floor(top), tw + 2.0f * pad, th + pad };
+    const RGBA orange{ 1.0f, 0.72f, 0.3f, 1.0f };
+    renderer.drawRect(box, RGBA{ 0.0f, 0.0f, 0.0f, 0.65f });
+    renderer.drawRect(Rect{ box.x, box.y + box.h - 2.0f * s, box.w, 2.0f * s }, orange);
+    renderer.drawListText(text, box.x + pad, box.y + pad * 0.5f, orange);
+}

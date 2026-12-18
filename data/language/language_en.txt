@@ -1052,6 +1052,11 @@ MISC_LOCKPICK_FAILED	Lockpick failed
 MISC_UNLOCKS	{0} unlocks the {1}
 MISC_LOCKS	{0} locks the {1}
 MISC_LOCKED_NAME	{0} (Locked)
+MISC_NAME_WITH_MATERIAL	{0} ({1})
+MISC_PIECE_WOOD	Wood
+MISC_PIECE_STONE	Stone
+MISC_PIECE_METAL	Metal
+MISC_PIECE_CRYSTAL	Dragon Crystal
 MISC_LOCKED_IN	{0} is locked in the {1}
 UILABEL_BUILD	Build
 UILABEL_BUILD_SELECTED	Selected: {0}
@@ -2117,6 +2122,8 @@ UILABEL_RULES_RECRUIT	Recruits
 UILABEL_RULES_RECRUIT_TIP	Whom your faction takes in: outsiders rescued into one of your beds who wake there (not another player faction's), Factionless units who stay a minute in your claim, or both
 UILABEL_RULES_AID	Aid
 UILABEL_RULES_AID_TIP	Whom your units rescue and share food with: your own faction only, your allies too, or anyone not hostile
+UILABEL_RULES_DEMO	DEMO play
+UILABEL_RULES_DEMO_TIP	Let the game run your faction as it runs an NPC faction: building, the Perimeter, guards and gate hours (Non-military), or your fighters too (Whole faction). Your own orders still come first. In Raid Mode: your haulers haul by themselves, or the game plays the whole raid.
 UILABEL_RULES_FORTIFIED	Fortified Share
 UILABEL_RULES_FORTIFIED_TIP	The percent of its units that are Fortified: they guard the Perimeter, keep its gates and posts, march its walkways and build only its Perimeter pieces.
 UILABEL_RULES_MILITARY	Military Share
@@ -2150,6 +2157,10 @@ UILABEL_RULE_NOBODY	Nobody
 UILABEL_RULE_ALLIES	Allies
 UILABEL_RULE_NOT_FACTIONLESS	Anyone but Factionless
 UILABEL_RULE_ANYONE	Anyone
+UILABEL_RULE_DEMO_OFF	Off
+UILABEL_RULE_DEMO_CITIZENS	Non-military
+UILABEL_RULE_DEMO_ALL	Whole faction
+UILABEL_DEMO_PLAY_TAG	DEMO play: {0}
 UILABEL_RULE_NEVER	Never
 UILABEL_RULE_RESCUED	Those rescued
 UILABEL_RULE_FACTIONLESS	Factionless who stay

@@ -69,7 +69,7 @@ int startRowOf(const std::string& word) {
 bool ruleRowApplies(int row, bool player) {
     if (row < 0 || row >= (int)RuleRow::Count) return false;
     if (player) return row < PLAYER_RULE_ROWS;
-    return row != (int)RuleRow::Fortified && row != (int)RuleRow::Military;
+    return row != (int)RuleRow::Fortified && row != (int)RuleRow::Military && row != (int)RuleRow::Demo;
 }
 
 std::string clipped(const std::string& s, size_t chars) {

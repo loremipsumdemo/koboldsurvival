@@ -411,6 +411,7 @@ void App::drawPlayingScreen() {
     drawTalkOrTrade();
     if (session.paused && !editing && !bpEdit.active && !debugRoom.active) renderer.drawPauseBar(true);
     drawFloorBanner();
+    drawDemoBanner();
     drawFormMenu();
     if (editing) {
         if (!mapEditing) drawEditorSpawnLabels();

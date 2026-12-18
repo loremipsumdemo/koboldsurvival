@@ -269,27 +269,14 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town
     RaidDemoPlay& demo = w.resource<RaidDemoPlay>();
     demo = RaidDemoPlay{ setup.demo, rm.barrel, rm.bombBarrel, {} };
     for (int b : kinds) demo.load[b] = b == bombItem() ? setup.bombs : setup.bigBombs;
-    if (setup.demo) {
-        int strategy = 0;
-        for (size_t i = 0; i < attackStrategies().size(); ++i) {
-            if (attackStrategies()[i].name == std::string("together_two")) strategy = (int)i;   // the best attack of the raid tests
-        }
-        for (ObjectId u : w.view<Entity, Faction, Transform>()) {
-            if (w.get<Faction>(u)->id != FACTION_PLAYER) continue;
-            if (Behaviors* b = w.get<Behaviors>(u)) b->passive = true;
-            RaidUnit ru;
-            ru.band = 0;
-            ru.target = town;
-            ru.strategy = strategy;
-            ru.hasHome = true;
-            ru.homeX = hx;
-            ru.homeZ = hz;
-            ru.wagon = barrowOf(w, u);
-            const Inventory* inv = w.get<Inventory>(u);
-            ru.carrier = ru.wagon != NO_OBJECT || !inv || bombsIn(*inv) <= 0;
-            w.add(u, ru);
-        }
+    rm.homeX = hx;
+    rm.homeZ = hz;
+    rm.demoLevel = -1;
+    rm.haulers.clear();
+    for (ObjectId u : w.view<Entity, Faction>()) {
+        if (w.get<Faction>(u)->id == FACTION_PLAYER && barrowOf(w, u) != NO_OBJECT) rm.haulers.insert(u);
     }
+    raidDemoSync(w);
 
     // The defenders: never asleep in a raid (every hour a work hour); guards at posts spread over the roads, away from the way in;
     // citizens in buildings spread over the town
@@ -312,6 +299,50 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town
     }
 }
 
+void raidDemoSync(World& w) {
+    RaidModeState& rm = w.resource<RaidModeState>();
+    const int rule = std::clamp(factionRules(w, FACTION_PLAYER).demo, 0, 2);
+    if (rule >= 2) rm.setup.demo = true;   // the game plays the whole raid: a DEMO raid, never on a table
+    const int level = rm.setup.demo ? 2 : rule;
+    if (level == rm.demoLevel) return;
+    rm.demoLevel = level;
+    w.resource<RaidDemoPlay>().on = level > 0;
+    int strategy = 0;
+    for (size_t i = 0; i < attackStrategies().size(); ++i) {
+        if (attackStrategies()[i].name == std::string("together_two")) strategy = (int)i;   // the best attack of the raid tests
+    }
+    for (ObjectId u : w.view<Entity, Faction, Transform>()) {
+        if (w.get<Faction>(u)->id != FACTION_PLAYER) continue;
+        const bool wants = level >= 2 || (level == 1 && rm.haulers.count(u));
+        if (wants && !w.has<RaidUnit>(u)) {
+            // One of a band of the raider AI (raid.h): the bombers with their bombs, the haulers with the Wagons they hold; home is
+            // the Raider Barrel, where what they bring is scored
+            if (Behaviors* b = w.get<Behaviors>(u)) b->passive = true;
+            RaidUnit ru;
+            ru.band = 0;
+            ru.target = rm.town;
+            ru.strategy = strategy;
+            ru.hasHome = true;
+            ru.homeX = rm.homeX;
+            ru.homeZ = rm.homeZ;
+            ru.wagon = rm.haulers.count(u) ? barrowOf(w, u) : NO_OBJECT;
+            const Inventory* inv = w.get<Inventory>(u);
+            ru.carrier = rm.haulers.count(u) || !inv || bombsIn(*inv) <= 0;
+            w.add(u, ru);
+        } else if (!wants && w.has<RaidUnit>(u)) {
+            // Yours again: what the raider AI had it doing stops (loot it carried is lost), and it stands for your orders
+            w.remove<RaidSteal>(u);
+            w.remove<PlantBomb>(u);
+            w.remove<RaidCarry>(u);
+            w.remove<RaidWagonHome>(u);
+            w.remove<RaidAfraid>(u);
+            w.remove<SoloMove>(u);
+            w.remove<RaidUnit>(u);
+            if (Behaviors* b = w.get<Behaviors>(u)) b->passive = false;
+        }
+    }
+}
+
 int raidBombsLeft(World& w) {
     int n = 0;
     for (ObjectId u : w.view<Entity, Faction, Inventory>()) {
@@ -328,6 +359,7 @@ int raidBombsLeft(World& w) {
 void raidModeSystem(World& w, double clock) {
     RaidModeState& rm = w.resource<RaidModeState>();
     if (!rm.on || rm.over) return;
+    raidDemoSync(w);   // DEMO play turned on or off mid-raid (Faction tab, Settings)
     // Loot in the Raider Barrel is scored and taken out; anything else stays
     if (Storage* st = w.get<Storage>(rm.barrel)) {
         bool any = false;

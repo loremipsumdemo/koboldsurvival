@@ -53,6 +53,7 @@ const RuleWords& wordsOf(RuleRow row) {
         { "recruit", { "never", "rescued", "factionless", "both" },
           { "UILABEL_RULE_NEVER", "UILABEL_RULE_RESCUED", "UILABEL_RULE_FACTIONLESS", "UILABEL_RULE_BOTH" } },
         { "aid", { "own", "allies", "anyone" }, { "UILABEL_RULE_OWN", "UILABEL_RULE_ALLIES", "UILABEL_RULE_ANYONE" } },
+        { "demo", { "off", "citizens", "all" }, { "UILABEL_RULE_DEMO_OFF", "UILABEL_RULE_DEMO_CITIZENS", "UILABEL_RULE_DEMO_ALL" } },
         { "fortified", {}, {} },
         { "military", {}, {} },
         { "build", { "perimeter_first", "balanced", "base_first" },
@@ -75,6 +76,7 @@ int ruleValue(const FactionRules& r, RuleRow row) {
     case RuleRow::Markup: return r.markup;
     case RuleRow::Recruit: return (int)r.recruit;
     case RuleRow::Aid: return (int)r.aid;
+    case RuleRow::Demo: return r.demo;
     case RuleRow::Fortified: return r.fortified;
     case RuleRow::Military: return r.military;
     case RuleRow::Build: return (int)r.buildOrder;
@@ -96,6 +98,7 @@ void setRuleValue(FactionRules& r, RuleRow row, int v) {
     case RuleRow::Markup: r.markup = v; break;
     case RuleRow::Recruit: r.recruit = (RecruitRule)v; break;
     case RuleRow::Aid: r.aid = (AidRule)v; break;
+    case RuleRow::Demo: r.demo = v; break;
     case RuleRow::Fortified: r.fortified = v; break;
     case RuleRow::Military: r.military = v; break;
     case RuleRow::Build: r.buildOrder = (BuildOrder)v; break;
@@ -157,7 +160,7 @@ bool parseFactionRules(const std::string& text, FactionRules& r, std::string& er
 const char* ruleRowKey(RuleRow row) {
     static const char* const KEYS[] = { "UILABEL_RULES_FACTIONLESS", "UILABEL_RULES_TRESPASS", "UILABEL_RULES_DOWNED_BODY",
                                         "UILABEL_RULES_DOWNED_TAKE", "UILABEL_RULES_TRADE", "UILABEL_RULES_MARKUP",
-                                        "UILABEL_RULES_RECRUIT", "UILABEL_RULES_AID", "UILABEL_RULES_FORTIFIED", "UILABEL_RULES_MILITARY",
+                                        "UILABEL_RULES_RECRUIT", "UILABEL_RULES_AID", "UILABEL_RULES_DEMO", "UILABEL_RULES_FORTIFIED", "UILABEL_RULES_MILITARY",
                                         "UILABEL_RULES_BUILD", "UILABEL_RULES_GATES" };
     return KEYS[std::clamp((int)row, 0, (int)RuleRow::Count - 1)];
 }
@@ -167,7 +170,7 @@ const char* ruleRowWord(RuleRow row) { return wordsOf(row).key; }
 const char* ruleRowTipKey(RuleRow row) {
     static const char* const KEYS[] = { "UILABEL_RULES_FACTIONLESS_TIP", "UILABEL_RULES_TRESPASS_TIP", "UILABEL_RULES_DOWNED_BODY_TIP",
                                         "UILABEL_RULES_DOWNED_TAKE_TIP", "UILABEL_RULES_TRADE_TIP", "UILABEL_RULES_MARKUP_TIP",
-                                        "UILABEL_RULES_RECRUIT_TIP", "UILABEL_RULES_AID_TIP", "UILABEL_RULES_FORTIFIED_TIP",
+                                        "UILABEL_RULES_RECRUIT_TIP", "UILABEL_RULES_AID_TIP", "UILABEL_RULES_DEMO_TIP", "UILABEL_RULES_FORTIFIED_TIP",
                                         "UILABEL_RULES_MILITARY_TIP", "UILABEL_RULES_BUILD_TIP", "UILABEL_RULES_GATES_TIP" };
     return KEYS[std::clamp((int)row, 0, (int)RuleRow::Count - 1)];
 }
@@ -476,6 +479,11 @@ FactionColor factionColor(int id) {
 bool factionPlayerControlled(int id) {
     const FactionDef* f = findFaction(id);
     return f ? f->playerControlled : id == FACTION_PLAYER;
+}
+
+bool runsByItself(World& w, int faction, bool military) {
+    if (faction != FACTION_PLAYER) return factionRunsItself(faction);
+    return factionRules(w, FACTION_PLAYER).demo >= (military ? 2 : 1);
 }
 
 const FactionRules& factionRules(World& w, int faction) {

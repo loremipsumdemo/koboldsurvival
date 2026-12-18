@@ -57,7 +57,10 @@ std::vector<InfoRow> infoRows(World& w, int faction) {
     rows.push_back({ lang("UILABEL_INFO_RULES"), "", true });
     const FactionRules& rules = factionRules(w, faction);
     const int shown = yours ? PLAYER_RULE_ROWS : (int)RuleRow::Count;
-    for (int i = 0; i < shown; ++i) rows.push_back({ lang(ruleRowKey((RuleRow)i)), ruleValueText(rules, (RuleRow)i), false });
+    for (int i = 0; i < shown; ++i) {
+        if (!yours && (RuleRow)i == RuleRow::Demo) continue;   // an NPC faction always runs itself
+        rows.push_back({ lang(ruleRowKey((RuleRow)i)), ruleValueText(rules, (RuleRow)i), false });
+    }
     return rows;
 }
 

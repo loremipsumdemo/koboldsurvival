@@ -36,8 +36,9 @@ struct BuilderClock {
     double hours = 0.0;
 };
 
-bool npcAltarClaim(const Claim& c) {
-    return !c.camp && c.owner != FACTION_PLAYER && factionCanClaim(c.owner) && !isMobFaction(c.owner);
+// A claim whose faction builds by itself: an NPC faction's Altar claim, or yours with DEMO play on (runsByItself)
+bool npcAltarClaim(World& w, const Claim& c) {
+    return !c.camp && factionCanClaim(c.owner) && !isMobFaction(c.owner) && runsByItself(w, c.owner);
 }
 
 // How much of an item a faction has in its stores (its own, or in its claim)
@@ -819,7 +820,7 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
         since = 0.0;
         looked = true;
         PROFILE_SCOPE("perimeter: one claim");
-        const bool npc = c.owner != FACTION_PLAYER;
+        const bool npc = runsByItself(w, c.owner);   // an NPC faction's, or yours with DEMO play on
 
         // The faction's Perimeter pieces: built ones close tiles, and all of them (laid ones too) are in the way of more
         std::set<long long> closed, covered;
@@ -1246,8 +1247,9 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
             }
         }
         if (remaining == 0) {
-            // Built (or what is left of it cancelled). An NPC faction keeps it, to lay again what breaks of it; yours is let go.
-            if (faction != FACTION_PLAYER) {
+            // Built (or what is left of it cancelled). An NPC faction keeps it, to lay again what breaks of it (yours too with DEMO play
+            // on); yours is let go.
+            if (runsByItself(w, faction)) {
                 site.done = true;
                 site.idleHours = 0.0;
                 site.mark = -1;
@@ -1285,7 +1287,7 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
         } else {
             site.idleHours += hours;
         }
-        if (faction != FACTION_PLAYER && site.idleHours >= NPC_STALL_HOURS) {
+        if (runsByItself(w, faction) && site.idleHours >= NPC_STALL_HOURS) {
             const Transform* at = w.get<Transform>(e);
             const std::vector<long long> tiles = cachedBuildingTiles(w, (int)std::floor(at->x), (int)std::floor(at->z));   // a copy: it is pulled down
             const std::unordered_set<long long> in(tiles.begin(), tiles.end());
@@ -1317,7 +1319,7 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
             const PlanSite* site = w.get<PlanSite>(e);
             const int faction = ownerOf(w, e);
             const BuildPlan* plan = site ? findPlan(site->plan) : nullptr;
-            const bool home = std::any_of(claims.begin(), claims.end(), [&](const Claim& c) { return npcAltarClaim(c) && c.owner == faction; });
+            const bool home = std::any_of(claims.begin(), claims.end(), [&](const Claim& c) { return npcAltarClaim(w, c) && c.owner == faction; });
             if (!plan || !home) continue;
             const int laid = repairSite(w, t, now, *site, planTurned(*plan, site->turns), faction, NPC_REPAIRS_PER_HOUR);
             w.resource<NpcRepairs>().laid[faction] += laid;
@@ -1334,7 +1336,7 @@ void npcBuilderSystem(World& w, Terrain& t, Rng& rng, float realSeconds, double 
         it = it->second <= 0.0 ? retry.erase(it) : std::next(it);
     }
     for (const Claim& c : claims) {
-        if (!npcAltarClaim(c)) continue;
+        if (!npcAltarClaim(w, c)) continue;
         if (building.count(c.owner) || retry.count(c.owner) || w.resource<NpcOwnPlansOnly>().factions.count(c.owner)) continue;
         // Perimeter first: no new building is begun while its Perimeter is not whole (once it has a home to build it from)
         if (factionRules(w, c.owner).buildOrder == BuildOrder::PerimeterFirst && c.radius > PERIMETER_MIN_RADIUS &&

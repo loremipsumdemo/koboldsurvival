@@ -130,7 +130,7 @@ std::vector<EditRow> editRows(ScenarioTab tab, ScenarioScope scope) {
         for (int i = 0; i < (int)RuleRow::Count; ++i) {
             const RuleRow row = (RuleRow)i;
             // Yours are the rules for outsiders; an NPC faction's all but the two shares its unit counts make
-            if (player ? i >= PLAYER_RULE_ROWS : (row == RuleRow::Fortified || row == RuleRow::Military)) continue;
+            if (player ? i >= PLAYER_RULE_ROWS : (row == RuleRow::Fortified || row == RuleRow::Military || row == RuleRow::Demo)) continue;
             EditRow e;
             e.kind = EditRow::Rule;
             e.index = i;

@@ -136,7 +136,7 @@ constexpr int FACTION_TAB_FACTION = 1;
 constexpr int FACTION_SUB_SQUADS = 0;
 constexpr int FACTION_SUB_REPUTATION = 1;
 constexpr int FACTION_SUB_SETTINGS = 2;
-constexpr int FACTION_SETTING_ROWS = 9;   // the name, then the rules for outsiders (PLAYER_RULE_ROWS, factions.h)
+constexpr int FACTION_SETTING_ROWS = 10;   // the name, then the rules for outsiders and DEMO play (PLAYER_RULE_ROWS, factions.h)
 
 UnitPanelLayout layoutUnitPanel(int W, int H, int unitCount, int scrollRow, bool collapsed = false,
                                        const PanelPlace& place = PanelPlace{}, int tab = FACTION_TAB_SQUAD,

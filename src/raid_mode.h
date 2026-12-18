@@ -107,6 +107,12 @@ struct RaidModeState {
     bool on = false;
     bool over = false;                // time is up (or the raid was ended, or the mission won): the score is final
     RaidSetup setup;
+    // DEMO play in the raid (raidDemoSync): -1 not yet looked, 0 none, 1 your haulers run by the raider AI, 2 every raider (Watch DEMO,
+    // or your Faction Settings' DEMO play: Whole faction, which also makes it a DEMO raid, off the tables). Home and the haulers kept
+    // from the start for it
+    int demoLevel = -1;
+    float homeX = 0.0f, homeZ = 0.0f;
+    std::set<ObjectId> haulers;
     unsigned seed = 0;
     RaidDefenders defenders = RaidDefenders::Watch;
     int hours = 12;                   // 0: no clock (Endless)
@@ -132,3 +138,6 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& layout, int
 void raidModeSystem(World& w, double clock);
 // The Bombs yours still have: carried, and in your stores (the barrel at home, a Wagon)
 int raidBombsLeft(World& w);
+// DEMO play in a raid, kept to Watch DEMO and your Faction Settings' DEMO play row (Non-military: your haulers; Whole faction: every
+// raider): RaidUnit given to those it covers, taken from those it no longer does. At the start and each step (cheap when unchanged)
+void raidDemoSync(World& w);

@@ -200,7 +200,7 @@ ObjectId harvestTarget(World& w, const Terrain& t, const std::vector<Claim>& cla
         Vec2 spot;
         return !standsOffFor(w, p, PropAction::Use) || workSpot(w, t, u, p, spot);
     };
-    if (!factionRunsItself(faction)) {
+    if (!runsByItself(w, faction)) {   // yours too with DEMO play on
         auto harvestable = [&](ObjectId p) {
             return w.get<Prop>(p)->kind == kind && inOwnClaim(w, claims, p, faction) && !lockShutFor(w, claims, p, u) &&
                    countIn(worked, p) < workers;
