@@ -246,7 +246,12 @@ void App::updateCamera() {
     if (!editing && !bpEdit.active && !debugRoom.active) selectReturningMilitary(world, cameraLeash);
     updateNoUnits();
     if (session.dialogueUnit == NO_OBJECT && !(editing && editor.editingName)) panWithKeys(dt, settings.edgeScroll && !leftDown && !middleDown);
-    if (followUnit != NO_OBJECT && !followUnitCamera(world, cam, followUnit)) followUnit = NO_OBJECT;
+    if (followUnit != NO_OBJECT && !followUnitCamera(world, cam, followUnit)) {
+        // A DEMO-NPC's mission: the followed unit lost, the camera goes on with the next of the party (a hand on the camera
+        // has already let go of it, so this is only a loss)
+        const StoryState& st = world.resource<StoryState>();
+        followUnit = st.mission != 0 && st.demo ? firstSquadUnit(world) : NO_OBJECT;
+    }
     if (debugRoom.active) siegeTour(dt);
     if (!editing && !bpEdit.active && !debugRoom.active) keepCameraLeashed(world, cam, cameraLeash, dt);
     PROFILED("floorView", updateFloorView());

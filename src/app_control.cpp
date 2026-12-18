@@ -200,6 +200,25 @@ std::string App::controlCommand(const std::string& line) {
         loadSave(path);
         return "loaded " + path + "\n" + storyReport();
     }
+    // infopanel: where the Information Panel's tabs and buttons are (window pixels, centers), its tab, and whether the
+    // Diplomats window is open, to click them with "click"
+    if (verb == "infopanel") {
+        const GameLogLayout L = gameLogPanel(winW, winH);
+        std::string out = "tab " + std::to_string(infoTab) + (L.collapsed ? " collapsed" : "") + " diplomatsWindow " + (diplomatOpen ? "open" : "shut");
+        const auto at = [&](const char* name, const Rect& r) {
+            out += std::string("\n") + name + " " + std::to_string((int)(r.x + r.w * 0.5f)) + " " + std::to_string((int)(r.y + r.h * 0.5f)) +
+                   (r.w > 0.0f ? "" : " (none)");
+        };
+        at("message", L.tabMessage);
+        at("game", L.tabGame);
+        at("time", L.tabTime);
+        at("diplomats", L.tabDiplomats);
+        at("allDiplomats", L.diplomatsBtn);
+        at("toggle", L.toggle);
+        out += "\ncamera " + std::to_string((int)cam.focusX) + "," + std::to_string((int)cam.focusZ) + " following " +
+               (followUnit != NO_OBJECT ? std::to_string(followUnit) : std::string("none"));
+        return out;
+    }
     // click X Y: a left press and release at that window pixel, through SDL's event queue like a real mouse, to try buttons
     if (verb == "click") {
         float x = -1.0f, y = -1.0f;

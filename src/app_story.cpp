@@ -214,16 +214,14 @@ bool App::startStoryMission(int number, bool demo) {
     diplomatChat = DiplomatChat{};
     diplomatMemory.clear();
     clearSelection(world);
+    // The first unit of the party selected and the camera on it, following it as a new Freeplay game's does (the DEMO-NPC's
+    // party walks off, and the camera goes with it)
     const ObjectId first = firstSquadUnit(world);
     if (first != NO_OBJECT) {
         world.add(first, Selected{});
-        if (const Transform* t = world.get<Transform>(first)) {
-            cam.focusX = t->x;
-            cam.focusY = t->y;
-            cam.focusZ = t->z;
-            cam.clampState();
-        }
+        focusCameraOnUnit(world, cam, first);
     }
+    followUnit = first;
     primeStreaming(world, terrain, cam);
     screen = Screen::Playing;
     loading.fadeOut();
@@ -511,8 +509,8 @@ void App::drawStoryHud() {
         }
     }
     rows = std::move(lines);
+    // Drawn inside the play screen's own UI pass (drawPlayingScreen): no beginUi/endUi of its own, or the windows drawn after it are lost
     const StoryHudLayout L = layoutStoryHud(winW, winH, (int)rows.size());
-    renderer.beginUi(winW, winH);
     renderer.drawRect(L.goals, RGBA{ 0.05f, 0.04f, 0.06f, 0.78f });
     renderer.drawListText(renderer.fitListText(lang(m->titleKey), L.goals.w - 80.0f * s), L.goals.x + pad, L.goals.y + pad, accent);
     const std::string clock = clockText(st.seconds) + (st.demo ? " " + lang("UILABEL_STORY_DEMO_TAG") : std::string());
@@ -539,7 +537,6 @@ void App::drawStoryHud() {
         renderer.drawButton(L.endTitle, lang("UILABEL_STORY_MISSIONS"), true, L.endTitle.contains(mouseX, mouseY));
         renderer.drawButton(L.endNext, lang("UILABEL_STORY_NEXT"), hasNext, hasNext && L.endNext.contains(mouseX, mouseY));
     }
-    renderer.endUi();
 }
 
 bool App::pressOnStoryHud(float x, float y) {
