@@ -382,6 +382,7 @@ void App::onKeyDown() {
 
 void App::onMouseWheel() {
     if (wheelOnStoryList(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
+    if (wheelOnRaidScreen(e.wheel.y)) return;
     if (wheelOnRaidEnd(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
     if (statsOnlyNow() && tests.showDesigns && raidDesignView().contains(e.wheel.mouse_x, e.wheel.mouse_y)) {
         const float before = tests.viewZoom;

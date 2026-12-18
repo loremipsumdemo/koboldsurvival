@@ -634,12 +634,13 @@ struct App : AppSession {
     bool behaviorExtraClick(ObjectId unit, const SidebarLayout& sl, float x, float y);
     bool unitPanelHovered(int W, int H);
     std::vector<std::string> menuLabels();
-    // Uses the item in the slot; a Bomb is planted, bundle of them together (as many as the unit carries, up to BOMB_BUNDLE)
-    void useSlot(ObjectId unit, int slot, int bundle = 1);
-    // How many bombs of a kind the unit would plant together (Plant 4 Together): what it carries of it, up to BOMB_BUNDLE
-    int bombBundleOf(ObjectId unit, int item);
+    // Uses the item in the slot; for a bomb, spots to plant it are picked, one bomb to a tile (bombs.h)
+    void useSlot(ObjectId unit, int slot);
     // Whether a Bomb's spot is being picked (bombs.h): its carrier is still yours and up, and the Bomb is what is being placed
     bool bombPlacing();
+    // While a bomb's spots are picked: the tiles its blast would reach from the one under the pointer (orange outlines), and the
+    // spots its carrier was already sent to (green)
+    void bombPreview(BuildPreview& bp, int storey);
     GameLogLayout gameLogPanel(int W, int H);
     DialogueLayout dialogueBox(int W, int H);
     bool onTalkOrTrade(int W, int H, float x, float y);
@@ -822,6 +823,7 @@ struct App : AppSession {
         bool endShown = false;        // this raid's end window is up and its score written
         int place = 0, of = 0;        // the score's place in its table, and how many are in it
         int endScroll = 0;            // the first row shown of the end window's loot list
+        int aboutScroll = 0;          // the first row shown of the Raid screen's rules
         LeaveTo leaveTo = LeaveTo::Title;   // where a raid given up leaves to
         Screen askedFrom = Screen::Pause;   // where No goes back to
     };
@@ -829,6 +831,7 @@ struct App : AppSession {
     void openRaidMenu();
     void drawRaidScreen();
     void raidScreenClick(float x, float y);
+    bool wheelOnRaidScreen(float wheel);     // the rules, when they need more rows than the screen has
     bool raidScreenKey(SDL_Keycode k);       // the town's number being typed: Backspace, Enter, Escape
     void raidScreenText(const char* text);
     void stopSeedEdit();

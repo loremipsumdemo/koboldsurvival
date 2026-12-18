@@ -624,6 +624,10 @@ void App::updateHover() {
         renderer.setPlanPopupOpen(planPopup.open);
         float bmx = 0.0f, bmy = 0.0f;
         SDL_GetMouseState(&bmx, &bmy);
+        if (control.on && control.pointerX >= 0.0f) {   // the control link's hover, as for the rest of the frame
+            bmx = control.pointerX;
+            bmy = control.pointerY;
+        }
         const bool placing = session.buildPick.placing() && screen == Screen::Playing && !panelOpen && !mapOpen
                              && session.dialogueUnit == NO_OBJECT && !optimizeAllOpen && session.disbandTarget == NO_OBJECT;
         BuildPreview bp;
@@ -665,7 +669,13 @@ void App::updateHover() {
                 bp.lift = storeyBaseHeight(storey);
                 bp.yaw = propInfo(session.buildPick.kind).perimeter || propInfo(session.buildPick.kind).slope
                              ? (float)(session.buildDir % 4) * 1.5707963f : 0.0f;
-                bp.valid = bombPlacing() ? bombSpotOk(world, terrain, bp.x, bp.z, storey) : buildSpotOk(session.buildPick.kind, bp.x, bp.z, storey, claims, bp.yaw);
+                if (bombPlacing()) {
+                    // One bomb to a tile: red where one is, or is on its way
+                    bp.valid = bombSpotOk(world, terrain, bp.x, bp.z, storey) && !bombSpotOrdered(world, bp.x, bp.z, storey);
+                    bombPreview(bp, storey);
+                } else {
+                    bp.valid = buildSpotOk(session.buildPick.kind, bp.x, bp.z, storey, claims, bp.yaw);
+                }
                 // The way it faces (a Perimeter piece's outer side) or rises (a Slope), as an arrow ahead of it
                 if (propInfo(session.buildPick.kind).perimeter || propInfo(session.buildPick.kind).slope) {
                     const int d = session.buildDir % 4;

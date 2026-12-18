@@ -769,7 +769,7 @@ UILABEL_PICKUP	Pickup
 UILABEL_DROP	Drop
 UILABEL_LOOT	Loot
 UILABEL_USE	Use
-UILABEL_PLANT_BUNDLE	Plant {0} Together
+UILABEL_PLANT_BOMB	Plant
 UILABEL_DEPOSIT_ALL	Deposit All
 UILABEL_CONSTRUCT	Construct
 UILABEL_HARVEST	Harvest
@@ -1285,10 +1285,9 @@ UILABEL_CLIMB_DOWN	Climb Down
 MISC_BUILT	A {0} is finished
 MISC_DOOR_SMASHED	{0} smashes the {1}
 MISC_BOMB_PLANTED	{0} plants one {1}
-MISC_BOMBS_PLANTED	{0} plants {1} {2}s together
 MISC_BOMB_BLAST	The {0} blows up
-MISC_BOMB_PLACE_HINT	Click where to plant the {0}; right-click to stop
-MISC_BOMB_BUNDLE_HINT	Click where to plant the {0} {1}s together; right-click to stop
+MISC_BOMB_PLACE_HINT	Click free tiles to plant {0}s, one to a tile (the orange tiles show its blast); right-click when done
+MISC_BOMB_TILE_TAKEN	One bomb to a tile: that tile already has one
 MISC_BOMB_NO_UNIT	Only a unit of yours carrying a Bomb can plant it
 MISC_TRAP_SNAPS	{0} is caught in a Trap
 MISC_TRAP_RESET	{0} resets a Trap
@@ -2394,7 +2393,7 @@ UILABEL_RAID_TIME	Time
 UILABEL_RAID_TIME_HALF_DAY	Half a day
 UILABEL_RAID_TIME_DAY	One day
 UILABEL_RAID_TIME_TWO_DAYS	Two days
-UILABEL_RAID_ABOUT	Your raiders: {0} bombers, each with {1} Bombs, {5} Mega Bombs and {5} Omega Bombs; {2} haulers pulling Wagons; and {3} Bombs, {6} Mega and {6} Omega Bombs in the barrel at home. The town's doors are locked and can't be picked: right-click a bomber's bombs, pick Plant {4} Together, then click beside a door. A Mega Bomb blows twice as hard as a Bomb and an Omega Bomb three times, each reaching further. Take what you find, bring it home, and use Deposit All on the Raider Barrel before time runs out: each item scores its trading value. Only what came from the town scores.
+UILABEL_RAID_ABOUT	Your raiders: {0} bombers, each with {1} Bombs, {4} Mega Bombs and {4} Omega Bombs; {2} haulers pulling Wagons; and {3} Bombs, {5} Mega and {5} Omega Bombs in the barrel at home. The town's doors are locked and can't be picked: right-click a bomber's bombs, pick Plant, and click free tiles by a door, one bomb to a tile. Every bomb whose blast reaches the door hurts it, so several round it break it faster; a Mega Bomb blows twice as hard as a Bomb and an Omega Bomb three times, each reaching further. Take what you find, bring it home, and use Deposit All on the Raider Barrel before time runs out: each item scores its trading value. Only what came from the town scores.
 UILABEL_RAID_LASTS	The raid lasts {0} game hours from dusk: {1} minutes at normal speed.
 UILABEL_RAID_SCORES	High scores: town {0}
 UILABEL_RAID_NO_SCORES	No raids on this town with these settings yet.

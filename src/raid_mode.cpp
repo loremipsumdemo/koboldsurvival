@@ -176,11 +176,13 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town
     rm.x1 = (float)(L.x + L.design.plan.w);
     rm.z1 = (float)(L.z + L.design.plan.d);
 
-    // Home: the Raider Barrel and the barrel of spare Bombs, the bombers before them, the haulers behind, each with a Wagon
+    // Home: the Raider Barrel with a Standing Torch beside it (so it is easy to find at night) and the barrel of spare Bombs, the
+    // bombers before them, the haulers behind, each with a Wagon
     const float hx = L.homeX, hz = L.homeZ;
     PropKind raiderBarrel = PropKind::Barrel;
     propKindNamed("RaiderBarrel", raiderBarrel);
     rm.barrel = homeProp(w, t, raiderBarrel, hx - 1.5f, hz - 2.0f);
+    homeProp(w, t, PropKind::StandingTorch, hx - 3.0f, hz - 2.0f);
     // It takes anything brought home, the town's logs and stone too (a store's Allowed Items leave those out at first)
     if (rm.barrel != NO_OBJECT) w.add(rm.barrel, StoreFilter{ STORE_ALL });
     rm.bombBarrel = homeProp(w, t, PropKind::Barrel, hx + 1.5f, hz - 2.0f);

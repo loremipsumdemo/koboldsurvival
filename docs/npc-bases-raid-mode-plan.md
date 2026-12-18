@@ -413,16 +413,23 @@ in the score file.
   and empties itself, and in Raid Mode takes everything, the town's logs and stone too; haulers start holding their Wagons; Town
   awake raises the town's alarm at the first blast (`AlarmArea`); a raid is never saved.
 - **From the play test**: a wooden door took four rounds of right-click, Use, click. Now:
-  - **Plant 4 Together** in the Bomb's inventory menu plants a bundle (`BombCharges`) that blows as four Bombs, so one plant opens
-    a wooden door. NPC raiders still plant one at a time.
+  - **Plant 4 Together** in the Bomb's inventory menu planted a bundle (`BombCharges`) that blew as four Bombs, so one plant
+    opened a wooden door. Replaced the same day by **one bomb to a tile**: Plant picks a spot a click, and the bombs of one order
+    are lit together once the last is down, so several on the tiles round a door break it as fast (docs/bombs-and-raiding.md).
   - **Deposit All** in the menu of a store that is yours or no one's (barrels, the Raider Barrel, stockpiles, Wagons): each selected
     unit walks there and puts in everything the store takes from its pack and from the Wagon it pulls (one pulling that very Wagon
     does it at once). It keeps its Bombs and the ammunition of the weapon in its hand (`keptOnHand`), as a hauler does.
 - **Checked** with real input events: the menus; a door blown with one Plant 4 Together (Bombs 64 to 60); 4 Iron Ingots taken from
   the town's barrel, put in the hauler's Wagon with Deposit All, then Deposit All at the Raider Barrel: score 120 (4 x 30).
   `raid.breach`, `perimeter.gaps` and the `bomb` group pass, and the town's hash is unchanged.
-- **Next**: Endless and Custom raids; 5 missions of about 3 minutes (5-minute limit); Mega and Omega Bombs; stone, iron and Dragon
-  Crystal buildings in the town.
+- **Mega and Omega Bombs** (built): twice and three times a Bomb's power, reaching 2 and 2.5 tiles; Raid Mode bombers carry 8
+  Bombs, 4 Mega and 4 Omega each. Walls are four doors strong (they were ten).
+- **Everyone plants by the player's rules** (reviewed 2026-12-18): NPC raiders, the Debug Room's tests and the Developer panel
+  follow the limits your clicks have, one bomb to a tile and no more spots than bombs carried (docs/bombs-and-raiding.md). Raider
+  bands pick their own tiles within their bomb's reach, as many as the piece still needs.
+- **A Standing Torch beside the Raider Barrel**, so home is easy to find at night (a raid starts at dusk).
+- **Next**: Endless and Custom raids; 5 missions of about 3 minutes (5-minute limit); stone, iron and Dragon Crystal buildings in
+  the town.
 
 ---
 

@@ -23,7 +23,8 @@
 using namespace systems_detail;
 
 namespace {
-// A Bomb goes on a free spot, as a placed prop does (nothing's footprint in the way), on open ground or a finished floor
+// A Bomb goes on a free spot, as a placed prop does (nothing's footprint in the way), on open ground or a finished floor, and
+// never on a tile with a bomb already
 bool bombSpotFree(World& w, const Terrain& t, float x, float z, int storey) {
     const int tx = tileOf(x), tz = tileOf(z);
     if (storey <= 0) {
@@ -32,13 +33,14 @@ bool bombSpotFree(World& w, const Terrain& t, float x, float z, int storey) {
         const ObjectId f = upperFloorAt(w, tx, tz, storey);
         if (f == NO_OBJECT || w.has<Blueprint>(f)) return false;
     }
+    if (bombOnTile(w, x, z, storey)) return false;
     std::vector<ObjectId> near;
     propsNear(w, x, z, 3.0f, near);
     for (ObjectId e : near) {
-        // A wall, door or Perimeter piece is in the way only on its own tiles: a Bomb goes right up against it (a Perimeter Gate's
-        // footprint reaches past its tiles, which left only its corners, where raiders could hardly get)
         const Prop* p = w.get<Prop>(e);
         const PropInfo* pi = p ? &propInfo(p->kind) : nullptr;
+        // A wall, door or Perimeter piece is in the way only on its own tiles: a Bomb goes right up against it (a Perimeter Gate's
+        // footprint reaches past its tiles, which left only its corners, where raiders could hardly get)
         if (pi && (pi->perimeter || pi->wallRule || pi->door)) {
             if (storeyOf(w, e) != storey) continue;
             int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
@@ -129,6 +131,24 @@ int strongestBombIn(const Inventory& inv) {
     return 0;
 }
 
+bool blastReaches(World& w, ObjectId piece, int tx, int tz, int storey, float reach) {
+    const Prop* p = w.get<Prop>(piece);
+    if (!p) return false;
+    const PropInfo& info = propInfo(p->kind);
+    const int s = storeyOf(w, piece);
+    // The floor it stands on and the one over its head; the walls, doors and the rest on its floor and the floors below and above
+    bool layer = false;
+    if (info.foundation) layer = storey == 0;
+    else if (info.upperFloor) layer = s == storey || s == storey + 1;
+    else layer = s >= storey - 1 && s <= storey + 1;
+    if (!layer) return false;
+    // Within reach: its tile nearest the Bomb's
+    int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+    pieceTiles(w, piece, x0, z0, x1, z1);
+    const int dx = std::clamp(tx, x0, x1) - tx, dz = std::clamp(tz, z0, z1) - tz;
+    return (float)(dx * dx + dz * dz) <= reach * reach;
+}
+
 std::vector<ObjectId> blastPieces(World& w, int tx, int tz, int storey, float reach) {
     std::vector<ObjectId> out;
     std::vector<ObjectId> near;
@@ -139,19 +159,7 @@ std::vector<ObjectId> blastPieces(World& w, int tx, int tz, int storey, float re
         const PropInfo& info = propInfo(p->kind);
         // Building pieces, towers, and Perimeter Walls and Gates (they stand on the ground, not on a foundation: ten times as strong)
         if (!isBuildingPiece(p->kind) && !info.tower && !info.perimeter) continue;
-        const int s = storeyOf(w, e);
-        // The floor it stands on and the one over its head; the walls, doors and the rest on its floor and the floors below and above
-        bool layer = false;
-        if (info.foundation) layer = storey == 0;
-        else if (info.upperFloor) layer = s == storey || s == storey + 1;
-        else layer = s >= storey - 1 && s <= storey + 1;
-        if (!layer) continue;
-        // Within reach: its tile nearest the Bomb's
-        int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
-        pieceTiles(w, e, x0, z0, x1, z1);
-        const int dx = std::clamp(tx, x0, x1) - tx, dz = std::clamp(tz, z0, z1) - tz;
-        if ((float)(dx * dx + dz * dz) > reach * reach) continue;
-        out.push_back(e);
+        if (blastReaches(w, e, tx, tz, storey, reach)) out.push_back(e);
     }
     return out;
 }
@@ -162,11 +170,10 @@ int blastBomb(World& w, ObjectId bomb) {
     const Transform at = *tr;
     const int storey = storeyOf(w, bomb);
     const int owner = w.has<Owner>(bomb) ? w.get<Owner>(bomb)->faction : -1;
-    const int charges = w.has<BombCharges>(bomb) ? std::max(1, w.get<BombCharges>(bomb)->n) : 1;   // a bundle blows as that many
     // Its kind's power and reach (a Mega or Omega Bomb blows harder and further, with a bigger fireball and smoke)
     const Prop* bp = w.get<Prop>(bomb);
     const PropInfo* kind = bp && propInfo(bp->kind).bomb ? &propInfo(bp->kind) : nullptr;
-    const int power = (kind ? kind->bombPower : 1) * charges;
+    const int power = kind ? kind->bombPower : 1;
     const float reach = kind ? kind->bombReach : BOMB_REACH;
     const float size = reach / BOMB_REACH;
     // The explosion sounds of what the blast hits most: wood, stone, iron or Dragon Crystal (wood when it hits nothing built); both
@@ -237,78 +244,209 @@ int blastBomb(World& w, ObjectId bomb) {
 ObjectId placeBomb(World& w, const Terrain& t, int faction, float x, float z, int storey, PropKind kind) {
     if (!bombSpotFree(w, t, x, z, storey)) return NO_OBJECT;
     if (!propInfo(kind).bomb) kind = bombKind();
-    const ObjectId e = placeBuiltProp(w, t, kind, x, z, 0.0f, faction, storey);
+    const ObjectId e = placeBuiltProp(w, t, kind, x, z, 0.0f, std::max(faction, 0), storey);
     if (e == NO_OBJECT) return e;
-    w.add(e, Owner{ faction });
+    if (faction >= 0) w.add(e, Owner{ faction });
     w.add(e, Fuse{});
     return e;
 }
 
-ObjectId plantBomb(World& w, const Terrain& t, ObjectId unit, float x, float z, int storey, int count, int item) {
+ObjectId plantBomb(World& w, const Terrain& t, ObjectId unit, float x, float z, int storey, int item, bool lit) {
     Inventory* inv = w.get<Inventory>(unit);
     if (!inv) return NO_OBJECT;
     if (!isBombItem(item)) item = strongestBombIn(*inv);
-    const int carried = item > 0 ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, item) : 0;
-    if (carried <= 0) return NO_OBJECT;
-    const int n = std::clamp(count, 1, carried);
+    if (item <= 0 || countInSlots(inv->slots.data(), INVENTORY_SLOTS, item) <= 0) return NO_OBJECT;
     const ObjectId e = placeBomb(w, t, factionOf(w, unit), x, z, storey, bombKindOf(item));
     if (e == NO_OBJECT) return e;
-    if (n > 1) w.add(e, BombCharges{ n });
-    takeFromSlots(inv->slots.data(), INVENTORY_SLOTS, item, n);
-    queueItemMove(w, unit, NO_OBJECT, item, n);
-    const std::string name = itemNameOf(item);
-    queueLog(w, n > 1 ? langf("MISC_BOMBS_PLANTED", { nameOf(w, unit), std::to_string(n), name }) : langf("MISC_BOMB_PLANTED", { nameOf(w, unit), name }),
-             LogKind::Seen, LogWho(!w.has<Commandable>(unit), unit));
+    if (!lit) {
+        w.remove<Fuse>(e);
+        w.add(e, BombLaid{ unit });
+    }
+    takeFromSlots(inv->slots.data(), INVENTORY_SLOTS, item, 1);
+    queueItemMove(w, unit, NO_OBJECT, item, 1);
+    queueLog(w, langf("MISC_BOMB_PLANTED", { nameOf(w, unit), itemNameOf(item) }), LogKind::Seen, LogWho(!w.has<Commandable>(unit), unit));
     return e;
 }
 
-void orderPlantBomb(World& w, ObjectId unit, float x, float z, int storey, int count, int item) {
+bool bombOnTile(World& w, float x, float z, int storey) {
+    const int tx = tileOf(x), tz = tileOf(z);
+    std::vector<ObjectId> near;
+    propsNear(w, (float)tx + 0.5f, (float)tz + 0.5f, 1.5f, near);
+    for (ObjectId e : near) {
+        const Prop* p = w.get<Prop>(e);
+        const Transform* bt = w.get<Transform>(e);
+        if (p && bt && propInfo(p->kind).bomb && storeyOf(w, e) == storey && tileOf(bt->x) == tx && tileOf(bt->z) == tz) return true;
+    }
+    return false;
+}
+
+std::vector<Vec2> bombSpotsReaching(World& w, const Terrain& t, ObjectId piece, float reach, Vec2 from, int most, bool ordered,
+                                    const std::function<float(Vec2)>& score) {
+    std::vector<Vec2> out;
+    if (!w.has<Prop>(piece) || most <= 0) return out;
+    int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+    pieceTiles(w, piece, x0, z0, x1, z1);
+    const int storey = storeyOf(w, piece), r = (int)std::floor(reach);
+    std::vector<std::pair<float, Vec2>> spots;
+    for (int z = z0 - r; z <= z1 + r; ++z) {
+        for (int x = x0 - r; x <= x1 + r; ++x) {
+            if (x >= x0 && x <= x1 && z >= z0 && z <= z1) continue;   // its own tiles
+            if (!blastReaches(w, piece, x, z, storey, reach)) continue;
+            const float cx = (float)x + 0.5f, cz = (float)z + 0.5f;
+            if (!bombSpotOk(w, t, cx, cz, storey) || (!ordered && bombSpotOrdered(w, cx, cz, storey))) continue;
+            // Straight beside it first, then slantwise (half a tile further, as it were), then further out
+            const int dx = std::clamp(x, x0, x1) - x, dz = std::clamp(z, z0, z1) - z;
+            float s = std::hypot(cx - from.x, cz - from.z) + 0.5f * (float)(dx * dx + dz * dz - 1);
+            if (score) s += score(Vec2{ cx, cz });
+            spots.push_back({ s, Vec2{ cx, cz } });
+        }
+    }
+    std::stable_sort(spots.begin(), spots.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& [d, s] : spots) {
+        if ((int)out.size() >= most) break;
+        if (storey == 0 && !stuckReachable(w, t, from, s)) continue;
+        out.push_back(s);
+    }
+    return out;
+}
+
+double bombDamageComing(World& w, ObjectId piece) {
+    const Transform* pt = w.get<Transform>(piece);
+    if (!pt || !w.has<Prop>(piece)) return 0.0;
+    int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+    pieceTiles(w, piece, x0, z0, x1, z1);
+    const float cx = 0.5f * (float)(x0 + x1 + 1), cz = 0.5f * (float)(z0 + z1 + 1);
+    const float within = 0.5f * std::hypot((float)(x1 - x0 + 1), (float)(z1 - z0 + 1)) + 3.5f;   // past the furthest reach
+    double d = 0.0;
+    // Bombs down (lit or laid)
+    std::vector<ObjectId> near;
+    propsNear(w, cx, cz, within, near);
+    for (ObjectId e : near) {
+        const Prop* p = w.get<Prop>(e);
+        const Transform* bt = w.get<Transform>(e);
+        if (!p || !bt || !propInfo(p->kind).bomb) continue;
+        const PropInfo& kind = propInfo(p->kind);
+        if (blastReaches(w, piece, tileOf(bt->x), tileOf(bt->z), storeyOf(w, e), kind.bombReach)) d += BOMB_DAMAGE * kind.bombPower;
+    }
+    // Spots units are on their way to
+    for (ObjectId u : w.view<PlantBomb>()) {
+        const Inventory* inv = w.get<Inventory>(u);
+        for (const BombSpot& s : w.get<PlantBomb>(u)->spots) {
+            if (std::hypot(s.x - cx, s.z - cz) > within) continue;
+            const int item = s.item > 0 ? s.item : inv ? strongestBombIn(*inv) : 0;
+            const PropInfo& kind = propInfo(bombKindOf(item));
+            if (blastReaches(w, piece, tileOf(s.x), tileOf(s.z), s.storey, kind.bombReach)) d += BOMB_DAMAGE * kind.bombPower;
+        }
+    }
+    return d;
+}
+
+bool bombSpotOrdered(World& w, float x, float z, int storey) {
+    const int tx = tileOf(x), tz = tileOf(z);
+    for (ObjectId u : w.view<PlantBomb>()) {
+        for (const BombSpot& s : w.get<PlantBomb>(u)->spots) {
+            if (s.storey == storey && tileOf(s.x) == tx && tileOf(s.z) == tz) return true;
+        }
+    }
+    return false;
+}
+
+int bombSpotsOrdered(World& w, ObjectId unit, int item) {
+    const PlantBomb* o = w.get<PlantBomb>(unit);
+    int n = 0;
+    if (o) {
+        for (const BombSpot& s : o->spots) n += item <= 0 || s.item == item ? 1 : 0;
+    }
+    return n;
+}
+
+bool orderPlantBomb(World& w, ObjectId unit, float x, float z, int storey, int item, bool more) {
+    if (bombSpotOrdered(w, x, z, storey)) return false;   // one bomb to a tile
+    item = isBombItem(item) ? item : 0;
+    // Never more spots than it carries bombs for, of that kind and in all, as a player's clicks stop there
+    const Inventory* inv = w.get<Inventory>(unit);
+    PlantBomb* had = more ? w.get<PlantBomb>(unit) : nullptr;
+    const int all = had ? (int)had->spots.size() : 0, ofKind = had && item > 0 ? bombSpotsOrdered(w, unit, item) : 0;
+    if (!inv || bombsIn(*inv) <= all || (item > 0 && countInSlots(inv->slots.data(), INVENTORY_SLOTS, item) <= ofKind)) return false;
+    const BombSpot spot{ x, z, storey, item };
+    if (had) {
+        if ((int)had->spots.size() >= BOMB_ORDER_SPOTS) return false;
+        had->spots.push_back(spot);
+        return true;
+    }
     clearOrders(w, unit);
     PlantBomb o;
-    o.x = x;
-    o.z = z;
-    o.storey = storey;
-    o.count = std::max(1, count);
-    o.item = isBombItem(item) ? item : 0;
+    o.spots.push_back(spot);
     w.add(unit, o);
+    return true;
 }
 
 bool bombSpotOk(World& w, const Terrain& t, float x, float z, int storey) { return bombSpotFree(w, t, x, z, storey); }
 
+namespace {
+// The bombs this planter laid unlit: lit now, all at once
+void lightLaid(World& w, ObjectId planter) {
+    for (ObjectId b : w.view<BombLaid>()) {
+        if (w.get<BombLaid>(b)->planter != planter) continue;
+        w.remove<BombLaid>(b);
+        if (w.has<Prop>(b)) w.add(b, Fuse{});
+    }
+}
+}
+
 void bombSystem(World& w, Terrain& t, float dt) {
-    // Carriers on their way to plant
+    // Carriers on their way to plant: one bomb at each spot of the order in turn, laid unlit, and all of them lit once the last is
+    // down (or the order ends otherwise), so they go off together
     for (ObjectId u : w.view<PlantBomb, Transform>()) {
         PlantBomb& o = *w.get<PlantBomb>(u);
         const Inventory* inv = w.get<Inventory>(u);
-        const int carried = !inv ? 0 : o.item > 0 ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, o.item) : bombsIn(*inv);
-        if (carried <= 0 || outCold(w, u)) {
+        auto carries = [&](int item) {
+            return inv && (item > 0 ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, item) : bombsIn(*inv)) > 0;
+        };
+        while (!o.spots.empty() && !carries(o.spots.front().item)) o.spots.erase(o.spots.begin());   // none of that kind left
+        if (o.spots.empty() || outCold(w, u)) {
             w.remove<PlantBomb>(u);
+            lightLaid(w, u);
             continue;
         }
+        if (w.has<BombDodge>(u)) continue;   // running from a lit one: on once it has gone off
+        const BombSpot s = o.spots.front();
         const Transform* tr = w.get<Transform>(u);
-        if (storeyOf(w, u) == o.storey && std::hypot(tr->x - o.x, tr->z - o.z) <= BOMB_PLANT_REACH) {
+        bool done = false;
+        if (storeyOf(w, u) == s.storey && std::hypot(tr->x - s.x, tr->z - s.z) <= BOMB_PLANT_REACH) {
             w.remove<SoloMove>(u);
-            const bool ok = plantBomb(w, t, u, o.x, o.z, o.storey, o.count, o.item) != NO_OBJECT;
+            const bool ok = plantBomb(w, t, u, s.x, s.z, s.storey, s.item, false) != NO_OBJECT;
             ++w.resource<BombTally>().byUnit[u][ok ? 0 : 1];
-            w.remove<PlantBomb>(u);
+            done = true;
+        } else if (walkingNow(w, u)) {
             continue;
-        }
-        if (walkingNow(w, u)) continue;
-        if (o.sent && (o.waited += dt) > BOMB_GIVE_UP_SECONDS) {
+        } else if (o.sent && (o.waited += dt) > BOMB_GIVE_UP_SECONDS) {
             ++w.resource<BombTally>().byUnit[u][2];
-            w.remove<PlantBomb>(u);
+            done = true;
+        }
+        if (done) {
+            o.spots.erase(o.spots.begin());
+            o.waited = 0.0f;
+            o.sent = false;
+            if (o.spots.empty()) {
+                w.remove<PlantBomb>(u);
+                lightLaid(w, u);
+            }
             continue;
         }
-        walkSoloTo(w, t, u, Vec2{ o.x, o.z }, o.storey);
+        walkSoloTo(w, t, u, Vec2{ s.x, s.z }, s.storey);
         o.sent = true;
     }
     // Planted Bombs: the fuse burns down, then it blows
-    // (A Bomb from a save has no Fuse: once a second, any found without one is lit)
+    // (A Bomb from a save has no Fuse, and one laid by a planter no longer under its order is unlit: once a second, any such is lit)
     BombScan& scan = w.resource<BombScan>();
     if ((scan.left -= dt) <= 0.0f) {
         scan.left = 1.0f;
         for (ObjectId e : w.view<Prop>()) {
-            if (propInfo(w.get<Prop>(e)->kind).bomb && !w.has<Fuse>(e)) w.add(e, Fuse{});
+            if (!propInfo(w.get<Prop>(e)->kind).bomb || w.has<Fuse>(e)) continue;
+            if (const BombLaid* l = w.get<BombLaid>(e); l && w.has<PlantBomb>(l->planter) && !outCold(w, l->planter)) continue;
+            w.remove<BombLaid>(e);
+            w.add(e, Fuse{});
         }
     }
     std::vector<ObjectId> blow;
@@ -322,35 +460,93 @@ void bombSystem(World& w, Terrain& t, float dt) {
         if (f.left <= 0.0f) blow.push_back(e);
     }
     for (ObjectId e : blow) blastBomb(w, e);
-    // Anyone near a lit Bomb runs clear of it and waits there; once it has gone off they go back to what they were at
+    // Anyone near a lit Bomb runs clear of every lit one that could reach it and waits there; once the nearest has gone off they go
+    // back to what they were at (still near another, they run again)
     for (ObjectId u : w.view<BombDodge>()) {
         const ObjectId b = w.get<BombDodge>(u)->bomb;
         if (!w.has<Fuse>(b) || !w.has<Prop>(b)) w.remove<BombDodge>(u);
     }
+    struct Lit {
+        ObjectId e;
+        Vec2 at;
+        int storey;
+        float reach, within;   // a Mega or Omega Bomb reaches further, so it is run from further
+    };
+    std::vector<Lit> lit;
     for (ObjectId b : w.view<Fuse, Transform>()) {
-        const Transform bt = *w.get<Transform>(b);
-        const int bs = storeyOf(w, b);
-        // A Mega or Omega Bomb reaches further, so it is run from further
+        const Transform* bt = w.get<Transform>(b);
         const Prop* bp = w.get<Prop>(b);
-        const float more = bp && propInfo(bp->kind).bomb ? std::max(0.0f, propInfo(bp->kind).bombReach - BOMB_REACH) : 0.0f;
-        const float within = BOMB_DODGE_RADIUS + more, run = BOMB_DODGE_RUN + more;
-        for (ObjectId u : w.view<Entity, Transform>()) {
-            const Transform* ut = w.get<Transform>(u);
-            if (!ut || w.has<BombDodge>(u) || outCold(w, u) || w.has<Carried>(u) || w.has<Corpse>(u)) continue;
-            if (std::abs(storeyOf(w, u) - bs) > 1 || std::hypot(ut->x - bt.x, ut->z - bt.z) > within) continue;
-            if (w.has<Commandable>(u) && hasPlayerOrder(w, u)) continue;
-            const float away = std::atan2(ut->z - bt.z, ut->x - bt.x);
-            static const float TURNS[] = { 0.0f, 0.6f, -0.6f, 1.2f, -1.2f, 2.0f, -2.0f, 3.14159f };
-            for (float turn : TURNS) {
-                const float x = bt.x + std::cos(away + turn) * run, z = bt.z + std::sin(away + turn) * run;
-                if (!openTile(t, x, z)) continue;
-                if (Behaviors* bh = w.get<Behaviors>(u); bh && bh->busy) stopAutoStep(w, u, *bh);
-                if (Combat* c = w.get<Combat>(u)) c->target = NO_OBJECT;
-                w.remove<AttackOrder>(u);
-                walkSoloTo(w, t, u, Vec2{ std::floor(x) + 0.5f, std::floor(z) + 0.5f }, storeyOf(w, u));
-                w.add(u, BombDodge{ b });
-                break;
+        const float reach = bp && propInfo(bp->kind).bomb ? propInfo(bp->kind).bombReach : BOMB_REACH;
+        lit.push_back(Lit{ b, Vec2{ bt->x, bt->z }, storeyOf(w, b), reach, BOMB_DODGE_RADIUS + std::max(0.0f, reach - BOMB_REACH) });
+    }
+    if (lit.empty()) return;
+    for (ObjectId u : w.view<Entity, Transform>()) {
+        const Transform* ut = w.get<Transform>(u);
+        if (!ut || outCold(w, u) || w.has<Carried>(u) || w.has<Corpse>(u)) continue;
+        if (w.has<Commandable>(u) && hasPlayerOrder(w, u)) continue;
+        const int us = storeyOf(w, u);
+        const auto onFloors = [&](const Lit& b) { return std::abs(us - b.storey) <= 1; };
+        // Already running: again only if a bomb lit since reaches the spot it runs to (then from that one too)
+        const BombDodge* was = w.get<BombDodge>(u);
+        bool threatened = false;
+        if (was) {
+            for (const Lit& b : lit) threatened = threatened || (onFloors(b) && std::hypot(was->to.x - b.at.x, was->to.z - b.at.z) < b.reach + 1.0f);
+            if (!threatened) continue;
+        }
+        // The lit bombs it is near (or that reach where it was running to), the nearest, and the way away from them all (the
+        // nearer one, the more it counts)
+        std::vector<const Lit*> near;
+        const Lit* nearest = nullptr;
+        float nearestD = 1e9f, ax = 0.0f, az = 0.0f, run = BOMB_DODGE_RUN;
+        for (const Lit& b : lit) {
+            const float d = std::hypot(ut->x - b.at.x, ut->z - b.at.z);
+            const bool reachesTo = was && std::hypot(was->to.x - b.at.x, was->to.z - b.at.z) < b.reach + 1.0f;
+            if (!onFloors(b) || (d > b.within && !reachesTo)) continue;
+            near.push_back(&b);
+            ax += (ut->x - b.at.x) / std::max(d * d, 0.05f);
+            az += (ut->z - b.at.z) / std::max(d * d, 0.05f);
+            run = std::max(run, BOMB_DODGE_RUN + b.reach - BOMB_REACH);
+            if (d < nearestD) {
+                nearestD = d;
+                nearest = &b;
             }
         }
+        if (!nearest) continue;
+        const float away = std::hypot(ax, az) > 1e-4f ? std::atan2(az, ax) : std::atan2(ut->z - nearest->at.z, ut->x - nearest->at.x);
+        // RUN from the nearest, straight away from them all and then turning further: the first open spot a tile clear of every lit
+        // one's reach, else the open one clearest of them
+        static const float TURNS[] = { 0.0f, 0.6f, -0.6f, 1.2f, -1.2f, 2.0f, -2.0f, 3.14159f };
+        bool any = false;
+        Vec2 to{ 0.0f, 0.0f };
+        float bestClear = -1e9f;
+        for (float turn : TURNS) {
+            const float x = nearest->at.x + std::cos(away + turn) * run, z = nearest->at.z + std::sin(away + turn) * run;
+            if (!openTile(t, x, z)) continue;
+            const Vec2 c{ std::floor(x) + 0.5f, std::floor(z) + 0.5f };
+            float clear = 1e9f;
+            for (const Lit& b : lit) {
+                if (onFloors(b)) clear = std::min(clear, std::hypot(c.x - b.at.x, c.z - b.at.z) - b.reach);
+            }
+            if (clear > bestClear) {
+                bestClear = clear;
+                to = c;
+                any = true;
+            }
+            if (clear >= 1.0f) break;
+        }
+        if (!any) continue;
+        if (was) {
+            // Only for a spot clearer than the one it runs to (none clear anywhere: it keeps going)
+            float wasClear = 1e9f;
+            for (const Lit& b : lit) {
+                if (onFloors(b)) wasClear = std::min(wasClear, std::hypot(was->to.x - b.at.x, was->to.z - b.at.z) - b.reach);
+            }
+            if (bestClear <= wasClear + 0.5f) continue;
+        }
+        if (Behaviors* bh = w.get<Behaviors>(u); bh && bh->busy) stopAutoStep(w, u, *bh);
+        if (Combat* c = w.get<Combat>(u)) c->target = NO_OBJECT;
+        w.remove<AttackOrder>(u);
+        walkSoloTo(w, t, u, to, us);
+        w.add(u, BombDodge{ nearest->e, to });
     }
 }

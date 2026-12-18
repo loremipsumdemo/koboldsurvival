@@ -124,12 +124,18 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
 
 ### 7c. Bombs and stability (built; docs/bombs-and-raiding.md)
 - `bomb.door_four`, `bomb.wall_eight`, `bomb.area`, `bomb.plant`, `bomb.dodge`, `bomb.hurt`, `stability.overhang`: see
-  bombs-and-raiding.md, Stage 1. Every piece is laid built at once; the bombs are put down by the case (`placeBomb`) except in
-  bomb.plant.
+  bombs-and-raiding.md, Stage 1. Every piece is laid built at once. Bombs are planted as a player plants them, by a unit of yours
+  carrying them (door_four 5 Bombs, wall_eight 17, the next once the last has gone off); only dodge, hurt and reach, which measure
+  the blast itself, put theirs down with `placeBomb`, one to a tile. Every case fails at once if two bombs ever share a tile.
 - `bomb.make`: a Forge smelts Iron Ore and Sulfur Ore; a Bomb Machine makes a Bomb from 2 Sulfur and 1 Stone.
-- `bomb.tiers`: a door of wood, stone, iron and Dragon Crystal for each kind of bomb (Bomb, Mega, Omega), bombs one after another
-  till it breaks: 4/2/2, 8/4/3, 10/5/4, 12/6/4. `bomb.reach`: the three set off at once on 9x9 foundations with 6 units round
-  each: 9, 13 and 21 foundation tiles hit, and 2, 3 and 4 units, losing 40, 80 and 120 health (or all they had).
+- `bomb.tiers`: a door of wood, stone, iron and Dragon Crystal for each kind of bomb (Bomb, Mega, Omega), 12 tiles apart, each
+  with a unit of yours planting that kind by it one after another till it breaks: 4/2/2, 8/4/3, 10/5/4, 12/6/4. `bomb.reach`:
+  the three set off at once on 9x9 foundations with 6 units round each: 9, 13 and 21 foundation tiles hit, and 2, 3 and 4
+  units, losing 40, 80 and 120 health (or all they had).
+- `bomb.several`: a unit of yours with 4 Bombs, one order: the 3 tiles in front of a wooden door and one two tiles straight out.
+  Another spot on a taken tile is refused, a 5th past the 4 it carries is refused, a Bomb put down on a tile with one is refused;
+  all 4 are lit together once the last is down, the door goes down 45 at once (the one two out does not reach it; it stands at
+  15), and the unit is unhurt with none left.
 - `raid.tunnel` (10 game days, run with -Stats: longer than 3 minutes by design): a sprawling base from `designTunnelBase(7)`, put
   down finished by `buildPlanNow`: a main tunnel from the way in forks into west and east arms, lined by 32 rooms, each its own
   size (3-7 tiles inside), 1-4 storeys, reached by a tunnel door, a corridor or only through its neighbour, many with doors between

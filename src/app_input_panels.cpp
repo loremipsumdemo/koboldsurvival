@@ -33,11 +33,8 @@ bool App::mouseDownOnPanels() {
                 const ObjectId unit = itemMenu.unit;
                 const int slot = itemMenu.slot;
                 itemMenu.open = false;
-                const Inventory* inv = world.get<Inventory>(unit);
-                const int held = inv && slot >= 0 && slot < INVENTORY_SLOTS ? inv->slots[slot].item : 0;
-                const std::string bundle = langf("UILABEL_PLANT_BUNDLE", { std::to_string(bombBundleOf(unit, held)) });
-                if (hit >= 0 && (labels[hit] == lang("UILABEL_USE") || labels[hit] == bundle)) {
-                    useSlot(unit, slot, labels[hit] == bundle ? BOMB_BUNDLE : 1);
+                if (hit >= 0 && (labels[hit] == lang("UILABEL_USE") || labels[hit] == lang("UILABEL_PLANT_BOMB"))) {
+                    useSlot(unit, slot);
                     playSfx(Sfx::UiClick);
                 } else if (hit >= 0 && labels[hit] == lang("UILABEL_DROP")) {
                     if (!dropStack(world, unit, slot)) playSfx(Sfx::UiError);
@@ -283,19 +280,27 @@ bool App::mouseDownOnPanels() {
                     refuse(lang("MISC_BUILD_NEEDS_WALL"));
                 }
             } else if (bombPlacing()) {
-                // Planting a Bomb: the unit carrying it is sent there
+                // Planting bombs, one to a tile: each click sends the unit carrying them to plant one more, there (bombs.h). Picking
+                // ends at right-click, or once every one of the kind it carries has a spot.
                 if (auto hit = buildPickAt(mx, my)) {
                     float bx = 0.0f, bz = 0.0f;
                     snapBuildSpot(session.buildPick.kind, hit->first, hit->second, bx, bz);
-                    if (bombSpotOk(world, terrain, bx, bz, session.buildLevel)) {
-                        orderPlantBomb(world, session.bombUnit, bx, bz, session.buildLevel, session.bombCount, session.bombItem);
-                        session.buildPick = {};
-                        session.bombUnit = NO_OBJECT;
-                        session.bombCount = 1;
-                        session.bombItem = 0;
-                        playSfx(Sfx::UiOrder);
-                    } else {
+                    const int level = session.buildLevel;
+                    if (bombOnTile(world, bx, bz, level) || bombSpotOrdered(world, bx, bz, level)) {
+                        refuse(lang("MISC_BOMB_TILE_TAKEN"));
+                    } else if (!bombSpotOk(world, terrain, bx, bz, level) ||
+                               !orderPlantBomb(world, session.bombUnit, bx, bz, level, session.bombItem, true)) {
                         refuse(lang(buildRefusalKey(BuildCheck::Blocked)));
+                    } else {
+                        playSfx(Sfx::UiOrder);
+                        const Inventory* inv = world.get<Inventory>(session.bombUnit);
+                        const int carried = inv ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, session.bombItem) : 0;
+                        const int spots = bombSpotsOrdered(world, session.bombUnit, session.bombItem);
+                        if (spots >= carried || bombSpotsOrdered(world, session.bombUnit) >= BOMB_ORDER_SPOTS) {
+                            session.buildPick = {};
+                            session.bombUnit = NO_OBJECT;
+                            session.bombItem = 0;
+                        }
                     }
                 }
             } else if (auto hit = buildPickAt(mx, my)) {

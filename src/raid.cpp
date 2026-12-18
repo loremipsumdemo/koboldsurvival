@@ -78,32 +78,44 @@ int piecesInBlast(World& w, int f, int target, float x, float z) {
     return n;
 }
 
-// The spots a bomb for this piece may go: free spots beside one of its tiles (on the ground) that the raider can walk to from
-// where it is, the nearest first (or, for two in one, those whose blast hits two pieces first)
-std::vector<Vec2> bombSpotsFor(World& w, const Terrain& t, ObjectId piece, Vec2 from, int f, int target, bool twoInOne, int most) {
-    int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
-    pieceTiles(w, piece, x0, z0, x1, z1);
-    std::vector<std::pair<float, Vec2>> spots;
-    for (int z = z0 - 1; z <= z1 + 1; ++z) {
-        for (int x = x0 - 1; x <= x1 + 1; ++x) {
-            const bool inX = x >= x0 && x <= x1, inZ = z >= z0 && z <= z1;
-            if (inX && inZ) continue;
-            const float cx = (float)x + 0.5f, cz = (float)z + 0.5f;
-            if (!bombSpotOk(w, t, cx, cz, 0)) continue;
-            float score = std::hypot(cx - from.x, cz - from.z);
-            if (inX == inZ) score += 0.5f;   // a corner, beside it only slantwise: the last choice
-            if (twoInOne && piecesInBlast(w, f, target, cx, cz) >= 2) score -= 1000.0f;
-            spots.push_back({ score, Vec2{ cx, cz } });
-        }
+// The spots a raider's bombs of this reach may go to blast this piece, picked as a player picks them (bombSpotsReaching): free
+// tiles whose blast reaches it, one bomb to a tile, none another raider is already sent to (unless `ordered`: a spot to bomb it
+// from at all), that the raider can walk to from where it is; the nearest first, a tile straight beside it before a slantwise one
+// (or, for two in one, those whose blast hits two pieces first)
+std::vector<Vec2> bombSpotsFor(World& w, const Terrain& t, ObjectId piece, Vec2 from, int f, int target, bool twoInOne, int most,
+                               float reach = BOMB_REACH, bool ordered = false) {
+    if (!twoInOne) return bombSpotsReaching(w, t, piece, reach, from, most, ordered);
+    return bombSpotsReaching(w, t, piece, reach, from, most, ordered,
+                             [&](Vec2 s) { return piecesInBlast(w, f, target, s.x, s.z) >= 2 ? -1000.0f : 0.0f; });
+}
+
+// Sends a raider to plant as many of its strongest bombs round the piece as `most` (and the free tiles its blast reaches from) allow,
+// one to a tile, laid together and lit once the last is down, as a player's clicks would: how many
+int sendToBomb(World& w, const Terrain& t, ObjectId u, ObjectId piece, int f, int target, bool twoInOne, int most) {
+    const Inventory* inv = w.get<Inventory>(u);
+    const Transform* tr = w.get<Transform>(u);
+    const int item = inv ? strongestBombIn(*inv) : 0;
+    if (!tr || item <= 0 || most <= 0) return 0;
+    const float reach = propInfo(bombKindOf(item)).bombReach;
+    int n = 0;
+    for (const Vec2& s : bombSpotsFor(w, t, piece, Vec2{ tr->x, tr->z }, f, target, twoInOne, most, reach)) {
+        if (!orderPlantBomb(w, u, s.x, s.z, 0, item, n > 0)) break;
+        ++n;
     }
-    std::sort(spots.begin(), spots.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-    std::vector<Vec2> out;
-    for (const auto& [d, s] : spots) {
-        if ((int)out.size() >= most) break;
-        if (!stuckReachable(w, t, from, s)) continue;
-        out.push_back(s);
-    }
-    return out;
+    return n;
+}
+
+// How many of a raider's strongest bombs (as many as it carries at most) break what is left of a piece, after what is already on
+// its way to it (bombs down by it, and spots raiders are sent to)
+int bombsStillNeeded(World& w, ObjectId u, ObjectId piece) {
+    const Inventory* inv = w.get<Inventory>(u);
+    const int item = inv ? strongestBombIn(*inv) : 0;
+    if (item <= 0) return 0;
+    const Health* h = w.get<Health>(piece);
+    const double left = (h ? h->value : pieceDefaultHealth(w, piece)) - bombDamageComing(w, piece);
+    if (left <= 0.0) return 0;
+    const double hit = BOMB_DAMAGE * propInfo(bombKindOf(item)).bombPower;
+    return std::min(countInSlots(inv->slots.data(), INVENTORY_SLOTS, item), (int)std::ceil(left / hit - 1e-9));
 }
 
 bool isStockpile(PropKind k) {
@@ -562,11 +574,10 @@ void raidSystem(World& w, Terrain& t, float dt) {
                     if (near.empty()) continue;
                     const Transform* st = w.get<Transform>(near[0]);
                     if (!st || std::hypot(st->x - dp.x, st->z - dp.z) > 12.0f) continue;
-                    const std::vector<Vec2> spots = bombSpotsFor(w, t, d, bandHome, f, target, false, 1);
+                    const std::vector<Vec2> spots = bombSpotsFor(w, t, d, bandHome, f, target, false, 1, BOMB_REACH, true);
                     if (!spots.empty()) shut.push_back(Shut{ dp, d, spots[0] });
                 }
             }
-            std::map<ObjectId, int> onPiece;
             for (ObjectId u : list) {
                 const RaidUnit* ru = w.get<RaidUnit>(u);
                 if (!ru || ru->carrier || !free(u) || walkingNow(w, u)) continue;
@@ -577,14 +588,16 @@ void raidSystem(World& w, Terrain& t, float dt) {
                     if (homeOf(w, u, home) && std::hypot(at.x - home.x, at.z - home.z) > RAID_HOME_REACH) walkSoloTo(w, t, u, home, 0);
                     continue;
                 }
-                const Shut* best = nullptr;   // the nearest shut store this bomber can still help open (two at most on a piece)
-                for (const Shut& s : shut) {
-                    if (onPiece[s.piece] >= 2) continue;
-                    if (!best || std::hypot(s.spot.x - at.x, s.spot.z - at.z) < std::hypot(best->spot.x - at.x, best->spot.z - at.z)) best = &s;
-                }
-                if (best) {
-                    orderPlantBomb(w, u, best->spot.x, best->spot.z, 0);
-                    ++onPiece[best->piece];
+                // The nearest shut store this bomber can still help open: a door that needs more than is already on its way to it,
+                // with free tiles round it that its bombs reach. It plants as many as the door still needs there (as many as it
+                // carries and the tiles allow), one to a tile, lit together
+                std::vector<const Shut*> byNear;
+                for (const Shut& s : shut) byNear.push_back(&s);
+                std::sort(byNear.begin(), byNear.end(), [&](const Shut* a, const Shut* b) {
+                    return std::hypot(a->spot.x - at.x, a->spot.z - at.z) < std::hypot(b->spot.x - at.x, b->spot.z - at.z);
+                });
+                for (const Shut* s : byNear) {
+                    if (sendToBomb(w, t, u, s->piece, f, target, false, bombsStillNeeded(w, u, s->piece)) > 0) break;
                 }
             }
             int bombersFree = 0, bombersWalking = 0, bombersBusy = 0, sentNow = 0;
@@ -699,7 +712,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
             std::sort(cands.begin(), cands.end());
             // The cheapest with a spot beside it they can walk to (one behind a wall they can't reach would hold them forever)
             for (size_t k = 0; k < cands.size() && k < 24 && target_ == NO_OBJECT; ++k) {
-                if (!bombSpotsFor(w, t, cands[k].second, from, f, target, false, 1).empty()) target_ = cands[k].second;
+                if (!bombSpotsFor(w, t, cands[k].second, from, f, target, false, 1, BOMB_REACH, true).empty()) target_ = cands[k].second;
             }
             if (target_ != NO_OBJECT && shutOut) rs.last += who + ": no way to the loot, siege; ";
         }
@@ -708,7 +721,8 @@ void raidSystem(World& w, Terrain& t, float dt) {
             continue;
         }
         const int need = bombsToBreak(w, target_);
-        const std::vector<Vec2> spots = bombSpotsFor(w, t, target_, from, f, target, plan.twoInOne, plan.together ? need : 1);
+        // The spot the band bombs it from (for the report; each bomber's own come from sendToBomb)
+        const std::vector<Vec2> spots = bombSpotsFor(w, t, target_, from, f, target, plan.twoInOne, 1, BOMB_REACH, true);
         if (spots.empty()) {
             rs.last += who + ": no spot by piece " + std::to_string(target_) + "; ";
             continue;
@@ -750,29 +764,33 @@ void raidSystem(World& w, Terrain& t, float dt) {
             rs.last += why + "; ";
         }
         next.push_back(RaidState::Target{ band, target_, spots[0].x, spots[0].z });
-        // One bomb (or, together, one volley) at a time: none lit by the piece, and nobody of the band on the way to plant one
+        // One bomb (or, together, one volley) at a time: none lit whose blast reaches the piece, and nobody of the band on the way to
+        // plant one
         bool busy = false;
         for (ObjectId b : w.view<Fuse, Transform>()) {
             const Transform* bt = w.get<Transform>(b);
-            if (std::hypot(bt->x - spots[0].x, bt->z - spots[0].z) < 3.0f) busy = true;
+            const Prop* bp = w.get<Prop>(b);
+            const float reach = bp && propInfo(bp->kind).bomb ? propInfo(bp->kind).bombReach : BOMB_REACH;
+            if (blastReaches(w, target_, tileOf(bt->x), tileOf(bt->z), storeyOf(w, b), reach)) busy = true;
         }
         for (ObjectId u : list) busy = busy || w.has<PlantBomb>(u);
         if (busy) continue;
+        // The volley: the free bombers, the nearest first, each sent to plant on tiles of its own round the piece that its bombs
+        // reach, one bomb to a tile (as a player plants them): together, as many as the piece still needs between them (each as
+        // many as it carries); otherwise one bomb
         std::vector<ObjectId> bombers;
         for (ObjectId u : list) {
             if (free(u) && bombsOn(w, u) > 0) bombers.push_back(u);
         }
-        size_t k = 0;
-        for (const Vec2& s : spots) {
-            if (bombers.empty()) break;
-            auto nearest = std::min_element(bombers.begin(), bombers.end(), [&](ObjectId a, ObjectId b) {
-                const Transform* ta = w.get<Transform>(a);
-                const Transform* tb = w.get<Transform>(b);
-                return std::hypot(ta->x - s.x, ta->z - s.z) < std::hypot(tb->x - s.x, tb->z - s.z);
-            });
-            orderPlantBomb(w, *nearest, s.x, s.z, 0);
-            bombers.erase(nearest);
-            if (++k >= (size_t)(plan.together ? need : 1)) break;
+        std::sort(bombers.begin(), bombers.end(), [&](ObjectId a, ObjectId b) {
+            const Transform* ta = w.get<Transform>(a);
+            const Transform* tb = w.get<Transform>(b);
+            return std::hypot(ta->x - spots[0].x, ta->z - spots[0].z) < std::hypot(tb->x - spots[0].x, tb->z - spots[0].z);
+        });
+        for (ObjectId u : bombers) {
+            const int most = plan.together ? bombsStillNeeded(w, u, target_) : 1;
+            if (most <= 0) break;
+            if (sendToBomb(w, t, u, target_, f, target, plan.twoInOne, most) > 0 && !plan.together) break;
         }
     }
     rs.raids = next;

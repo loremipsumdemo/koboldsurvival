@@ -13,7 +13,9 @@ raiding behaviour, then NPC base designs built around being raided.
   Stone, iron and Dragon Crystal pieces take 2, 2.5 and 3 times as many (materialToughness).
 - The blast: the 3x3 tiles round the bomb, on its own floor, the floor below and the floor above (27 cells). Every living thing in
   it loses BOMB_UNIT_DAMAGE = 40 health. Anyone within BOMB_DODGE_RADIUS = 3.5 tiles of a lit bomb runs 5 tiles clear and waits
-  (BombDodge; no work is picked up meanwhile); units of yours under an order of yours stay put.
+  (BombDodge; no work is picked up meanwhile); units of yours under an order of yours stay put. With several lit, it runs away
+  from all of them, to a spot a tile clear of every lit one's reach where there is one, and runs again if a bomb lit since
+  reaches where it was going. A raider on its way to plant waits there till the bomb has gone off, then goes on.
 - Fuse: BOMB_FUSE_SECONDS = 4 game seconds, flickering red faster as it runs down.
 - **Three kinds** (props.txt's `bomb:item:power:reach` flag; all made at the Bomb Machine). Power multiplies both damages; reach is
   in tiles from the bomb's own, so 1.5 is the 3x3, 2 adds the tiles 2 straight off (13), 2.5 those a knight's move off too (21).
@@ -26,9 +28,33 @@ raiding behaviour, then NPC base designs built around being raided.
   | Mega Bomb | 168 | 4 Sulfur, 2 Stone | 2 | 2 | 2 / 4 / 5 / 6 | bomb.png in yellow |
   | Omega Bomb | 169 | 6 Sulfur, 3 Stone | 3 | 2.5 | 2 / 3 / 4 / 4 | bomb.png in red |
 
-  So one bundle of four (Plant 4 Together) of the right kind breaks a door of each material: Bombs wood, Mega Bombs stone, Omega
-  Bombs iron and crystal. The yellow and red sprites are made by `tools/make_items.py "Mega Bomb" "Omega Bomb"` (RECOLOURED);
-  tests `bomb.tiers` and `bomb.reach`.
+  So four of the right kind break a door of each material: Bombs wood, Mega Bombs stone, Omega Bombs iron and crystal. The
+  yellow and red sprites are made by `tools/make_items.py "Mega Bomb" "Omega Bomb"` (RECOLOURED); tests `bomb.tiers` and
+  `bomb.reach`.
+- **One bomb to a tile** (2026-12-18; Plant 4 Together, which stacked a bundle that blew as four, is gone). Bombs are never put
+  on a tile that has one, or that some order is already sending one to. Several bombs whose blasts reach a piece, each on its own
+  tile, break it faster: a Bomb reaches a door from the three tiles in front of it (and the three behind), a Mega Bomb from the
+  tile two straight out too, an Omega Bomb from five in the front row and three in the next. For example, four Mega Bombs:
+
+  ```
+  0D0     0 wall, D door
+  BBB     B a bomb, on a tile of its own
+  xBx     x open ground
+  ```
+
+  The item menu's **Plant** picks spots one click a tile, the blast's reach outlined in orange round the pointer and the spots
+  already picked in green, till right-click or every bomb of that kind it carries has a spot (BOMB_ORDER_SPOTS = 16 at most). The
+  unit walks to each in turn and lays one there, unlit (BombLaid); once the last is down it lights them all, so they go off
+  together and it is never among lit ones while laying. An order cut short (another order, knocked out) has what it laid lit
+  within a second. Test `bomb.several`.
+
+  **Everyone plants by these rules** (reviewed 2026-12-18). A player's clicks, NPC raiders and the Debug Room's tests all send a
+  unit carrying the bombs (`orderPlantBomb`), which refuses a tile some order already has and never gives a unit more spots than
+  it carries bombs for (of that kind, and in all). NPC raiders pick their tiles as a player would (`bombSpotsReaching`): each bomber
+  its own free tiles whose blast reaches the piece, for the kind it plants (its strongest), as many as the piece still needs after
+  what is already on its way to it (`bombDamageComing`: bombs down and spots raiders are sent to), up to what it carries, laid and
+  lit together; one bomb a look for the plans that bomb one at a time. A bomb put down without a unit (`placeBomb`: the Developer
+  panel's Props, a level) goes only where a planted one could. Every Debug Room case fails at once if two bombs share a tile.
 
 ## Stage 1: the bomb (done; `test bomb`, `test stability` all pass)
 
@@ -36,9 +62,9 @@ raiding behaviour, then NPC base designs built around being raided.
    A Forge smelts it into **Sulfur** (tag `sulfur`): the Forge's input is `smeltable`, any item with a `smelts_into` in
    itemdb.txt (Iron Ore into Iron Ingots, Sulfur Ore into Sulfur), each made into its own item.
 2. **Bomb** (item 166): made at the **Bomb Machine** (a crafting prop, Forging) from 2 Sulfur and 1 Stone, 1 a batch.
-3. **Using a Bomb** (the item menu's Use): the pointer places a Bomb prop with the same checks as placing a wall piece (a free
-   spot, on the ground or a finished floor). The unit carrying it walks there and plants it (a PlantBomb order); the bomb leaves
-   its inventory only when planted.
+3. **Planting a Bomb** (the item menu's Plant): the pointer places a Bomb prop with the same checks as placing a wall piece (a free
+   spot, on the ground or a finished floor, one bomb to a tile). The unit carrying it walks there and plants it (a PlantBomb
+   order); the bomb leaves its inventory only when planted.
 4. **The Bomb prop**: owned by the planter's faction, flickers red over its fuse, then explodes: a flash, fire sparks and smoke
    puffs, a blast sound, BOMB_DAMAGE to every piece in the blast, pieces at 0 broken (breakBuilding).
 5. **Stability**: after anything breaks, every upper floor tile must be held up: a tile with a finished wall, door, ladder or stairs
@@ -49,18 +75,21 @@ raiding behaviour, then NPC base designs built around being raided.
    off the floor's edge instead: through a broken wall, an open side or a hole, onto the floor below or the ground, hurt the same
    way, never when the fall would knock it out (`startDrop`, `planRoute`; test `climb.drop`).
 6. **Tests** (Tests scene, `test bomb`): bomb.door_four (a wooden door breaks on the 4th bomb, not the 3rd), bomb.wall_eight (on
-   the 8th), bomb.area (one bomb by a door: 3 wall/door pieces, 3 foundation and 3 floor tiles hit, nothing else), bomb.plant (a
+   the 16th), bomb.area (one bomb by a door: 3 wall/door pieces, 3 foundation and 3 floor tiles hit, nothing else), bomb.plant (a
    unit of yours walks over and plants it), bomb.dodge (6 citizens round a lit bomb all get clear, none hurt), bomb.hurt (set off at
    once: the 3 units in its 3x3 lose 40, one 3 tiles off nothing, measured at the blast, before anyone heals), stability.overhang (a
-   10x3 house loses its walls past the 3rd column: the 20 floor tiles within 4 stay, the other 10 fall).
+   10x3 house loses its walls past the 3rd column: the 20 floor tiles within 4 stay, the other 10 fall). In door_four, wall_eight,
+   area, plant, several and tiers a unit of yours carries the bombs and plants every one, as a player would (the next once the last
+   has gone off); only dodge, hurt and reach, which measure the blast itself, put theirs down with `placeBomb`, one to a tile.
 
 ## Stage 2: NPC raiding (started)
 
 Built (raid.h, raid.cpp; test `raid.breach` passes): every 3 s an NPC faction whose units carry Bombs picks, of the hostile
 factions' finished walls, doors, Gates and Perimeter pieces within 80 tiles, the one that takes the fewest Bombs it has (at most
-40), the nearer first among equals; its nearest carrier plants at a free spot beside it on open ground outside, one bomb at a time,
+40), the nearer first among equals; its nearest carrier plants at a free spot whose blast reaches it, on open ground outside, one
+bomb at a time (or, for the plans that bomb together, each bomber as many as the piece still needs, each on a tile of its own),
 running clear each time, until the piece is down. In the test, 4 raiders with 2 bombs each walk round a house to its far-side door
-and break it with exactly 4 bombs in 64 s (70 s on 2026-12-18).
+and break it with exactly 4 bombs in 64 s (65 s after the placement review of 2026-12-18).
 
 Raiders keep their Bombs: an NPC faction's raiders are its citizens, and their Auto-Haul task used to put everything they carried
 into their own store, Bombs too (the test once read "5 bombs used" with 2 of them in the raiders' store and the door still

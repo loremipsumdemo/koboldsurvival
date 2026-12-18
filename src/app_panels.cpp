@@ -234,29 +234,21 @@ std::vector<std::string> App::menuLabels() {
     if (!itemMenu.open || !inv || itemMenu.slot < 0 || itemMenu.slot >= INVENTORY_SLOTS) return labels;
     const ItemDef* def = findItem(inv->slots[itemMenu.slot].item);
     if (!def) return labels;
-    const bool bomb = isBombItem(def->id);
-    if ((def->typeId == "consumable" && !def->onUse.empty()) || bomb) labels.push_back(lang("UILABEL_USE"));
-    // Bombs of a kind planted together blow as one: a wooden door's worth of Bombs (bombs.h)
-    if (const int bundle = bomb ? bombBundleOf(itemMenu.unit, def->id) : 0; bundle > 1) {
-        labels.push_back(langf("UILABEL_PLANT_BUNDLE", { std::to_string(bundle) }));
-    }
+    // A bomb is planted (bombs.h): Plant, not Use
+    if (isBombItem(def->id)) labels.push_back(lang("UILABEL_PLANT_BOMB"));
+    else if (def->typeId == "consumable" && !def->onUse.empty()) labels.push_back(lang("UILABEL_USE"));
     labels.push_back(lang("UILABEL_DROP"));
     return labels;
 }
 
-int App::bombBundleOf(ObjectId unit, int item) {
-    const Inventory* inv = world.get<Inventory>(unit);
-    return inv && isBombItem(item) ? std::min(BOMB_BUNDLE, countInSlots(inv->slots.data(), INVENTORY_SLOTS, item)) : 0;
-}
-
-void App::useSlot(ObjectId unit, int slot, int bundle) {
+void App::useSlot(ObjectId unit, int slot) {
     const Inventory* inv = world.get<Inventory>(unit);
     if (!inv || slot < 0 || slot >= INVENTORY_SLOTS) return;
     const int item = inv->slots[slot].item;
     const std::string itemName = itemNameOf(item);
     if (isBombItem(item) && inv->slots[slot].count > 0) {
-        // A Bomb, Mega Bomb or Omega Bomb: the spot to plant it is picked as a prop's is, and the unit walks there and plants it
-        // (bombs.h); a bundle of them as many as it carries, up to the number asked for
+        // A Bomb, Mega Bomb or Omega Bomb: spots to plant them are picked as a prop's is, one bomb to a tile, until right-click or
+        // every one carried has a spot; the unit walks to each in turn and plants one there (bombs.h)
         if (!world.has<Commandable>(unit)) {
             refuse(lang("MISC_BOMB_NO_UNIT"));
             return;
@@ -264,9 +256,7 @@ void App::useSlot(ObjectId unit, int slot, int bundle) {
         session.buildPick = BuildPick::place(bombKindOf(item));
         session.bombUnit = unit;
         session.bombItem = item;
-        session.bombCount = std::clamp(std::min(bundle, bombBundleOf(unit, item)), 1, BOMB_BUNDLE);
-        showNotice(session.bombCount > 1 ? langf("MISC_BOMB_BUNDLE_HINT", { std::to_string(session.bombCount), itemName })
-                                         : langf("MISC_BOMB_PLACE_HINT", { itemName }));
+        showNotice(langf("MISC_BOMB_PLACE_HINT", { itemName }));
         return;
     }
     switch (useStackInSlot(world, unit, slot)) {
@@ -646,4 +636,22 @@ bool App::bombPlacing() {
         return false;
     }
     return true;
+}
+
+void App::bombPreview(BuildPreview& bp, int storey) {
+    const PropInfo& kind = propInfo(session.buildPick.kind);
+    // Marks are drawn bp.lift above where they say: a mark on another floor, or on a foundation's deck, says so
+    auto mark = [&](int x, int z, int level, int tone, bool outline) {
+        const float top = level > 0 ? storeyBaseHeight(level) : foundationAt(world, x, z) != NO_OBJECT ? DECK_HEIGHT : 0.0f;
+        bp.marks.push_back({ x, z, terrain.heightAt((float)x + 0.5f, (float)z + 0.5f) + top - bp.lift + 0.05f, tone, outline });
+    };
+    const int cx = tileOf(bp.x), cz = tileOf(bp.z), r = (int)std::ceil(kind.bombReach);
+    for (int dz = -r; dz <= r; ++dz) {
+        for (int dx = -r; dx <= r; ++dx) {
+            if ((float)(dx * dx + dz * dz) <= kind.bombReach * kind.bombReach) mark(cx + dx, cz + dz, storey, 3, true);
+        }
+    }
+    if (const PlantBomb* o = world.get<PlantBomb>(session.bombUnit)) {
+        for (const BombSpot& s : o->spots) mark(tileOf(s.x), tileOf(s.z), s.storey, 1, false);
+    }
 }

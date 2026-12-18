@@ -1,8 +1,11 @@
 #include "app.h"
 #include <ctime>
 #include <fstream>
+#include <set>
 #include <sstream>
+#include <tuple>
 #include "bombs.h"
+#include "raid.h"
 #include "building.h"
 #include "calendar.h"
 #include "chunk_source.h"
@@ -104,7 +107,9 @@ struct RaidScreenLayout {
     Rect back, start;
 };
 
-RaidScreenLayout layoutRaidScreen(int W, int H) {
+// noteH: the rows the note really wraps to (drawRaidScreen measures them); below 0 for its usual height, where only the choices
+// and buttons matter (they sit above it, or at the bottom)
+RaidScreenLayout layoutRaidScreen(int W, int H, float noteH = -1.0f) {
     RaidScreenLayout L;
     const float s = uiScaleFor((float)H);
     const float bw = std::min((float)W - 40.0f * s, 940.0f * s), bh = std::min((float)H - 40.0f * s, 650.0f * s);
@@ -128,7 +133,7 @@ RaidScreenLayout layoutRaidScreen(int W, int H) {
     y += labelH;
     for (int i = 0; i < 3; ++i) L.time[i] = Rect{ x + (float)i * (third + gap), y, third, rowH };
     y += rowH + skip;
-    L.note = Rect{ x, y, leftW, 120.0f * s };
+    L.note = Rect{ x, y, leftW, noteH >= 0.0f ? noteH : 120.0f * s };
     y += L.note.h + skip;
     const float rightX = x + leftW + pad, rightW = bw - 3.0f * pad - leftW;
     L.scoresHeading = Rect{ rightX, top, rightW, labelH };
@@ -178,7 +183,14 @@ unsigned newTownNumber() { return 1u + (unsigned)((SDL_GetTicksNS() / 1000u) % 9
 void App::openRaidMenu() {
     stopSeedEdit();
     cachedKey.clear();   // the file may have changed
+    raidUi.aboutScroll = 0;
     screen = Screen::RaidSelect;
+}
+
+bool App::wheelOnRaidScreen(float wheel) {
+    if (screen != Screen::RaidSelect) return false;
+    raidUi.aboutScroll = std::max(0, raidUi.aboutScroll + (wheel > 0.0f ? -1 : 1));   // clamped where it is drawn
+    return true;
 }
 
 bool App::raidRunning() {
@@ -218,14 +230,27 @@ bool App::raidScreenKey(SDL_Keycode k) {
 }
 
 void App::drawRaidScreen() {
-    const RaidScreenLayout L = layoutRaidScreen(winW, winH);
     const float s = uiScaleFor((float)winH);
     const RGBA white{ 1.0f, 1.0f, 1.0f, 1.0f }, gray{ 0.80f, 0.72f, 0.64f, 1.0f }, accent{ 1.0f, 0.78f, 0.30f, 1.0f };
+    const float lh = renderer.listTextHeight("Ag");
+    // How long it lasts and who is home go under the choices, given every row they wrap to; what you have and the rules go across
+    // the box below them, and scroll (the wheel) when they need more rows than are left
+    const int hours = RAID_MODE_HOURS[std::clamp(raidUi.hours, 0, 2)];
+    const std::vector<std::string> notes = {
+        langf("UILABEL_RAID_LASTS", { std::to_string(hours), std::to_string((int)std::lround(hours * DAY_REAL_SECONDS / 24.0 / 60.0)) }),
+        lang(DEFENDER_TIP_KEYS[std::clamp(raidUi.defenders, 0, 2)]) };
+    const float noteW = layoutRaidScreen(winW, winH).note.w;
+    std::vector<std::vector<std::string>> noteLines;
+    float noteH = 0.0f;
+    for (const std::string& p : notes) {
+        noteLines.push_back(renderer.wrapListText(p, noteW));
+        noteH += (float)noteLines.back().size() * lh + (noteH > 0.0f ? lh * 0.4f : 0.0f);
+    }
+    const RaidScreenLayout L = layoutRaidScreen(winW, winH, noteH);
     renderer.beginUi(winW, winH);
     drawMenuBackdrop();
     renderer.drawThemedPanel(L.box);
     renderer.drawListText(lang("UILABEL_RAID_MODE"), L.heading.x, L.heading.y, accent);
-    const float lh = renderer.listTextHeight("Ag");
     auto label = [&](const std::string& text, const Rect& r, RGBA c) {
         renderer.drawListText(renderer.fitListText(text, r.w), r.x, r.y + (r.h - lh) * 0.5f, c);
     };
@@ -240,27 +265,30 @@ void App::drawRaidScreen() {
     for (int i = 0; i < 3; ++i) button(L.def[i], lang(DEFENDER_KEYS[i]), raidUi.defenders == i);
     label(lang("UILABEL_RAID_TIME"), L.timeLabel, gray);
     for (int i = 0; i < 3; ++i) button(L.time[i], lang(TIME_KEYS[i]), raidUi.hours == i);
-    // How long it lasts and who is home, under the choices; then what you have and the rules, across the box
-    const int hours = RAID_MODE_HOURS[std::clamp(raidUi.hours, 0, 2)];
-    auto paragraphs = [&](const std::vector<std::string>& texts, const Rect& r, RGBA c) {
-        float ty = r.y;
-        for (const std::string& p : texts) {
-            for (const std::string& ln : renderer.wrapListText(p, r.w)) {
-                if (ty + lh > r.y + r.h) return;
-                renderer.drawListText(ln, r.x, ty, c);
-                ty += lh;
-            }
-            ty += lh * 0.4f;
+    float ty = L.note.y;
+    for (const std::vector<std::string>& lines : noteLines) {
+        for (const std::string& ln : lines) {
+            renderer.drawListText(ln, L.note.x, ty, accent);
+            ty += lh;
         }
-    };
-    paragraphs({ langf("UILABEL_RAID_LASTS", { std::to_string(hours), std::to_string((int)std::lround(hours * DAY_REAL_SECONDS / 24.0 / 60.0)) }),
-                 lang(DEFENDER_TIP_KEYS[std::clamp(raidUi.defenders, 0, 2)]) },
-               L.note, accent);
-    paragraphs({ langf("UILABEL_RAID_ABOUT", { std::to_string(RAID_MODE_BOMBERS), std::to_string(RAID_MODE_BOMBS),
-                                               std::to_string(RAID_MODE_HAULERS), std::to_string(RAID_MODE_SPARE_BOMBS),
-                                               std::to_string(BOMB_BUNDLE), std::to_string(RAID_MODE_BIG_BOMBS),
-                                               std::to_string(RAID_MODE_SPARE_BIG_BOMBS) }) },
-               L.about, white);
+        ty += lh * 0.4f;
+    }
+    const std::vector<std::string> about = renderer.wrapListText(
+        langf("UILABEL_RAID_ABOUT", { std::to_string(RAID_MODE_BOMBERS), std::to_string(RAID_MODE_BOMBS), std::to_string(RAID_MODE_HAULERS),
+                                      std::to_string(RAID_MODE_SPARE_BOMBS), std::to_string(RAID_MODE_BIG_BOMBS),
+                                      std::to_string(RAID_MODE_SPARE_BIG_BOMBS) }),
+        L.about.w);
+    const int aboutRows = std::max(0, (int)(L.about.h / lh));
+    raidUi.aboutScroll = std::clamp(raidUi.aboutScroll, 0, std::max(0, (int)about.size() - aboutRows));
+    for (int i = 0; i < aboutRows && raidUi.aboutScroll + i < (int)about.size(); ++i) {
+        renderer.drawListText(about[(size_t)(raidUi.aboutScroll + i)], L.about.x, L.about.y + (float)i * lh, white);
+    }
+    if ((int)about.size() > aboutRows && aboutRows > 0) {
+        // A thin bar: where the rows shown are in the whole text
+        const float share = (float)aboutRows / (float)about.size(), along = (float)raidUi.aboutScroll / (float)about.size();
+        const float barH = (float)aboutRows * lh;
+        renderer.drawRect(Rect{ L.about.x + L.about.w + 6.0f * s, L.about.y + barH * along, 3.0f * s, barH * share }, gray);
+    }
     // The high scores for this town and these settings
     label(langf("UILABEL_RAID_SCORES", { std::to_string(raidUi.seed) }), L.scoresHeading, accent);
     const std::vector<RaidScore>& table = raidTable(raidUi.seed, raidUi.defenders, hours, 0);
@@ -559,5 +587,26 @@ std::string App::raidReport() {
     }
     for (const auto& [item, n] : rm.taken) out += "\n  taken " + std::to_string(n) + "x " + itemNameOf(item) + " (" + std::to_string(valueOf(item)) + " each)";
     if (raidUi.endShown) out += "\n  end window up: place " + std::to_string(raidUi.place) + " of " + std::to_string(raidUi.of);
+    // The bombs down (lit or laid) and the spots units are sent to plant at, and on how many tiles: one bomb to a tile, so as many
+    // tiles as bombs
+    std::set<std::tuple<int, int, int>> downTiles, spotTiles;
+    int down = 0, spots = 0;
+    std::vector<ObjectId> bombs = world.view<Fuse>();
+    for (ObjectId e : world.view<BombLaid>()) bombs.push_back(e);
+    for (ObjectId e : bombs) {
+        const Transform* t = world.get<Transform>(e);
+        if (!t || !world.has<Prop>(e)) continue;
+        ++down;
+        downTiles.insert({ tileOf(t->x), tileOf(t->z), storeyOf(world, e) });
+    }
+    for (ObjectId u : world.view<PlantBomb>()) {
+        for (const BombSpot& s : world.get<PlantBomb>(u)->spots) {
+            ++spots;
+            spotTiles.insert({ tileOf(s.x), tileOf(s.z), s.storey });
+        }
+    }
+    out += "\n  bombs down " + std::to_string(down) + " on " + std::to_string(downTiles.size()) + " tiles; spots to plant " + std::to_string(spots) +
+           " on " + std::to_string(spotTiles.size()) + " tiles";
+    if (const std::string& npc = world.resource<RaidState>().last; !npc.empty()) out += "\n  bands: " + npc.substr(0, 900);
     return out;
 }

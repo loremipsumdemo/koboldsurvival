@@ -51,7 +51,9 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <map>
 #include <sstream>
+#include <tuple>
 
 int debugTestsScene();   // app_debug_room.cpp
 
@@ -69,7 +71,7 @@ enum CaseId {
     PerimeterGaps, PerimeterRate, RolesBuildFirst,
     AlarmOnOff, AlarmGuards, AlarmCitizensHide, AlarmStaysOn,
     SanityRecreation, SanityNight,
-    BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, BombMake, BombTiers, BombReach, StabilityOverhang,
+    BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, BombMake, BombTiers, BombReach, BombSeveral, StabilityOverhang,
     BossWallReach, BossUnitReach,
     RaidBreach, RaidDefense, RaidAttack, RaidTunnel, RaidCity,
     BuildingCatalog, ClimbDrop, BuildNeeds, BuildCustom, BuildRepair,
@@ -80,6 +82,7 @@ constexpr int CATALOG_TEST_X = 16, CATALOG_TEST_Z = 16;   // building.catalog: t
 const BuildMaterial TIER_MATERIALS[4] = { BuildMaterial::Wood, BuildMaterial::Stone, BuildMaterial::Iron, BuildMaterial::Crystal };
 const char* const TIER_MATERIAL_NAMES[4] = { "wood", "stone", "iron", "crystal" };
 constexpr int TIER_BOMBS[4][3] = { { 4, 2, 2 }, { 8, 4, 3 }, { 10, 5, 4 }, { 12, 6, 4 } };
+constexpr int TIER_APART = 12;   // tiles between the doors: past an Omega Bomb's blast and the run from it
 // bomb.reach: units round each bomb, in tiles from it (1, 1.4, 2, 2.2, 2.8 and 3 off), and how many of them each kind reaches
 constexpr int REACH_UNIT_AT[6][2] = { { 1, 0 }, { -1, -1 }, { 0, 2 }, { -2, 1 }, { 2, -2 }, { 0, -3 } };
 constexpr int REACH_TILES[3] = { 9, 13, 21 }, REACH_UNITS[3] = { 2, 3, 4 };
@@ -104,15 +107,16 @@ const Case CASES[CaseCount] = {
     { "alarm.stays_on", 120, 12, "the alarm's end rules: caged counts gone, inside the edge keeps it on, beyond it does not" },
     { "sanity.recreation", 180, 15, "a bear arrives in free time: nobody plays, dances or sits on while it is about" },
     { "sanity.night", 180, 23, "a bear arrives at night: nobody sleeps on or works on while it is about" },
-    { "bomb.door_four", 120, 12, "bombs one after another at a wooden door: it stands after 3, breaks on the 4th" },
-    { "bomb.wall_eight", 900, 12, "bombs one after another at a wooden wall: it stands after 15, breaks on the 16th (walls are 4 doors)" },
-    { "bomb.area", 30, 12, "one bomb by the door of a house with an upper floor: the 9 pieces in its 3x3x3 (3 of the wall and door, 3 foundation, 3 floor) hit, no others" },
+    { "bomb.door_four", 180, 12, "a unit of yours with 5 Bombs plants one at a time by a wooden door, the next once the last has gone off: it stands after 3, breaks on the 4th" },
+    { "bomb.wall_eight", 900, 12, "a unit of yours with 17 Bombs plants one at a time by a wooden wall: it stands after 15, breaks on the 16th (walls are 4 doors)" },
+    { "bomb.area", 90, 12, "a unit of yours plants one Bomb by the door of a house with an upper floor: the 9 pieces in its 3x3x3 (3 of the wall and door, 3 foundation, 3 floor) hit, no others" },
     { "bomb.plant", 60, 12, "a unit of yours carrying a Bomb is sent to plant it at a door: planted, the Bomb gone from it, the door hit" },
     { "bomb.dodge", 40, 12, "a lit bomb among 6 citizens at work: all get clear before it goes off, none hurt" },
     { "bomb.hurt", 10, 12, "a bomb set off at once beside 4 units: the 3 in its 3x3 lose 40 health, the one 3 tiles off none" },
     { "bomb.make", 200, 12, "a Forge with 2 Iron Ore and 2 Sulfur Ore smelts 2 Iron Ingots and 2 Sulfur; a Bomb Machine set to Bombs with 4 Sulfur and 2 Stone makes a Bomb from 2 Sulfur and 1 Stone" },
-    { "bomb.tiers", 150, 12, "a door of wood, stone, iron and Dragon Crystal for each kind of bomb, one after another till it breaks: Bombs 4, 8, 10, 12; Mega Bombs 2, 4, 5, 6; Omega Bombs 2, 3, 4, 4" },
-    { "bomb.reach", 10, 12, "a Bomb, a Mega Bomb and an Omega Bomb set off at once on wide foundations with units round them: 9, 13 and 21 foundation tiles hit; the units 1 to 2.2 tiles off within each one's reach hurt (2, 3 and 4 of them), losing 40, 80 and 120 health, none further" },
+    { "bomb.tiers", 300, 12, "a door of wood, stone, iron and Dragon Crystal for each kind of bomb, each with a unit of yours planting that kind by it one at a time till it breaks: Bombs 4, 8, 10, 12; Mega Bombs 2, 4, 5, 6; Omega Bombs 2, 3, 4, 4" },
+    { "bomb.reach", 10, 12, "a Bomb, a Mega Bomb and an Omega Bomb put down (one each, on their own tiles) and set off at once on wide foundations with units round them: 9, 13 and 21 foundation tiles hit; the units 1 to 2.2 tiles off within each one's reach hurt (2, 3 and 4 of them), losing 40, 80 and 120 health, none further" },
+    { "bomb.several", 60, 12, "a unit of yours with 4 Bombs sent to plant them one to a tile: the 3 in front of a wooden door and one two tiles out; another on a tile already taken refused, a 5th past the 4 it carries refused, a Bomb put down on a tile with one refused; all 4 lit together once the last is down, the door loses 45 at once (the one two out does not reach it), the unit unhurt with none left" },
     { "stability.overhang", 10, 12, "a 10x3 house with a whole upper floor loses its walls past the 3rd column: the floor within 4 tiles of a wall stays (20), the rest falls (10)" },
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
@@ -647,24 +651,31 @@ void App::buildTestScene() {
         break;
     }
     case BombTiers: {
-        // A door on a foundation tile for each material (a row each) and each kind of bomb (a column each), 8 tiles apart, so no
-        // blast reaches another door; each door's bombs go on the tile east of it
+        // A door on a foundation tile for each material (a row each) and each kind of bomb (a column each), TIER_APART tiles apart,
+        // so no blast (nor anyone running from one) reaches another door; each door's bombs go on the tile east of it, planted by a
+        // unit of yours standing 3 tiles further east, carrying one more of its kind than the door takes
         const int x0 = (int)TEST_X, z0 = (int)TEST_Z;
-        const int kinds = (int)bombItems().size();
+        const std::vector<int>& items = bombItems();
+        const int kinds = (int)items.size();
         tests.faction = f;
         for (int m = 0; m < 4; ++m) {
-            for (int k = 0; k < kinds; ++k) placeFoundation(world, terrain, x0 + 8 * k, z0 + 8 * m, x0 + 8 * k, z0 + 8 * m, f, TIER_MATERIALS[m]);
+            for (int k = 0; k < kinds; ++k) {
+                placeFoundation(world, terrain, x0 + TIER_APART * k, z0 + TIER_APART * m, x0 + TIER_APART * k, z0 + TIER_APART * m, f, TIER_MATERIALS[m]);
+            }
         }
         finishAllBlueprints(world, terrain);
         for (int m = 0; m < 4; ++m) {
             for (int k = 0; k < kinds; ++k) {
-                const int x = x0 + 8 * k, z = z0 + 8 * m;
+                const int x = x0 + TIER_APART * k, z = z0 + TIER_APART * m;
                 tests.state.ids.push_back(placePiece(world, terrain, PropKind::WoodDoor, x, z, f, TIER_MATERIALS[m], 0, 1));
                 tests.state.spots.push_back(Vec2{ (float)x + 1.5f, (float)z + 0.5f });
+                const ObjectId u = spawnUnit(world, terrain, rng, FACTION_PLAYER, (float)x + 4.5f, (float)z + 0.5f);
+                if (Inventory* inv = u != NO_OBJECT ? world.get<Inventory>(u) : nullptr) addToInventory(*inv, items[(size_t)k], TIER_BOMBS[m][k] + 1);
+                tests.units.push_back(u);
             }
         }
         finishAllBlueprints(world, terrain);
-        spot((float)x0 + 8.0f, (float)z0 + 12.0f, 40.0f);
+        spot((float)x0 + 1.5f * TIER_APART, (float)z0 + 1.5f * TIER_APART, 56.0f);
         break;
     }
     case BombReach: {
@@ -693,7 +704,8 @@ void App::buildTestScene() {
     case BombDoorFour:
     case BombWallEight:
     case BombArea:
-    case BombPlant: {
+    case BombPlant:
+    case BombSeveral: {
         // A 5x5 wooden house, walls round it, a door in the middle of its east side, an upper floor over it all (bomb.area); all built
         const int x0 = (int)TEST_X, z0 = (int)TEST_Z;
         tests.faction = f;
@@ -717,11 +729,20 @@ void App::buildTestScene() {
         }
         // Where the bombs go: just outside the door, or the wall in the middle of the south side
         tests.state.spots.push_back(id == BombWallEight ? Vec2{ (float)x0 + 2.5f, (float)z0 + 5.5f } : Vec2{ (float)x0 + 5.5f, (float)z0 + 2.5f });
-        if (id == BombPlant) {
-            const ObjectId u = spawnUnit(world, terrain, rng, FACTION_PLAYER, (float)x0 + 14.0f, (float)z0 + 2.5f);
-            if (Inventory* inv = world.get<Inventory>(u)) addToInventory(*inv, bombItem(), 1);
-            tests.units.push_back(u);
+        if (id == BombSeveral) {
+            // The other two tiles in front of the door, slantwise beside it: a Bomb's blast there reaches it too; then one two tiles
+            // straight out, which a Bomb's does not; and one more, past what the unit carries
+            tests.state.spots.push_back(Vec2{ (float)x0 + 5.5f, (float)z0 + 1.5f });
+            tests.state.spots.push_back(Vec2{ (float)x0 + 5.5f, (float)z0 + 3.5f });
+            tests.state.spots.push_back(Vec2{ (float)x0 + 6.5f, (float)z0 + 2.5f });
+            tests.state.spots.push_back(Vec2{ (float)x0 + 7.5f, (float)z0 + 2.5f });
         }
+        // Every bomb is planted by a unit of yours carrying them, as a player plants them: one more than the piece takes for the
+        // door and the wall (bomb.door_four, bomb.wall_eight), one for bomb.area and bomb.plant, 4 for bomb.several
+        const int carried = id == BombSeveral ? 4 : id == BombDoorFour ? 5 : id == BombWallEight ? (int)std::lround(WALL_HEALTH / BOMB_DAMAGE) + 1 : 1;
+        const ObjectId u = spawnUnit(world, terrain, rng, FACTION_PLAYER, (float)x0 + 14.0f, (float)z0 + 2.5f);
+        if (Inventory* inv = u != NO_OBJECT ? world.get<Inventory>(u) : nullptr) addToInventory(*inv, bombItem(), carried);
+        if (u != NO_OBJECT) tests.units.push_back(u);
         spot((float)x0 + 2.5f, (float)z0 + 2.5f, 16.0f);
         break;
     }
@@ -1550,34 +1571,25 @@ int App::testCheck() {
         return ingots >= 2 && sulfur >= 2 ? 1 : 0;
     }
     case BombTiers: {
-        // Each door gets the next bomb of its kind once the last one by it has gone off, till it breaks: it must take TIER_BOMBS
+        // Each door's unit plants the next bomb of its kind on the tile east of it once the last one there has gone off, as a player
+        // would, till the door breaks: it must take TIER_BOMBS
         const std::vector<int>& kinds = bombItems();
         const size_t n = 4 * kinds.size();
-        if (kinds.size() != 3 || s.ids.size() != n || s.spots.size() != n) return -1;
-        if (s.perHour.size() != n) s.perHour.assign(n, 0);   // bombs set by each door
-        const auto litAt = [&](Vec2 p) {
-            for (ObjectId b : world.view<Fuse, Transform>()) {
-                const Transform* bt = world.get<Transform>(b);
-                if (std::hypot(bt->x - p.x, bt->z - p.z) < 0.6f) return true;
-            }
-            return false;
-        };
+        if (kinds.size() != 3 || s.ids.size() != n || s.spots.size() != n || tests.units.size() != n) return -1;
         bool going = false, wrong = false;
-        std::string got = "bombs to break a door (Bomb/Mega/Omega):";
+        std::string got = "bombs planted to break a door (Bomb/Mega/Omega):";
         for (size_t i = 0; i < n; ++i) {
             const int m = (int)i / 3, k = (int)i % 3, need = TIER_BOMBS[m][k];
-            const bool standing = world.has<Prop>(s.ids[i]), lit = litAt(s.spots[i]);
-            if (standing && !lit && s.perHour[i] <= need) {
-                if (placeBomb(world, terrain, f, s.spots[i].x, s.spots[i].z, 0, bombKindOf(kinds[(size_t)k])) == NO_OBJECT) {
-                    s.note = std::string("a bomb could not be put down by the ") + TIER_MATERIAL_NAMES[m] + " door";
-                    return -1;
-                }
-                ++s.perHour[i];
-            }
-            going = going || standing || litAt(s.spots[i]);
-            if (s.perHour[i] > need || (!standing && !lit && s.perHour[i] != need)) wrong = true;
+            const ObjectId u = tests.units[i];
+            const Inventory* inv = u != NO_OBJECT ? world.get<Inventory>(u) : nullptr;
+            if (!inv) return -1;
+            const int used = need + 1 - countInSlots(inv->slots.data(), INVENTORY_SLOTS, kinds[(size_t)k]);
+            const bool standing = world.has<Prop>(s.ids[i]), down = bombOnTile(world, s.spots[i].x, s.spots[i].z, 0);
+            if (standing && !down && !world.has<PlantBomb>(u) && used <= need) orderPlantBomb(world, u, s.spots[i].x, s.spots[i].z, 0, kinds[(size_t)k]);
+            going = going || standing || down || world.has<PlantBomb>(u);
+            if (used > need || (!standing && !down && used != need)) wrong = true;
             if (k == 0) got += std::string(" ") + TIER_MATERIAL_NAMES[m] + " ";
-            got += std::to_string(s.perHour[i]) + (standing ? "+" : "") + (k < 2 ? "/" : ",");
+            got += std::to_string(used) + (standing ? "+" : "") + (k < 2 ? "/" : ",");
         }
         s.note = got + " want wood 4/2/2, stone 8/4/3, iron 10/5/4, crystal 12/6/4 (+: still standing)";
         if (wrong) return -1;
@@ -1629,35 +1641,38 @@ int App::testCheck() {
     }
     case BombDoorFour:
     case BombWallEight: {
-        // A bomb at the spot whenever none is lit, until the piece breaks: it must take exactly 4 (a door) or 8 (a wall)
-        if (s.ids.empty() || s.spots.empty()) return -1;
-        const ObjectId target = s.ids[0];
+        // The unit plants one Bomb at the spot whenever none is down there, as a player would, until the piece breaks: it must take
+        // exactly 4 (a door) or 16 (a wall)
+        if (s.ids.empty() || s.spots.empty() || tests.units.empty()) return -1;
+        const ObjectId target = s.ids[0], u = tests.units[0];
         const int need = tests.current == BombDoorFour ? 4 : (int)std::lround(WALL_HEALTH / BOMB_DAMAGE);
-        const bool lit = !world.view<Fuse>().empty();
+        const Inventory* inv = world.get<Inventory>(u);
+        if (!inv) return -1;
+        const int used = need + 1 - countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem());
+        const bool down = bombOnTile(world, s.spots[0].x, s.spots[0].z, 0);
         const bool standing = world.has<Prop>(target);
-        const int set = (int)s.perHour.size();
-        if (standing && !lit && set <= need) {
-            if (placeBomb(world, terrain, f, s.spots[0].x, s.spots[0].z, 0) == NO_OBJECT) {
-                s.note = "a bomb could not be put down at the spot";
-                return -1;
-            }
-            s.perHour.push_back((int)std::lround(t));
-        }
+        if (standing && !down && !world.has<PlantBomb>(u) && used <= need) orderPlantBomb(world, u, s.spots[0].x, s.spots[0].z, 0, bombItem());
         const Health* h = world.get<Health>(target);
-        std::snprintf(line, sizeof line, "%zu bombs set; the %s %s (health %.0f of %.0f)", s.perHour.size(), need == 4 ? "door" : "wall",
-                      standing ? "stands" : "broke", h ? h->value : 0.0, h ? h->max : 0.0);
+        std::snprintf(line, sizeof line, "%d bombs planted one after another by a unit of yours; the %s %s (health %.0f of %.0f)", used,
+                      need == 4 ? "door" : "wall", standing ? "stands" : "broke", h ? h->value : 0.0, h ? h->max : 0.0);
         s.note = line;
-        if (!standing && !lit) return set == need ? 1 : -1;
-        return set > need ? -1 : 0;
+        if (!standing && !down) return used == need ? 1 : -1;
+        return used > need ? -1 : 0;
     }
     case BombArea: {
-        if (s.spots.empty()) return -1;
+        if (s.spots.empty() || tests.units.empty()) return -1;
+        const ObjectId u = tests.units[0];
         if (!s.at.count("set")) {
-            if (placeBomb(world, terrain, f, s.spots[0].x, s.spots[0].z, 0) == NO_OBJECT) return -1;
+            // The unit plants its one Bomb by the door, as a player would
+            if (!orderPlantBomb(world, u, s.spots[0].x, s.spots[0].z, 0, bombItem())) return -1;
             mark("set");
             return 0;
         }
-        if (!world.view<Fuse>().empty()) return 0;
+        if (bombOnTile(world, s.spots[0].x, s.spots[0].z, 0)) {
+            mark("down");
+            return 0;
+        }
+        if (at("down") < 0.0) return world.has<PlantBomb>(u) ? 0 : -1;   // never planted
         // Every piece hit, by what it is and whether it is in the blast's 3x3 (round the tile east of the door)
         const int x0 = (int)TEST_X, z0 = (int)TEST_Z;
         int walls = 0, floors = 0, founds = 0, outside = 0, broken = 0;
@@ -1693,6 +1708,52 @@ int App::testCheck() {
         s.note = line;
         if (at("hit") >= 0.0) return left == 0 ? 1 : -1;
         return at("planted") < 0.0 && !world.has<PlantBomb>(u) && t > at("sent") + 1.0 ? -1 : 0;
+    }
+    case BombSeveral: {
+        if (tests.units.empty() || s.spots.size() < 5 || s.ids.empty()) return -1;
+        const ObjectId u = tests.units[0], door = s.ids[0];
+        if (!s.at.count("sent")) {
+            s.at["hp"] = world.get<Needs>(u)->hp;
+            bool ok = true;
+            for (size_t k = 0; k < 3; ++k) ok = orderPlantBomb(world, u, s.spots[k].x, s.spots[k].z, 0, bombItem(), k > 0) && ok;
+            // Another on the first's tile, already that order's spot: refused (one bomb to a tile) though it carries a 4th
+            s.at["fourth"] = orderPlantBomb(world, u, s.spots[0].x, s.spots[0].z, 0, bombItem(), true) ? 1.0 : 0.0;
+            // The 4th on a free tile two straight out (its blast short of the door): taken; then a 5th, past the 4 it carries: refused
+            ok = orderPlantBomb(world, u, s.spots[3].x, s.spots[3].z, 0, bombItem(), true) && ok;
+            s.at["ordered"] = ok ? 1.0 : 0.0;
+            s.at["fifth"] = orderPlantBomb(world, u, s.spots[4].x, s.spots[4].z, 0, bombItem(), true) ? 1.0 : 0.0;
+            mark("sent");
+        }
+        int laid = 0, lit = 0;
+        for (ObjectId e : world.view<Prop>()) {
+            if (!propInfo(world.get<Prop>(e)->kind).bomb) continue;
+            laid += world.has<BombLaid>(e) ? 1 : 0;
+            lit += world.has<Fuse>(e) ? 1 : 0;
+        }
+        if (laid + lit > 0 && !s.at.count("stack")) {
+            // A Bomb put down on the first spot, which has one now: refused
+            s.at["stack"] = placeBomb(world, terrain, f, s.spots[0].x, s.spots[0].z, 0) == NO_OBJECT ? 1.0 : 0.0;
+        }
+        s.at["mostLit"] = std::max(at("mostLit"), (double)lit);
+        const Health* h = world.get<Health>(door);
+        if (h && h->value < h->max) mark("hit");
+        if (h && h->value <= h->max - 3.0 * BOMB_DAMAGE + 0.01) mark("three");
+        const Inventory* inv = world.get<Inventory>(u);
+        const int left = inv ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem()) : -1;
+        const int lost = (int)s.at["hp"] - world.get<Needs>(u)->hp;
+        std::snprintf(line, sizeof line, "4 spots ordered %s; another on a taken tile %s; a 5th past the 4 carried %s; a Bomb put down on a taken tile %s; "
+                      "most lit at once %d; door hit at %.0f s, 45 down at %.0f s (health %.0f of %.0f); the unit lost %d, %d Bombs left",
+                      at("ordered") > 0.5 ? "yes" : "NO", at("fourth") > 0.5 ? "TAKEN" : "refused", at("fifth") > 0.5 ? "TAKEN" : "refused",
+                      at("stack") > 0.5 ? "refused" : at("stack") < 0.0 ? "untried" : "TAKEN", (int)at("mostLit"), at("hit"), at("three"), h ? h->value : -1.0,
+                      h ? h->max : -1.0, lost, left);
+        s.note = line;
+        if (at("three") >= 0.0 && laid + lit == 0) {
+            // The three in front of the door hit it (45), the one two out does not: it stands at 15
+            const bool ok = at("ordered") > 0.5 && at("fourth") < 0.5 && at("fifth") < 0.5 && at("stack") > 0.5 && (int)at("mostLit") == 4 &&
+                            at("three") - at("hit") <= 1.0 && lost == 0 && left == 0 && h && std::abs(h->value - (h->max - 3.0 * BOMB_DAMAGE)) < 0.01;
+            return ok ? 1 : -1;
+        }
+        return 0;
     }
     case BombRunClear:
     case BombHurt: {
@@ -1962,8 +2023,10 @@ int App::testCheck() {
             const Storage* st = world.get<Storage>(e);
             stored += countInSlots(st->slots.data(), (int)st->slots.size(), bombItem());
         }
-        std::snprintf(line, sizeof line, "first bomb at %.0f s, door broken at %.0f s; %d bombs used, %d on the way; door health %.0f; bombs put down %d, on the ground %d, in stores %d; raid: %s",
-                      at("first"), at("broken"), used, planting, h ? h->value : 0.0, down, lying, stored, world.resource<RaidState>().last.c_str());
+        int planted = 0;   // by the planters' own count (BombTally)
+        for (const auto& [pu, n] : world.resource<BombTally>().byUnit) planted += n[0];
+        std::snprintf(line, sizeof line, "first bomb at %.0f s, door broken at %.0f s; %d bombs used (%d planted), %d on the way; door health %.0f; bombs put down %d, on the ground %d, in stores %d; raid: %s",
+                      at("first"), at("broken"), used, planted, planting, h ? h->value : 0.0, down, lying, stored, world.resource<RaidState>().last.c_str());
         s.note = line;
         if (at("broken") >= 0.0) return used == 4 ? 1 : -1;
         return used > 4 ? -1 : 0;
@@ -2785,6 +2848,25 @@ std::string App::sanityReport() {
 
 // ---- Running the cases
 
+namespace {
+// Every case, whoever put its bombs down (a unit of yours, NPC raiders, the case itself): never two on one tile and floor, the rule
+// a player plants by. "" when none are, else where
+std::string bombsStacked(World& w) {
+    std::map<std::tuple<int, int, int>, int> on;
+    std::vector<ObjectId> bombs = w.view<Fuse>();
+    for (ObjectId e : w.view<BombLaid>()) bombs.push_back(e);
+    for (ObjectId e : bombs) {
+        const Transform* tr = w.get<Transform>(e);
+        if (!tr || !w.has<Prop>(e)) continue;
+        const int tx = tileOf(tr->x), tz = tileOf(tr->z), storey = storeyOf(w, e);
+        if (++on[std::make_tuple(tx, tz, storey)] == 2) {
+            return "two bombs on one tile (" + std::to_string(tx) + ", " + std::to_string(tz) + ", floor " + std::to_string(storey) + ")";
+        }
+    }
+    return "";
+}
+}
+
 void App::testStep() {
     if (!tests.running || tests.caseDone) return;
     sanityTick();
@@ -2795,7 +2877,8 @@ void App::testStep() {
     if (!tests.state.at.count("focused")) {
         ObjectId focus = NO_OBJECT;
         if (!tests.state.foes.empty() && world.has<Entity>(tests.state.foes[0])) focus = tests.state.foes[0];
-        else if (tests.current == BombPlant && !tests.units.empty()) focus = tests.units[0];
+        else if ((tests.current == BombPlant || tests.current == BombSeveral || tests.current == BombDoorFour || tests.current == BombWallEight ||
+                  tests.current == BombArea) && !tests.units.empty()) focus = tests.units[0];
         if (focus != NO_OBJECT) {
             followUnit = focus;
             tests.state.at["focused"] = debugRoom.liveSeconds;
@@ -2804,6 +2887,10 @@ void App::testStep() {
     int v = testCheck();
     const double realMs = (double)(SDL_GetTicks() - tests.realStart);
     std::string why;
+    if (const std::string two = bombsStacked(world); !two.empty()) {
+        v = -1;
+        why = "; " + two;
+    }
     if (v == 0 && debugRoom.liveSeconds >= CASES[tests.current].cap) {
         v = -1;
         why = "; ran out of time (cap " + std::to_string((int)CASES[tests.current].cap) + " s)";

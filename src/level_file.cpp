@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include "bombs.h"
 #include "build.h"
 #include "building.h"
 #include "hostility.h"
@@ -202,7 +203,11 @@ ObjectId placeLevelObject(World& w, const Terrain& t, Rng& rng, const LevelObjec
     case LevelObject::Type::Prop: {
         const PropKind kind = (PropKind)o.kind;
         const int owner = o.owner >= 0 ? resolveLevelFaction(o.owner) : -1;
-        if (propInfo(kind).built && owner >= 0) {
+        if (propInfo(kind).bomb) {
+            // A bomb (the Developer panel's, a level's) goes down as a planted one does: on its tile's middle, one to a tile, only
+            // where a unit could plant it, its fuse lit
+            e = placeBomb(w, t, owner, std::floor(o.x) + 0.5f, std::floor(o.z) + 0.5f, o.storey, kind);
+        } else if (propInfo(kind).built && owner >= 0) {
             e = placeBuiltProp(w, t, kind, o.x, o.z, o.yaw, owner, o.storey);
         } else {
             e = makeProp(w, kind, at, o.yaw);
