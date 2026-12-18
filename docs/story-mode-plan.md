@@ -1,0 +1,134 @@
+# Story Mode plan
+
+Status: plan only (17 December). Nothing built yet.
+
+## What it is
+
+Four short missions, played in order, each a small story about how the colored factions stand with one another. There is
+no one faction you play for the whole of Story Mode: each mission is locked to one faction (its color, patron and rules),
+and its story is told between that faction and two or three specific others. The next mission can put you on the other
+side: Mission 2 has you play the faction that was the threat in Mission 1.
+
+Each mission uses more of the game than the one before and gets harder:
+
+| | Faction you play (patron) | Story with | Features it teaches | Speedrun | First play |
+|---|---|---|---|---|---|
+| 1 | Jade (Thistle Fen) | Verdant, Garnet | select, move, harvest, haul, build, cook, rescue | ~2:00 | ~4:30 |
+| 2 | Garnet (Rook Ashfang) | Verdant, Jade | squads, formations, attack orders, bows, gear, loot and carry | ~2:30 | ~5:00 |
+| 3 | Thicket (Maelis Briar) | Garnet, Umber | blueprints, walls and gate, crafting, roles and guards, the alarm, Bombs | ~2:45 | ~5:00 |
+| 4 | Tidal (Elian Tide) | Garnet, Jade, Amber | trade at a stall, the Forge and Bomb Machine, breaching, freeing the caged, wagons | ~3:00 | ~5:30 |
+
+Targets: **under 3 real minutes** at a speedrun pace (knowing the route, no mistakes), **about 5 minutes** for a regular
+player on a first try. Both are checked before a mission ships (see Checking the pace).
+
+## Why these factions
+
+Their rules in `data/factions.txt`, their patrons' natures in the language files and their places on the color loop
+(neighbors +100, the far side -100) already give each a voice and a side:
+
+- **Jade** (107, Thistle Fen, "a gentle herbalist who remembers every kindness"): carries the downed out of its land.
+  Neighbors of Verdant and Tidal, so friends with both.
+- **Garnet** (114, Rook Ashfang, "a thrill-seeking duelist who lives for danger"): `downed=finish_off take=everything
+  trade=nobody`. The far side of Verdant, and an enemy of Jade and Thicket.
+- **Verdant** (106, Fenn Willow, dream mage): `recruit=both aid=anyone gates=open`, open and soft. Easy prey for Garnet.
+- **Thicket** (105, Maelis Briar, "a fiercely protective heart"): `perimeter_first gates=shut`. Garnet's enemy, Umber's
+  neighbor.
+- **Umber** (104, Garrik Stone, a disciplined captain): Thicket's neighbor and ally, who offers help in Mission 3.
+- **Tidal** (108, Elian Tide, "a dependable recordkeeper who never breaks a promise"): Jade's neighbor and ally.
+- **Amber** (102, Orin Quill, scholar): `markup=20`, a trader on the road in Mission 4.
+
+## The story
+
+One thread runs through the four: a Garnet raid, what it costs, and who answers it.
+
+### Mission 1: "What the Herbalist Keeps" (Jade)
+
+A Verdant scout lies downed at the edge of Jade's land after a Garnet ambush. Thistle Fen has a small camp of 4 citizens.
+- **Goals, in order:** gather 8 logs → build a Campfire → cook 3 meals → build a Bed → carry the Verdant scout to the Bed
+  (Rescue) before nightfall.
+- **Limits:** 4 units, a 64 x 64 clearing, 15:00 to 20:00 (the scout bleeds out at dark: fail).
+- **Talk:** opens with Thistle and Fenn Willow (the scout's patron) by the banner. When the scout wakes, Fenn thanks Jade,
+  and Rook Ashfang cuts in from off-map: Garnet saw who sheltered its quarry.
+- **Teaches:** selecting units, move orders, Auto-Harvest, hauling to a store, laying and supplying a blueprint, a cooking
+  order, the Rescue order.
+
+### Mission 2: "No Quarter" (Garnet)
+
+The other side. Rook Ashfang wants Verdant to pay for hiding behind Jade, and wants Jade to watch.
+- **Goals:** form a squad of 5 → equip the two archers with Short Bows from the camp rack → take Verdant's watch post (down
+  its 6 guards) → take 5 items from its store → bring them home over the line before dawn.
+- **Limits:** 5 fighters against 6 weaker ones with one archer tower; losing 3 units fails it. A small strip map with a
+  river ford, so formation and approach matter.
+- **Talk:** Rook taunts Fenn at the start. Thistle Fen speaks once your units cross into Verdant's land ("You were warned
+  what kindness costs, Rook"). On the way home Maelis Briar of Thicket notices Garnet's band passing near: the hook for
+  Mission 3.
+- **Teaches:** squads, formations, attack-move, bows and ammunition, gear slots, downed units (Garnet finishes them off:
+  the player sees the faction rule act), carrying loot.
+
+### Mission 3: "The Wall Holds" (Thicket)
+
+Garnet's band turns on Thicket next, and this time it brings Bombs.
+- **Goals:** close the 5 gaps in the Perimeter and build the Gate → craft 20 arrows at the Workbench → set 2 guards to the
+  walls (roles) → survive Garnet's raid at 22:00 (2 waves of 3 bombers) with the Altar standing and at most 2 barrels lost.
+- **Limits:** 6 units, stock for exactly the gaps plus a little, the raid comes at a fixed hour.
+- **Talk:** Maelis and Rook trade threats. Garrik Stone of Umber offers 2 spearmen if the wall is finished by 20:00 (a
+  bonus goal: they arrive to help). Whether the bonus is met changes the final exchange.
+- **Teaches:** blueprints, walls and gates, crafting orders, guard roles, the village alarm, what Bombs do to doors and walls.
+- **Needs from the sim:** a real NPC bomb raid. Today only the test scenes raid with Bombs (debug-plan section 1). The
+  mission can start the raid itself (Garnet units given `RaidUnit` and Bombs, as the raid tests do) until NPC bomb raids
+  (debug-plan 1b) exist; then it uses those.
+
+### Mission 4: "Elian Keeps a Promise" (Tidal)
+
+Garnet caged 3 Jade herbalists after Mission 2. Elian Tide promised Thistle Fen to bring them home.
+- **Goals:** buy Sulfur at Amber's roadside stall (Amber's markup: count your coin) → smelt at the Forge, make 2 Bombs at
+  the Bomb Machine → breach Garnet's gate → free the 3 caged Jade units → bring them home on the Wagon.
+- **Limits:** 5 units, a fixed purse, Garnet's guards patrol on a schedule (timing, not a stand-up fight), the camp alarms
+  if a bomber is seen.
+- **Talk:** Elian and Thistle at the start; Orin Quill haggles at the stall; Rook at the breach. The end ties the four
+  together: Thistle thanks Tidal, Rook's last line depends on whether any Garnet unit was killed or only caged.
+- **Teaches:** trade, the bomb chain, planting a Bomb, prisoner cages, the Wagon.
+
+## What has to be built
+
+1. **Missions as data.** `data/story/mission_<n>.txt`, one per mission: the map (a small flat or generated map, 128 x 128
+   at most), its `.level` (placements), the faction you play (`setPlayerSlot`), a scenario (units, rules, stock, standing),
+   the start hour, the goals, the fail rules and the dialogue lines. Text is language keys (`STORY_1_...`), in every language
+   file.
+2. **Goals and fails** (sim side, `story.cpp`, a `StoryState` world resource, looked at once a game second, deterministic):
+   kinds `have_item <key> <n>` (in stores), `built <prop> <n>`, `crafted <item> <n>`, `rescued <tag>`, `downed_of <faction>
+   <n>`, `carried_home <n>`, `freed <tag> <n>`, `alive <tag>`, `prop_standing <tag>`, `before_hour <h>`, `units_left <n>`,
+   `survive_until <h>`. Goals unlock in order; a bonus goal can run alongside. Units and props a goal names are tagged in the
+   level file.
+3. **Story dialogue.** The Patron Dialogue banner already shows a call and response between two patrons (app_patron.cpp).
+   Story lines are queued through it with the mission's own text: on start, on each goal done, on fail, and on cues (first
+   unit downed, alarm, crossing into a claim). Story lines always show, whatever the patron-dialogue setting.
+4. **Mission flow and screens.** Title > Story Mode: four mission cards (locked until the one before is won, best time
+   shown), a short brief with both patrons' portraits, the goal list on the HUD (what to do now, ticked when done), a mission
+   clock, a win screen (time, best, next mission) and a fail screen (why, retry). Progress and best times go in
+   `settings.cfg` or a `story.cfg` in the user-files folder.
+5. **Mission scripting hooks** the goals need: start a raid band at an hour, open a stall with set stock, arrive allies on a
+   bonus, put the downed scout down. Kept as small named actions in the mission file, carried out by the sim.
+
+## Checking the pace
+
+- **Speedrun route per mission:** a control script (`KOBOLD_CONTROL`) issues the optimal orders through the same functions
+  the input calls, and reports the finish time in real seconds at x1. Each mission must finish under 3:00 with margin
+  (aim for 2:00 to 2:45).
+- **First play:** a real play test with mouse and keyboard, not knowing the route, each mission once. It should come in
+  around 5 minutes. If it runs long, cut a goal or shrink the map; never by speeding up the clock.
+- Both follow the test rules (docs/test-plan.md): one game copy, one line of numbers per run.
+
+## Order of work
+
+1. The goal system and the mission file, with Mission 1 only. Then the speedrun script for it and one first play.
+2. The Story Mode screens, progress and best times.
+3. Missions 2 to 4, one at a time, each with its route script and a first play before the next.
+4. All story text in English and Simplified Chinese (`tools/sort_language.py`).
+
+## Open questions
+
+- **Game speed:** can the player speed up time in a mission? The plan assumes x1 to x3 allowed and the clock counting real
+  time. Fixing it at x1 makes the 3-minute target tighter.
+- **Failing:** restart the whole mission, or from the last goal reached?
+- **Patron pictures:** the 16 portraits exist (data/profile/patron); story missions may want an expression or two more each.

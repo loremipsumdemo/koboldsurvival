@@ -718,6 +718,369 @@ def wolf_bones(c):
     c.poly([(470, 420), (560, 420), (540, 560), (512, 660), (480, 560)], light(BONE, 0.2))
 
 
+# Real anatomy. Skulls are drawn side on (lateral view, facing right) as a museum specimen is shown: cranium, snout,
+# a large dark orbit set where the species has it, the zygomatic arch under it, a nasal opening at the tip, real teeth
+# (incisors, canines, a diastema where the species has one) and the lower jaw slightly open. No ears (cartilage), no
+# eyes, no skin. Each species differs where it really does: snout length and depth, orbit size, crest, horns, tusks.
+SOCKET = (58, 44, 40)
+
+
+def mammal_skull(c, R=150, L=260, h=120, orbit=62, canine=0, crest=0, incisor=0, diastema=False, drop=0.0,
+                 cx=360, cy=460, brow=0.0, flat_end=False, holes=False):
+    """A mammal skull, lateral view. R: braincase radius; L: snout length past the braincase; h: snout depth at its
+    root; orbit: eye socket radius; canine: canine length; crest: sagittal crest height; incisor: curved front teeth
+    length (rodents, rabbits); diastema: a toothless gap behind the front teeth (deer, horse, rabbit); drop: how far
+    the face bends down (0 straight, 0.3 a pig's dish); brow: forehead bulge; flat_end: a pig's snout disc."""
+    tip = cx + R * 0.55 + L
+    top_root = cy - R * 0.62
+    nose_top = cy - h * 0.25 + L * drop
+    nose_bot = cy + h * 0.55 + L * drop * 0.5
+    skull = [(cx - R * 1.02, cy + R * 0.15), (cx - R * 0.9, cy - R * 0.55), (cx - R * 0.45, cy - R * 0.92 - crest),
+             (cx + R * 0.15, cy - R * 0.9 - brow * R), (cx + R * 0.6, top_root),
+             (tip - L * 0.25, nose_top - h * 0.12), (tip, nose_top), (tip + 14, (nose_top + nose_bot) / 2),
+             (tip - 6, nose_bot), (tip - L * 0.45, cy + h * 0.6 + L * drop * 0.4), (cx + R * 0.55, cy + R * 0.5),
+             (cx - R * 0.1, cy + R * 0.62), (cx - R * 0.75, cy + R * 0.55)]
+    # lower jaw: from the hinge below the braincase forward under the snout, a little open
+    jaw_y = cy + R * 0.75
+    jaw = [(cx - R * 0.35, cy + R * 0.35), (cx - R * 0.15, cy + R * 0.3), (cx + R * 0.05, jaw_y),
+           (tip - 30, nose_bot + 70), (tip - 20, nose_bot + 110), (tip - L * 0.55, nose_bot + 120 + L * drop * 0.2),
+           (cx + R * 0.1, jaw_y + 70), (cx - R * 0.45, jaw_y + 40)]
+    c.poly(jaw, dark(BONE, 0.12))
+    if flat_end:
+        c.ellipse((tip - 30, nose_top - 10, tip + 40, nose_bot + 10), BONE)
+    m = pmask(c, skull)
+    c.shade(m, BONE)
+
+    def det(d):
+        ox, oy = cx + R * 0.45, cy - R * 0.2
+        d.ellipse((ox - orbit, oy - orbit, ox + orbit, oy + orbit), fill=SOCKET)
+        d.ellipse((ox - orbit * 0.7, oy - orbit * 0.7, ox + orbit * 0.3, oy + orbit * 0.3), fill=mix(SOCKET, BONE, 0.15))
+        d.line([(cx - R * 0.2, cy + R * 0.25), (ox + orbit * 0.2, oy + orbit * 1.05), (ox + orbit * 1.6, oy + orbit * 0.6)],
+               fill=light(BONE, 0.4), width=22)
+        d.ellipse((tip - 40, nose_top + 6, tip - 2, nose_top + h * 0.45), fill=SOCKET)
+        d.line([(cx - R * 0.45, cy - R * 0.9), (cx + R * 0.1, cy - R * 0.55), (tip - L * 0.3, nose_top + 10)],
+               fill=dark(BONE, 0.2), width=6)
+        if holes:  # a rabbit's lattice of openings in the side of the snout
+            for k in range(5):
+                for j in range(2):
+                    x = cx + R * 0.85 + k * 34
+                    y = cy + j * 34
+                    d.ellipse((x, y, x + 18, y + 14), fill=SOCKET)
+        for k in range(6):
+            x = tip - L * 0.6 + k * L * 0.07
+            if diastema and x > tip - L * 0.55 + L * 0.3:
+                break
+            d.polygon([(x, cy + h * 0.55), (x + 18, cy + h * 0.55), (x + 9, cy + h * 0.55 + 22)], fill=light(BONE, 0.3))
+    c.marks(m, det)
+    if canine:
+        x = tip - L * 0.22
+        c.poly([(x - 18, nose_bot - 10), (x + 18, nose_bot - 10), (x + 4, nose_bot + canine)], light(BONE, 0.3))
+        c.poly([(x - 50, nose_bot + 120), (x - 18, nose_bot + 120), (x - 30, nose_bot + 120 - canine * 0.8)],
+               light(BONE, 0.3))
+    if incisor:
+        c.stroke([(tip - 8, nose_bot - 6), (tip + 12, nose_bot + incisor * 0.5), (tip - 6, nose_bot + incisor)], 26,
+                 (238, 214, 150))
+    return tip, nose_top, nose_bot
+
+
+def bear_skull(c):
+    mammal_skull(c, R=175, L=200, h=150, orbit=50, canine=95, crest=40)
+
+
+def wolf_skull(c):
+    mammal_skull(c, R=150, L=300, h=118, orbit=52, canine=90, crest=30)
+
+
+def pig_skull(c):
+    mammal_skull(c, R=150, L=320, h=130, orbit=44, canine=30, crest=60, drop=0.12, flat_end=True)
+
+
+def boar_skull(c):
+    tip, top, bot = mammal_skull(c, R=150, L=320, h=130, orbit=44, crest=70, drop=0.12, flat_end=True)
+    c.stroke([(tip - 110, bot + 100), (tip - 60, bot - 20), (tip - 90, bot - 120)], 34, light(BONE, 0.35))
+
+
+def rabbit_skull(c):
+    mammal_skull(c, R=150, L=260, h=96, orbit=78, incisor=80, diastema=True, holes=True)
+
+
+def deer_skull(c):
+    tip, _, _ = mammal_skull(c, R=130, L=340, h=100, orbit=58, diastema=True, cy=560)
+    # an antler: a main beam sweeping up and back, with tines rising from its front
+    ant = (214, 190, 150)
+    for dx, col in ((0, ant),):  # the near antler only: the far one hides behind it, and two read as a tangle
+        beam = [(380 + dx, 400), (330 + dx, 300), (260 + dx, 200), (220 + dx, 100), (240 + dx, 30)]
+        c.stroke(beam, 40, col)
+        for (bx, by), (tx, ty) in (((340, 320), (440, 250)), ((280, 230), (370, 140)), ((235, 140), (310, 60))):
+            c.stroke([(bx + dx, by), (tx + dx, ty)], 28, col)
+
+
+def sheep_skull(c):
+    # a ram's horn grows from the top back of the skull, sweeps back and down, then coils forward beside the cheek;
+    # it hides the back of the braincase but not the eye socket or the muzzle
+    R, cx, cy = 140, 470, 470
+    mammal_skull(c, R=R, L=260, h=118, orbit=56, diastema=True, cx=cx, cy=cy)
+    horn = (206, 186, 150)
+    centre = (cx - R * 0.55, cy + R * 0.2)
+    pts, widths = [], []
+    for k in range(34):
+        t = k / 33
+        a = -1.9 - t * 4.6  # from up and back, round behind and under, ending forward
+        r = 210 - t * 140
+        pts.append((centre[0] + math.cos(a) * r, centre[1] + math.sin(a) * r))
+        widths.append(120 - t * 80)
+
+    def fn(d):
+        for (a, b), w in zip(zip(pts, pts[1:]), widths):
+            d.line((a, b), fill=255, width=int(w))
+            d.ellipse((b[0] - w / 2, b[1] - w / 2, b[0] + w / 2, b[1] + w / 2), fill=255)
+    m = c.mask(fn)
+    c.shade(m, horn)
+    c.marks(m, lambda d: [d.line([(pts[k][0], pts[k][1] - widths[k] / 2), (pts[k][0], pts[k][1] + widths[k] / 2)],
+                                 fill=dark(horn, 0.3), width=6) for k in range(1, 33, 2)])
+
+
+def cow_skull(c):
+    mammal_skull(c, R=140, L=330, h=140, orbit=54, diastema=True, cx=380)
+    # horn cores grow sideways from the poll; side on, the near one sweeps out, up and forward, thick at the base
+    horn = (222, 204, 166)
+    for dx, col, w in ((40, dark(horn, 0.15), 1.0), (0, horn, 1.15)):
+        pts = [(300 + dx, 350), (250 + dx, 280), (250 + dx, 210), (300 + dx, 160), (360 + dx, 150)]
+        def fn(d, pts=pts, w=w):
+            for k, (a, b) in enumerate(zip(pts, pts[1:])):
+                r = (64 - k * 12) * w
+                d.line((a, b), fill=255, width=int(r))
+                d.ellipse((b[0] - r / 2, b[1] - r / 2, b[0] + r / 2, b[1] + r / 2), fill=255)
+        c.shade(c.mask(fn), col)
+
+
+def horse_skull(c):
+    R, cx, cy = 125, 300, 520
+    # the horn first, its base rooted inside the forehead, so the skull's outline closes over it
+    base = (cx + R * 0.55, cy - R * 0.55)
+    tipp = (base[0] + 130, base[1] - 330)
+    purple = (150, 90, 200)
+
+    def fn(d):
+        for k in range(12):
+            t0, t1 = k / 12, (k + 1) / 12
+            a = (base[0] + (tipp[0] - base[0]) * t0, base[1] + (tipp[1] - base[1]) * t0)
+            b = (base[0] + (tipp[0] - base[0]) * t1, base[1] + (tipp[1] - base[1]) * t1)
+            w = 84 * (1 - t0) + 8
+            d.line((a, b), fill=255, width=int(w))
+            d.ellipse((a[0] - w / 2, a[1] - w / 2, a[0] + w / 2, a[1] + w / 2), fill=255)
+    m = c.mask(fn)
+    c.shade(m, purple)
+    c.marks(m, lambda d: [d.line([(base[0] - 60 + (tipp[0] - base[0]) * t, base[1] + (tipp[1] - base[1]) * t + 20),
+                                  (base[0] + 60 + (tipp[0] - base[0]) * t, base[1] + (tipp[1] - base[1]) * t - 20)],
+                                 fill=(110, 60, 160), width=10) for t in (0.15, 0.3, 0.45, 0.6, 0.75)])
+    mammal_skull(c, R=R, L=420, h=130, orbit=56, diastema=True, cx=cx, cy=cy)
+
+
+def lion_skull(c):
+    # a scorpion tail: five chitin segments shrinking in a curve under the skull, then the venom bulb and its hooked
+    # barb, lying in front of the jaw
+    chitin = (150, 96, 60)
+    # from behind the skull, down under the jaw and out to the front, so the bulb and barb stand clear
+    pts = [(200, 600), (220, 730), (300, 830), (420, 880), (550, 885), (670, 850), (770, 780)]
+    # one tail: joined segments, each a little narrower, with a dark ring at every joint
+    for k, (a, b) in enumerate(zip(pts, pts[1:])):
+        c.bar(a, b, 92 - k * 9, chitin if k % 2 else light(chitin, 0.12))
+    for k, p in enumerate(pts[1:-1]):
+        c.ellipse((p[0] - 10, p[1] - 10, p[0] + 10, p[1] + 10), dark(chitin, 0.4), outline=False)
+    bx, by = pts[-1]
+    c.ellipse((bx - 30, by - 70, bx + 80, by + 30), light(chitin, 0.15))  # the venom bulb
+    hook = [(bx + 50, by - 60), (bx + 110, by - 150), (bx + 170, by - 170), (bx + 120, by - 110), (bx + 80, by - 30)]
+    c.poly(hook, (50, 34, 30))
+    mammal_skull(c, R=170, L=170, h=160, orbit=66, canine=120, crest=30, cx=400, cy=380)
+
+
+def bird_skull_real(c, beak, kind):
+    """A bird skull, lateral view: a big round braincase, a huge orbit ringed by bone, a thin jaw, the beak sheath."""
+    c.ellipse((170, 300, 520, 620), BONE)
+    m = c.mask(lambda d: d.ellipse((170, 300, 520, 620), fill=255))
+    c.marks(m, lambda d: (d.ellipse((330, 340, 490, 500), fill=SOCKET),
+                          d.ellipse((350, 360, 430, 440), fill=mix(SOCKET, BONE, 0.15))))
+    if kind == 'duck':
+        c.poly([(470, 420), (860, 450), (900, 500), (860, 545), (470, 530)], beak)
+        c.poly([(470, 545), (850, 560), (860, 600), (470, 590)], dark(beak, 0.15))
+        c.marks(pmask(c, [(470, 420), (860, 450), (900, 500), (860, 545), (470, 530)]),
+                lambda d: d.ellipse((560, 450, 610, 480), fill=SOCKET))
+    elif kind == 'eagle':
+        c.poly([(470, 390), (700, 400), (820, 470), (840, 560), (800, 660), (770, 560), (700, 520), (470, 540)], beak)
+        c.poly([(470, 545), (700, 540), (740, 580), (470, 590)], dark(BONE, 0.12))
+        c.marks(pmask(c, [(470, 390), (700, 400), (820, 470), (840, 560), (800, 660), (770, 560), (700, 520), (470, 540)]),
+                lambda d: d.ellipse((560, 430, 620, 470), fill=SOCKET))
+        c.poly([(330, 330), (500, 330), (480, 360), (330, 360)], light(BONE, 0.1))
+
+
+def duck_skull_real(c):
+    bird_skull_real(c, (226, 196, 110), 'duck')
+
+
+def eagle_skull_real(c):
+    bird_skull_real(c, (226, 180, 70), 'eagle')
+
+
+def chicken_bones_real(c):
+    # a drumstick bone (tibiotarsus) and a wishbone (furcula), the bones left from a chicken meal
+    c.bar((260, 760), (620, 300), 58, BONE)
+    for e in ((260, 760), (620, 300)):
+        c.ellipse((e[0] - 52, e[1] - 42, e[0] + 52, e[1] + 42), BONE)
+    c.stroke([(560, 820), (640, 640), (700, 480)], 30, light(BONE, 0.1))
+    c.stroke([(820, 820), (760, 640), (700, 480)], 30, light(BONE, 0.1))
+    c.ellipse((672, 450, 728, 506), BONE)
+
+
+def fish_skeleton(c):
+    c.poly([(780, 360), (900, 500), (780, 640), (700, 560), (700, 440)], BONE)
+    m = pmask(c, [(780, 360), (900, 500), (780, 640), (700, 560), (700, 440)])
+    c.marks(m, lambda d: d.ellipse((770, 440, 820, 490), fill=SOCKET))
+    c.bar((240, 500), (710, 500), 26, BONE)
+    for x in range(300, 690, 48):
+        h = 120 - abs(x - 500) * 0.25
+        c.stroke([(x, 500), (x - 20, 500 - h * 0.6), (x - 50, 500 - h)], 14, BONE, outline=False)
+        c.stroke([(x, 500), (x - 20, 500 + h * 0.6), (x - 50, 500 + h)], 14, BONE, outline=False)
+    for k in range(-3, 4):
+        c.stroke([(240, 500), (140, 500 + k * 45)], 12, BONE, outline=False)
+
+
+def vertebrae(c, pts, w):
+    for a, b in zip(pts, pts[1:]):
+        c.bar(a, b, w * 0.6, BONE, outline=False)
+    for p in pts[::2]:
+        c.ellipse((p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2), BONE)
+
+
+def snake_skeleton(c):
+    pts = [(220 + k * 13, 520 + math.sin(k * 0.12) * 200) for k in range(46)]
+    for p in pts[2:-6:2]:
+        c.stroke([(p[0], p[1]), (p[0] - 10, p[1] + 50), (p[0] - 30, p[1] + 80)], 10, BONE, outline=False)
+        c.stroke([(p[0], p[1]), (p[0] - 10, p[1] - 50), (p[0] - 30, p[1] - 80)], 10, BONE, outline=False)
+    vertebrae(c, pts, 36)
+    hx, hy = pts[-1]
+    c.poly([(hx - 10, hy - 50), (hx + 120, hy - 20), (hx + 140, hy + 20), (hx - 10, hy + 50)], BONE)
+    c.marks(pmask(c, [(hx - 10, hy - 50), (hx + 120, hy - 20), (hx + 140, hy + 20), (hx - 10, hy + 50)]),
+            lambda d: d.ellipse((hx + 30, hy - 30, hx + 70, hy), fill=SOCKET))
+
+
+def lizard_skeleton(c):
+    # seen from above: skull, spine, ribs, four splayed legs, long tail
+    spine = [(512, 260 + k * 22) for k in range(14)] + [(512 + math.sin(k * 0.25) * 60 * k / 10, 568 + k * 22) for k in range(1, 16)]
+    for p in spine[2:11]:
+        c.stroke([(p[0], p[1]), (p[0] - 70, p[1] + 20)], 12, BONE, outline=False)
+        c.stroke([(p[0], p[1]), (p[0] + 70, p[1] + 20)], 12, BONE, outline=False)
+    for (sx, sy), dx in (((512, 320), -1), ((512, 320), 1), ((512, 540), -1), ((512, 540), 1)):
+        c.stroke([(sx, sy), (sx + dx * 130, sy + 20), (sx + dx * 170, sy + 120), (sx + dx * 220, sy + 140)], 22, BONE)
+    vertebrae(c, spine, 30)
+    c.poly([(450, 270), (470, 150), (512, 100), (554, 150), (574, 270)], BONE)
+    c.marks(pmask(c, [(450, 270), (470, 150), (512, 100), (554, 150), (574, 270)]),
+            lambda d: (d.ellipse((470, 170, 500, 210), fill=SOCKET), d.ellipse((524, 170, 554, 210), fill=SOCKET)))
+
+
+def frog_skeleton(c):
+    # seen from above: a wide flat skull, a short spine, the long urostyle, splayed long hind legs
+    c.ellipse((390, 170, 634, 340), BONE)
+    c.marks(c.mask(lambda d: d.ellipse((390, 170, 634, 340), fill=255)),
+            lambda d: (d.ellipse((420, 200, 490, 280), fill=SOCKET), d.ellipse((534, 200, 604, 280), fill=SOCKET)))
+    for s in (-1, 1):
+        c.stroke([(512 + s * 40, 380), (512 + s * 140, 420), (512 + s * 180, 330), (512 + s * 230, 300)], 22, BONE)
+        c.stroke([(512 + s * 40, 600), (512 + s * 200, 640), (512 + s * 140, 780), (512 + s * 270, 850)], 28, BONE)
+        c.stroke([(512 + s * 40, 470), (512 + s * 110, 520), (512 + s * 60, 600)], 22, BONE)
+    vertebrae(c, [(512, 340 + k * 28) for k in range(9)], 40)
+
+
+def bat_skeleton(c):
+    # the wing is a hand: a long forearm, then four long finger bones spreading to the wingtip
+    vertebrae(c, [(512, 330 + k * 30) for k in range(10)], 34)
+    c.ellipse((462, 230, 562, 340), BONE)
+    for s in (-1, 1):
+        sh = (512 + s * 30, 380)
+        wr = (512 + s * 220, 300)
+        c.stroke([sh, (512 + s * 120, 440), wr], 24, BONE)
+        tips = [(512 + s * fx, fy) for fx, fy in ((470, 180), (450, 380), (390, 560), (300, 650))]
+        # a thin membrane between the fingers so the hand reads as a wing
+        c.poly([wr] + tips + [(512 + s * 40, 560)], (120, 90, 100), outline=False)
+        for t in tips:
+            c.stroke([wr, t], 24, BONE)
+        c.stroke([(512 + s * 20, 620), (512 + s * 90, 720), (512 + s * 120, 800)], 18, BONE)
+
+
+def turtle_carapace(c):
+    # seen from above: the real plate layout, five vertebral scutes down the middle, four costal scutes a side,
+    # small marginal scutes round the rim
+    c.ellipse((220, 180, 804, 860), dark(BONE, 0.08))
+    m = c.mask(lambda d: d.ellipse((260, 220, 764, 820), fill=255))
+    c.shade(m, BONE)
+
+    def det(d):
+        for k in range(5):
+            y = 270 + k * 106
+            d.polygon([(512 - 70, y), (512 + 70, y), (512 + 82, y + 53), (512 + 70, y + 106), (512 - 70, y + 106),
+                       (512 - 82, y + 53)], outline=dark(BONE, 0.4), width=10)
+        for s in (-1, 1):
+            for k in range(4):
+                y = 290 + k * 125
+                d.polygon([(512 + s * 82, y), (512 + s * 230, y + 20), (512 + s * 236, y + 125), (512 + s * 82, y + 125)],
+                          outline=dark(BONE, 0.4), width=10)
+        d.ellipse((260, 220, 764, 820), outline=dark(BONE, 0.4), width=10)
+    c.marks(m, det)
+    c.marks(c.mask(lambda d: d.ellipse((220, 180, 804, 860), fill=255)),
+            lambda d: [d.line([(512 + math.cos(a) * 252, 520 + math.sin(a) * 300),
+                               (512 + math.cos(a) * 292, 520 + math.sin(a) * 340)], fill=dark(BONE, 0.4), width=8)
+                       for a in [k * math.pi / 12 for k in range(24)]])
+
+
+def crab_claw(c):
+    # an empty claw (chela): the palm, the fixed finger and the hinged one, toothed inside, pale and chalky
+    # a real chela: the wrist (carpus), a long swollen palm (propodus) whose lower front runs on as the fixed finger,
+    # and the movable finger (dactyl) hinged at the top front; both curve in to meet at the tips, toothed inside
+    shell = (236, 196, 170)
+    c.ellipse((150, 520, 330, 700), dark(shell, 0.12))
+    palm = [(260, 520), (420, 440), (600, 450), (660, 520), (650, 660), (560, 720), (300, 700), (240, 620)]
+    fixed = [(600, 600), (860, 620), (900, 660), (860, 680), (640, 700)]
+    dactyl = [(600, 470), (720, 400), (860, 440), (920, 520), (880, 540), (800, 490), (640, 540)]
+    c.poly(fixed, dark(shell, 0.08))
+    c.poly(palm, shell)
+    c.poly(dactyl, light(shell, 0.08))
+    c.marks(pmask(c, fixed), lambda d: [d.polygon([(x, 620), (x + 24, 620), (x + 12, 596)], fill=light(shell, 0.45))
+                                        for x in range(640, 860, 44)])
+    c.marks(pmask(c, dactyl), lambda d: [d.polygon([(x, 516 - (x - 660) * 0.12), (x + 24, 516 - (x - 660) * 0.12),
+                                                    (x + 12, 540 - (x - 660) * 0.12)], fill=light(shell, 0.45))
+                                         for x in range(680, 860, 44)])
+    c.marks(pmask(c, palm), lambda d: [d.ellipse((x, y, x + 14, y + 14), fill=dark(shell, 0.25))
+                                       for x, y in ((360, 520), (440, 600), (520, 540), (400, 650), (560, 640))])
+
+
+def bone_pile(c):
+    # two femurs crossed: each has a ball head on an angled neck at the top, a shaft that narrows in the middle, and
+    # two rounded condyles at the knee end
+    def femur(top, bottom, col):
+        dx, dy = bottom[0] - top[0], bottom[1] - top[1]
+        d = math.hypot(dx, dy)
+        ux, uy = dx / d, dy / d
+        nx, ny = -uy, ux
+        def at(t, s=0.0):
+            return (top[0] + dx * t + nx * s, top[1] + dy * t + ny * s)
+
+        def fn(dr):
+            shaft = [at(0.08, 40), at(0.5, 28), at(0.9, 46), at(0.9, -46), at(0.5, -28), at(0.08, -40)]
+            dr.polygon(shaft, fill=255)
+            hx, hy = at(-0.02, 70)  # the head sits off the shaft's line on a neck
+            dr.line([at(0.08, 10), (hx, hy)], fill=255, width=56)
+            dr.ellipse((hx - 52, hy - 52, hx + 52, hy + 52), fill=255)
+            gx, gy = at(0.04, -40)  # the greater trochanter, the knob opposite the head
+            dr.ellipse((gx - 40, gy - 40, gx + 40, gy + 40), fill=255)
+            for s in (34, -34):
+                cx_, cy_ = at(0.97, s)
+                dr.ellipse((cx_ - 44, cy_ - 44, cx_ + 44, cy_ + 44), fill=255)
+        m = c.mask(fn)
+        c.shade(m, col)
+        c.marks(m, lambda dr: dr.line([at(0.15, 10), at(0.85, 14)], fill=light(col, 0.4), width=12))
+    femur((230, 230), (800, 800), dark(BONE, 0.06))
+    femur((800, 230), (230, 800), BONE)
+
+
 # Full item name -> start drawing
 SHAPES = {
     'Bone Lamellar Vest': lamellar, 'Bronze Brigandine': brigandine, 'Bronze Breastplate': breastplate,
@@ -732,7 +1095,13 @@ SHAPES = {
     'Cheese Wedge': cheese, 'Gizmo': gizmo, 'Bone Talisman': talisman, 'Silver Amulet': amulet,
     'Raw Deer Meat': loin, 'Raw Duck Meat': duck_breast, 'Raw Chicken Meat': drumstick, 'Raw Bat Meat': skewer,
     'Raw Lizard Meat': lizard_tail, 'Cooked Snake Meat': snake_spiral,
-    'Turtle Bones': turtle_shell, 'Duck Bones': duck_skull, 'Griffin Bones': griffin_skull, 'Wolf Bones': wolf_bones,
+    # bones: real anatomy (see mammal_skull)
+    'Bear Bones': bear_skull, 'Wolf Bones': wolf_skull, 'Pig Bones': pig_skull, 'Boar Bones': boar_skull,
+    'Rabbit Bones': rabbit_skull, 'Deer Bones': deer_skull, 'Sheep Bones': sheep_skull, 'Cow Bones': cow_skull,
+    'Gorlicorn Bones': horse_skull, 'Manticore Bones': lion_skull, 'Duck Bones': duck_skull_real,
+    'Griffin Bones': eagle_skull_real, 'Chicken Bones': chicken_bones_real, 'Fish Bones': fish_skeleton,
+    'Snake Bones': snake_skeleton, 'Lizard Bones': lizard_skeleton, 'Frog Bones': frog_skeleton,
+    'Bat Bones': bat_skeleton, 'Turtle Bones': turtle_carapace, 'Crab Bones': crab_claw, 'Bones': bone_pile,
 }
 
 
@@ -743,7 +1112,22 @@ def start(full, back_rgb):
         return None
     c = Pic(back_rgb)
     fn(c)
-    return c.im
+    return fill_frame(c.im, back_rgb)
+
+
+def fill_frame(im, back, size=820):
+    """Scales the drawing so its longer side is size px, centred: the model paints more detail into a bigger subject."""
+    diff = ImageChops.difference(im, Image.new('RGB', im.size, back)).convert('L').point(lambda v: 255 if v > 8 else 0)
+    box = diff.getbbox()
+    if not box:
+        return im
+    part = im.crop(box)
+    w, h = part.size
+    k = size / max(w, h)
+    part = part.resize((max(1, round(w * k)), max(1, round(h * k))), Image.LANCZOS)
+    out = Image.new('RGB', im.size, back)
+    out.paste(part, ((N - part.width) // 2, (N - part.height) // 2))
+    return out
 
 
 if __name__ == '__main__':

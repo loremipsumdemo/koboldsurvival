@@ -241,10 +241,15 @@ SEEDS = {'Leather Breeches': 1, 'Sulfur Ore': 1,
          'Steel Sollerets': 2, 'Steel Warboots': 1, 'Bone Wrappings': 2, 'Leather Cloak': 1, 'Bronze Helm': 2,
          'Silver Crown': 1, 'Short Bow': 1, 'Steel Greatsword': 1, 'Iron Warhammer': 2, 'Stone': 1, 'Trail Ration': 1,
          'Healing Herb': 1, 'Water': 1, 'Cheese Wedge': 1, 'Bone Talisman': 2, 'Silver Amulet': 1, 'Raw Deer Meat': 1,
-         'Raw Duck Meat': 2, 'Duck Bones': 1, 'Griffin Bones': 1, 'Wolf Bones': 2,
+         'Raw Duck Meat': 2,
          'Iron Coif': 11, 'Iron Great Helm': 10, 'Bronze Chausses': 11, 'Raw Lizard Meat': 10, 'Cooked Snake Meat': 10,
-         'Turtle Bones': 12, 'Gizmo': 10,
-         'Wood Arrows': 22, 'Bone Arrows': 22, 'Fire Arrows': 22, 'Crossbow Bolts': 21}
+         'Gizmo': 10,
+         'Wood Arrows': 22, 'Bone Arrows': 22, 'Fire Arrows': 22, 'Crossbow Bolts': 21,
+         # bones from real anatomy (round four)
+         'Bones': 30, 'Turtle Bones': 31, 'Duck Bones': 31, 'Griffin Bones': 32, 'Wolf Bones': 30, 'Bear Bones': 30,
+         'Pig Bones': 30, 'Boar Bones': 31, 'Rabbit Bones': 32, 'Deer Bones': 31, 'Sheep Bones': 31, 'Cow Bones': 31,
+         'Gorlicorn Bones': 30, 'Manticore Bones': 31, 'Chicken Bones': 32, 'Fish Bones': 32, 'Snake Bones': 31,
+         'Lizard Bones': 31, 'Frog Bones': 32, 'Bat Bones': 30, 'Crab Bones': 32}
 # Items the model can't draw from words alone (it paints orbs and gems for "cuisses"): these start from the item's
 # make_items.py drawing at 1024 px and are repainted by this much (1 = from scratch), keeping the object and framing.
 FROM_OLD = {name: 0.75 for name in (
@@ -330,6 +335,37 @@ EXTRA_NEG = {
 }
 # How much a drawn shape is repainted: low enough to keep its outline and colours, high enough to paint over it.
 SHAPE_DENOISE = 0.7
+# Bones (17 December): every bones item was a cartoon (a skull with eyes and a smile, bunny ears on a human skull).
+# Each now starts from its real anatomy (item_shapes.py: lateral-view skulls, real skeletons) and names the real
+# features, like a natural history specimen. SPECIMEN is added to each; NEG_SPECIMEN bans the cartoon look.
+SPECIMEN = ', anatomically accurate natural history museum specimen, bleached dry bone, no flesh'
+SUBJECTS.update({k: v + SPECIMEN for k, v in {
+    'Bear Bones': 'bear skull, side view, large rounded braincase with a sagittal crest, short broad muzzle, huge canine teeth, lower jaw',
+    'Wolf Bones': 'wolf skull, side view, long narrow muzzle, long canine fangs, sagittal crest, lower jaw',
+    'Pig Bones': 'domestic pig skull, side view, long straight snout with a flat end, high back of the skull, small tusks, lower jaw',
+    'Boar Bones': 'wild boar skull, side view, long wedge-shaped snout, large curved tusks rising from the lower jaw, high crest',
+    'Rabbit Bones': 'rabbit skull, side view, long narrow snout with a lattice of small holes on its side, very large round eye socket, long curved front incisors, no ears',
+    'Deer Bones': 'deer skull, side view, long slender muzzle, branching antler with several tines growing from the top of the skull',
+    'Sheep Bones': 'ram skull, side view, thick spiral horn with ridges curling around beside the skull, long muzzle',
+    'Cow Bones': 'cow skull, side view, long straight face, curved horn growing from the top of the skull, lower jaw',
+    'Gorlicorn Bones': 'horse skull, side view, very long face, a long gap between front teeth and cheek teeth, a single spiral purple horn on the forehead',
+    'Manticore Bones': 'lion skull, side view, short broad muzzle, huge canine fangs, and a curved black scorpion stinger segment beside it',
+    'Duck Bones': 'duck skull, side view, round braincase, large eye socket, long flat broad bill',
+    'Griffin Bones': 'eagle skull, side view, round braincase, large eye socket under a bony brow, big hooked golden beak',
+    'Chicken Bones': 'chicken drumstick bone and a Y-shaped wishbone, leftover bones from a meal',
+    'Fish Bones': 'fish skeleton, side view, skull, long spine with thin curved ribs, tail fin rays',
+    'Snake Bones': 'snake skeleton, side view, small skull, long S-curved spine of many vertebrae, many thin curved ribs',
+    'Lizard Bones': 'lizard skeleton seen from above, pointed skull, spine with short ribs, four splayed legs, long tapering tail',
+    'Frog Bones': 'frog skeleton seen from above, wide flat skull with big eye sockets, short spine, long folded hind legs',
+    'Bat Bones': 'bat skeleton with spread wings, the wing made of long finger bones with thin dark membrane between them',
+    'Turtle Bones': 'empty turtle carapace seen from above, real scute layout, five plates down the middle, four along each side, small plates round the rim',
+    'Crab Bones': 'empty crab claw shell, pale chalky exoskeleton, the pincer with a toothed fixed finger and a hinged finger',
+    'Bones': 'a femur, a rib and two small bones lying crossed',
+}.items()})
+NEG_SPECIMEN = ', cartoon, chibi, cute, mascot, smiling, grin, eyes, eyeballs, ears, fur, skin, human skull, halloween'
+SHAPE_BONES = [n for n in SUBJECTS if n.endswith('Bones')]
+BONES_DENOISE = 0.65
+
 # Ammunition is a family: the arrows share one seed (so the same painting with other heads) and are repainted less.
 SEED_AS = {'Bone Arrows': 'Wood Arrows', 'Fire Arrows': 'Wood Arrows'}
 SUBJECTS.update({
@@ -377,7 +413,7 @@ def negative(name):
     if name.startswith('Raw ') or name.startswith('Cooked ') or name == 'Roast Boar Leg':
         return NEGATIVE + NEG_MEAT
     if name.endswith('Bones'):
-        return NEGATIVE + NEG_BONES + NEG_SKULL
+        return NEGATIVE + NEG_BONES + NEG_SKULL + NEG_SPECIMEN
     if any(w in name for w in NO_FACE_WORDS):
         return NEGATIVE + NEG_FACE
     return NEGATIVE
@@ -665,7 +701,8 @@ def make_all(items, args):
         full = full_name(name, material)
         back = backdrop(name, material)
         prompt = STYLE.format(subject=subject(name, material), backdrop=back)
-        denoise = args.from_old or DENOISE.get(full) or (SHAPE_DENOISE if full in item_shapes.SHAPES else None) \
+        denoise = args.from_old or DENOISE.get(full) or (BONES_DENOISE if full in SHAPE_BONES else None) \
+            or (SHAPE_DENOISE if full in item_shapes.SHAPES else None) \
             or FROM_OLD.get(full) or FROM_OLD.get(name)
         neg = negative(name) + EXTRA_NEG.get(full, '')
         init = upload(init_image(name, material, back)) if denoise else None
