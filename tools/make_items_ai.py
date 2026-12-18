@@ -43,6 +43,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_items  # noqa: E402  (read_items: names, materials and file names from itemdb.txt)
+import item_shapes  # noqa: E402  (drawn starting shapes for items words alone get wrong)
 
 REPO = make_items.REPO
 OUT = make_items.OUT
@@ -233,7 +234,17 @@ BONES.update({
 })
 # A picked try per item: when one comes out wrong, rerun it with --seed 1, 2, ... and keep the good number here, so
 # a full rerun gives the same pictures.
-SEEDS = {'Leather Breeches': 1, 'Turtle Bones': 1, 'Sulfur Ore': 1}
+SEEDS = {'Leather Breeches': 1, 'Sulfur Ore': 1,
+         # the 17 December review (try numbers picked from --tries sheets; 10+ and 20+ are rounds two and three)
+         'Bone Lamellar Vest': 1, 'Bronze Brigandine': 2, 'Bronze Breastplate': 1, 'Bone Leggings': 1,
+         'Bronze Tassets': 1, 'Iron Cuisses': 1, 'Iron Greaves': 1, 'Silver Gilded Greaves': 2, 'Iron Sabatons': 1,
+         'Steel Sollerets': 2, 'Steel Warboots': 1, 'Bone Wrappings': 2, 'Leather Cloak': 1, 'Bronze Helm': 2,
+         'Silver Crown': 1, 'Short Bow': 1, 'Steel Greatsword': 1, 'Iron Warhammer': 2, 'Stone': 1, 'Trail Ration': 1,
+         'Healing Herb': 1, 'Water': 1, 'Cheese Wedge': 1, 'Bone Talisman': 2, 'Silver Amulet': 1, 'Raw Deer Meat': 1,
+         'Raw Duck Meat': 2, 'Duck Bones': 1, 'Griffin Bones': 1, 'Wolf Bones': 2,
+         'Iron Coif': 11, 'Iron Great Helm': 10, 'Bronze Chausses': 11, 'Raw Lizard Meat': 10, 'Cooked Snake Meat': 10,
+         'Turtle Bones': 12, 'Gizmo': 10,
+         'Wood Arrows': 22, 'Bone Arrows': 22, 'Fire Arrows': 22, 'Crossbow Bolts': 21}
 # Items the model can't draw from words alone (it paints orbs and gems for "cuisses"): these start from the item's
 # make_items.py drawing at 1024 px and are repainted by this much (1 = from scratch), keeping the object and framing.
 FROM_OLD = {name: 0.75 for name in (
@@ -249,6 +260,96 @@ FROM_OLD = {name: 0.75 for name in (
     'Cooked Fish',
     'Chicken Bones', 'Boar Bones', 'Rabbit Bones', 'Crab Bones', 'Turtle Bones', 'Frog Bones')}
 GREEN_THINGS = ('Herb', 'Tunic', 'Antidote', 'Amulet', 'Oak', 'Turtle', 'Lizard', 'Frog', 'Apple')
+
+# Third pass (review of all 166): items that came out as grids, bars, rakes, faces in hoods or the wrong thing start
+# from a drawn shape (tools/item_shapes.py: true silhouette, shaded, real material pattern) instead of make_items.py's
+# blocky drawing, with these subjects. A shape wins over FROM_OLD.
+SUBJECTS.update({
+    'Bone Lamellar Vest': 'sleeveless armor vest of small overlapping ivory bone scales laced with brown leather, front view, empty armor, laid flat',
+    'Bronze Brigandine': 'sleeveless red cloth armor vest studded with rows of bronze rivets, leather straps with brass buckles, empty, laid flat',
+    'Bronze Breastplate': 'polished bronze breastplate, curved metal chest armor with a center ridge, front view, empty armor',
+    'Bone Leggings': 'pair of brown leather pants covered in overlapping ivory bone scales, laid flat, empty',
+    'Bronze Chausses': 'pair of bronze chainmail pants of fine metal rings with a leather belt, laid flat, empty',
+    'Bronze Tassets': 'two bronze armor plate skirts of three overlapping lames hanging from a leather belt, empty armor',
+    'Iron Cuisses': 'pair of iron thigh armor plates with round knee cops and leather straps, empty armor pieces',
+    'Iron Greaves': 'pair of iron shin guard armor plates with leather straps, empty armor',
+    'Silver Gilded Greaves': 'pair of polished silver shin guard armor plates with gold trim edges, empty armor',
+    'Iron Sabatons': 'pair of iron plate armor shoes of overlapping metal bands, side view, empty footwear',
+    'Steel Sollerets': 'pair of long pointed steel plate armor shoes of overlapping metal bands, side view, empty footwear',
+    'Steel Warboots': 'pair of tall heavy steel armored boots with spikes on the shin and toe, side view, empty footwear',
+    'Bone Wrappings': 'roll of pale linen bandage wrap, rolled cloth with a loose end, tied with a leather strip',
+    'Leather Cloak': 'red cloth cape cloak laid flat with folds, gold round clasp at the collar, no hood, empty, nobody',
+    'Leather Hood': 'empty brown leather hood with a short shoulder cape, side view, nobody inside',
+    'Iron Coif': 'empty iron chainmail hood with a shoulder cape, side view, nobody inside',
+    'Iron Great Helm': 'iron great helm, flat-topped cylindrical knight helmet with a narrow eye slit and breathing holes, empty helmet',
+    'Bronze Helm': 'bronze helmet with a brim and a nose guard, side view, empty helmet',
+    'Silver Crown': 'silver royal crown with five points tipped with silver balls, red and blue gems on the band',
+    'Wood Arrows': 'three wooden arrows with steel arrowheads and red feather fletching, side by side, tied with string, diagonal',
+    'Bone Arrows': 'three wooden arrows with white bone arrowheads and white feather fletching, side by side, tied with string, diagonal',
+    'Fire Arrows': 'three wooden arrows with burning flaming tips and red fletching, side by side, tied with string, diagonal',
+    'Crossbow Bolts': 'three short thick crossbow bolts with iron heads and red fletching, tied with leather, diagonal',
+    'Short Bow': 'short wooden recurve bow with a leather grip and a straight bowstring, vertical, no arrow',
+    'Long Bow': 'long wooden longbow with a leather grip and a straight bowstring, diagonal, no arrow',
+    'Steel Greatsword': 'large steel two-handed greatsword with a wide blade, gold crossguard and leather grip, diagonal',
+    'Iron Warhammer': 'iron war hammer with a square hammer head on a long wooden handle, diagonal',
+    'Iron Ingot': 'single grey iron ingot, trapezoid metal bar, matte metal',
+    'Stone': 'single rough matte grey stone rock, round boulder with cracks, not a crystal, not shiny',
+    'Trail Ration': 'small tan cloth sack tied at the top with a leather strip, travel food bag',
+    'Healing Herb': 'bundle of fresh green healing herb leaves with a small pink flower, stems tied with twine',
+    'Water': 'small wooden bucket with iron bands and a metal handle, full of clear blue water',
+    'Cheese Wedge': 'triangular wedge of yellow cheese with holes and an orange rind',
+    'Gizmo': 'small brass clockwork gadget of two cogwheels and a coil spring',
+    'Bone Talisman': 'round carved bone disc talisman with a red rune, hanging on a leather cord with red beads',
+    'Silver Amulet': 'silver chain necklace with an oval silver pendant holding a green gem',
+    'Raw Deer Meat': 'raw red venison loin tied with string, a single raw butcher meat cut',
+    'Raw Duck Meat': 'raw red duck breast fillet with pale skin on top, a single raw butcher meat cut',
+    'Raw Chicken Meat': 'raw pink chicken drumstick with a white bone end, a single raw butcher meat cut',
+    'Raw Bat Meat': 'wooden skewer with three small chunks of dark red raw meat',
+    'Raw Lizard Meat': 'raw red lizard tail meat, a curved tapering piece with faint scale lines',
+    'Cooked Snake Meat': 'roasted golden brown snake meat coiled in a spiral, a single piece of cooked meat',
+    'Turtle Bones': 'empty bleached white turtle shell, a dome of hexagon plates, dry bone',
+    'Duck Bones': 'bleached white duck skull seen from the side, long flat yellow bill, empty eye socket, dry bone',
+    'Griffin Bones': 'bleached white eagle skull seen from the side, hooked golden beak, empty eye socket, dry bone',
+    'Wolf Bones': 'two crossed white bones with a wolf fang in the middle, dry bones',
+})
+# Round two: these went green, kept eyes or heads, or became a clam at 0.7, so they are repainted less (keeping the
+# shape's colours) with firmer words and their own negatives.
+SUBJECTS.update({
+    'Bronze Chausses': 'pair of shiny orange bronze metal chainmail pants made of bronze rings, leather belt, laid flat, empty',
+    'Iron Coif': 'empty grey steel chainmail hood with a shoulder cape, silver grey metal rings, side view, nobody inside',
+    'Iron Great Helm': 'iron great helm, flat-topped cylindrical knight helmet with a narrow pitch black empty eye slit and breathing holes, empty helmet',
+    'Gizmo': 'shiny golden brass clockwork gadget of two polished brass cogwheels and a steel coil spring',
+    'Raw Lizard Meat': 'raw red meat cut from a lizard tail, a curved tapering butcher meat piece with a pale cut end, no head',
+    'Cooked Snake Meat': 'roasted golden brown meat coiled in a flat spiral like a sausage, cooked meat, no head',
+    'Turtle Bones': 'empty bleached ivory turtle carapace, one domed shell of hexagon plates seen from above at an angle, dry bone',
+})
+EXTRA_NEG = {
+    'Bronze Chausses': ', green, cloth, fabric', 'Iron Coif': ', green, blue', 'Iron Great Helm': ', glowing eyes, eyes in the slit',
+    'Gizmo': ', rust, rusty, brown', 'Raw Lizard Meat': ', head, eyes, snake, eel, mouth, living animal',
+    'Cooked Snake Meat': ', head, eyes, snake head, mouth', 'Turtle Bones': ', clam, oyster, seashell, purple, lid',
+}
+# How much a drawn shape is repainted: low enough to keep its outline and colours, high enough to paint over it.
+SHAPE_DENOISE = 0.7
+# Ammunition is a family: the arrows share one seed (so the same painting with other heads) and are repainted less.
+SEED_AS = {'Bone Arrows': 'Wood Arrows', 'Fire Arrows': 'Wood Arrows'}
+SUBJECTS.update({
+    'Wood Arrows': 'three long thin wooden arrows fanned out, steel arrowheads, red feather fletching, diagonal',
+    'Bone Arrows': 'three long thin wooden arrows fanned out, white bone arrowheads, white feather fletching, diagonal',
+    'Fire Arrows': 'three long thin wooden arrows fanned out, burning flaming tips, red feather fletching, diagonal',
+    'Crossbow Bolts': 'three short thick crossbow bolts fanned out, broad iron heads, short stubby red vanes, quarrels, diagonal',
+})
+EXTRA_NEG.update({n: ', bow, crossbow, raft, ladder, fence, rope bundle' for n in
+                  ('Wood Arrows', 'Bone Arrows', 'Fire Arrows', 'Crossbow Bolts')})
+DENOISE = {'Wood Arrows': 0.6, 'Bone Arrows': 0.6, 'Fire Arrows': 0.6, 'Crossbow Bolts': 0.6,
+           'Bronze Chausses': 0.55, 'Iron Coif': 0.55, 'Iron Great Helm': 0.55, 'Gizmo': 0.6, 'Raw Lizard Meat': 0.55,
+           'Cooked Snake Meat': 0.6, 'Turtle Bones': 0.6}
+# Hoods, helmets and empty armour came back with a face or a little figure inside; skulls with cartoon eyes.
+NEG_FACE = ', face, eyes, mouth, head, mannequin, person, character, creature, ghost'
+NEG_SKULL = ', cartoon eyes, eyeballs, glowing eyes, smile, grin'
+NO_FACE_WORDS = ('Hood', 'Coif', 'Helm', 'Visor', 'Bascinet', 'Sallet', 'Cloak', 'Vest', 'Brigandine', 'Breastplate',
+                 'Cuirass', 'Chestplate', 'Plate', 'Hauberk', 'Tunic', 'Jerkin', 'Leggings', 'Chausses', 'Tassets',
+                 'Cuisses', 'Greaves', 'Breeches', 'Trousers', 'Boots', 'Sabatons', 'Sollerets', 'Warboots', 'Shoes',
+                 'Sandals', 'Wrappings')
 
 
 def full_name(name, material):
@@ -276,7 +377,9 @@ def negative(name):
     if name.startswith('Raw ') or name.startswith('Cooked ') or name == 'Roast Boar Leg':
         return NEGATIVE + NEG_MEAT
     if name.endswith('Bones'):
-        return NEGATIVE + NEG_BONES
+        return NEGATIVE + NEG_BONES + NEG_SKULL
+    if any(w in name for w in NO_FACE_WORDS):
+        return NEGATIVE + NEG_FACE
     return NEGATIVE
 
 
@@ -296,7 +399,11 @@ BACKDROP_RGB = {'green': (40, 200, 70), 'blue': (40, 90, 230)}
 
 
 def init_image(name, material, back):
-    """make_items.py's drawing of the item at 1024 x 1024 on the backdrop colour: the shape the painting starts from."""
+    """The picture the painting starts from at 1024 x 1024 on the backdrop colour: the item's drawn shape
+    (item_shapes.py) if it has one, else make_items.py's drawing."""
+    shape = item_shapes.start(full_name(name, material), BACKDROP_RGB[back])
+    if shape is not None:
+        return shape
     old = make_items.S
     make_items.S = 32  # its 32-unit grid at 32 pixels a unit
     try:
@@ -500,7 +607,13 @@ def main():
                     help='start every chosen item from its make_items.py drawing, repainted this much (0.5 to 0.8)')
     ap.add_argument('--start', action='store_true', help='start ComfyUI if it is not running, and stop it at the end')
     ap.add_argument('--comfy', default=r'C:\CPP\CustomComfyUI', help='the portable ComfyUI folder --start runs')
+    ap.add_argument('--keep', action='append', default=[], metavar='"NAME=N"',
+                    help='make the sprite from try N of a --tries run (items_big/<picture>_tryN.png) without painting '
+                         'again; then put N in SEEDS so a full rerun paints the same')
     args = ap.parse_args()
+    if args.keep:
+        keep_tries(args.keep)
+        return
     ids = parse_ids(args.ids)
     items = [it for it in make_items.read_items()
              if args.all or it[0] in ids or it[1] in args.names or full_name(it[1], it[2]) in args.names]
@@ -527,6 +640,24 @@ def main():
     print('sheet', sheet)
 
 
+def keep_tries(keeps):
+    by_name = {full_name(name, material): (n, picture) for n, name, material, picture in make_items.read_items()}
+    rows = []
+    for k in keeps:
+        full, _, num = k.rpartition('=')
+        if full not in by_name:
+            raise SystemExit('no item named ' + full)
+        n, picture = by_name[full]
+        src = os.path.join(BIG, picture[:-4] + '_try%d.png' % int(num))
+        cut = Image.open(src).convert('RGBA')
+        big, spr = to_sprite(cut.convert('RGB'), cut.getchannel('A'))
+        big.save(os.path.join(BIG, picture))
+        spr.save(os.path.join(OUT, picture))
+        rows.append((n, full, spr))
+        print('kept try %s of %s' % (num, picture), flush=True)
+    contact_sheet(rows, os.path.join(PREVIEW, 'items_kept.png'))
+
+
 def make_all(items, args):
     rows = []
     for n, name, material, picture in items:
@@ -534,20 +665,22 @@ def make_all(items, args):
         full = full_name(name, material)
         back = backdrop(name, material)
         prompt = STYLE.format(subject=subject(name, material), backdrop=back)
-        denoise = args.from_old or FROM_OLD.get(full) or FROM_OLD.get(name)
+        denoise = args.from_old or DENOISE.get(full) or (SHAPE_DENOISE if full in item_shapes.SHAPES else None) \
+            or FROM_OLD.get(full) or FROM_OLD.get(name)
+        neg = negative(name) + EXTRA_NEG.get(full, '')
         init = upload(init_image(name, material, back)) if denoise else None
         if args.tries > 1:  # several tries side by side to pick from; data/item is left alone
             for t in range(args.tries):
                 wait_for_no_game()
                 extra = args.seed + t
-                rgb, mask = run(prompt, negative(name), seed_for(full, extra), args.model, init, denoise or 1.0)
+                rgb, mask = run(prompt, neg, seed_for(SEED_AS.get(full, full), extra), args.model, init, denoise or 1.0)
                 big, spr = to_sprite(rgb, mask)
                 big.save(os.path.join(BIG, picture[:-4] + '_try%d.png' % extra))
                 rows.append((n, '%s #%d' % (full, extra), spr))
                 print('try %d of %s' % (extra, picture), flush=True)
             continue
         t0 = time.time()
-        rgb, mask = run(prompt, negative(name), seed_for(full, args.seed + SEEDS.get(full, 0)), args.model, init, denoise or 1.0)
+        rgb, mask = run(prompt, neg, seed_for(SEED_AS.get(full, full), args.seed + SEEDS.get(full, 0)), args.model, init, denoise or 1.0)
         big, spr = to_sprite(rgb, mask)
         big.save(os.path.join(BIG, picture))
         if not args.preview:

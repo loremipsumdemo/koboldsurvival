@@ -45,8 +45,10 @@ Open bugs seen in the runs:
 
 ## 4. Item sprites
 
-All 167 items have a painted sprite. Checked by eye on a contact sheet (out/art_preview). Known weak spots: the thinnest
-weapons (rapier, swords, greatsword) are small at 64 px because they are drawn on the diagonal.
+All 166 items have a painted sprite. Checked by eye on a contact sheet (out/art_preview) and in the Debug Room
+(`KOBOLD_CAPTURE=objects`, the items view). A review on 17 December found 46 that came out as grids, bars, rakes, faces
+in hoods or the wrong thing; those now start from drawn shapes (tools/item_shapes.py) and were repainted. Known weak
+spots: the thinnest weapons (rapier, swords) are small at 64 px because they are drawn on the diagonal.
 
 ## 5. The rest of docs/test-plan.md
 
