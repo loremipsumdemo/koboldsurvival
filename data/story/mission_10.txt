@@ -1,0 +1,54 @@
+# Story Mode, mission 10: The Reckoning. Read by src/story.cpp (every line kind is in src/story.h).
+# The end of both threads. Verdant, whose scout started it all in mission 1, goes up to Garnet's Hold to end the raids.
+title STORY_10_TITLE
+brief STORY_10_BRIEF
+map map_10
+play verdant
+onmap garnet thicket
+voice jade dawn
+day 240
+hour 8
+par 240
+stand verdant thicket 50
+stand verdant garnet -100
+
+altar you 22 24
+unit you 26 26 count=5 tag=blade
+unit you 22 28 count=3 tag=bow
+gear blade short_sword
+gear blade kite_shield
+gear blade cap
+gear blade tunic
+gear bow short_bow
+gear bow wood_arrows 40
+gear bow cap
+prop PrisonerCage you 60 52 tag=cage
+unit thicket 56 56 tag=envoy
+role envoy citizen
+altar garnet 98 100
+unit garnet 94 94 count=3 tag=guard gear=short_sword+cap
+unit garnet 100 92 tag=archer gear=short_bow+wood_arrows:30
+unit garnet 97 97 tag=warlord gear=mace+cap+tunic
+role guard guard
+role archer guard
+role warlord guard
+keep warlord
+
+goal talked envoy STORY_10_GOAL_TALK
+demo talk envoy
+goal down garnet 5 STORY_10_GOAL_HOLD
+demo attack garnet
+demo carry warlord PrisonerCage
+goal inprop warlord PrisonerCage STORY_10_GOAL_CAGE
+demo carry warlord PrisonerCage
+
+fail lost 5 STORY_10_FAIL_LOST
+fail dead warlord STORY_10_FAIL_DEAD
+fail hour 17 STORY_10_FAIL_DARK
+
+line start you garnet STORY_10_START_CALL STORY_10_START_RESPONSE
+line goal 1 thicket you STORY_10_TALK_CALL STORY_10_TALK_RESPONSE
+line goal 2 garnet you STORY_10_HOLD_CALL STORY_10_HOLD_RESPONSE
+line win jade you STORY_10_WIN_CALL STORY_10_WIN_RESPONSE
+line win dawn thicket STORY_10_WIN2_CALL STORY_10_WIN2_RESPONSE
+line fail garnet you STORY_10_FAIL_CALL STORY_10_FAIL_RESPONSE

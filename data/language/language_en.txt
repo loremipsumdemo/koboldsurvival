@@ -2464,3 +2464,59 @@ STORY_7_WIN_CALL	The road is safer for your walk on it, {0}. Come again; bring m
 STORY_7_WIN_RESPONSE	We will, {0}, and we will bring healers for your road guards.
 STORY_7_FAIL_CALL	Thank you for the herbs, {0}. The road thanks you too.
 STORY_7_FAIL_RESPONSE	Fevers do not care who holds the herbs, {0}. Neither will we, next time.
+STORY_8_TITLE	Salvage
+STORY_8_BRIEF	The spring storms sank an Amber cargo ship on the Shoals. At low tide the sandbars join the islands, and Tidal knows where the pieces washed up: a coin chest on the south island's beach and the iron hold on the east island, where snakes nest in the scrub. Walk the bars, salvage the gold and the iron, and get back before the tide does.
+STORY_8_GOAL_COINS	Take the gold from the wreck on the south island
+STORY_8_GOAL_SNAKES	Bring down the 3 snakes on the east island
+STORY_8_GOAL_IRON	Take the 8 Iron Ingots from the ship's hold
+STORY_8_GOAL_HOME	Bring 3 divers home
+STORY_8_FAIL_LOST	Too many divers fell on the Shoals.
+STORY_8_FAIL_TIDE	The tide came in over the sandbars.
+STORY_8_START_CALL	That was our cargo on the Shoals, {0}. We will pay a tenth of it for its return.
+STORY_8_START_RESPONSE	A tenth of a wreck is a tenth of nothing, {0}. The sea pays a third.
+STORY_8_COINS_CALL	We have your coins, {0}. The iron is still out there, under the snakes.
+STORY_8_COINS_RESPONSE	A third, then, {0}. Just bring it all in.
+STORY_8_IRON_CALL	Is that the iron? Every ingot, {0}?
+STORY_8_IRON_RESPONSE	Every one, {0}. We count better than the sea does.
+STORY_8_WIN_CALL	Two thirds of a cargo is more than we had this morning, {0}. Thank you.
+STORY_8_WIN_RESPONSE	The sea roads are ours to keep, {0}. Ship with us next time.
+STORY_8_FAIL_CALL	The sea keeps what it takes, {0}. So it seems, do you.
+STORY_8_FAIL_RESPONSE	We will dive again at the next low tide, {0}.
+STORY_9_TITLE	Triage
+STORY_9_BRIEF	Umber's raiders fell on Solar's trade column at Ashford in the night and left four of its people lying in the meadow. Dawn owes Solar for the winter pass. Light a Campfire at the meadow's edge, lay four Bedrolls by it, and carry each of the wounded in before they bleed out, or before the wolves that follow every battle find them.
+STORY_9_GOAL_FIRE	Light a Campfire at the meadow's edge
+STORY_9_GOAL_BEDROLLS	Lay 4 Bedrolls by the fire
+STORY_9_GOAL_WOUNDED	Carry the 4 wounded to the Bedrolls
+STORY_9_FAIL_DEAD	One of the wounded died in the meadow.
+STORY_9_FAIL_LOST	Too many healers fell.
+STORY_9_FAIL_DARK	Night fell with the wounded still in the field.
+STORY_9_START_CALL	We see your people in the meadow, {0}. We are coming for them.
+STORY_9_START_RESPONSE	Hurry, {0}. They were alive at dawn.
+STORY_9_BEDS_CALL	Four beds by a fire. You came ready, {0}.
+STORY_9_BEDS_RESPONSE	We always come ready, {0}. It is the only way we know.
+STORY_9_WOLVES_CALL	Wolves on the river bank, {0}. Keep your heads down; we are nearly done.
+STORY_9_WOLVES_RESPONSE	We are in no state to do otherwise, {0}.
+STORY_9_WIN_CALL	All four alive, {0}. Solar will not forget Ashford, or who came for us.
+STORY_9_WIN_RESPONSE	Then remember Umber too, {0}. Someone has to answer for this.
+STORY_9_FAIL_CALL	Healers on a battlefield, {0}? Brave, or slow.
+STORY_9_FAIL_RESPONSE	We will be both next time, {0}, and you will need us.
+STORY_10_TITLE	The Reckoning
+STORY_10_BRIEF	It started with a Verdant scout left in a fen. Since then Garnet has raided the ford, the hollow, the road and Ashford. Verdant goes up to Garnet's Hold to end it: talk with Thicket's envoy at the old watchtower, take the switchback road up to the plateau, down every one of Garnet's guards, and carry the beaten warlord down to the Prisoner Cage by the watchtower.
+STORY_10_GOAL_TALK	Talk with Thicket's envoy at the watchtower
+STORY_10_GOAL_HOLD	Down all 5 of Garnet's Hold
+STORY_10_GOAL_CAGE	Shut the warlord in the Prisoner Cage
+STORY_10_FAIL_LOST	Too many of Verdant fell on the road up.
+STORY_10_FAIL_DEAD	The warlord died. Garnet will call it murder, and the raids will go on.
+STORY_10_FAIL_DARK	Night fell on the badlands with Garnet's Hold still standing.
+STORY_10_START_CALL	You took our scout's blades at the ford, {0}. We have come for the rest of the debt.
+STORY_10_START_RESPONSE	Come up, then, {0}. There is only one road, and we are at the top of it.
+STORY_10_TALK_CALL	Thicket held its wall alone, {0}. Today it will stand witness to your prisoner.
+STORY_10_TALK_RESPONSE	That is more than enough, {0}. Keep the cage shut.
+STORY_10_HOLD_CALL	Enough. Garnet yields, {0}.
+STORY_10_HOLD_RESPONSE	Then walk down with us, {0}, and answer for all of it.
+STORY_10_WIN_CALL	A Verdant scout, a Jade herbalist, and now Garnet in a cage, {0}. Who would have guessed?
+STORY_10_WIN_RESPONSE	You did, {0}, when you would not leave one of us in the fen.
+STORY_10_WIN2_CALL	Send the warlord's guards to us when they wake, {0}. Their wounds are not their fault.
+STORY_10_WIN2_RESPONSE	They will come, {0}. And then, perhaps, some peace.
+STORY_10_FAIL_CALL	One road up, {0}, and you could not climb it.
+STORY_10_FAIL_RESPONSE	We will be back, {0}, with everyone you ever raided.

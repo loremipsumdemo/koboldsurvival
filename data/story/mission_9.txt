@@ -1,0 +1,43 @@
+# Story Mode, mission 9: Triage. Read by src/story.cpp (every line kind is in src/story.h).
+# Umber's raiders hit Solar's column at Ashford; Dawn, who healed Solar's elder in mission 6, comes for the wounded.
+title STORY_9_TITLE
+brief STORY_9_BRIEF
+map map_9
+play dawn
+onmap solar
+voice umber
+day 160
+hour 8
+par 180
+stand dawn solar 60
+
+altar you 28 62
+unit you 31 64 count=4 tag=healer
+gear healer dagger
+gear healer cap
+unit solar 60 70 tag=hurt1
+unit solar 72 52 tag=hurt2
+unit solar 84 80 tag=hurt3
+unit solar 66 90 tag=hurt4
+down hurt
+mob Wolf 120 100 count=2 tag=wolf at=10.5 go=70,70
+
+goal built Campfire 1 STORY_9_GOAL_FIRE
+demo build Campfire 36 64 2
+goal built Bedroll 4 STORY_9_GOAL_BEDROLLS
+demo build Bedroll 38 61 1
+demo build Bedroll 38 64 1
+demo build Bedroll 38 67 1
+demo build Bedroll 35 68 1
+goal inprop hurt Bedroll 4 STORY_9_GOAL_WOUNDED
+demo carry hurt Bedroll
+
+fail dead hurt STORY_9_FAIL_DEAD
+fail lost 3 STORY_9_FAIL_LOST
+fail hour 15 STORY_9_FAIL_DARK
+
+line start you solar STORY_9_START_CALL STORY_9_START_RESPONSE
+line goal 2 solar you STORY_9_BEDS_CALL STORY_9_BEDS_RESPONSE
+line hour 10.5 you solar STORY_9_WOLVES_CALL STORY_9_WOLVES_RESPONSE
+line win solar you STORY_9_WIN_CALL STORY_9_WIN_RESPONSE
+line fail umber you STORY_9_FAIL_CALL STORY_9_FAIL_RESPONSE

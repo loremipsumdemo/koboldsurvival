@@ -486,7 +486,108 @@ def map_7():
     c.write("map_7")
 
 
-MAPS = {1: map_1, 2: map_2, 3: map_3, 4: map_4, 5: map_5, 6: map_6, 7: map_7}
+def map_8():
+    """Salvage: the Shoals, open sea with four islands joined by sandbars that stand clear at low tide. Tidal's camp is
+    on the west island; one wreck lies on the south island's beach, another on the east island, where snakes live in the
+    scrub."""
+    c = canvas(128, 'w', 88)
+    c.border(5)
+    islands = {'home': (26, 64, 15), 'north': (62, 100, 12), 'east': (100, 70, 14), 'south': (66, 24, 12)}
+    for (x, z, r) in islands.values():
+        c.disc(x, z, r + 5, '~', only='w')
+        c.disc(x, z, r + 2, 'b', only='w~')
+        c.disc(x, z, r, '.', only='b')
+    # Sandbars: home to south, home to north, north to east
+    for a, b in (('home', 'south'), ('home', 'north'), ('north', 'east')):
+        (ax, az, _), (bx, bz, _) = islands[a], islands[b]
+        bar = c.wander((ax, az), (bx, bz), 5, step=6)
+        c.path(bar, 7, '~', only='w')
+        c.path(bar, 4, 's', only='w~')
+    # Palms and scrub inland, rocks on the beaches
+    c.scatter('t', '.', 0.07, spacing=3)
+    c.disc(104, 74, 6, 'f', only='.')
+    c.scatter('T', 'f', 0.25, spacing=2)
+    c.scatter('o', 'b', 0.01, spacing=6)
+    c.hills(16.0, 2, keep_flat=[(26, 64, 6)])
+    c.must_connect((26, 64), (66, 22), (104, 72), (62, 100))
+    c.write("map_8")
+
+
+def map_9():
+    """Triage: Ashford Meadow the morning after Umber's raid on Solar's column. A broad meadow runs down to a river on
+    the east; the burned hamlet of Ashford sits in the middle, its ground scorched to clay and gravel and strewn with
+    stones; the wounded lie across the field; Dawn sets up at the meadow's west edge by the woods."""
+    c = canvas(128, '.', 99)
+    c.border(5)
+    river = c.wander((112, 4), (106, 124), 5, step=7)
+    c.path(river, 12, '~', only='.')
+    c.path(river, 7, 'w', only='~')
+    c.path(river, 15, 'm', only='.')
+    # Woods behind Dawn's camp; the scorched hamlet; trampled tracks across the field
+    for (x, z, r) in ((12, 30, 10), (14, 100, 12), (40, 116, 8)):
+        c.disc(x, z, r, 'f', only='.')
+    for (x, z, r) in ((70, 66, 13), (58, 80, 6), (82, 54, 7)):
+        c.disc(x, z, r, 'c', only='.m')
+        c.disc(x, z, r * 0.5, 'g', only='c')
+    for a, b in (((30, 64), (100, 60)), ((40, 30), (90, 100))):
+        c.path(c.wander(a, b, 4, step=6), 1.4, 'a', only='.c')
+    c.scatter('o', 'cg', 0.03, spacing=3)
+    c.scatter('T', 'f', 0.3, spacing=1)
+    c.scatter('t', '.', 0.008, spacing=6)
+    c.hills(30.0, 2, keep_flat=[(30, 64, 8)])
+    c.must_connect((30, 64), (60, 70), (72, 52), (84, 80), (66, 90))
+    c.write("map_9")
+
+
+def map_10():
+    """Garnet's Hold: red badlands of clay and bare rock. Garnet's hold stands on a plateau in the north-east, walled by
+    cliff on every side but one switchback road; Verdant gathers at the forest edge in the south-west; the shell of an
+    old watchtower stands halfway, where Thicket's envoy waits."""
+    c = canvas(128, 'c', 1010)
+    c.border(5)
+    for z in range(c.n):
+        for x in range(c.n):
+            n = c.noise(x, z, 9.0)
+            if c.t[z][x] != 'c':
+                continue
+            if n > 0.62:
+                c.t[z][x] = 'k'
+            elif n < 0.25:
+                c.t[z][x] = 'a'
+    # The forest edge in the south-west
+    for (x, z, r) in ((14, 14, 16), (34, 8, 9), (8, 36, 9)):
+        c.disc(x, z, r, 'f', only='cak')
+    c.disc(24, 26, 7, '.', only='fcak')
+    # The plateau, its cliff ring, and the one road up
+    px, pz = 96, 96
+    for z in range(c.n):
+        for x in range(c.n):
+            d = math.hypot(x - px, z - pz) + c.noise(x, z, 5.0) * 4
+            if d < 18:
+                c.t[z][x] = 'g' if d < 9 else 'k'
+                c.lift[z][x] = 6
+            elif d < 23:
+                c.t[z][x] = 'C'
+    ramp = [(px - 4, pz - 20), (px - 14, pz - 24), (px - 22, pz - 30)]
+    c.path([(px - 2, pz - 12)] + ramp, 4, 'r', only='Ckcag')
+    for i, (x, z) in enumerate([(px - 2, pz - 12)] + ramp):
+        c.disc(x, z, 3, 'r', only='rCk')
+    for z in range(c.n):
+        for x in range(c.n):
+            if c.t[z][x] == 'r' and z < pz - 10 and x < px + 4:
+                d = math.hypot(x - px, z - pz)
+                c.lift[z][x] = max(0, min(6, int(round(6 - (d - 18) * 0.35))))
+    # The road from the forest to the foot of the ramp, past the old watchtower
+    c.path(c.wander((24, 26), (px - 22, pz - 30), 4, step=6), 2.0, 'r', only='cak.')
+    c.disc(56, 54, 5, 'x', only='cakr')
+    c.scatter('T', 'f', 0.3, spacing=1)
+    c.scatter('o', 'kx', 0.04, spacing=3)
+    c.hills(22.0, 2, keep_flat=[(24, 26, 6), (56, 54, 4), (px, pz, 15)])
+    c.must_connect((24, 26), (56, 54), (px, pz))
+    c.write("map_10")
+
+
+MAPS = {1: map_1, 2: map_2, 3: map_3, 4: map_4, 5: map_5, 6: map_6, 7: map_7, 8: map_8, 9: map_9, 10: map_10}
 
 if __name__ == "__main__":
     which = [int(a) for a in sys.argv[1:]] or sorted(MAPS)

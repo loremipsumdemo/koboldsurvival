@@ -25,7 +25,7 @@ class ChunkSource;
 enum class StoryGoalKind {
     Stock,      // stock <item> <n>: your stores hold n of the item
     Built,      // built <prop> <n>: n finished props of the kind are yours
-    InProp,     // inprop <tag> <prop>: the unit tagged lies in (occupies) a prop of the kind
+    InProp,     // inprop <tag> <prop> [n]: the unit tagged lies in (occupies) a prop of the kind; or n of a group tagged
     Awake,      // awake <tag>: the unit tagged is up again (not knocked out)
     Down,       // down <faction> <n>: n units of the faction are out of the fight (knocked out, caged or dead)
     Caged,      // caged <faction> <n>: n units of the faction are locked in your Prisoner Cages
@@ -50,7 +50,7 @@ struct StoryGoal {
 enum class StoryFailKind { Hour, Lost, Dead, Gone };
 struct StoryFail {
     StoryFailKind kind = StoryFailKind::Hour;
-    std::string what;          // a tag (dead, gone)
+    std::string what;          // a tag (dead: the unit, or any of a group; gone)
     float value = 0.0f;        // the hour, or how many of your units lost
     std::string textKey;       // why, for the fail screen
 };
@@ -65,7 +65,7 @@ struct StoryLine {
 
 // One thing set out at the start
 struct StoryPlace {
-    enum class Kind { Unit, Mob, Prop, Altar, Item, Fill, Gear, Down, Role, Cage };
+    enum class Kind { Unit, Mob, Prop, Altar, Item, Fill, Gear, Down, Role, Cage, Keep };   // Keep: once knocked out, stays out
     Kind kind = Kind::Unit;
     int faction = 0;
     std::string key;           // prop, mob or item key; the role (citizen, military, guard)

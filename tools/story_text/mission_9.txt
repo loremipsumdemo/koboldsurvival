@@ -1,0 +1,73 @@
+# Mission 9: Triage. You are Dawn; Solar (the wounded) on the map; Umber (the raiders), a voice.
+# In a CALL, {0} is the faction answering; in a RESPONSE, {0} is the faction that called.
+STORY_9_TITLE
+Triage
+伤员分诊
+
+STORY_9_BRIEF
+Umber's raiders fell on Solar's trade column at Ashford in the night and left four of its people lying in the meadow. Dawn owes Solar for the winter pass. Light a Campfire at the meadow's edge, lay four Bedrolls by it, and carry each of the wounded in before they bleed out, or before the wolves that follow every battle find them.
+赭土的突袭者在夜里袭击了太阳在灰浅滩的商队，留下四个人倒在草地上。黎明欠太阳一份冬季山口的人情。在草地边缘点起营火，在旁边铺好四个铺盖卷，在伤员流血而亡之前，或在每场战斗后都会跟来的狼群找到他们之前，把每一个人抬进来。
+
+STORY_9_GOAL_FIRE
+Light a Campfire at the meadow's edge
+在草地边缘点起营火
+
+STORY_9_GOAL_BEDROLLS
+Lay 4 Bedrolls by the fire
+在营火旁铺好 4 个铺盖卷
+
+STORY_9_GOAL_WOUNDED
+Carry the 4 wounded to the Bedrolls
+把 4 名伤员抬到铺盖卷上
+
+STORY_9_FAIL_DEAD
+One of the wounded died in the meadow.
+有一名伤员死在了草地上。
+
+STORY_9_FAIL_LOST
+Too many healers fell.
+倒下的医者太多了。
+
+STORY_9_FAIL_DARK
+Night fell with the wounded still in the field.
+夜幕降临时，伤员还躺在田野里。
+
+STORY_9_START_CALL
+We see your people in the meadow, {0}. We are coming for them.
+我们看到你们的人倒在草地上了，{0}。我们这就去接他们。
+
+STORY_9_START_RESPONSE
+Hurry, {0}. They were alive at dawn.
+快些，{0}。天亮时他们还活着。
+
+STORY_9_BEDS_CALL
+Four beds by a fire. You came ready, {0}.
+火边四张铺。你们是有备而来的，{0}。
+
+STORY_9_BEDS_RESPONSE
+We always come ready, {0}. It is the only way we know.
+我们总是有备而来，{0}。我们只懂这一种方式。
+
+STORY_9_WOLVES_CALL
+Wolves on the river bank, {0}. Keep your heads down; we are nearly done.
+河岸上有狼，{0}。低下头别动，我们快好了。
+
+STORY_9_WOLVES_RESPONSE
+We are in no state to do otherwise, {0}.
+我们现在这个样子，也只能这样了，{0}。
+
+STORY_9_WIN_CALL
+All four alive, {0}. Solar will not forget Ashford, or who came for us.
+四个人都活着，{0}。太阳不会忘记灰浅滩，也不会忘记是谁来救了我们。
+
+STORY_9_WIN_RESPONSE
+Then remember Umber too, {0}. Someone has to answer for this.
+那也记住赭土吧，{0}。总得有人为此负责。
+
+STORY_9_FAIL_CALL
+Healers on a battlefield, {0}? Brave, or slow.
+战场上的医者，{0}？是勇敢，还是太慢？
+
+STORY_9_FAIL_RESPONSE
+We will be both next time, {0}, and you will need us.
+下一次我们两者都是，{0}，而你会需要我们的。

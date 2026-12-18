@@ -2464,3 +2464,59 @@ STORY_7_WIN_CALL	你们走过之后，这条路安全多了，{0}。下次再来
 STORY_7_WIN_RESPONSE	我们会的，{0}，还会带医者来照顾你的护路人。
 STORY_7_FAIL_CALL	谢谢你的草药，{0}。这条路也谢谢你。
 STORY_7_FAIL_RESPONSE	热病不在乎草药在谁手里，{0}。下一次我们也不会在乎。
+STORY_8_TITLE	打捞
+STORY_8_BRIEF	春季的风暴让一艘琥珀的货船沉在了浅滩。退潮时，沙洲把各个岛屿连在一起，而潮汐知道残骸被冲到了哪里：南岛海滩上有一箱金币，东岛上有一舱铁锭，那里的灌木丛中有蛇筑巢。沿着沙洲走过去，打捞金币和铁锭，并在潮水回来之前返回。
+STORY_8_GOAL_COINS	从南岛的残骸中取回金币
+STORY_8_GOAL_SNAKES	打倒东岛上的 3 条蛇
+STORY_8_GOAL_IRON	从船舱中取回 8 块铁锭
+STORY_8_GOAL_HOME	带 3 名潜水者回家
+STORY_8_FAIL_LOST	倒在浅滩上的潜水者太多了。
+STORY_8_FAIL_TIDE	潮水漫过了沙洲。
+STORY_8_START_CALL	浅滩上的是我们的货物，{0}。归还的话，我们付一成作为报酬。
+STORY_8_START_RESPONSE	残骸的一成就是什么都没有，{0}。大海的规矩是三成。
+STORY_8_COINS_CALL	你的金币在我们手上，{0}。铁锭还在那边，压在蛇窝底下。
+STORY_8_COINS_RESPONSE	那就三成吧，{0}。只要全部带回来。
+STORY_8_IRON_CALL	那是铁锭吗？一块不少吧，{0}？
+STORY_8_IRON_RESPONSE	一块不少，{0}。我们比大海会数数。
+STORY_8_WIN_CALL	三分之二的货物，比我们今早拥有的多多了，{0}。谢谢你们。
+STORY_8_WIN_RESPONSE	海路由我们守护，{0}。下次走我们的船吧。
+STORY_8_FAIL_CALL	大海会留下它带走的东西，{0}。看来你们也是。
+STORY_8_FAIL_RESPONSE	下次退潮我们还会再潜下去，{0}。
+STORY_9_TITLE	伤员分诊
+STORY_9_BRIEF	赭土的突袭者在夜里袭击了太阳在灰浅滩的商队，留下四个人倒在草地上。黎明欠太阳一份冬季山口的人情。在草地边缘点起营火，在旁边铺好四个铺盖卷，在伤员流血而亡之前，或在每场战斗后都会跟来的狼群找到他们之前，把每一个人抬进来。
+STORY_9_GOAL_FIRE	在草地边缘点起营火
+STORY_9_GOAL_BEDROLLS	在营火旁铺好 4 个铺盖卷
+STORY_9_GOAL_WOUNDED	把 4 名伤员抬到铺盖卷上
+STORY_9_FAIL_DEAD	有一名伤员死在了草地上。
+STORY_9_FAIL_LOST	倒下的医者太多了。
+STORY_9_FAIL_DARK	夜幕降临时，伤员还躺在田野里。
+STORY_9_START_CALL	我们看到你们的人倒在草地上了，{0}。我们这就去接他们。
+STORY_9_START_RESPONSE	快些，{0}。天亮时他们还活着。
+STORY_9_BEDS_CALL	火边四张铺。你们是有备而来的，{0}。
+STORY_9_BEDS_RESPONSE	我们总是有备而来，{0}。我们只懂这一种方式。
+STORY_9_WOLVES_CALL	河岸上有狼，{0}。低下头别动，我们快好了。
+STORY_9_WOLVES_RESPONSE	我们现在这个样子，也只能这样了，{0}。
+STORY_9_WIN_CALL	四个人都活着，{0}。太阳不会忘记灰浅滩，也不会忘记是谁来救了我们。
+STORY_9_WIN_RESPONSE	那也记住赭土吧，{0}。总得有人为此负责。
+STORY_9_FAIL_CALL	战场上的医者，{0}？是勇敢，还是太慢？
+STORY_9_FAIL_RESPONSE	下一次我们两者都是，{0}，而你会需要我们的。
+STORY_10_TITLE	清算
+STORY_10_BRIEF	一切始于一名被留在沼泽里的翠绿斥候。从那以后，石榴红袭击了浅滩、山谷、道路和灰浅滩。翠绿登上石榴红要塞，要把这一切了结：在旧瞭望塔与荆棘的使者交谈，沿着之字形山路登上高原，击倒石榴红的每一名守卫，并把战败的军阀抬下山，关进瞭望塔旁的囚笼。
+STORY_10_GOAL_TALK	在瞭望塔与荆棘的使者交谈
+STORY_10_GOAL_HOLD	击倒石榴红要塞的全部 5 人
+STORY_10_GOAL_CAGE	把军阀关进囚笼
+STORY_10_FAIL_LOST	太多翠绿的人倒在了上山的路上。
+STORY_10_FAIL_DEAD	军阀死了。石榴红会称之为谋杀，突袭也将继续下去。
+STORY_10_FAIL_DARK	夜幕降临在荒原上，石榴红要塞依然屹立。
+STORY_10_START_CALL	你在浅滩夺走了我们斥候的刀，{0}。剩下的债，我们来讨了。
+STORY_10_START_RESPONSE	那就上来吧，{0}。只有一条路，而我们就在路的尽头。
+STORY_10_TALK_CALL	荆棘独自守住了自己的城墙，{0}。今天，它会为你的囚犯作见证。
+STORY_10_TALK_RESPONSE	这已经足够了，{0}。把笼子关好。
+STORY_10_HOLD_CALL	够了。石榴红认输，{0}。
+STORY_10_HOLD_RESPONSE	那就跟我们下山吧，{0}，为这一切负责。
+STORY_10_WIN_CALL	一名翠绿斥候，一位翡翠草药师，如今石榴红进了笼子，{0}。谁能想到呢？
+STORY_10_WIN_RESPONSE	你想到了，{0}，在你不肯把我们的人丢在沼泽里的时候。
+STORY_10_WIN2_CALL	等军阀的守卫醒来，就把他们送到我们这里来，{0}。他们的伤不是他们的错。
+STORY_10_WIN2_RESPONSE	他们会去的，{0}。然后，或许就能迎来一些和平。
+STORY_10_FAIL_CALL	只有一条上山的路，{0}，而你却爬不上来。
+STORY_10_FAIL_RESPONSE	我们会回来的，{0}，带着你袭击过的每一个人。

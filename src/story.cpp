@@ -174,7 +174,7 @@ bool parseMission(const std::string& text, StoryMission& m, std::string& err) {
                 from = plus + 1;
             }
             m.places.push_back(p);
-        } else if (v == "fill" || v == "gear" || v == "down" || v == "role" || v == "cage") {
+        } else if (v == "fill" || v == "gear" || v == "down" || v == "keep" || v == "role" || v == "cage") {
             StoryPlace p;
             p.tag = need(2) ? w[1] : std::string();
             if (p.tag.empty()) return false;
@@ -192,6 +192,8 @@ bool parseMission(const std::string& text, StoryMission& m, std::string& err) {
                 p.count = w.size() >= 4 ? std::max(1, std::atoi(w[3].c_str())) : 1;
             } else if (v == "down") {
                 p.kind = StoryPlace::Kind::Down;
+            } else if (v == "keep") {
+                p.kind = StoryPlace::Kind::Keep;
             } else if (v == "cage") {
                 if (!need(3)) return false;
                 p.kind = StoryPlace::Kind::Cage;
@@ -211,7 +213,14 @@ bool parseMission(const std::string& text, StoryMission& m, std::string& err) {
             if (kind == "stock") { g.kind = StoryGoalKind::Stock; if (!need(5)) return false; g.what = w[2]; g.count = std::atoi(w[3].c_str()); keyAt = 4; }
             else if (kind == "bought") { g.kind = StoryGoalKind::Bought; if (!need(5)) return false; g.what = w[2]; g.count = std::atoi(w[3].c_str()); keyAt = 4; }
             else if (kind == "built") { g.kind = StoryGoalKind::Built; if (!need(5)) return false; g.what = w[2]; g.count = std::atoi(w[3].c_str()); keyAt = 4; }
-            else if (kind == "inprop") { g.kind = StoryGoalKind::InProp; if (!need(5)) return false; g.what = w[2] + " " + w[3]; keyAt = 4; }
+            else if (kind == "inprop") {
+                g.kind = StoryGoalKind::InProp;
+                if (!need(5)) return false;
+                g.what = w[2] + " " + w[3];
+                keyAt = 4;
+                g.count = 1;
+                if (w.size() >= 6 && std::isdigit((unsigned char)w[4][0])) { g.count = std::atoi(w[4].c_str()); keyAt = 5; }
+            }
             else if (kind == "awake") { g.kind = StoryGoalKind::Awake; if (!need(4)) return false; g.what = w[2]; keyAt = 3; }
             else if (kind == "slain") { g.kind = StoryGoalKind::Slain; if (!need(5)) return false; g.what = w[2]; g.count = std::atoi(w[3].c_str()); keyAt = 4; }
             else if (kind == "gone") { g.kind = StoryGoalKind::Gone; if (!need(4)) return false; g.what = w[2]; keyAt = 3; }
@@ -353,11 +362,15 @@ bool goalMet(World& w, const StoryMission& m, const StoryState& s, const StoryGo
     }
     case StoryGoalKind::InProp: {
         const size_t sp = g.what.find(' ');
-        const ObjectId u = storyTagged(w, g.what.substr(0, sp));
         PropKind k;
-        if (u == NO_OBJECT || !propKindNamed(g.what.substr(sp + 1), k)) return false;
-        const ObjectId p = occupiedProp(w, u);
-        return p != NO_OBJECT && w.has<Prop>(p) && w.get<Prop>(p)->kind == k;
+        if (!propKindNamed(g.what.substr(sp + 1), k)) return false;
+        // The unit tagged, or that many of a group tagged
+        int in = 0;
+        for (ObjectId u : storyGroup(w, g.what.substr(0, sp))) {
+            const ObjectId p = occupiedProp(w, u);
+            if (p != NO_OBJECT && w.has<Prop>(p) && w.get<Prop>(p)->kind == k) ++in;
+        }
+        return in >= std::max(1, g.count);
     }
     case StoryGoalKind::Slain: {
         // Those placed with the tag (and arrived), less those still alive
@@ -553,8 +566,8 @@ void demoStep(World& w, Terrain& t, const StoryMission& m, const StoryDemoStep& 
         // carry <tag> <prop kind>: Carry the unit tagged, then Place it in the nearest free prop of the kind (a Bed, a cage)
         PropKind k;
         if (a.size() < 3 || !propKindNamed(a[2], k)) return;
-        const ObjectId who = storyTagged(w, a[1]);
-        if (who == NO_OBJECT) return;
+        // The unit tagged, or each of a group tagged (hurt: hurt1, hurt2...), one carrier each
+        for (ObjectId who : storyGroup(w, a[1])) [&]() {
         if (occupiedProp(w, who) != NO_OBJECT) return;   // already in one
         ObjectId carrier = NO_OBJECT;
         for (ObjectId u : yourUnits(w)) {
@@ -569,7 +582,13 @@ void demoStep(World& w, Terrain& t, const StoryMission& m, const StoryDemoStep& 
             }
             if (going) return;
             const Vec2 at = posOf(w, who);
-            const std::vector<ObjectId> free = idleUnits(w);
+            // Idle units first; in a fight, the nearest one not carrying and not down is pulled off it
+            std::vector<ObjectId> free = idleUnits(w);
+            if (free.empty()) {
+                for (ObjectId u : yourUnits(w)) {
+                    if (!w.has<Carrying>(u) && !w.has<CarryOrder>(u) && !outCold(w, u)) free.push_back(u);
+                }
+            }
             ObjectId best = NO_OBJECT;
             float bestD = 1e9f;
             for (ObjectId u : free) {
@@ -587,6 +606,7 @@ void demoStep(World& w, Terrain& t, const StoryMission& m, const StoryDemoStep& 
             return p && p->kind == k && !w.has<Blueprint>(e) && propOccupant(w, e) == NO_OBJECT;
         });
         if (dest != NO_OBJECT) issuePropOrder(w, t, { carrier }, dest, PropAction::Place);
+        }();
     } else if (verb == "attack") {
         // attack <faction>: each idle unit of yours at the nearest of the faction still standing
         int f = 0;
@@ -974,8 +994,15 @@ void putPlace(World& w, Terrain& t, Rng& rng, const StoryPlace& p) {
                 e = placeBuiltProp(w, t, k, p.x, p.z, p.yaw, p.faction);
             } else {
                 e = makeProp(w, k, Transform{ p.x, t.heightAt(p.x, p.z), p.z }, p.yaw);
-                if (info.use != PropUse::Resource && p.faction >= 0) w.add(e, Owner{ p.faction });
-                if (info.use == PropUse::Storage && p.faction >= 0 && !w.has<Lock>(e)) w.add(e, Lock{ true, BUILT_LOCK_LEVEL, p.faction });
+                // A factionless one (a wreck, a cache) is no one's and stands open
+                const bool someones = p.faction >= 0 && p.faction != FACTION_FACTIONLESS;
+                if (info.use != PropUse::Resource && someones) w.add(e, Owner{ p.faction });
+                if (info.use == PropUse::Storage && someones && !w.has<Lock>(e)) w.add(e, Lock{ true, BUILT_LOCK_LEVEL, p.faction });
+                // A lock it comes with (a Prisoner Cage's) is its owner's, and open, as one built is
+                if (Lock* lk = w.get<Lock>(e); lk && someones && info.use != PropUse::Storage) {
+                    lk->faction = p.faction;
+                    lk->locked = false;
+                }
                 claimOwnership(w, e);
             }
             if (e != NO_OBJECT && info.use == PropUse::Storage && !w.has<Storage>(e)) w.add(e, Storage{});
@@ -1054,6 +1081,7 @@ void putPlace(World& w, Terrain& t, Rng& rng, const StoryPlace& p) {
             break;
         }
         case StoryPlace::Kind::Cage:
+        case StoryPlace::Kind::Keep:
             break;
         }
     }
@@ -1118,6 +1146,17 @@ void storySystem(World& w, Terrain& t, double clock, double realDt) {
     const StoryMission* m = storyMission(s.mission);
     if (!m) return;
     s.seconds += realDt;
+    // A unit the mission set down holds on, neither waking nor dying, while the mission lasts (in a bed or not: a goal may
+    // need several of them in beds at once)
+    for (const StoryPlace& p : m->places) {
+        if (p.kind != StoryPlace::Kind::Down && p.kind != StoryPlace::Kind::Keep) continue;
+        for (ObjectId u : storyGroup(w, p.tag)) {
+            Unconscious* un = w.get<Unconscious>(u);
+            if (!un) continue;
+            un->dying = 0.0f;
+            un->conscious = std::min(un->conscious, 0.0f);
+        }
+    }
     if (clock < s.nextLook) return;
     s.nextLook = clock + 30.0;   // a quarter of a real second
     const double hours = (clock - m->day * 86400.0) / 3600.0;   // the hour of the mission's day (past 24 on the next)
@@ -1125,15 +1164,6 @@ void storySystem(World& w, Terrain& t, double clock, double realDt) {
     // Hours spoken of
     for (const StoryLine& l : m->lines) {
         if (l.cue.rfind("hour ", 0) == 0 && hours >= std::atof(l.cue.c_str() + 5)) say(w, s, *m, l.cue);
-    }
-    // A unit the mission set down holds on, neither waking nor dying, until it is put in a bed or a cage (then it is the game's)
-    for (const StoryPlace& p : m->places) {
-        if (p.kind != StoryPlace::Kind::Down) continue;
-        const ObjectId u = storyTagged(w, p.tag);
-        Unconscious* un = u != NO_OBJECT ? w.get<Unconscious>(u) : nullptr;
-        if (!un || occupiedProp(w, u) != NO_OBJECT) continue;
-        un->dying = 0.0f;
-        un->conscious = std::min(un->conscious, 0.0f);
     }
     // A talk: one of your units with a Talk order beside the unit it is to talk with (tagged)
     for (ObjectId u : w.view<TalkOrder, Transform>()) {
@@ -1190,8 +1220,10 @@ void storySystem(World& w, Terrain& t, double clock, double realDt) {
         case StoryFailKind::Hour: failed = hours >= f.value; break;
         case StoryFailKind::Lost: failed = yoursPlaced - yoursStanding >= (int)f.value; break;
         case StoryFailKind::Dead: {
-            const ObjectId u = storyTagged(w, f.what);
-            failed = u == NO_OBJECT || w.has<Corpse>(u);
+            // The unit tagged, or any of a group tagged, is dead (or gone)
+            const std::vector<ObjectId> group = storyGroup(w, f.what);
+            failed = group.empty();
+            for (ObjectId u : group) failed = failed || w.has<Corpse>(u);
             break;
         }
         case StoryFailKind::Gone: failed = storyTagged(w, f.what) == NO_OBJECT; break;

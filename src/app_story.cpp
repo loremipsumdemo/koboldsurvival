@@ -8,6 +8,7 @@
 #include "building.h"
 #include "systems.h"
 #include "trade.h"
+#include "storage.h"
 
 using namespace play;
 
@@ -316,6 +317,56 @@ void App::storyDemoTrade() {
     if (!m || st.goal < 0 || st.goal >= (int)m->demo.size()) return;
     for (const StoryDemoStep& step : m->demo[(size_t)st.goal]) {
         const std::vector<std::string>& a = step.words;
+        if (a.size() >= 3 && a[0] == "take") {
+            // take <store tag> <item>: a unit of yours opens the store (Inventory) and takes every stack of the item
+            const ObjectId store = storyTagged(world, a[1]);
+            const int item = storyItemId(a[2]);
+            const Transform* stt = store != NO_OBJECT ? world.get<Transform>(store) : nullptr;
+            if (!stt || item == 0) continue;
+            if (session.storageProp == store && session.storageUnit != NO_OBJECT) {
+                std::string why;
+                for (int cell = 0; cell < storageShown(world); ++cell) {
+                    const ItemStack* s = storageSlot(world, cell);
+                    if (s && s->item == item && s->count > 0) takeFromStorage(world, cell, why);
+                }
+                closeStorage();
+                continue;
+            }
+            bool going = false;
+            ObjectId nearest = NO_OBJECT;
+            float best = 0.0f;
+            for (ObjectId e : world.view<Entity, Faction, Inventory, Transform>()) {
+                if (world.get<Faction>(e)->id != FACTION_PLAYER || world.has<Mob>(e) || outCold(world, e)) continue;
+                const PropOrder* po = world.get<PropOrder>(e);
+                if (po && po->prop == store) going = true;
+                const Transform* et = world.get<Transform>(e);
+                const float d = std::hypot(et->x - stt->x, et->z - stt->z);
+                if (nearest == NO_OBJECT || d < best) {
+                    nearest = e;
+                    best = d;
+                }
+            }
+            const Storage* held = world.get<Storage>(store);
+            bool any = false;
+            for (const ItemStack& s : held ? held->slots : std::vector<ItemStack>{}) any |= s.item == item && s.count > 0;
+            if (!any || nearest == NO_OBJECT) continue;
+            if (flatGap(world, nearest, store) <= STORAGE_CLOSE_RANGE * 0.5f) {
+                // There: the store's window, Take on each stack of the item, closed again
+                closeStorage();
+                session.storageProp = store;
+                session.storageUnit = nearest;
+                std::string why;
+                for (int cell = 0; cell < storageShown(world); ++cell) {
+                    const ItemStack* s = storageSlot(world, cell);
+                    if (s && s->item == item && s->count > 0) takeFromStorage(world, cell, why);
+                }
+                closeStorage();
+                world.remove<PropOrder>(nearest);
+            } else if (!going) {
+                issuePropOrder(world, terrain, { nearest }, store, PropAction::Inventory);
+            }
+            continue;
+        }
         if (a.size() < 5 || a[0] != "trade") continue;
         const ObjectId npc = storyTagged(world, a[1]);
         const int want = storyItemId(a[2]), wantN = std::max(1, std::atoi(a[3].c_str())), pay = storyItemId(a[4]);

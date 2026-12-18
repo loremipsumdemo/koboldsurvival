@@ -1,0 +1,41 @@
+# Story Mode, mission 8: Salvage. Read by src/story.cpp (every line kind is in src/story.h).
+# Tidal, who keep the sea roads, salvage the wrecks of an Amber cargo lost in the spring storms.
+title STORY_8_TITLE
+brief STORY_8_BRIEF
+map map_8
+play tidal
+voice amber
+day 150
+hour 8
+par 180
+
+altar you 24 62
+unit you 27 64 count=3 tag=diver
+unit you 24 66 tag=bow
+gear diver short_sword
+gear diver cap
+gear bow short_bow
+gear bow wood_arrows 30
+prop Barrel 6 66 22 tag=wreck
+fill wreck gold_coin 60
+prop Barrel 6 104 72 tag=hold
+fill hold iron_ingot 8
+mob Snake 102 76 count=3 tag=snake
+
+goal bought gold_coin 50 STORY_8_GOAL_COINS
+demo take wreck gold_coin
+goal slain snake 3 STORY_8_GOAL_SNAKES
+demo hunt Snake
+goal bought iron_ingot 8 STORY_8_GOAL_IRON
+demo take hold iron_ingot
+goal reach 24 62 7 3 STORY_8_GOAL_HOME
+demo move 24 62
+
+fail lost 3 STORY_8_FAIL_LOST
+fail hour 17 STORY_8_FAIL_TIDE
+
+line start amber you STORY_8_START_CALL STORY_8_START_RESPONSE
+line goal 1 you amber STORY_8_COINS_CALL STORY_8_COINS_RESPONSE
+line goal 3 amber you STORY_8_IRON_CALL STORY_8_IRON_RESPONSE
+line win amber you STORY_8_WIN_CALL STORY_8_WIN_RESPONSE
+line fail amber you STORY_8_FAIL_CALL STORY_8_FAIL_RESPONSE

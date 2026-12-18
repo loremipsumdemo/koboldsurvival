@@ -23,9 +23,16 @@ Missions as built (DEMO-NPC times at x4, par in brackets):
 | 2 | No Quarter | Garnet | The Greywater: a wide river with one gravel ford, Verdant's post on a rise | down 4 guards, loot their 4 Daggers, bring 3 raiders home | 2:22 (2:40) |
 | 3 | The Wall Holds | Thicket | Briar Hollow: a cliff-ringed bowl with a west gate and an east gap | build 2 Guard Posts, down 2 arriving Garnet waves, hold to 11:00 | 2:00 (2:30) |
 | 4 | Terms | Jade | The Grey Moor: peat pools, scree, a ring of standing stones | talk with Thicket's envoy, build a Prisoner Cage, down the captain and 2 guards, cage the captain | 1:36 (3:00) |
+| 5 | Ash and Horn | Ember | Redwall Canyon: cliffs and scree, a dry wash, an oasis spring | build an Ammo Bench, craft 20 Wood Arrows into the quiver barrel, bring down 4 wolves, reach the spring | 3:31 (4:00) |
+| 6 | Whiteveil | Solar | Whiteveil: a snow pass between pine slopes | bring down 2 bears, light a Campfire, lay a Bedroll, carry the downed elder to it | 1:43 (3:00) |
+| 7 | The Amber Road | Dawn | The Amber Road: farm fields, hedgerows, a wooded ridge | buy 6 Healing Herbs from a trader, down 3 Umber bandits who arrive later, get home | 1:50 (3:00) |
+| 8 | Salvage | Tidal | The Shoals: islands joined by sandbars | take 50 gold from a wreck, bring down 3 snakes, take 8 Iron Ingots from a sunken hold, get home | 1:51 (3:00) |
+| 9 | Triage | Dawn | Ashford Meadow: a river, a burnt hamlet, woods to the west | light a Campfire, lay 4 Bedrolls, carry Solar's 4 wounded to them before wolves come | 1:35 (3:00) |
+| 10 | The Reckoning | Verdant | Garnet's Hold: red badlands, a cliff-ringed plateau with one road up | talk with Thicket's envoy, down all 5 of the Hold, carry the warlord to the Prisoner Cage | 1:21 (4:00) |
 
 Units can arrive later in a mission (`unit ... at=<hour> go=<x>,<z> gear=<item>+<item>`), as Mission 3's raid does. Each
-map's script checks that the camp can walk to every goal (`must_connect`) before it bakes.
+map's script checks that the camp can walk to every goal (`must_connect`) before it bakes. `down <tag>` units stay down
+for the whole mission (beds included); `keep <tag>` units stay down once beaten.
 
 The plan below was written first; where the missions differ from it, the mission files are what is played.
 

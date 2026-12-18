@@ -1,0 +1,81 @@
+# Mission 10: The Reckoning. You are Verdant; Garnet and Thicket on the map; Jade and Dawn, voices.
+# In a CALL, {0} is the faction answering; in a RESPONSE, {0} is the faction that called.
+STORY_10_TITLE
+The Reckoning
+清算
+
+STORY_10_BRIEF
+It started with a Verdant scout left in a fen. Since then Garnet has raided the ford, the hollow, the road and Ashford. Verdant goes up to Garnet's Hold to end it: talk with Thicket's envoy at the old watchtower, take the switchback road up to the plateau, down every one of Garnet's guards, and carry the beaten warlord down to the Prisoner Cage by the watchtower.
+一切始于一名被留在沼泽里的翠绿斥候。从那以后，石榴红袭击了浅滩、山谷、道路和灰浅滩。翠绿登上石榴红要塞，要把这一切了结：在旧瞭望塔与荆棘的使者交谈，沿着之字形山路登上高原，击倒石榴红的每一名守卫，并把战败的军阀抬下山，关进瞭望塔旁的囚笼。
+
+STORY_10_GOAL_TALK
+Talk with Thicket's envoy at the watchtower
+在瞭望塔与荆棘的使者交谈
+
+STORY_10_GOAL_HOLD
+Down all 5 of Garnet's Hold
+击倒石榴红要塞的全部 5 人
+
+STORY_10_GOAL_CAGE
+Shut the warlord in the Prisoner Cage
+把军阀关进囚笼
+
+STORY_10_FAIL_LOST
+Too many of Verdant fell on the road up.
+太多翠绿的人倒在了上山的路上。
+
+STORY_10_FAIL_DEAD
+The warlord died. Garnet will call it murder, and the raids will go on.
+军阀死了。石榴红会称之为谋杀，突袭也将继续下去。
+
+STORY_10_FAIL_DARK
+Night fell on the badlands with Garnet's Hold still standing.
+夜幕降临在荒原上，石榴红要塞依然屹立。
+
+STORY_10_START_CALL
+You took our scout's blades at the ford, {0}. We have come for the rest of the debt.
+你在浅滩夺走了我们斥候的刀，{0}。剩下的债，我们来讨了。
+
+STORY_10_START_RESPONSE
+Come up, then, {0}. There is only one road, and we are at the top of it.
+那就上来吧，{0}。只有一条路，而我们就在路的尽头。
+
+STORY_10_TALK_CALL
+Thicket held its wall alone, {0}. Today it will stand witness to your prisoner.
+荆棘独自守住了自己的城墙，{0}。今天，它会为你的囚犯作见证。
+
+STORY_10_TALK_RESPONSE
+That is more than enough, {0}. Keep the cage shut.
+这已经足够了，{0}。把笼子关好。
+
+STORY_10_HOLD_CALL
+Enough. Garnet yields, {0}.
+够了。石榴红认输，{0}。
+
+STORY_10_HOLD_RESPONSE
+Then walk down with us, {0}, and answer for all of it.
+那就跟我们下山吧，{0}，为这一切负责。
+
+STORY_10_WIN_CALL
+A Verdant scout, a Jade herbalist, and now Garnet in a cage, {0}. Who would have guessed?
+一名翠绿斥候，一位翡翠草药师，如今石榴红进了笼子，{0}。谁能想到呢？
+
+STORY_10_WIN_RESPONSE
+You did, {0}, when you would not leave one of us in the fen.
+你想到了，{0}，在你不肯把我们的人丢在沼泽里的时候。
+
+STORY_10_WIN2_CALL
+Send the warlord's guards to us when they wake, {0}. Their wounds are not their fault.
+等军阀的守卫醒来，就把他们送到我们这里来，{0}。他们的伤不是他们的错。
+
+STORY_10_WIN2_RESPONSE
+They will come, {0}. And then, perhaps, some peace.
+他们会去的，{0}。然后，或许就能迎来一些和平。
+
+STORY_10_FAIL_CALL
+One road up, {0}, and you could not climb it.
+只有一条上山的路，{0}，而你却爬不上来。
+
+STORY_10_FAIL_RESPONSE
+We will be back, {0}, with everyone you ever raided.
+我们会回来的，{0}，带着你袭击过的每一个人。

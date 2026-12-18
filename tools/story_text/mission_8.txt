@@ -1,0 +1,73 @@
+# Mission 8: Salvage. You are Tidal; Amber (whose cargo it was), a voice.
+# In a CALL, {0} is the faction answering; in a RESPONSE, {0} is the faction that called.
+STORY_8_TITLE
+Salvage
+打捞
+
+STORY_8_BRIEF
+The spring storms sank an Amber cargo ship on the Shoals. At low tide the sandbars join the islands, and Tidal knows where the pieces washed up: a coin chest on the south island's beach and the iron hold on the east island, where snakes nest in the scrub. Walk the bars, salvage the gold and the iron, and get back before the tide does.
+春季的风暴让一艘琥珀的货船沉在了浅滩。退潮时，沙洲把各个岛屿连在一起，而潮汐知道残骸被冲到了哪里：南岛海滩上有一箱金币，东岛上有一舱铁锭，那里的灌木丛中有蛇筑巢。沿着沙洲走过去，打捞金币和铁锭，并在潮水回来之前返回。
+
+STORY_8_GOAL_COINS
+Take the gold from the wreck on the south island
+从南岛的残骸中取回金币
+
+STORY_8_GOAL_SNAKES
+Bring down the 3 snakes on the east island
+打倒东岛上的 3 条蛇
+
+STORY_8_GOAL_IRON
+Take the 8 Iron Ingots from the ship's hold
+从船舱中取回 8 块铁锭
+
+STORY_8_GOAL_HOME
+Bring 3 divers home
+带 3 名潜水者回家
+
+STORY_8_FAIL_LOST
+Too many divers fell on the Shoals.
+倒在浅滩上的潜水者太多了。
+
+STORY_8_FAIL_TIDE
+The tide came in over the sandbars.
+潮水漫过了沙洲。
+
+STORY_8_START_CALL
+That was our cargo on the Shoals, {0}. We will pay a tenth of it for its return.
+浅滩上的是我们的货物，{0}。归还的话，我们付一成作为报酬。
+
+STORY_8_START_RESPONSE
+A tenth of a wreck is a tenth of nothing, {0}. The sea pays a third.
+残骸的一成就是什么都没有，{0}。大海的规矩是三成。
+
+STORY_8_COINS_CALL
+We have your coins, {0}. The iron is still out there, under the snakes.
+你的金币在我们手上，{0}。铁锭还在那边，压在蛇窝底下。
+
+STORY_8_COINS_RESPONSE
+A third, then, {0}. Just bring it all in.
+那就三成吧，{0}。只要全部带回来。
+
+STORY_8_IRON_CALL
+Is that the iron? Every ingot, {0}?
+那是铁锭吗？一块不少吧，{0}？
+
+STORY_8_IRON_RESPONSE
+Every one, {0}. We count better than the sea does.
+一块不少，{0}。我们比大海会数数。
+
+STORY_8_WIN_CALL
+Two thirds of a cargo is more than we had this morning, {0}. Thank you.
+三分之二的货物，比我们今早拥有的多多了，{0}。谢谢你们。
+
+STORY_8_WIN_RESPONSE
+The sea roads are ours to keep, {0}. Ship with us next time.
+海路由我们守护，{0}。下次走我们的船吧。
+
+STORY_8_FAIL_CALL
+The sea keeps what it takes, {0}. So it seems, do you.
+大海会留下它带走的东西，{0}。看来你们也是。
+
+STORY_8_FAIL_RESPONSE
+We will dive again at the next low tide, {0}.
+下次退潮我们还会再潜下去，{0}。
