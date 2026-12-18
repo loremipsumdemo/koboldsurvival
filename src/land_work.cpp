@@ -683,6 +683,10 @@ void landWorkSystem(World& w, Terrain& t, float dt) {
         for (ObjectId p : w.view<LandJobMark>()) {
             if (!meant.count(p)) w.remove<LandJobMark>(p);
         }
+        // A replanter whose dig was cut short (called away, its Stump gone) forgets the spot, so its faction may send another
+        for (ObjectId u : w.view<ReplantAt>()) {
+            if (!w.has<PropOrder>(u) && !w.has<Working>(u)) w.remove<ReplantAt>(u);
+        }
         autoDigRoads(w, t);
     }
     // Once a game hour: a Sapling put down some other way (a level, the Developer panel) starts growing

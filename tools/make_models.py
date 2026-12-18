@@ -989,6 +989,25 @@ SHAPED = {'WoodWall', 'UpperFloor'}
 MATERIAL_KEYS = {'Foundation', 'WoodWall', 'WoodDoor', 'UpperFloor', 'Ladder', 'PerimeterWall', 'PerimeterGate', 'Slope'}
 
 
+DOOR_GOLD = (226, 184, 64)
+
+
+def door_trim(width, height, depth, bottom=0.0):
+    """A gold outline round a door's leaf and a gold handle, on both faces, so a door stands out from the wall it is in (owner,
+    2026-12-18). Each strip sits 0.012 proud of the leaf's face, so nothing is coplanar with it."""
+    parts = []
+    t, s = 0.05, 0.02
+    for side in (-1, 1):
+        z = side * (depth / 2 + 0.012)
+        for x in (-(width / 2 - t / 2), width / 2 - t / 2):
+            parts.append(box(x, bottom, z, t, height, s, DOOR_GOLD))                          # the sides
+        parts.append(box(0, bottom + height - t, z, width - 2 * t - 0.004, t, s, DOOR_GOLD))  # the top, between the sides
+        parts.append(box(0, bottom + 0.12, z, width - 2 * t - 0.004, t, s, DOOR_GOLD))         # a kick rail near the foot
+        hz = side * (depth / 2 + 0.05)
+        parts.append(box(width * 0.32, bottom + 1.0, side * (depth / 2 + 0.03), 0.05, 0.05, 0.04, DOOR_GOLD))   # the handle's stem
+        parts.append(box(width * 0.32, bottom + 0.98, hz, 0.11, 0.09, 0.05, DOOR_GOLD))                        # and its grip
+    return parts
+
 def wood_door(pal=WOOD_PAL):
     """A plank door in a frame, across the x axis. The game turns it to lie along the foundation's edge."""
     main, dark, light, foot = pal
@@ -1000,9 +1019,8 @@ def wood_door(pal=WOOD_PAL):
     parts.append(box(0, WALL_HEIGHT - 0.22, 0, 1.02, 0.22, 0.38, dark))
     for x in (-0.28, -0.09, 0.09, 0.28):
         parts.append(box(x, 0, 0, 0.18, WALL_HEIGHT - 0.25, 0.08, main if x < 0 or x > 0.1 else light))
-    parts += [box(0, 0.6, 0.05, 0.78, 0.08, 0.04, dark), box(0, 1.6, 0.05, 0.78, 0.08, 0.04, dark),
-              box(0.26, 1.05, 0.08, 0.08, 0.08, 0.06, IRON)]
-    return parts
+    parts += [box(0, 0.6, 0.05, 0.78, 0.08, 0.04, dark), box(0, 1.6, 0.05, 0.78, 0.08, 0.04, dark)]
+    return parts + door_trim(0.74, WALL_HEIGHT - 0.25, 0.08)
 
 
 def stone_door(pal=STONE_PAL):
@@ -1015,12 +1033,11 @@ def stone_door(pal=STONE_PAL):
     parts.append(box(0, 0, 0, 0.66, WALL_HEIGHT - 0.38, 0.12, main))       # the slab
     for y in (0.55, 1.55):
         parts.append(box(0, y, 0, 0.7, 0.08, 0.15, IRON))
-    parts.append(box(0.22, 1.05, 0.07, 0.07, 0.12, 0.05, IRON))           # a pull
-    return parts
+    return parts + door_trim(0.66, WALL_HEIGHT - 0.38, 0.15)
 
 
 def metal_door(pal=IRON_PAL):
-    """A riveted plate door in a slim metal frame, with level ribs and a long bar handle."""
+    """A riveted plate door in a slim metal frame, with level ribs."""
     main, dark, light, foot = pal
     parts = []
     for x in (-0.45, 0.45):
@@ -1031,8 +1048,7 @@ def metal_door(pal=IRON_PAL):
         parts.append(box(0, y, 0, 0.72, 0.06, 0.1, light))
         for x in (-0.33, 0.33):
             parts.append(box(x, y + 0.01, 0, 0.04, 0.04, 0.12, light))
-    parts.append(box(0.28, 0.85, 0.07, 0.04, 0.4, 0.04, light))           # the handle
-    return parts
+    return parts + door_trim(0.78, WALL_HEIGHT - 0.22, 0.12)
 
 
 def crystal_door(pal=CRYSTAL_PAL):
@@ -1048,7 +1064,7 @@ def crystal_door(pal=CRYSTAL_PAL):
     parts.append(box(0, 0, 0, 0.6, WALL_HEIGHT - 0.27, 0.1, main))        # the pane, a hair under the head
     for y in (0.4, 0.95, 1.5):
         parts.append(box(0, y, 0, 0.2, 0.2, 0.13, light, 0, 45))           # diamonds, a little proud of the pane
-    return parts
+    return parts + door_trim(0.6, WALL_HEIGHT - 0.27, 0.16)
 
 
 # Each material's door is a design of its own

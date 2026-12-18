@@ -19,6 +19,7 @@
 #include "story.h"
 #include "systems_internal.h"
 #include "build.h"
+#include "building.h"
 #include "encumbrance.h"
 #include "equip.h"
 #include "game_tables.h"
@@ -414,8 +415,58 @@ std::string App::controlCommand(const std::string& line) {
             pickMenuAction(it->second);
             return "land menu: " + act + " picked on " + propName(p) + (notice.empty() ? "" : " (" + notice + ")");
         }
-        if (sub == "npc") {
-            // The once-a-day roads and the hourly replanting run now
+        if (sub == "ladder") {
+            // A finished 5x5 house of yours beside the unit, walls and a whole roof (an upper floor over every tile); then a Ladder
+            // placed inside, as the Build tab places one, which should open the roof tile over it; then a floor laid on the next storey
+            // beside the hole, and the unit sent up the ladder
+            const int hx = (int)ut.x + 4, hz = (int)ut.z - 2, last = 4;
+            auto ring = [&](int x, int z) { return x == hx || x == hx + last || z == hz || z == hz + last; };
+            placeFoundation(world, terrain, hx, hz, hx + last, hz + last, FACTION_PLAYER);
+            finishAllBlueprints(world, terrain);
+            for (int z = hz; z <= hz + last; ++z) {
+                for (int x = hx; x <= hx + last; ++x) {
+                    if (!ring(x, z)) continue;
+                    const bool door = z == hz && (x == hx + 1 || x == hx + 2 || x == hx + 3);   // three doors facing the unit: wood, stone, iron
+                    const BuildMaterial mat = x == hx + 2 ? BuildMaterial::Stone : (x == hx + 3 ? BuildMaterial::Iron : BuildMaterial::Wood);
+                    placePiece(world, terrain, door ? PropKind::WoodDoor : PropKind::WoodWall, x, z, FACTION_PLAYER, door ? mat : BuildMaterial::Wood, 0, 0);
+                }
+            }
+            finishAllBlueprints(world, terrain);
+            for (int z = hz; z <= hz + last; ++z) {
+                for (int x = hx; x <= hx + last; ++x) placePiece(world, terrain, PropKind::UpperFloor, x, z, FACTION_PLAYER, BuildMaterial::Wood, 0);
+            }
+            finishAllBlueprints(world, terrain);
+            const int lx = hx + 2, lz = hz + 2;
+            auto floorAt = [&](int level) { return cachedBuildingMap(world).floor.count(levelKey(lx, lz, level)) > 0; };
+            std::ostringstream out;
+            out << "land ladder: roof over the spot " << (floorAt(1) ? "yes" : "no");
+            const PieceCheck why = checkPiece(world, PropKind::Ladder, lx, lz, FACTION_PLAYER, 0);
+            out << ", ladder check " << (why == PieceCheck::Ok ? "ok" : "refused " + std::to_string((int)why));
+            const size_t propsBefore = world.view<Prop>().size();
+            if (why == PieceCheck::Ok) placePiece(world, terrain, PropKind::Ladder, lx, lz, FACTION_PLAYER, BuildMaterial::Wood, 0, 0);
+            finishAllBlueprints(world, terrain);
+            out << ", roof over it now " << (floorAt(1) ? "yes" : "no") << ", props " << propsBefore << " -> " << world.view<Prop>().size();
+            int ladders = 0;
+            for (ObjectId p : world.view<Prop>()) ladders += propInfo(world.get<Prop>(p)->kind).ladder && !world.has<Blueprint>(p) ? 1 : 0;
+            out << ", ladders " << ladders;
+            // Building on up: walls on the roof's edge, a floor on top of them beside the hole
+            const PieceCheck up = checkPiece(world, PropKind::WoodWall, hx, hz, FACTION_PLAYER, 1);
+            const PieceCheck floor2 = checkPiece(world, PropKind::UpperFloor, lx + 1, lz, FACTION_PLAYER, 1);
+            out << ", wall on the roof " << (up == PieceCheck::Ok ? "ok" : std::to_string((int)up)) << ", next floor up " << (floor2 == PieceCheck::Ok ? "ok" : std::to_string((int)floor2));
+            // A second ladder on the roof, under nothing, and one with a wall over it refused
+            for (ObjectId e : world.view<Selected>()) world.remove<Selected>(e);
+            world.add(u, Selected{});
+            return out.str() + " | house at " + std::to_string(hx) + "," + std::to_string(hz) + " ladder at " + std::to_string(lx) + "," + std::to_string(lz);
+        }        if (sub == "npc") {
+            // The once-a-day roads and the hourly replanting run now. land npc unplant: first every tree is made no one's, so each
+            // faction has none planted and replants
+            std::string opt;
+            words >> opt;
+            if (opt == "unplant") {
+                for (ObjectId p : world.view<Prop, Owner>()) {
+                    if (propInfo(world.get<Prop>(p)->kind).fellable) world.remove<Owner>(p);
+                }
+            }
             layNpcRoads(world, terrain);
             replantClaims(world, terrain);
             int marks = 0;

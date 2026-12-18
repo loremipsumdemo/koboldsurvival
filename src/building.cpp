@@ -1290,9 +1290,20 @@ PieceCheck checkPiece(World& w, PropKind kind, int x, int z, int owner, int leve
     if (level > 0 && mapGet(m.stairTop, levelKey(x, z, level)) != NO_OBJECT) return PieceCheck::Taken;
     if (info.ladder) {
         if (level + 1 > STOREY_MAX) return PieceCheck::NeedsFloor;
-        if (mapGet(m.floor, levelKey(x, z, level + 1)) != NO_OBJECT) return PieceCheck::Taken;
+        // A floor (or roof) tile of its owner's over it is opened up as the ladder is placed (ladderHatch), so a finished building can
+        // still be built higher; one with something standing on it is not
+        const ObjectId above = mapGet(m.floor, levelKey(x, z, level + 1));
+        if (above != NO_OBJECT && ladderHatch(w, m, x, z, level, owner) != above) return PieceCheck::Taken;
     }
     return PieceCheck::Ok;
+}
+
+ObjectId ladderHatch(World& w, const BuildingMap& m, int x, int z, int level, int owner) {
+    const ObjectId above = mapGet(m.floor, levelKey(x, z, level + 1));
+    if (above == NO_OBJECT || ownerOf(w, above) != owner) return NO_OBJECT;
+    if (mapGet(m.piece, levelKey(x, z, level + 1)) != NO_OBJECT) return NO_OBJECT;      // a wall, door or ladder stands on it
+    if (mapGet(m.stairTop, levelKey(x, z, level + 1)) != NO_OBJECT) return NO_OBJECT;   // stairs come out on it
+    return above;
 }
 
 void collapseCheck(World& w) {
@@ -1499,6 +1510,11 @@ ObjectId layPiece(World& w, const Terrain& t, PropKind kind, int x, int z, int o
         if (ns > ew || (ns == ew && westOrEastEdge)) yaw = 1.5707963f;
     }
     const int storey = info.upperFloor ? level + 1 : level;
+    if (info.ladder && ghostStage < 0) {
+        // The floor tile over a new ladder goes at once, leaving nothing behind: the way up (checkPiece allowed it)
+        const ObjectId hatch = ladderHatch(w, cachedBuildingMap(w), x, z, level, owner);
+        if (hatch != NO_OBJECT) removeProp(w, hatch);
+    }
     const ObjectId e = placeBuiltProp(w, t, kind, x + 0.5f, z + 0.5f, yaw, owner);
     if (Transform* tr = w.get<Transform>(e)) {
         const float ground = t.heightAt(x + 0.5f, z + 0.5f);

@@ -184,6 +184,8 @@ Tested through the control channel (`land ...` verbs, docs/debug-room.md) in fou
   Stump and plants the Sapling in the outer claim. Once a day they lay a road from each Gate toward the Altar, and units on
   Auto-Construct (yours too) dig any Road Marks of their faction. Tested: your faction in DEMO play laid 21 marks from its Gate
   and its citizens dug them all. The replanting never fired in a test (no faction fell under 3 planted trees).
+  Retested 2026-12-18 with every tree made no one's: 10 factions sent replanters and planted again; a replanter called away now
+  forgets its spot, so another can be sent.
   Not built: NPCs moving Boulders or feeding Stone to spent nodes (they harvest out past the claim, where these matter little).
 - No tool locks (owner, 2026-12-18): Fell, Load, Dig Up and Dig Road work without the tool at a quarter of the pace (NO_TOOL_SPEED);
   only Prospecting and digging a Mound need a Shovel. Tested: bare hands felled a tree and loaded a Boulder.

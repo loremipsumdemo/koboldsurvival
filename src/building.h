@@ -342,6 +342,9 @@ ObjectId placeFoundation(World& w, const Terrain& t, int x0, int z0, int x1, int
 // bottom step is stepped onto from any open floor tile beside it, and their top step is a tile of the floor above. Their
 // steps can't be walked across on the floor they stand on.
 PieceCheck checkPiece(World& w, PropKind kind, int x, int z, int owner = FACTION_PLAYER, int level = 0, int dir = 0);
+// The floor tile a ladder placed at (x, z) on this level would open up: the owner's floor (or roof) tile right over it with
+// nothing standing on it, which goes when the ladder is placed (no debris), so a finished building can be built higher. NO_OBJECT if none.
+ObjectId ladderHatch(World& w, const BuildingMap& m, int x, int z, int level, int owner);
 ObjectId placePiece(World& w, const Terrain& t, PropKind kind, int x, int z, int owner = FACTION_PLAYER,
                     BuildMaterial material = BuildMaterial::Wood, int level = 0, int dir = 0);
 // A ghost: an Auto Placed Blueprint of this plan stage laid with none of placePiece's rules, ahead of the foundation or floor it
