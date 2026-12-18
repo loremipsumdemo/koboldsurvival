@@ -1,4 +1,4 @@
-﻿#include "terrain.h"
+#include "terrain.h"
 #include <chrono>
 #include <cstdio>
 #include <algorithm>
@@ -56,6 +56,7 @@ void Terrain::open(std::shared_ptr<const ChunkSource> source) {
     sightBlocks_.clear();
     decks_.clear();
     heightEdits_.clear();
+    tileEdits_.clear();
     source_ = std::move(source);
     size_ = source_->size();
     cps_ = ::chunksPerSide(size_);
@@ -108,7 +109,7 @@ const Terrain::GroundChunk& Terrain::groundOf(int cx, int cz) const {
         }
         ChunkData c;
         if (!source_->fill(cx, cz, c)) c = emptyChunk(cx, cz);
-        applyEdits(cx, cz, c.heights);
+        applyEdits(cx, cz, c);
         slot = std::make_unique<GroundChunk>();
         slot->heights = std::move(c.heights);
         slot->walk = std::move(c.walk);
@@ -219,7 +220,7 @@ int Terrain::stream(const std::vector<Vec2>& focuses, int radius, int maxLoads) 
         if (slot) continue;
         auto c = std::make_unique<ChunkData>();
         if (!source_->fill(w.cx, w.cz, *c)) *c = emptyChunk(w.cx, w.cz);
-        applyEdits(w.cx, w.cz, c->heights);
+        applyEdits(w.cx, w.cz, *c);
         c->version = nextVersion_++;
         slot = std::move(c);
         drawn_.push_back(w.cz * cps_ + w.cx);
@@ -228,7 +229,18 @@ int Terrain::stream(const std::vector<Vec2>& focuses, int radius, int maxLoads) 
     return changed + loaded;
 }
 
-void Terrain::applyEdits(int cx, int cz, std::vector<float>& heights) const {
+void Terrain::applyEdits(int cx, int cz, ChunkData& c) const {
+    if (!tileEdits_.empty() && c.biome.size() >= (size_t)CHUNK_TILES * CHUNK_TILES) {
+        const int tx0 = cx * CHUNK_TILES, tz0 = cz * CHUNK_TILES;
+        for (const auto& [key, b] : tileEdits_) {
+            const int z = (int)(key / 1000003LL), x = (int)(key % 1000003LL);
+            if (x < tx0 || z < tz0 || x >= tx0 + CHUNK_TILES || z >= tz0 + CHUNK_TILES) continue;
+            const size_t i = (size_t)(z - tz0) * CHUNK_TILES + (x - tx0);
+            c.biome[i] = b;
+            if (i < c.veg.size()) c.veg[i] = 0;   // a road has no grass or flowers on it
+        }
+    }
+    std::vector<float>& heights = c.heights;
     if (heightEdits_.empty() || heights.size() < (size_t)CHUNK_CORNERS * CHUNK_CORNERS) return;
     const int x0 = cx * CHUNK_TILES, z0 = cz * CHUNK_TILES;
     for (const auto& [key, h] : heightEdits_) {
@@ -276,7 +288,7 @@ void Terrain::reloadChunk(int cx, int cz) {
     if (chunks_[id]) {
         auto c = std::make_unique<ChunkData>();
         if (!source_->fill(cx, cz, *c)) *c = emptyChunk(cx, cz);
-        applyEdits(cx, cz, c->heights);
+        applyEdits(cx, cz, *c);
         c->version = nextVersion_++;
         chunks_[id] = std::move(c);
     }
@@ -286,6 +298,24 @@ void Terrain::setCornerHeight(int x, int z, float h) {
     if (x < 0 || z < 0 || x > size_ || z > size_) return;
     heightEdits_[cornerKey(x, z)] = h;
     refreshCorner(x, z);
+}
+
+void Terrain::setTileBiome(int x, int z, uint8_t biome) {
+    if (x < 0 || z < 0 || x >= size_ || z >= size_) return;
+    tileEdits_[cornerKey(x, z)] = biome;
+    reloadChunk(x / CHUNK_TILES, z / CHUNK_TILES);
+}
+
+void Terrain::setTileEdits(const std::unordered_map<long long, uint8_t>& edits) {
+    std::unordered_set<long long> chunks;
+    for (const auto& [key, b] : tileEdits_) chunks.insert((key / 1000003LL / CHUNK_TILES) * 100003LL + (key % 1000003LL) / CHUNK_TILES);
+    tileEdits_ = edits;
+    for (const auto& [key, b] : tileEdits_) chunks.insert((key / 1000003LL / CHUNK_TILES) * 100003LL + (key % 1000003LL) / CHUNK_TILES);
+    for (long long c : chunks) reloadChunk((int)(c % 100003LL), (int)(c / 100003LL));
+}
+
+void Terrain::clearTileBiome(int x, int z) {
+    if (tileEdits_.erase(cornerKey(x, z)) > 0) reloadChunk(x / CHUNK_TILES, z / CHUNK_TILES);
 }
 
 void Terrain::setHeightEdits(const std::unordered_map<long long, float>& edits) {

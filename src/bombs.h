@@ -12,7 +12,7 @@ struct Inventory;
 // Bombs (docs/bombs-and-raiding.md). Three kinds, each an item made at a Bomb Machine from Sulfur and Stone and a prop it is planted
 // as (props.txt's bomb:item:power:reach flag): the Bomb (2 Sulfur, 1 Stone; tag bomb, the one NPC raiders make and carry), the Mega
 // Bomb (4 and 2: twice a Bomb's power, reaching 2 tiles) and the Omega Bomb (6 and 3: three times, reaching 2.5). Sulfur is smelted
-// at a Forge from Sulfur Ore, which Ore sometimes gives (1 in 4). Planting one picks a spot with the checks placing a prop has (a
+// at a Forge from Sulfur Ore, mined from a Sulfur Deposit (props.txt). Planting one picks a spot with the checks placing a prop has (a
 // free spot, on the ground or a finished floor), and **one bomb to a tile**: bombs are never stacked. Several bombs whose blasts
 // reach a piece, each on its own tile, break it faster than one after another (the three tiles in front of a door all reach it).
 // The unit carrying them walks to each spot it was sent to in turn and plants one there (PlantBomb), and the item leaves its

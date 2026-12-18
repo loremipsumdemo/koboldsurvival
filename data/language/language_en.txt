@@ -724,6 +724,7 @@ UILABEL_ATTACK_DEFENSE	Attack {0}      Defense {1}
 UILABEL_ATTACK_DEFENSE_CARRY	Attack {0}    Defense {1}    Carry {2}
 MISC_GAINS_XP	{0} gains {1} {2} XP for {3}
 MISC_REASON_GATHERING	gathering
+MISC_REASON_LAND_WORK	land work
 MISC_REASON_CLEARING	clearing debris
 MISC_REASON_CRAFTING	crafting
 UILABEL_ATTACK	Attack
@@ -770,6 +771,15 @@ UILABEL_DROP	Drop
 UILABEL_LOOT	Loot
 UILABEL_USE	Use
 UILABEL_PLANT_BOMB	Plant
+UILABEL_PLANT_SAPLING	Plant
+UILABEL_FELL	Fell
+UILABEL_DIG_UP	Dig Up
+UILABEL_LOAD_CARGO	Load into Vehicle
+UILABEL_FEED_STONE	Feed Stone
+UILABEL_UNLOAD	Unload
+UILABEL_DIG_ROAD	Dig Road
+UILABEL_PROSPECT	Prospect
+UILABEL_SET_DOWN	Set Down
 UILABEL_DEPOSIT_ALL	Deposit All
 UILABEL_CONSTRUCT	Construct
 UILABEL_HARVEST	Harvest
@@ -1057,6 +1067,43 @@ MISC_PIECE_WOOD	Wood
 MISC_PIECE_STONE	Stone
 MISC_PIECE_METAL	Metal
 MISC_PIECE_CRYSTAL	Dragon Crystal
+MISC_LAND_JOB_GONE	That can't be done there any more
+MISC_NEEDS_SHOVEL	Needs a unit carrying a Shovel (made at a Tool Workbench)
+MISC_NEEDS_PICKAXE	Needs a unit carrying a Pickaxe (made at a Tool Workbench)
+MISC_NEEDS_HATCHET	Needs a unit carrying a Hatchet or an Axe (made at a Tool Workbench)
+MISC_NEEDS_EMPTY_VEHICLE	Needs a unit holding an empty Wheelbarrow or Wagon with room
+MISC_NEEDS_STONE_TO_FEED	Needs a unit with {0} Stone, in its pack or the vehicle it holds
+MISC_DIGS_UP	{0} digs up a Sapling
+MISC_LOADS	{0} loads the {1}
+MISC_FEEDS_STONE	{0} feeds {1} Stone to the {2}
+MISC_PLANTS	{0} plants a Sapling
+MISC_PLANT_FAILS	{0} could not plant the Sapling there
+MISC_PLANT_HINT	Click where to plant the Sapling (right-click to stop)
+MISC_NO_PLANT_SPOT	Nothing can be planted there
+MISC_NO_UNLOAD_SPOT	No room beside it to put that down
+MISC_NO_ROAD_SPOT	No open ground there to dig a road on
+MISC_CARGO	Loaded: {0}
+MISC_GROWS_BACK_IN	Grows back in {0} h
+MISC_SAPLING_GROWS	Grows into a tree in {0} h
+MISC_FEED_TO_GROW	Feed it {0} Stone to grow it back
+MISC_NODE_LEFT	{0} left to take
+MISC_SETS_DOWN	{0} sets down the {1}
+MISC_SET_DOWN_HINT	Click where to set it down (right-click to stop)
+MISC_PROSPECT_NEEDS_SHOVEL	Needs a Shovel in the unit's hand
+MISC_PROSPECT_WAIT	Can prospect again in {0} game minutes
+MISC_PROSPECT_NOTHING	No open ground found to prospect
+MISC_PROSPECT_FOUND	{0} finds a Mound {1} tiles to the {2}: dig it within a minute
+MISC_WAY_N	north
+MISC_WAY_NE	north-east
+MISC_WAY_E	east
+MISC_WAY_SE	south-east
+MISC_WAY_S	south
+MISC_WAY_SW	south-west
+MISC_WAY_W	west
+MISC_WAY_NW	north-west
+MISC_DIGS_WIDGETS	{0} digs {1} Widgets out of the Mound
+MISC_MOUND_GONE	A Mound sinks back into the ground
+MISC_MOUND_LEFT	Sinks back in {0} s
 MISC_LOCKED_IN	{0} is locked in the {1}
 UILABEL_BUILD	Build
 UILABEL_BUILD_SELECTED	Selected: {0}
@@ -1589,6 +1636,14 @@ PROP_BEDROLL	Bedroll
 PROP_BED	Bed
 PROP_BARREL	Barrel
 PROP_RAIDER_BARREL	Raider Barrel
+PROP_TOOL_BENCH	Tool Workbench
+PROP_SAPLING	Sapling
+PROP_SPENT_ORE	Spent Ore
+PROP_SPENT_CRYSTAL	Spent Dragon Crystal
+PROP_ROAD_MARK	Road (to dig)
+PROP_MOUND	Mound
+PROP_SULFUR_DEPOSIT	Sulfur Deposit
+PROP_SPENT_SULFUR	Spent Sulfur Deposit
 PROP_ORE	Ore
 PROP_TREE	Tree
 PROP_BOULDER	Boulder
@@ -1738,7 +1793,7 @@ UILABEL_MOB_INVENTORY_HIDDEN	Not available
 # Item names and descriptions
 # ----------------------------------------------------------------------
 ITEM_1_NAME	Iron Ore
-ITEM_1_DESC	Raw ore that can be smelted into iron ingots.
+ITEM_1_DESC	Raw ore that can be smelted into iron ingots. An Ore node gives eight, then needs five Stone and two days to grow back.
 ITEM_2_NAME	Rotten Log
 ITEM_2_DESC	Wood gone soft and crumbly with rot. It builds nothing and crafts nothing: rubbish.
 ITEM_3_NAME	Healing Herb
@@ -1884,7 +1939,7 @@ ITEM_73_DESC	Held in the main hand.
 ITEM_74_NAME	Long Sword
 ITEM_74_DESC	Held in the main hand.
 ITEM_75_NAME	Axe
-ITEM_75_DESC	Held in the main hand.
+ITEM_75_DESC	Held in the main hand. Carried, it also does a Hatchet's work: faster Woodcutting, and felling a tree on your order.
 ITEM_76_NAME	Mace
 ITEM_76_DESC	Held in the main hand.
 ITEM_77_NAME	Flail
@@ -2056,11 +2111,11 @@ ITEM_159_DESC	Uncooked meat. Cook it at a campfire.
 ITEM_160_NAME	Cooked Manticore Meat
 ITEM_160_DESC	Rich meat cooked over a fire. Restores a great deal of health and hunger.
 ITEM_161_NAME	Stone
-ITEM_161_DESC	A rough block of stone, broken from a boulder. Builds walls twice as tough as wood, and goes into Bone Arrows and Bombs.
+ITEM_161_DESC	A rough block of stone, broken from a boulder. Builds walls twice as tough as wood, goes into Bone Arrows, Bombs and stone tools, and five fed to Spent Ore or a Spent Dragon Crystal make it grow back.
 ITEM_162_NAME	Dragon Crystal
-ITEM_162_DESC	A rare crystal that glows with a dragon's heat. The toughest thing to build with.
-ITEM_163_NAME	Gizmo
-ITEM_163_DESC	A small device of springs and cogs. Spent at a Research Table to work out a Crafting Recipe for your whole faction.
+ITEM_162_DESC	A rare crystal that glows with a dragon's heat. The toughest thing to build with. Mined from a Dragon Crystal, which then needs five Stone and four days to grow back.
+ITEM_163_NAME	Widget
+ITEM_163_DESC	A small device of springs and cogs, dug up from Mounds found by Prospecting. Spent in the Research tree, from your Altar's menu.
 ITEM_164_NAME	Torch
 ITEM_164_DESC	Held in either hand. Its flame lights the ground around the one who holds it, so a swing is no harder to land in the dark near it. Fits the main hand or the off hand.
 ITEM_165_NAME	Sulfur
@@ -2068,11 +2123,31 @@ ITEM_165_DESC	A yellow mineral smelted from Sulfur Ore at a Forge. With Stone it
 ITEM_166_NAME	Bomb
 ITEM_166_DESC	Use it to plant it beside a building: after a few seconds it blows up, damaging every building piece next to it, above and below. Four break a wooden door.
 ITEM_167_NAME	Sulfur Ore
-ITEM_167_DESC	Yellow-streaked rock that Ore sometimes gives. A Forge smelts it into Sulfur.
+ITEM_167_DESC	Yellow-streaked rock mined from a Sulfur Deposit. A Forge smelts it into Sulfur.
 ITEM_168_NAME	Mega Bomb
 ITEM_168_DESC	A yellow Bomb with twice the blast: plant it beside a building and it blows up after a few seconds, reaching two tiles round. Four break a stone door.
 ITEM_169_NAME	Omega Bomb
 ITEM_169_DESC	A red Bomb with three times the blast: plant it beside a building and it blows up after a few seconds, reaching further still. Four break an iron or Dragon Crystal door.
+ITEM_170_NAME	Shovel
+ITEM_170_DESC	A spade on a long handle. Carried, it digs up stumps for Saplings, clears stumps faster and digs roads. Held in hand, its unit can Prospect for Widgets.
+ITEM_171_NAME	Pickaxe
+ITEM_171_DESC	Carried, it makes Mining half again as fast, and pries a Boulder, Ore or Dragon Crystal loose to load into a Wheelbarrow or Wagon.
+ITEM_172_NAME	Hatchet
+ITEM_172_DESC	A small axe. Carried, it makes Woodcutting half again as fast, and fells a tree to a stump on your order.
+ITEM_173_NAME	Stone Shovel
+ITEM_173_DESC	A flat stone lashed to a stick. Does what a Shovel does, a little slower, Prospecting too.
+ITEM_174_NAME	Stone Pickaxe
+ITEM_174_DESC	A pointed stone lashed to a stick. Does what a Pickaxe does, but makes Mining only a quarter faster.
+ITEM_175_NAME	Stone Hatchet
+ITEM_175_DESC	A sharp stone lashed to a stick. Does what a Hatchet does, but makes Woodcutting only a quarter faster.
+ITEM_176_NAME	Sapling
+ITEM_176_DESC	A young tree dug up from a stump. Right-click it and pick Plant: it grows into a full tree in a day.
+ITEM_177_NAME	Packed Wheelbarrow
+ITEM_177_DESC	A Wheelbarrow in pieces, made at a Tool Workbench. Right-click it and pick Set Down: the carrier puts it together where you click.
+ITEM_178_NAME	Packed Wagon
+ITEM_178_DESC	A Wagon in pieces, made at a Tool Workbench once researched. Right-click it and pick Set Down where it should stand.
+ITEM_179_NAME	Packed Airship
+ITEM_179_DESC	An Airship folded into crates, made at the Armor Workbench once researched. Right-click it and pick Set Down on open ground.
 UILABEL_EDITOR_KOBOLD	Kobold
 UILABEL_SPAWN_FACTION	Faction
 UILABEL_SPAWN_FACTION_TIP	What a unit, mob or built prop placed belongs to. A Factionless mob is a wild one.
@@ -2213,13 +2288,16 @@ PROP_WEAPON_BENCH	Weapon Workbench
 PROP_ARMOR_BENCH	Armor Workbench
 PROP_AMMO_BENCH	Ammunition Workbench
 PROP_BOMB_MACHINE	Bomb Machine
-FILTER_GIZMO	Gizmos
+FILTER_GIZMO	Widgets
 FILTER_IRON	Iron Ingots
 FILTER_ORE	Ore
 UILABEL_BEHAVIOR_AUTO_CRAFT	Auto-Craft
 UILABEL_BEHAVIOR_AUTO_CRAFT_TIP	Fills your Crafting Orders that keep a stock: while your stores hold fewer than the order asks and hold what its recipe takes, fetches the ingredients to the crafting prop and works it
 UILABEL_WAIT_NO_CRAFT_ORDER	No Crafting Order is short of stock with its ingredients in your stores
 MISC_RECIPE_RESEARCHED	{0} works out how to make {1}
+MISC_NODE_RESEARCHED	{0} finishes the research of {1}
+MISC_RESEARCH_NEEDS_FIRST	Research the nodes joined above it first
+MISC_RESEARCH_TOO_FEW	Needs {0} Widgets in your stores or packs
 MISC_CRAFTS_BATCH	{0} makes {1}
 MISC_CRAFT_NO_RECIPE	Pick a recipe first: right-click it and choose Crafting Order
 MISC_CRAFT_NOT_RESEARCHED	Its recipe has not been researched
@@ -2228,19 +2306,63 @@ MISC_CRAFT_MISSING	Its recipe's ingredients are not all in it
 UILABEL_CRAFT_ORDER	Crafting Order
 UILABEL_RESEARCH	Research
 UILABEL_CRAFT_ORDER_TITLE	Crafting Order: {0}
-UILABEL_RESEARCH_TITLE	Research: Crafting Recipes
+UILABEL_RESEARCH_TITLE	Research
 UILABEL_RESEARCH_GIZMOS	Gizmos in this table: {0}
-UILABEL_RESEARCH_COST	{0} Gizmos
+UILABEL_RESEARCH_COST	{0} Widgets
 UILABEL_RESEARCH_UNLOCK	Unlock
-UILABEL_RESEARCH_KNOWN	Known
-UILABEL_RESEARCH_HELP	Put Gizmos in this table, then unlock a recipe to spend them. A recipe unlocked is your whole faction's.
+UILABEL_RESEARCH_KNOWN	Done
+UILABEL_RESEARCH_HELP	Click a glowing node to spend its Widgets: what it unlocks is your whole faction's. A node needs the ones joined above it first. Widgets come from Prospecting with a Shovel in hand.
+UILABEL_RESEARCH_WIDGETS	Widgets in your stores and packs: {0}
+UILABEL_RESEARCH_PROGRESS	{0} / {1} researched
+UILABEL_RESEARCH_UNLOCKS	Unlocks:
+UILABEL_RESEARCH_NEEDS	Needs:
+RESEARCH_BRANCH_WEAPONS	Weapons
+RESEARCH_BRANCH_ARMOR	Armor
+RESEARCH_BRANCH_AMMUNITION	Ammunition
+RESEARCH_BRANCH_TOOLS	Tools
+RESEARCH_BLADES_NAME	Blades
+RESEARCH_BLADES_DESC	Iron worked to an edge: the Short Sword, and the Axe that also fells trees.
+RESEARCH_ARCHERY_NAME	Archery
+RESEARCH_ARCHERY_DESC	A bent stave and a string: the Short Bow.
+RESEARCH_SHIELDS_NAME	Shields
+RESEARCH_SHIELDS_DESC	A round of planks bound in iron: the Buckler.
+RESEARCH_HEAVYWEAPONS_NAME	Heavy Weapons
+RESEARCH_HEAVYWEAPONS_DESC	More iron, more reach: the Long Sword and the Mace.
+RESEARCH_LONGBOW_NAME	Longbow
+RESEARCH_LONGBOW_DESC	A taller bow that shoots further: the Long Bow.
+RESEARCH_KITESHIELD_NAME	Kite Shield
+RESEARCH_KITESHIELD_DESC	A tall iron-faced shield that covers the legs too.
+RESEARCH_CROSSBOW_NAME	Crossbow
+RESEARCH_CROSSBOW_DESC	A bow on a stock with a trigger: the Crossbow, which shoots bolts.
+RESEARCH_GREATWEAPONS_NAME	Great Weapons
+RESEARCH_GREATWEAPONS_DESC	Two-handed iron: the Greatsword and the Warhammer.
+RESEARCH_LIGHTARMOR_NAME	Light Armor
+RESEARCH_LIGHTARMOR_DESC	Pelt Leggings and an iron Helm.
+RESEARCH_PLATELIMBS_NAME	Plate Limbs
+RESEARCH_PLATELIMBS_DESC	Iron Greaves and Sabatons for the legs and feet.
+RESEARCH_BREASTPLATE_NAME	Breastplate
+RESEARCH_BREASTPLATE_DESC	A shaped iron plate over the chest.
+RESEARCH_FULLPLATE_NAME	Full Plate
+RESEARCH_FULLPLATE_DESC	Iron from neck to knee: the best armor there is.
+RESEARCH_BONEARROWS_NAME	Bone Arrows
+RESEARCH_BONEARROWS_DESC	Arrows tipped with stone points, harder than wood alone.
+RESEARCH_FIREARROWS_NAME	Fire Arrows
+RESEARCH_FIREARROWS_DESC	Arrows with iron heads that burn what they strike.
+RESEARCH_BOLTS_NAME	Crossbow Bolts
+RESEARCH_BOLTS_DESC	Short, heavy bolts for the Crossbow.
+RESEARCH_IRONTOOLS_NAME	Iron Tools
+RESEARCH_IRONTOOLS_DESC	Iron Shovel, Pickaxe and Hatchet: half again as fast as no tool, where stone ones are a quarter.
+RESEARCH_WAGON_NAME	Wagon
+RESEARCH_WAGON_DESC	A Packed Wagon made at the Tool Workbench: holds more, and carries two Boulders or Ores.
+RESEARCH_AIRSHIP_NAME	Airship
+RESEARCH_AIRSHIP_DESC	A Packed Airship, its envelope sewn at the Armor Workbench: flies over walls and water.
 UILABEL_CRAFT_PICKED	Picked
 UILABEL_CRAFT_PICK	Pick
 UILABEL_CRAFT_KEEP	Keep in stock
 UILABEL_CRAFT_KEEP_OFF	Off
 UILABEL_CRAFT_STOCK	In your stores now: {0}
 UILABEL_CRAFT_ORDER_HELP	One recipe at a time. With a stock to keep, units with Auto-Craft make more while your stores hold fewer than that and hold the ingredients. What is made must be carried out before more is.
-UILABEL_CRAFT_NONE_KNOWN	No recipe for this is known yet: unlock one at a Research Table
+UILABEL_CRAFT_NONE_KNOWN	No recipe for this is known yet: research one from your Altar
 UILABEL_CRAFT_TAKES	takes {0}
 MISC_NO_WORLD_Q	No world exists yet. Make one with all the default settings?
 UILABEL_NO_WORLD_HINT	To choose the land and look yourself, use World Generation on the title screen.

@@ -10,6 +10,7 @@
 #include "light.h"
 #include "prop_index.h"
 #include "wheelbarrow.h"
+#include "land_work.h"
 #include "frustum.h"
 #include <unordered_map>
 #include "profile.h"
@@ -715,6 +716,14 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
             pz = ut->z + std::cos(fy) * offset;
             py = ut->y;
             yaw = fy - 1.5707963f;
+        }
+        if (const VehicleCargo* cargo = info.wheelbarrow ? w.get<VehicleCargo>(e) : nullptr) {
+            // A Boulder or the like loaded in it (land_work.h): drawn small, sitting in its tub, side by side in a Wagon
+            for (size_t i = 0; i < cargo->nodes.size(); ++i) {
+                const PropKind ck = cargo->nodes[i].kind;
+                const float along = cargo->nodes.size() > 1 ? ((float)i - 0.5f) * 0.6f : 0.0f;
+                queuePropModel(ck, px + std::cos(yaw) * along, py + info.size * 0.3f, pz - std::sin(yaw) * along, propInfo(ck).size * 0.45f, yaw);
+            }
         }
         if (info.airship && modelled && occupantCount(w, e) == 0) {
             // Moored: a rope off its side, down to the ground (or the floor) under it

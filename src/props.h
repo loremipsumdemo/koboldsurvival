@@ -200,6 +200,16 @@ struct PropInfo {
     bool debris = false;
     bool fellable = false;   // a tree: when something a faction builds needs its ground, it is marked and chopped to a stump (felling.h)
     bool stump = false;      // what a felled tree leaves (felling.h); Debris, so worked clear
+    // The land work (land_work.h), from props.txt's flags:
+    bool sapling = false;     // a planted young tree (sapling)
+    bool movable = false;     // loaded into an empty Wheelbarrow or Wagon with a Pickaxe and put down elsewhere (movable)
+    bool roadMark = false;
+    bool mound = false;   // flag mound: a Mound found by Prospecting (land_work.h)    // a tile marked to be dug for a road (road_mark)
+    std::string runsOutInto;  // runs_out:K:n: after giving runsOutAfter items it turns into the prop with key K
+    int runsOutAfter = 0;
+    std::string regrowsInto;  // regrows:K:h:s: it turns into the prop with key K regrowHours after it is fed regrowStone Stone (with 0,
+    double regrowHours = 0.0; //   regrowHours after it comes into being)
+    int regrowStone = 0;
     bool bomb = false;       // a planted Bomb (bombs.h), from props.txt's bomb:item:power:reach flag:
     int bombItemId = 0;      //   the item it is planted from (the Bomb, Mega Bomb or Omega Bomb)
     int bombPower = 1;       //   how many Bombs' worth it blows: its damage to building pieces and living things

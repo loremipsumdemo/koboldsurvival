@@ -1,0 +1,35 @@
+# The Research tree, opened from an Altar of yours (or a Research Table): src/research.h. Whitespace-separated lines; blank
+# lines and lines starting with # are skipped.
+#
+# node <key> <branch> <icon> <widgets> <needs> <recipes>
+#   key      its name; RESEARCH_<KEY>_NAME and RESEARCH_<KEY>_DESC in the language files. Saves keep researched recipes, not
+#            nodes, so a key may change, but never a recipe's.
+#   branch   its column: Weapons, Armor, Ammunition or Tools (RESEARCH_BRANCH_<BRANCH>), in the order first named
+#   icon     the id of the item whose picture is drawn for it (data/itemdb.txt)
+#   widgets  Widgets (item 163) spent to finish it
+#   needs    the nodes above it that must be done first, with commas and no spaces, or - for none
+#   recipes  the recipes it unlocks (data/recipes.txt keys); each must have gizmos above 0 there, and be in no other node
+#
+# Widgets come from Prospecting: a unit with a Shovel in hand digs up a Mound (src/prospect.h).
+
+node Blades        Weapons    74  2  -                     ShortSword,Axe
+node Archery       Weapons    127 2  -                     ShortBow
+node Shields       Weapons    83  2  -                     Buckler
+node HeavyWeapons  Weapons    75  4  Blades                LongSword,Mace
+node Longbow       Weapons    128 4  Archery               LongBow
+node KiteShield    Weapons    84  4  Shields               KiteShield
+node Crossbow      Weapons    129 6  Longbow               Crossbow
+node GreatWeapons  Weapons    86  8  HeavyWeapons          Greatsword,Warhammer
+
+node LightArmor    Armor      27  2  -                     Leggings,Helm
+node PlateLimbs    Armor      50  4  LightArmor            Greaves,Sabatons
+node Breastplate   Armor      39  4  LightArmor            Breastplate
+node FullPlate     Armor      42  10 PlateLimbs,Breastplate FullPlate
+
+node BoneArrows    Ammunition 131 2  Archery               BoneArrows
+node FireArrows    Ammunition 132 5  BoneArrows            FireArrows
+node Bolts         Ammunition 133 3  Crossbow              CrossbowBolts
+
+node IronTools     Tools      170 3  -                     Shovel,Pickaxe,Hatchet
+node Wagon         Tools      178 5  IronTools             PackedWagon
+node Airship       Tools      179 15 Wagon                 PackedAirship

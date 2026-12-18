@@ -80,6 +80,11 @@ void captureProps(World& w, SaveData& d, IdMap& ids) {
         }
         s.condemned = w.has<Condemned>(e);
         if (const FreeBuild* fb = w.get<FreeBuild>(e)) s.freeBuildHours = fb->hours;
+        if (const NodeTaken* nt = w.get<NodeTaken>(e)) s.nodeTaken = nt->count;
+        if (const Regrow* rg = w.get<Regrow>(e)) s.regrowLeft = std::max(0.0, rg->left);
+        if (const VehicleCargo* vc = w.get<VehicleCargo>(e)) {
+            for (const CargoNode& n : vc->nodes) s.cargo.push_back(SaveProp::Cargo{ propInfo(n.kind).key, n.taken, n.regrowLeft });
+        }
         if (const Owner* own = w.get<Owner>(e)) s.owner = own->faction;
         if (const Lock* lock = w.get<Lock>(e)) s.lock = *lock;
         if (const Storage* st = w.get<Storage>(e)) s.storage = occupiedSlots(st->slots);
@@ -329,6 +334,19 @@ std::vector<ObjectId> restoreProps(World& world, const SaveData& d, LoadStages& 
         }
         if (s.condemned) world.add(e, Condemned{});
         if (s.freeBuildHours >= 0.0) world.add(e, FreeBuild{ s.freeBuildHours });
+        if (s.nodeTaken > 0) world.add(e, NodeTaken{ s.nodeTaken });
+        if (s.regrowLeft >= 0.0) world.add(e, Regrow{ s.regrowLeft });
+        if (!s.cargo.empty()) {
+            VehicleCargo vc;
+            for (const SaveProp::Cargo& c : s.cargo) {
+                CargoNode n;
+                if (!propKindNamed(currentPropKey(c.key), n.kind)) continue;
+                n.taken = c.taken;
+                n.regrowLeft = c.left;
+                vc.nodes.push_back(n);
+            }
+            if (!vc.nodes.empty()) world.add(e, std::move(vc));
+        }
         props.push_back(e);
         if (s.owner >= 0) world.add(e, Owner{ s.owner });
         if (s.lock) world.add(e, *s.lock);
@@ -547,6 +565,10 @@ void restoreWorld(World& world, Terrain& terrain, Rng& rng, const SaveData& d, c
         for (const auto& g : d.groundEdits) edits[Terrain::cornerKey((int)g[0], (int)g[1])] = g[2];
         world.resource<GroundEdits>().corners = edits;
         terrain.setHeightEdits(edits);
+        DugRoads& dug = world.resource<DugRoads>();
+        dug.tiles.clear();
+        for (const auto& [x, z] : d.roads) dug.tiles.insert(Terrain::cornerKey(x, z));
+        restoreRoads(world, terrain);
     }
     const std::vector<ObjectId> props = restoreProps(world, d, stages);
     restoreGroups(world, d, props);
@@ -627,6 +649,7 @@ SaveData captureWorld(World& w, const GameState& gs, const Camera& cam, const Rn
     std::sort(d.groundEdits.begin(), d.groundEdits.end(), [](const auto& a, const auto& b) {
         return a[1] != b[1] ? a[1] < b[1] : a[0] < b[0];
     });
+    for (long long key : w.resource<DugRoads>().tiles) d.roads.push_back({ (int)(key % 1000003LL), (int)(key / 1000003LL) });
 
     IdMap propIds;
     captureProps(w, d, propIds);

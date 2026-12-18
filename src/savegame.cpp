@@ -150,6 +150,9 @@ void writeProp(Writer& w, size_t i, const SaveProp& p) {
     if (p.blueprint && p.blueprint->autoPlaced) w.line("bpauto", i, p.blueprint->ghost ? 1 : 0, p.blueprint->stage);
     if (p.condemned) w.line("condemned", i);
     if (p.freeBuildHours >= 0.0) w.line("freebuild", i, p.freeBuildHours);
+    if (p.nodeTaken > 0) w.line("nodetaken", i, p.nodeTaken);
+    if (p.regrowLeft >= 0.0) w.line("regrow", i, p.regrowLeft);
+    for (const SaveProp::Cargo& c : p.cargo) w.line("cargo", i, c.key, c.taken, c.left);
     if (p.material > 0) w.line("material", i, p.material);
     if (p.storeFilter) w.line("storefilter", i, *p.storeFilter);
     if (!p.craftRecipe.empty() || p.craftKeep > 0) w.line("craftorder", i, p.craftRecipe.empty() ? std::string("-") : p.craftRecipe, p.craftKeep);
@@ -195,6 +198,7 @@ void writeSaveLines(std::ostream& out, const SaveData& d) {
     for (const auto& [faction, diplomat] : d.diplomats) w.line("diplomat", faction, diplomat);
     for (const SaveSchedule& s : d.schedules) w.line("schedule", s.ref, s.override ? 1 : 0, s.hours);
     for (const auto& g : d.groundEdits) w.line("groundedit", (int)g[0], (int)g[1], g[2]);
+    for (const auto& [x, z] : d.roads) w.line("roadtile", x, z);
     for (size_t i = 0; i < d.props.size(); ++i) writeProp(w, i, d.props[i]);
     for (const SaveGround& g : d.ground) w.line("ground", g.at.x, g.at.y, g.at.z, g.item.item, g.item.count, g.item.hours);
     for (size_t i = 0; i < d.units.size(); ++i) writeUnit(w, i, d.units[i]);
@@ -404,6 +408,33 @@ const std::unordered_map<std::string, Handler>& handlers() {
             p->blueprint->autoPlaced = true;
             p->blueprint->ghost = ghost != 0;
             p->blueprint->stage = std::max(0, stage);
+            return true;
+        } },
+        { "nodetaken", [](Line& l) {
+            SaveProp* p = l.prop();
+            int n = 0;
+            if (!p || !l.read(n)) return false;
+            p->nodeTaken = std::max(0, n);
+            return true;
+        } },
+        { "regrow", [](Line& l) {
+            SaveProp* p = l.prop();
+            double left = 0.0;
+            if (!p || !l.read(left)) return false;
+            p->regrowLeft = std::max(0.0, left);
+            return true;
+        } },
+        { "cargo", [](Line& l) {
+            SaveProp* p = l.prop();
+            SaveProp::Cargo c;
+            if (!p || !l.read(c.key, c.taken, c.left)) return false;
+            p->cargo.push_back(c);
+            return true;
+        } },
+        { "roadtile", [](Line& l) {
+            int x = 0, z = 0;
+            if (!l.read(x, z)) return false;
+            l.d.roads.push_back({ x, z });
             return true;
         } },
         { "freebuild", [](Line& l) {

@@ -7,6 +7,7 @@
 #include "systems.h"
 #include "claims.h"
 #include "building.h"
+#include "game_tables.h"
 
 namespace {
 BehaviorRule groupTask(int ref) {
@@ -84,7 +85,10 @@ void resetNpcBehaviorGroups(BehaviorGroups& g) {
     g.citizen = defaultCitizenBehaviors();
     // Its citizens fetch what it builds with: trees, then boulders, then ore, in its claim or out past it (harvestTarget), after
     // building and hauling. Each waits while its kind's stockpile is full or missing (automation.cpp), so a full store stops it.
-    for (PropKind kind : { PropKind::Tree, PropKind::Boulder, PropKind::Ore }) {
+    // Sulfur, for bombs, has deposits of its own (props.txt SulfurDeposit), after the ore
+    std::vector<PropKind> kinds{ PropKind::Tree, PropKind::Boulder, PropKind::Ore };
+    if (PropKind sulfur{}; propKindNamed("SulfurDeposit", sulfur)) kinds.push_back(sulfur);
+    for (PropKind kind : kinds) {
         BehaviorRule harvest;
         harvest.kind = BehaviorKind::AutoHarvest;
         harvest.propKind = idx(kind);

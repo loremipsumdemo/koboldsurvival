@@ -1,6 +1,7 @@
 #include "building.h"
 #include "bombs.h"
 #include "app.h"
+#include "land_work.h"
 
 using namespace play;
 
@@ -33,7 +34,7 @@ bool App::mouseDownOnPanels() {
                 const ObjectId unit = itemMenu.unit;
                 const int slot = itemMenu.slot;
                 itemMenu.open = false;
-                if (hit >= 0 && (labels[hit] == lang("UILABEL_USE") || labels[hit] == lang("UILABEL_PLANT_BOMB"))) {
+                if (hit >= 0 && (labels[hit] == lang("UILABEL_USE") || labels[hit] == lang("UILABEL_PLANT_BOMB") || labels[hit] == lang("UILABEL_PLANT_SAPLING") || labels[hit] == lang("UILABEL_SET_DOWN"))) {
                     useSlot(unit, slot);
                     playSfx(Sfx::UiClick);
                 } else if (hit >= 0 && labels[hit] == lang("UILABEL_DROP")) {
@@ -301,6 +302,17 @@ bool App::mouseDownOnPanels() {
                             session.bombUnit = NO_OBJECT;
                             session.bombItem = 0;
                         }
+                    }
+                }
+            } else if (saplingPlacing()) {
+                // Planting a Sapling: the unit carrying it walks to the tile clicked and plants it there (land_work.h)
+                if (auto hit = buildPickAt(mx, my)) {
+                    if (orderPlant(world, terrain, session.saplingUnit, hit->first, hit->second, session.setDownItem)) {
+                        playSfx(Sfx::UiOrder);
+                        session.buildPick = {};
+                        session.saplingUnit = NO_OBJECT;
+                    } else {
+                        refuse(lang("MISC_NO_PLANT_SPOT"));
                     }
                 }
             } else if (auto hit = buildPickAt(mx, my)) {

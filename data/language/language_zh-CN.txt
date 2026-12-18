@@ -724,6 +724,7 @@ UILABEL_ATTACK_DEFENSE	攻击 {0}      防御 {1}
 UILABEL_ATTACK_DEFENSE_CARRY	攻击 {0}    防御 {1}    负重 {2}
 MISC_GAINS_XP	{0} 因 {3} 获得 {1} {2} 点经验
 MISC_REASON_GATHERING	采集
+MISC_REASON_LAND_WORK	土地劳作
 MISC_REASON_CLEARING	正在清理残骸
 MISC_REASON_CRAFTING	制作
 UILABEL_ATTACK	攻击
@@ -770,6 +771,15 @@ UILABEL_DROP	丢弃
 UILABEL_LOOT	战利品
 UILABEL_USE	使用
 UILABEL_PLANT_BOMB	放置
+UILABEL_PLANT_SAPLING	种植
+UILABEL_FELL	砍倒
+UILABEL_DIG_UP	挖出
+UILABEL_LOAD_CARGO	装上车
+UILABEL_FEED_STONE	喂石头
+UILABEL_UNLOAD	卸下
+UILABEL_DIG_ROAD	挖路
+UILABEL_PROSPECT	勘探
+UILABEL_SET_DOWN	放下
 UILABEL_DEPOSIT_ALL	全部存入
 UILABEL_CONSTRUCT	建造
 UILABEL_HARVEST	采集
@@ -1057,6 +1067,43 @@ MISC_PIECE_WOOD	木
 MISC_PIECE_STONE	石
 MISC_PIECE_METAL	金属
 MISC_PIECE_CRYSTAL	龙晶
+MISC_LAND_JOB_GONE	那里已经不能这样做了
+MISC_NEEDS_SHOVEL	需要带着铁锹的单位（在工具工作台制作）
+MISC_NEEDS_PICKAXE	需要带着镐的单位（在工具工作台制作）
+MISC_NEEDS_HATCHET	需要带着手斧或斧头的单位（在工具工作台制作）
+MISC_NEEDS_EMPTY_VEHICLE	需要握着有空位的空手推车或货车的单位
+MISC_NEEDS_STONE_TO_FEED	需要带着 {0} 块石头的单位（背包里或所握的车里）
+MISC_DIGS_UP	{0} 挖出一棵树苗
+MISC_LOADS	{0} 装上了{1}
+MISC_FEEDS_STONE	{0} 给{2}喂了 {1} 块石头
+MISC_PLANTS	{0} 种下一棵树苗
+MISC_PLANT_FAILS	{0} 无法在那里种下树苗
+MISC_PLANT_HINT	点击要种树苗的地方（右键取消）
+MISC_NO_PLANT_SPOT	那里不能种植
+MISC_NO_UNLOAD_SPOT	旁边没有地方放下
+MISC_NO_ROAD_SPOT	那里没有可挖路的空地
+MISC_CARGO	装载：{0}
+MISC_GROWS_BACK_IN	{0} 小时后重新长出
+MISC_SAPLING_GROWS	{0} 小时后长成大树
+MISC_FEED_TO_GROW	喂它 {0} 块石头就会重新长出
+MISC_NODE_LEFT	还可采 {0}
+MISC_SETS_DOWN	{0} 放下了{1}
+MISC_SET_DOWN_HINT	点击要放下的地方（右键取消）
+MISC_PROSPECT_NEEDS_SHOVEL	需要单位手持铁锹
+MISC_PROSPECT_WAIT	{0} 游戏分钟后才能再次勘探
+MISC_PROSPECT_NOTHING	找不到可勘探的空地
+MISC_PROSPECT_FOUND	{0} 在{2}方 {1} 格处发现一个土堆：一分钟内挖开它
+MISC_WAY_N	北
+MISC_WAY_NE	东北
+MISC_WAY_E	东
+MISC_WAY_SE	东南
+MISC_WAY_S	南
+MISC_WAY_SW	西南
+MISC_WAY_W	西
+MISC_WAY_NW	西北
+MISC_DIGS_WIDGETS	{0} 从土堆里挖出 {1} 个小部件
+MISC_MOUND_GONE	一个土堆沉回了地下
+MISC_MOUND_LEFT	{0} 秒后沉回地下
 MISC_LOCKED_IN	{0} 被关在{1}里
 UILABEL_BUILD	建造
 UILABEL_BUILD_SELECTED	已选：{0}
@@ -1589,6 +1636,14 @@ PROP_BEDROLL	铺盖卷
 PROP_BED	床
 PROP_BARREL	木桶
 PROP_RAIDER_BARREL	掠夺者木桶
+PROP_TOOL_BENCH	工具工作台
+PROP_SAPLING	树苗
+PROP_SPENT_ORE	枯竭矿石
+PROP_SPENT_CRYSTAL	枯竭龙晶
+PROP_ROAD_MARK	道路（待挖）
+PROP_MOUND	土堆
+PROP_SULFUR_DEPOSIT	硫磺矿床
+PROP_SPENT_SULFUR	枯竭的硫磺矿床
 PROP_ORE	矿石
 PROP_TREE	树
 PROP_BOULDER	巨石
@@ -1738,7 +1793,7 @@ UILABEL_MOB_INVENTORY_HIDDEN	不可用
 # Item names and descriptions
 # ----------------------------------------------------------------------
 ITEM_1_NAME	铁矿石
-ITEM_1_DESC	未经冶炼的矿石，可以熔炼成铁锭。
+ITEM_1_DESC	可在熔炉中炼成铁锭的原矿。一处矿石可采八块，之后要喂五块石头、过两天才会重新长出。
 ITEM_2_NAME	朽木
 ITEM_2_DESC	烂得又软又碎的木头。既不能建造，也不能制作：只是垃圾。
 ITEM_3_NAME	治疗草
@@ -1884,7 +1939,7 @@ ITEM_73_DESC	握在主手中。
 ITEM_74_NAME	长剑
 ITEM_74_DESC	握在主手中。
 ITEM_75_NAME	斧头
-ITEM_75_DESC	握在主手中。
+ITEM_75_DESC	主手持握。带在身上也能当手斧用：伐木更快，并可按命令砍树。
 ITEM_76_NAME	钉头锤
 ITEM_76_DESC	握在主手中。
 ITEM_77_NAME	连枷
@@ -2056,11 +2111,11 @@ ITEM_159_DESC	未煮熟的肉。在篝火上烤熟它。
 ITEM_160_NAME	烤蝎尾狮肉
 ITEM_160_DESC	在火上烤熟的浓郁肉块。恢复大量生命和饥饿。
 ITEM_161_NAME	石头
-ITEM_161_DESC	从巨石上敲下的一块粗糙石头。可建造比木头坚固一倍的墙壁，也可制成骨箭和炸弹。
+ITEM_161_DESC	从巨石上敲下的粗石块。筑墙比木头坚固一倍，可做骨箭、炸弹和石制工具；喂给枯竭矿石或枯竭龙晶五块，它就会重新长出。
 ITEM_162_NAME	龙晶
-ITEM_162_DESC	一种散发着龙之热量的稀有晶体。最坚固的建筑材料。
-ITEM_163_NAME	小装置
-ITEM_163_DESC	一个由弹簧和齿轮组成的小装置。在研究台消耗它，可为你的整个阵营研究出一张制作配方。
+ITEM_162_DESC	散发龙焰热度的稀有水晶，最坚固的建材。从龙晶中采得，之后要喂五块石头、过四天才会重新长出。
+ITEM_163_NAME	小部件
+ITEM_163_DESC	由弹簧和齿轮组成的小装置，在勘探找到的土堆里挖出。在祭坛菜单的研究树中消耗。
 ITEM_164_NAME	火把
 ITEM_164_DESC	可用任意一只手持握。它的火焰照亮持有者周围的地面，因此在它附近的黑暗中挥击也不会更难命中。可装备在主手或副手。
 ITEM_165_NAME	硫磺
@@ -2068,11 +2123,31 @@ ITEM_165_DESC	在熔炉中由硫磺矿熔炼而成的黄色矿物。可与石头
 ITEM_166_NAME	炸弹
 ITEM_166_DESC	使用后放在建筑旁：几秒后爆炸，损坏周围、上方和下方的所有建筑部件。四颗可炸开一扇木门。
 ITEM_167_NAME	硫磺矿
-ITEM_167_DESC	带黄色纹路的岩石，矿石有时会产出。熔炉可将其熔炼成硫磺。
+ITEM_167_DESC	从硫磺矿床开采的带黄色条纹的岩石。熔炉可将其熔炼成硫磺。
 ITEM_168_NAME	超级炸弹
 ITEM_168_DESC	威力加倍的黄色炸弹：放在建筑旁，几秒后爆炸，波及周围两格。四颗可炸开一扇石门。
 ITEM_169_NAME	终极炸弹
 ITEM_169_DESC	威力三倍的红色炸弹：放在建筑旁，几秒后爆炸，波及得更远。四颗可炸开一扇铁门或龙晶门。
+ITEM_170_NAME	铁锹
+ITEM_170_DESC	长柄铁锹。携带时可挖出树桩得到树苗、更快清理树桩并挖路。拿在手上时，单位可以勘探寻找小部件。
+ITEM_171_NAME	镐
+ITEM_171_DESC	带在身上采矿快一半，还能撬起巨石、矿石或龙晶，装进手推车或货车。
+ITEM_172_NAME	手斧
+ITEM_172_DESC	小斧头。带在身上伐木快一半，按你的命令可把树砍成树桩。
+ITEM_173_NAME	石铲
+ITEM_173_DESC	绑在木棍上的扁石。能做铁锹做的事（包括勘探），只是慢一些。
+ITEM_174_NAME	石镐
+ITEM_174_DESC	绑在木棍上的尖石。作用与镐相同，但采矿只快四分之一。
+ITEM_175_NAME	石手斧
+ITEM_175_DESC	绑在木棍上的利石。作用与手斧相同，但伐木只快四分之一。
+ITEM_176_NAME	树苗
+ITEM_176_DESC	从树桩挖出的小树。右键选择种植：一天后长成大树。
+ITEM_177_NAME	打包手推车
+ITEM_177_DESC	拆成零件的手推车，在工具工作台制作。右键选择放下：携带者会在你点击的地方组装。
+ITEM_178_NAME	打包货车
+ITEM_178_DESC	拆成零件的货车，研究后在工具工作台制作。右键选择放下到要停放的地方。
+ITEM_179_NAME	打包飞艇
+ITEM_179_DESC	折叠装箱的飞艇，研究后在护甲工作台制作。右键选择放在空地上。
 UILABEL_EDITOR_KOBOLD	狗头人
 UILABEL_SPAWN_FACTION	阵营
 UILABEL_SPAWN_FACTION_TIP	放置的单位、生物或建筑所属的阵营。无派系的生物即野生生物。
@@ -2213,13 +2288,16 @@ PROP_WEAPON_BENCH	武器工作台
 PROP_ARMOR_BENCH	护甲工作台
 PROP_AMMO_BENCH	弹药工作台
 PROP_BOMB_MACHINE	炸弹机
-FILTER_GIZMO	小装置
+FILTER_GIZMO	小部件
 FILTER_IRON	铁锭
 FILTER_ORE	矿石
 UILABEL_BEHAVIOR_AUTO_CRAFT	自动制作
 UILABEL_BEHAVIOR_AUTO_CRAFT_TIP	完成设有库存量的制作订单：当仓库中的数量少于订单要求且有配方所需材料时，把材料运到制作台并开工
 UILABEL_WAIT_NO_CRAFT_ORDER	没有库存不足且材料齐备的制作订单
 MISC_RECIPE_RESEARCHED	{0}研究出了{1}的制作方法
+MISC_NODE_RESEARCHED	{0} 完成了{1}的研究
+MISC_RESEARCH_NEEDS_FIRST	请先研究上方相连的节点
+MISC_RESEARCH_TOO_FEW	需要仓库或背包中有 {0} 个小部件
 MISC_CRAFTS_BATCH	{0}制作了{1}
 MISC_CRAFT_NO_RECIPE	请先选择配方：右键点击并选择“制作订单”
 MISC_CRAFT_NOT_RESEARCHED	该配方尚未研究
@@ -2228,19 +2306,63 @@ MISC_CRAFT_MISSING	配方所需材料尚未备齐
 UILABEL_CRAFT_ORDER	制作订单
 UILABEL_RESEARCH	研究
 UILABEL_CRAFT_ORDER_TITLE	制作订单：{0}
-UILABEL_RESEARCH_TITLE	研究：制作配方
+UILABEL_RESEARCH_TITLE	研究
 UILABEL_RESEARCH_GIZMOS	此研究台中的小装置：{0}
-UILABEL_RESEARCH_COST	{0}个小装置
+UILABEL_RESEARCH_COST	{0} 个小部件
 UILABEL_RESEARCH_UNLOCK	解锁
-UILABEL_RESEARCH_KNOWN	已掌握
-UILABEL_RESEARCH_HELP	把小装置放入研究台，然后解锁配方以消耗它们。解锁的配方归整个阵营所有。
+UILABEL_RESEARCH_KNOWN	已完成
+UILABEL_RESEARCH_HELP	点击发光的节点花费小部件：解锁的配方归整个阵营。节点需要先完成上方相连的节点。小部件来自手持铁锹的勘探。
+UILABEL_RESEARCH_WIDGETS	仓库和背包中的小部件：{0}
+UILABEL_RESEARCH_PROGRESS	已研究 {0} / {1}
+UILABEL_RESEARCH_UNLOCKS	解锁：
+UILABEL_RESEARCH_NEEDS	需要：
+RESEARCH_BRANCH_WEAPONS	武器
+RESEARCH_BRANCH_ARMOR	护甲
+RESEARCH_BRANCH_AMMUNITION	弹药
+RESEARCH_BRANCH_TOOLS	工具
+RESEARCH_BLADES_NAME	刀刃
+RESEARCH_BLADES_DESC	把铁打出刃口：短剑，以及也能砍树的斧头。
+RESEARCH_ARCHERY_NAME	弓术
+RESEARCH_ARCHERY_DESC	弯曲的木杆和弓弦：短弓。
+RESEARCH_SHIELDS_NAME	盾牌
+RESEARCH_SHIELDS_DESC	铁箍木板圆盾：小圆盾。
+RESEARCH_HEAVYWEAPONS_NAME	重型武器
+RESEARCH_HEAVYWEAPONS_DESC	更多的铁、更长的攻击距离：长剑和钉锤。
+RESEARCH_LONGBOW_NAME	长弓
+RESEARCH_LONGBOW_DESC	更高、射得更远的弓：长弓。
+RESEARCH_KITESHIELD_NAME	鸢盾
+RESEARCH_KITESHIELD_DESC	包铁的高盾，连腿也能护住。
+RESEARCH_CROSSBOW_NAME	弩
+RESEARCH_CROSSBOW_DESC	装在弩托上、带扳机的弓：发射弩箭的弩。
+RESEARCH_GREATWEAPONS_NAME	巨型武器
+RESEARCH_GREATWEAPONS_DESC	双手铁器：巨剑和战锤。
+RESEARCH_LIGHTARMOR_NAME	轻甲
+RESEARCH_LIGHTARMOR_DESC	毛皮护腿和铁头盔。
+RESEARCH_PLATELIMBS_NAME	板甲四肢
+RESEARCH_PLATELIMBS_DESC	腿部和脚部的铁护胫与铁靴。
+RESEARCH_BREASTPLATE_NAME	胸甲
+RESEARCH_BREASTPLATE_DESC	护在胸前的成形铁板。
+RESEARCH_FULLPLATE_NAME	全身板甲
+RESEARCH_FULLPLATE_DESC	从脖子到膝盖全是铁：最好的护甲。
+RESEARCH_BONEARROWS_NAME	骨箭
+RESEARCH_BONEARROWS_DESC	装石质箭头的箭，比纯木箭更硬。
+RESEARCH_FIREARROWS_NAME	火箭
+RESEARCH_FIREARROWS_DESC	铁箭头、能点燃目标的箭。
+RESEARCH_BOLTS_NAME	弩箭
+RESEARCH_BOLTS_DESC	弩用的短而重的箭矢。
+RESEARCH_IRONTOOLS_NAME	铁制工具
+RESEARCH_IRONTOOLS_DESC	铁铲、铁镐和手斧：比不用工具快一半，石制工具只快四分之一。
+RESEARCH_WAGON_NAME	货车
+RESEARCH_WAGON_DESC	在工具工作台制作的打包货车：装得更多，能运两块巨石或矿石。
+RESEARCH_AIRSHIP_NAME	飞艇
+RESEARCH_AIRSHIP_DESC	打包飞艇，气囊在护甲工作台缝制：能飞越城墙和水面。
 UILABEL_CRAFT_PICKED	已选
 UILABEL_CRAFT_PICK	选择
 UILABEL_CRAFT_KEEP	保持库存
 UILABEL_CRAFT_KEEP_OFF	关闭
 UILABEL_CRAFT_STOCK	当前仓库中：{0}
 UILABEL_CRAFT_ORDER_HELP	每次只能选一个配方。设置库存量后，拥有“自动制作”任务的单位会在仓库数量不足且材料齐备时继续制作。成品必须先搬走才能再做。
-UILABEL_CRAFT_NONE_KNOWN	尚未掌握可在此制作的配方：请在研究台解锁
+UILABEL_CRAFT_NONE_KNOWN	还不知道这里的配方：在祭坛进行研究
 UILABEL_CRAFT_TAKES	需要{0}
 MISC_NO_WORLD_Q	还没有生成过世界。要用全部默认设置现在生成一个吗？
 UILABEL_NO_WORLD_HINT	想自己选择地形和外观，请在标题画面使用“世界生成”。

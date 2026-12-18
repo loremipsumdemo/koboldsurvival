@@ -1334,6 +1334,78 @@ def stair_step(pal=WOOD_PAL):
     """One step of stairs, a whole tile and a unit tall. The game stretches it up to each step's height."""
     return [box(0, 0, 0, 1.0, 1.0, 1.0, pal[0])]
 
+def tool_workbench():
+    """The Tool Workbench: a bench with a vice at one end, a shovel, pickaxe and hatchet hung on its back board, and a whetstone."""
+    parts = workbench(PALE_WOOD) + [
+        box(0.5, 0.76, 0.12, 0.22, 0.14, 0.16, IRON), box(0.5, 0.9, 0.12, 0.3, 0.05, 0.08, STEEL), box(0.5, 0.92, 0.24, 0.03, 0.03, 0.18, STEEL),
+        cyl(-0.42, 0.76, 0.1, 0.24, 0.07, 0.24, STONE), box(-0.1, 0.77, 0.08, 0.36, 0.03, 0.05, DARK_WOOD, 10),
+        box(0, 0.76, -0.33, 1.45, 0.62, 0.03, DARK_WOOD)]
+    # The shovel: a handle and a blade
+    parts += [box(-0.42, 1.0, -0.3, 0.04, 0.5, 0.02, PALE_WOOD), box(-0.42, 0.82, -0.3, 0.16, 0.2, 0.015, STEEL)]
+    # The pickaxe: a handle and a curved head across its top
+    parts += [box(0.0, 0.88, -0.3, 0.04, 0.46, 0.02, PALE_WOOD), box(0.0, 1.3, -0.3, 0.46, 0.05, 0.02, IRON, 0, 0), box(-0.2, 1.27, -0.3, 0.08, 0.05, 0.02, IRON, 0, 20), box(0.2, 1.27, -0.3, 0.08, 0.05, 0.02, IRON, 0, -20)]
+    # The hatchet: a short handle and a wedge
+    parts += [box(0.42, 0.95, -0.3, 0.04, 0.36, 0.02, PALE_WOOD), box(0.47, 1.08, -0.3, 0.12, 0.1, 0.02, STEEL)]
+    return parts
+
+
+def sapling():
+    """A young tree planted from a Sapling item: a thin stem in a ring of turned earth, a few small leafy clumps."""
+    soil = (104, 80, 56)
+    return [cyl(0, -0.02, 0, 0.5, 0.06, 0.5, soil), cyl(0, 0, 0, 0.06, 0.7, 0.06, BARK), ball(0, 0.72, 0, 0.36, 0.34, 0.36, LEAF),
+            ball(0.12, 0.56, 0.06, 0.22, 0.2, 0.22, DARK_LEAF), ball(-0.1, 0.62, -0.08, 0.2, 0.18, 0.2, LEAF)]
+
+
+def spent_ore():
+    """Ore worked out: the same rock, lower and cracked, with no copper-coloured lumps left, only dull grey stubs."""
+    return [ball(0, 0, 0, 0.95, 0.44, 0.78, DARK_STONE), ball(0.2, 0.24, 0.1, 0.18, 0.1, 0.16, STONE),
+            ball(-0.22, 0.2, -0.12, 0.16, 0.09, 0.14, STONE), box(0.0, 0.3, 0.0, 0.5, 0.02, 0.05, (60, 58, 62), 30)]
+
+
+def spent_crystal():
+    """A Dragon Crystal mined out: the ring of dark rock with short, dull, broken stubs where the purple spires stood."""
+    dull, rock, rock2 = (90, 78, 104), (72, 66, 78), (96, 90, 100)
+    parts = [cyl(0, 0, 0, 1.0, 0.1, 0.92, rock)]
+    for i in range(7):
+        t = 2 * math.pi * i / 7 + 0.3
+        parts.append(ball(0.4 * math.cos(t), 0.04, 0.4 * math.sin(t) * 0.92, 0.3, 0.2 + 0.1 * (i % 3), 0.28, rock2 if i % 2 else rock))
+    for i, h in enumerate((0.22, 0.14, 0.18, 0.12, 0.16)):
+        t = 2 * math.pi * i / 5 + 0.2
+        r = 0.0 if i == 0 else 0.16
+        parts.append(cyl(r * math.cos(t), 0.09, r * math.sin(t), 0.16, h, 0.16, dull))
+    return parts
+
+
+def mound():
+    """A fresh Mound found by Prospecting: a heap of turned brown earth with a few stones and a small glint of a Widget's brass on top."""
+    earth, dark, brass = (132, 96, 62), (104, 74, 48), (214, 172, 70)
+    return [ball(0, 0, 0, 1.0, 0.42, 0.9, earth), ball(0.25, 0.18, 0.15, 0.5, 0.3, 0.45, dark),
+            ball(-0.3, 0.12, -0.2, 0.42, 0.22, 0.4, earth), ball(0.42, 0.06, -0.3, 0.12, 0.08, 0.1, STONE),
+            ball(-0.4, 0.05, 0.3, 0.1, 0.07, 0.09, STONE), cyl(0.05, 0.36, 0.02, 0.1, 0.06, 0.1, brass)]
+
+def sulfur_deposit():
+    """A Sulfur Deposit: a grey rock crusted with bright yellow lumps (as Ore has copper ones), a pale yellow dusting at its foot."""
+    yellow, pale = (226, 196, 52), (240, 224, 120)
+    return [ball(0, 0, 0, 1.0, 0.55, 0.85, STONE), ball(0.18, 0.4, 0.1, 0.22, 0.15, 0.2, yellow),
+            ball(-0.22, 0.32, 0.22, 0.2, 0.14, 0.18, yellow), ball(-0.1, 0.42, -0.22, 0.18, 0.12, 0.16, pale),
+            ball(0.34, 0.18, -0.16, 0.15, 0.12, 0.14, yellow), cyl(0, 0.0, 0, 1.15, 0.03, 1.0, (200, 184, 110))]
+
+
+def spent_sulfur():
+    """A Sulfur Deposit mined out: the rock low and cracked, only dull ochre stubs left of the yellow."""
+    return [ball(0, 0, 0, 0.95, 0.42, 0.78, DARK_STONE), ball(0.2, 0.22, 0.1, 0.16, 0.09, 0.14, (150, 132, 70)),
+            ball(-0.22, 0.2, -0.12, 0.15, 0.08, 0.13, (150, 132, 70)), box(0.0, 0.29, 0.0, 0.5, 0.02, 0.05, (60, 58, 62), 30)]
+
+def road_mark():
+    """A tile marked to be dug for a road: four small stakes at its corners, a string between them, and a faint scratch of earth."""
+    stake, string, earth = PALE_WOOD, (220, 210, 170), (150, 120, 86)
+    parts = [box(0, 0.0, 0, 0.8, 0.02, 0.8, earth)]
+    for x, z in ((-0.42, -0.42), (0.42, -0.42), (0.42, 0.42), (-0.42, 0.42)):
+        parts.append(box(x, 0, z, 0.05, 0.28, 0.05, stake))
+    parts += [box(0, 0.22, -0.42, 0.84, 0.012, 0.012, string), box(0, 0.22, 0.42, 0.84, 0.012, 0.012, string),
+              box(-0.42, 0.22, 0, 0.012, 0.012, 0.84, string), box(0.42, 0.22, 0, 0.012, 0.012, 0.84, string)]
+    return parts
+
 
 BUILDERS = {
     'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump, 'Bomb': bomb, 'MegaBomb': mega_bomb, 'OmegaBomb': omega_bomb, 'Trap': trap,
@@ -1347,6 +1419,7 @@ BUILDERS = {
     'DragonCrystal': dragon_crystal, 'WoodStockpile': wood_stockpile, 'StoneStockpile': stone_stockpile,
     'IronStockpile': iron_stockpile, 'OreStockpile': ore_stockpile,
     'Wheelbarrow': wheelbarrow, 'TamingCage': taming_cage,
+    'ToolBench': tool_workbench, 'Sapling': sapling, 'SpentOre': spent_ore, 'SpentCrystal': spent_crystal, 'RoadMark': road_mark, 'Mound': mound, 'SulfurDeposit': sulfur_deposit, 'SpentSulfur': spent_sulfur,
 }
 ALTAR_EXTRAS = {'altar_frame.glb': altar_frame, 'altar_banner.glb': altar_banner}
 # Props the game draws itself, with no model file

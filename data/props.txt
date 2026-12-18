@@ -45,6 +45,15 @@
 #                fellable        a tree: when a faction's building needs its ground it is marked with an X, and its citizens chop it
 #                                down (Clear Junk), leaving logs and the prop with flag stump (src/felling.h)
 #                stump           what a felled tree leaves: Debris, worked clear by Clear Junk
+#                sapling         a young tree, planted from a Sapling item (src/land_work.h); it grows as its regrows flag says
+#                movable         loaded into an empty Wheelbarrow or Wagon by a unit with a Pickaxe, wheeled away and put down again
+#                runs_out:K:n    gives n items, then turns into the prop with key K (Ore into SpentOre)
+#                regrows:K:h:s   turns into the prop with key K h game hours after it is fed s Stone (Feed Stone); with s 0, h hours
+#                                after it comes into being (a planted Sapling)
+#                road_mark       a tile marked for a road: dragged out as a foundation is, and dug by a unit with a Shovel, which
+#                                turns the ground there to Road and takes the mark away
+#                mound           a Mound found by Prospecting (src/land_work.h): gone after 60 seconds of play unless a unit with a
+#                                Shovel digs it, for 1 to 5 Widgets (20 at a 5% chance)
 #                bomb:item:power:reach  a planted Bomb (src/bombs.h): its fuse burns, then it blows up the building pieces round it.
 #                                The item it is planted from, how many Bombs' worth it blows (its damage), and how far its blast
 #                                reaches in tiles from its own (1 to 4; 1.5 is the 3x3 round it). E.g. bomb:166:1:1.5
@@ -94,9 +103,9 @@ Altar	PROP_ALTAR	altar.glb	1.2	passive	none	0	bones	0	0	any	4	0	0	1	0	0	none	Ite
 Wagon	PROP_WAGON	wagon.glb	1.5	occupy	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	scatter,wheelbarrow,pulled	8	40	400	0	vehicles
 Bed	PROP_BED	bed.glb	1.4	occupy	none	0	0	0	0	any	1	0	0	1	10	20	none	ItemMove	Sleeping	sleeping,scatter	4	20	12	0	furniture
 Barrel	PROP_BARREL	barrel.glb	0.7	storage	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	scatter	3	15	32	0	storage
-Ore	PROP_ORE	ore.glb	1.0	resource	Mining	1	0	3	0	any	1	167	4	4	0	0	WorkMining	DoneOre	Mining	scatter,random_yaw	0	0	12	0	nature
+Ore	PROP_ORE	ore.glb	1.0	resource	Mining	1	0	3	0	any	1	0	0	4	0	0	WorkMining	DoneOre	Mining	scatter,random_yaw,movable,runs_out:SpentOre:8	0	0	12	0	nature
 Tree	PROP_TREE	tree.glb	3.0	resource	Woodcutting	88	0	3	0	any	1	0	0	4	0	0	WorkWoodcutting	DoneTree	Woodcutting	scatter,random_yaw,fellable	0	0	12	0	nature
-Boulder	PROP_BOULDER	boulder.glb	1.2	resource	Mining	161	0	3	0	any	1	0	0	4	0	0	WorkMining	DoneOre	Mining	scatter,random_yaw	0	0	12	0	nature
+Boulder	PROP_BOULDER	boulder.glb	1.2	resource	Mining	161	0	3	0	any	1	0	0	4	0	0	WorkMining	DoneOre	Mining	scatter,random_yaw,movable	0	0	12	0	nature
 Mushroom	PROP_MUSHROOM	mushroom.glb	0.6	resource	Herbalism	125	0	3	0	any	1	126	10	8	0	0	WorkHerbalism	DoneMushroom	Herbalism	scatter,random_yaw	0	0	12	0	nature
 Boneheap	PROP_BONEHEAP	boneheap.glb	1.2	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	scatter,destroyed_by_hand,random_yaw,junk	0	0	12	0	nature
 Stall	PROP_STALL	stall.glb	2.0	storage	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,stall	6	30	1000	1000	storage
@@ -150,7 +159,7 @@ WoodWall	PROP_WOOD_WALL	wall_wood.glb	2.4	none	none	0	0	0	0	any	1	0	0	1	0	0	none
 WoodDoor	PROP_WOOD_DOOR	door_wood.glb	2.4	none	none	0	0	0	10	any	1	0	0	1	0	0	none	ItemMove	none	built,on_foundation,door	1	10	12	0	settlement
 Ladder	PROP_LADDER	ladder_wood.glb	2.7	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,on_foundation,ladder	1	6	12	0	settlement
 UpperFloor	PROP_UPPER_FLOOR	floor_wood.glb	1.0	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,on_foundation,upper_floor	1	3	12	0	settlement
-DragonCrystal	PROP_DRAGON_CRYSTAL	dragon_crystal.glb	1.2	none	none	162	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	scatter,destroyed_by_hand,rare,random_yaw	0	0	12	0	nature
+DragonCrystal	PROP_DRAGON_CRYSTAL	dragon_crystal.glb	1.2	resource	Mining	162	0	1	0	any	1	0	0	0.5	0	0	WorkMining	DoneOre	Mining	scatter,destroyed_by_hand,rare,random_yaw,movable,runs_out:SpentCrystal:2	0	0	12	0	nature
 WoodStockpile	PROP_WOOD_STOCKPILE	wood_stockpile.glb	1.4	storage	none	0	0	0	0	wood	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere	2	10	32	0	storage
 StoneStockpile	PROP_STONE_STOCKPILE	stone_stockpile.glb	1.4	storage	none	0	0	0	0	stone	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere	2	10	32	0	storage
 IronStockpile	PROP_IRON_STOCKPILE	iron_stockpile.glb	1.4	storage	none	0	0	0	0	iron	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere	2	10	32	0	storage
@@ -163,3 +172,11 @@ Watchtower	PROP_WATCHTOWER	watchtower_wood.glb	5.0	occupy	none	0	0	1	0	any	1	0	0
 GuardPost	PROP_GUARD_POST	guard_post.glb	1.7	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,exterior	3	12	12	0	settlement
 TamingCage	PROP_TAMING_CAGE	taming_cage.glb	1.8	occupy	none	0	0	0	15	any	1	0	0	1	0	0	none	ItemMove	none	built,cage,taming	8	40	12	0	cages
 RaiderBarrel	PROP_RAIDER_BARREL	barrel.glb	1.0	storage	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	none	3	15	32	0	storage
+ToolBench	PROP_TOOL_BENCH	tool_workbench.glb	1.5	crafting	Carpentry	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	Crafting	built,advanced	4	40	12	0	crafting
+Sapling	PROP_SAPLING	sapling.glb	1.0	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw,sapling,regrows:Tree:24:0	0	0	12	0	nature
+SpentOre	PROP_SPENT_ORE	spent_ore.glb	1.0	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw,movable,regrows:Ore:48:5	0	0	12	0	nature
+SulfurDeposit	PROP_SULFUR_DEPOSIT	sulfur_deposit.glb	1.0	resource	Mining	167	0	3	0	any	1	0	0	4	0	0	WorkMining	DoneOre	Mining	scatter,random_yaw,movable,runs_out:SpentSulfur:8	0	0	12	0	nature
+SpentSulfur	PROP_SPENT_SULFUR	spent_sulfur.glb	1.0	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw,movable,regrows:SulfurDeposit:48:5	0	0	12	0	nature
+Mound	PROP_MOUND	mound.glb	1.0	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw,mound	0	0	12	0	nature
+SpentCrystal	PROP_SPENT_CRYSTAL	spent_crystal.glb	1.2	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw,movable,regrows:DragonCrystal:96:5	0	0	12	0	nature
+RoadMark	PROP_ROAD_MARK	road_mark.glb	1.0	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere,exterior,road_mark	0	0	12	0	settlement

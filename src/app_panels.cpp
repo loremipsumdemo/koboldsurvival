@@ -1,6 +1,7 @@
 #include "building.h"
 #include "bombs.h"
 #include "app.h"
+#include "land_work.h"
 
 using namespace play;
 
@@ -236,6 +237,8 @@ std::vector<std::string> App::menuLabels() {
     if (!def) return labels;
     // A bomb is planted (bombs.h): Plant, not Use
     if (isBombItem(def->id)) labels.push_back(lang("UILABEL_PLANT_BOMB"));
+    else if (def->id == saplingItem()) labels.push_back(lang("UILABEL_PLANT_SAPLING"));
+    else if (PropKind k{}; setsDownKind(def->id, k)) labels.push_back(lang("UILABEL_SET_DOWN"));
     else if (def->typeId == "consumable" && !def->onUse.empty()) labels.push_back(lang("UILABEL_USE"));
     labels.push_back(lang("UILABEL_DROP"));
     return labels;
@@ -257,6 +260,19 @@ void App::useSlot(ObjectId unit, int slot) {
         session.bombUnit = unit;
         session.bombItem = item;
         showNotice(langf("MISC_BOMB_PLACE_HINT", { itemName }));
+        return;
+    }
+    PropKind downKind = saplingKind();
+    if (item > 0 && inv->slots[slot].count > 0 && (item == saplingItem() || setsDownKind(item, downKind))) {
+        // A Sapling: its spot is picked as a prop's is, and the unit walks there and plants it (land_work.h)
+        if (!world.has<Commandable>(unit)) {
+            refuse(lang("MISC_BOMB_NO_UNIT"));
+            return;
+        }
+        session.buildPick = BuildPick::place(downKind);
+        session.saplingUnit = unit;
+        session.setDownItem = item == saplingItem() ? 0 : item;
+        showNotice(lang(item == saplingItem() ? "MISC_PLANT_HINT" : "MISC_SET_DOWN_HINT"));
         return;
     }
     switch (useStackInSlot(world, unit, slot)) {
@@ -632,6 +648,18 @@ bool App::bombPlacing() {
     if (session.bombUnit == NO_OBJECT || !session.buildPick.placing() || !propInfo(session.buildPick.kind).bomb) return false;
     if (!world.has<Entity>(session.bombUnit) || outCold(world, session.bombUnit)) {
         session.bombUnit = NO_OBJECT;
+        session.buildPick = {};
+        return false;
+    }
+    return true;
+}
+
+bool App::saplingPlacing() {
+    PropKind kind = saplingKind();
+    if (session.setDownItem > 0 && !setsDownKind(session.setDownItem, kind)) return false;
+    if (session.saplingUnit == NO_OBJECT || !session.buildPick.placing() || session.buildPick.kind != kind) return false;
+    if (!world.has<Entity>(session.saplingUnit) || outCold(world, session.saplingUnit)) {
+        session.saplingUnit = NO_OBJECT;
         session.buildPick = {};
         return false;
     }

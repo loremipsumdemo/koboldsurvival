@@ -359,6 +359,9 @@ public:
     void drawUiTextCentered(const std::string& s, float cx, float y, RGBA tint);
     void setMouse(float x, float y) { mouseX_ = x; mouseY_ = y; }
     void noteTip(const std::string& full, const Rect& area);
+    // A disc or ring on screen (from and to are turns in radians), and an item's picture centred at a point: the Research tree's nodes
+    void uiRing(float cx, float cy, float outer, float inner, RGBA color) { drawRing(cx, cy, outer, inner, 0.0f, 6.2831853f, color); }
+    void uiItemPicture(float cx, float cy, int item, float alpha) { drawItemPictureAt(cx, cy, item, alpha); }
     void drawUiTextInBox(const std::string& s, const Rect& box, RGBA tint);
     void drawUiTextScaled(const std::string& s, float x, float y, float k, RGBA tint);
     std::string fitShrinkText(const std::string& s, float boxW);

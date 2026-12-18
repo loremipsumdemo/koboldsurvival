@@ -44,6 +44,7 @@ bool setField(ItemDef& item, const std::string& key, const std::string& val, std
     if (key == "type") item.typeId = val;
     else if (key == "name") item.baseName = val;
     else if (key == "picture") item.picture = val;
+    else if (key == "sets_down") item.setsDown = val;
     else if (key == "description") item.description = val;
     else if (key == "material") item.material = val;
     else if (key == "equip_slot") item.equipSlot = val;

@@ -25,6 +25,7 @@
 #include "siege.h"
 #include "alarm.h"
 #include "felling.h"
+#include "land_work.h"
 #include "bombs.h"
 #include "raid.h"
 #include "trap.h"
@@ -129,6 +130,7 @@ void simStep(World& w, Terrain& t, Rng& rng, GameState& gs, float dt, bool runni
     PROFILED("steeringSystem", steeringSystem(w, t, dt, running));
     PROFILED("airshipSystem", airshipSystem(w, t, dt));
     PROFILED("wheelbarrowSystem", wheelbarrowSystem(w));
+    PROFILED("landWorkSystem", landWorkSystem(w, t, dt));
     PROFILED("pickupSystem", pickupSystem(w, t));
     append(events(w).arrivals, PROFILED("propOrderSystem", propOrderSystem(w, t)));
     PROFILED("wildMobSystem", wildMobSystem(w, t, rng, dt));

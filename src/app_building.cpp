@@ -1,4 +1,5 @@
 #include "app.h"
+#include "land_work.h"
 #include "building.h"
 #include <unordered_set>
 #include "claims.h"
@@ -280,7 +281,8 @@ void App::drawFoundationSize() {
     if (!hit) return;
     const int tx = tileOf(hit->first), tz = tileOf(hit->second);
     const int cols = std::abs(tx - session.dragTileX) + 1, rows = std::abs(tz - session.dragTileZ) + 1;
-    const PieceCheck why = session.floorDrag ? PieceCheck::Ok : checkFoundation(world, terrain, session.dragTileX, session.dragTileZ, tx, tz);
+    const PieceCheck why = session.floorDrag || propInfo(session.buildPick.kind).roadMark ? PieceCheck::Ok
+                                                                                         : checkFoundation(world, terrain, session.dragTileX, session.dragTileZ, tx, tz);
     const bool ok = why == PieceCheck::Ok;
     const std::string text = std::to_string(cols) + "x" + std::to_string(rows);
     const float s = uiScaleFor((float)winH);
@@ -302,7 +304,8 @@ void App::drawFoundationSize() {
 bool App::buildPressAt(float gx, float gz) {
     const PropInfo& info = propInfo(session.buildPick.kind);
     const int tx = tileOf(gx), tz = tileOf(gz);
-    if (info.foundation) {
+    // A road (land_work.h) is dragged out as a foundation is, a Road Mark on each tile that may take one
+    if (info.foundation || info.roadMark) {
         session.foundationDrag = true;
         session.dragTileX = tx;
         session.dragTileZ = tz;
@@ -412,6 +415,11 @@ bool App::buildRelease() {
     const auto hit = buildPickAt(mx, my);
     if (!hit) return true;
     const int x1 = tileOf(hit->first), z1 = tileOf(hit->second);
+    if (propInfo(session.buildPick.kind).roadMark) {
+        if (placeRoadMarks(world, terrain, session.dragTileX, session.dragTileZ, x1, z1, FACTION_PLAYER) > 0) playSfx(Sfx::UiOrder);
+        else refuse(lang("MISC_NO_ROAD_SPOT"));
+        return true;
+    }
     const PieceCheck why = checkFoundation(world, terrain, session.dragTileX, session.dragTileZ, x1, z1);
     if (why != PieceCheck::Ok) {
         refuse(lang(pieceRefusalKey(why)));
@@ -471,8 +479,19 @@ bool App::buildSpotOk(PropKind kind, float x, float z, int storey, const std::ve
 
 bool App::previewBuilding(BuildPreview& bp, float gx, float gz) {
     const PropInfo& info = propInfo(session.buildPick.kind);
-    if (!info.foundation && !info.onFoundation) return false;
+    if (!info.foundation && !info.onFoundation && !info.roadMark) return false;
     const int tx = tileOf(gx), tz = tileOf(gz);
+    if (info.roadMark) {
+        // The tiles a road would be dug on: green where a Road Mark may go, red where not
+        const int ax = session.foundationDrag ? session.dragTileX : tx, az = session.foundationDrag ? session.dragTileZ : tz;
+        int shown = 0;
+        for (int z = std::min(az, tz); z <= std::max(az, tz) && shown < 400; ++z) {
+            for (int x = std::min(ax, tx); x <= std::max(ax, tx) && shown < 400; ++x, ++shown) {
+                bp.marks.push_back({ x, z, terrain.heightAt(x + 0.5f, z + 0.5f) + 0.06f, roadMarkOk(world, terrain, x, z) ? 1 : 2 });
+            }
+        }
+        return true;
+    }
     if (info.upperFloor) {
         markFloorTiles(bp, tx, tz);
         return true;

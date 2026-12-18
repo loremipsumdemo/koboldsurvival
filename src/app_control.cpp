@@ -18,6 +18,15 @@
 #include "hostility.h"
 #include "story.h"
 #include "systems_internal.h"
+#include "build.h"
+#include "encumbrance.h"
+#include "equip.h"
+#include "game_tables.h"
+#include "prop_index.h"
+#include "wheelbarrow.h"
+#include "research.h"
+#include "land_work.h"
+#include <iomanip>
 #include <algorithm>
 #include <map>
 #include <set>
@@ -332,7 +341,203 @@ std::string App::controlCommand(const std::string& line) {
         play::session.paused = false;
         return "game speed x" + std::to_string(play::session.speed);
     }
-    // rule <word>=<value> ...: your faction's rules, as factionrules words (rule demo=citizens), as the Faction tab's Settings would
+    // land ...: the land work (land_work.h) tried through the same menu code a right-click uses, on your first unit:
+    //   land setup              that unit alone selected, given a Shovel, Pickaxe, Hatchet and 10 Stone, with a Wheelbarrow, a Boulder,
+    //                           an Ore, a Tree and a Spent Dragon Crystal put down round it; their ids are said
+    //   land menu <id> <action> the action picked off <id>'s right-click menu (fell, digup, load, feed, unload, digroad), if offered
+    //   land push <id>          the unit takes hold of the vehicle <id>
+    //   land give <item> <n>    n of the item put in the unit's pack
+    //   land plant <x> <z>      the unit sent to plant a Sapling there
+    //   land road <x0> <z0> <x1> <z1>  Road Marks laid on those tiles, as the Build tab's drag does
+    //   land skip <hours>       the game clock moved on
+    //   land info [r]           the unit, and every prop within r tiles (8) with what its hover says
+    if (verb == "land") {
+        std::string sub;
+        words >> sub;
+        ObjectId u = NO_OBJECT;
+        for (ObjectId e : world.view<Commandable, Transform>()) {
+            if (!world.has<Mob>(e) && (u == NO_OBJECT || e < u)) u = e;
+        }
+        if (u == NO_OBJECT) return "land: no unit of yours";
+        const Transform ut = *world.get<Transform>(u);
+        auto propName = [&](ObjectId p) { return propInfo(world.get<Prop>(p)->kind).key; };
+        if (sub == "setup") {
+            for (ObjectId e : world.view<Selected>()) world.remove<Selected>(e);
+            world.add(u, Selected{});
+            for (const char* name : { "Shovel", "Pickaxe", "Hatchet", "Stone" }) {
+                for (int id = 1; id < 400; ++id) {
+                    const ItemDef* d = findItem(id);
+                    if (d && d->name == name) giveOrDrop(world, u, id, std::string(name) == "Stone" ? 10 : 1);
+                }
+            }
+            std::string out = "land setup: unit " + std::to_string(u) + " at " + std::to_string((int)ut.x) + "," + std::to_string((int)ut.z);
+            const std::pair<const char*, Vec2> put[] = { { "Wheelbarrow", { 1.5f, 0.0f } }, { "Boulder", { 4.0f, 0.0f } }, { "Ore", { -4.0f, 0.0f } },
+                                                         { "Tree", { 0.0f, 5.0f } }, { "SpentCrystal", { 0.0f, -5.0f } },
+                                                         { "SulfurDeposit", { -4.0f, -4.0f } } };
+            for (const auto& [key, off] : put) {
+                PropKind k{};
+                if (!propKindNamed(key, k)) continue;
+                const float x = ut.x + off.x, z = ut.z + off.z;
+                const ObjectId p = makeProp(world, k, Transform{ x, terrain.heightAt(x, z), z });
+                out += "  " + std::string(key) + "=" + std::to_string(p);
+            }
+            return out;
+        }
+        if (sub == "menu") {
+            long long id = 0;
+            std::string act;
+            words >> id >> act;
+            const ObjectId p = (ObjectId)id;
+            if (!world.has<Prop>(p)) return "land menu: no prop " + std::to_string(id);
+            for (ObjectId e : world.view<Selected>()) world.remove<Selected>(e);
+            world.add(u, Selected{});
+            const std::map<std::string, play::MenuAction> acts = { { "fell", play::MenuAction::Fell }, { "digup", play::MenuAction::DigUp }, { "load", play::MenuAction::LoadCargo },
+                                                              { "feed", play::MenuAction::FeedStone }, { "unload", play::MenuAction::Unload }, { "digroad", play::MenuAction::DigRoad }, { "use", play::MenuAction::Use } };
+            const auto it = acts.find(act);
+            if (it == acts.end()) return "land menu: no action " + act;
+            const std::vector<play::MenuAction> offered = menuActionsFor(p);
+            if (std::find(offered.begin(), offered.end(), it->second) == offered.end()) return "land menu: " + act + " is not on " + propName(p) + "'s menu";
+            notice.clear();
+            play::session.contextMenu = play::ContextMenu{ true, 0.0f, 0.0f, p, offered };
+            pickMenuAction(it->second);
+            return "land menu: " + act + " picked on " + propName(p) + (notice.empty() ? "" : " (" + notice + ")");
+        }
+        if (sub == "push") {
+            long long id = 0;
+            words >> id;
+            return startPushing(world, u, (ObjectId)id) ? "land push: holding " + std::to_string(id) : "land push: could not";
+        }
+        if (sub == "give") {
+            std::string name;
+            int n = 1;
+            words >> name >> n;
+            std::replace(name.begin(), name.end(), '_', ' ');
+            for (int id = 1; id < 400; ++id) {
+                const ItemDef* d = findItem(id);
+                if (d && d->name == name) {
+                    giveOrDrop(world, u, id, n);
+                    return "land give: " + std::to_string(n) + " " + name;
+                }
+            }
+            return "land give: no item " + name;
+        }
+        if (sub == "plant") {
+            float x = 0.0f, z = 0.0f;
+            words >> x >> z;
+            return orderPlant(world, terrain, u, x, z) ? "land plant: sent" : "land plant: refused";
+        }
+        if (sub == "road") {
+            int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+            words >> x0 >> z0 >> x1 >> z1;
+            return "land road: " + std::to_string(placeRoadMarks(world, terrain, x0, z0, x1, z1, FACTION_PLAYER)) + " marks";
+        }
+        if (sub == "skip") {
+            double hours = 0.0;
+            words >> hours;
+            gs.clockSeconds += hours * SECONDS_PER_HOUR;
+            return "land skip: " + std::to_string((int)hours) + " h";
+        }
+        if (sub == "info") {
+            float r = 8.0f;
+            words >> r;
+            std::ostringstream out;
+            const Inventory* inv = world.get<Inventory>(u);
+            out << "unit " << u << " at " << (int)ut.x << "," << (int)ut.z << " holds " << barrowOf(world, u) << " speed " << walkSpeedOf(world, u);
+            if (inv) {
+                for (const ItemStack& s : inv->slots) {
+                    if (s.count > 0) out << " [" << itemNameOf(s.item) << " x" << s.count << "]";
+                }
+            }
+            if (world.has<PlantOrder>(u)) out << " PLANTING";
+            if (const PropOrder* po = world.get<PropOrder>(u)) out << " ORDER on " << po->prop;
+            if (const Working* wk = world.get<Working>(u)) out << " WORKING " << wk->prop;
+            out << " | roads dug " << world.resource<DugRoads>().tiles.size();
+            {
+                // Planted wood by faction: trees and Saplings with an owner (land_work.h's replanting)
+                std::map<int, int> planted;
+                int mounds = 0, sulfurNodes = 0, oreNodes = 0;
+                for (ObjectId p : world.view<Prop>()) {
+                    const PropInfo& pi = propInfo(world.get<Prop>(p)->kind);
+                    if (pi.mound) ++mounds;
+                    if (pi.key == "SulfurDeposit") ++sulfurNodes;
+                    if (pi.key == "Ore") ++oreNodes;
+                    if ((pi.fellable || pi.sapling) && world.has<Owner>(p)) ++planted[world.get<Owner>(p)->faction];
+                }
+                out << " | mounds " << mounds << " | ore " << oreNodes << " sulfur " << sulfurNodes << " | planted";
+                for (const auto& [f, n] : planted) out << " f" << f << "=" << n;
+            }
+            out << "\n";
+            std::vector<ObjectId> around;
+            propsNear(world, ut.x, ut.z, r, around);
+            std::sort(around.begin(), around.end());
+            for (ObjectId p : around) {
+                const Transform* pt = world.get<Transform>(p);
+                if (!pt || !world.has<Prop>(p)) continue;
+                const std::string key = propName(p);
+                const std::string line = landInfoLine(world, p);
+                if (line.empty() && key != "Stump" && key != "Tree" && key != "RoadMark" && key != "Wheelbarrow") continue;
+                out << "  " << p << " " << key << " at " << std::fixed << std::setprecision(1) << pt->x << "," << pt->z;
+                if (!line.empty()) out << " : " << line;
+                if (world.has<LandJobMark>(p)) out << " (job meant)";
+                if (world.has<FellMark>(p)) out << " (fell mark)";
+                out << "\n";
+            }
+            return out.str();
+        }
+        if (sub == "prospect") {
+            // The unit takes a Shovel in hand (one is given if it has none) and prospects, as its menu's Prospect does
+            Equipment& eq = world.has<Equipment>(u) ? *world.get<Equipment>(u) : world.add(u, Equipment{});
+            if (!shovelInHand(world, u)) {
+                for (int id = 1; id < 400; ++id) {
+                    const ItemDef* d = findItem(id);
+                    if (d && d->name == "Shovel") eq.items[GearSlot::MainHand] = id;
+                }
+            }
+            int minutes = 0;
+            if (const char* why = prospectBlock(world, u, &minutes)) return "land prospect: " + langf(why, { std::to_string(minutes) });
+            const ObjectId m = prospect(world, terrain, u);
+            if (m == NO_OBJECT) return "land prospect: nothing found";
+            const Transform* mt = world.get<Transform>(m);
+            return "land prospect: Mound " + std::to_string(m) + " at " + std::to_string((int)mt->x) + "," + std::to_string((int)mt->z) + ", " +
+                   std::to_string((int)std::sqrt((mt->x - ut.x) * (mt->x - ut.x) + (mt->z - ut.z) * (mt->z - ut.z))) + " tiles";
+        }
+        if (sub == "research") {
+            // research               the tree window opened on your Altar (or nothing), and the Widgets held
+            // research <key>         that node researched, as a click on it does
+            std::string key;
+            words >> key;
+            if (key.empty()) {
+                ObjectId altar = NO_OBJECT;
+                for (const Claim& c : claimsOf(world)) {
+                    if (c.owner == FACTION_PLAYER && world.has<Prop>(c.altar)) altar = c.altar;
+                }
+                if (altar != NO_OBJECT) openCraftWindow(altar, true);
+                int done = 0;
+                for (int i = 0; i < (int)researchNodes().size(); ++i) done += nodeDone(world, FACTION_PLAYER, i) ? 1 : 0;
+                return "land research: widgets " + std::to_string(widgetsHeld(world, FACTION_PLAYER)) + ", done " + std::to_string(done) + "/" +
+                       std::to_string(researchNodes().size()) + (altar != NO_OBJECT ? ", tree open" : ", no Altar");
+            }
+            for (int i = 0; i < (int)researchNodes().size(); ++i) {
+                if (researchNodes()[(size_t)i].key != key) continue;
+                const bool ok = researchNode(world, FACTION_PLAYER, i);
+                return std::string("land research: ") + key + (ok ? " done" : " refused") + ", widgets " + std::to_string(widgetsHeld(world, FACTION_PLAYER));
+            }
+            return "land research: no node " + key;
+        }
+        if (sub == "setdown") {
+            // setdown <item name> <x> <z>: the unit sent to set that item down there (a Packed Wheelbarrow)
+            std::string name;
+            float x = 0.0f, z = 0.0f;
+            words >> name >> x >> z;
+            std::replace(name.begin(), name.end(), '_', ' ');
+            for (int id = 1; id < 400; ++id) {
+                const ItemDef* d = findItem(id);
+                if (d && d->name == name) return orderPlant(world, terrain, u, x, z, id) ? "land setdown: sent" : "land setdown: refused";
+            }
+            return "land setdown: no item " + name;
+        }
+        return "land: setup, menu, push, give, plant, setdown, road, prospect, research, skip or info";
+    }    // rule <word>=<value> ...: your faction's rules, as factionrules words (rule demo=citizens), as the Faction tab's Settings would
     if (verb == "rule") {
         std::string rest, err;
         std::getline(words, rest);

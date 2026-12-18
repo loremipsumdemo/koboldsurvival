@@ -565,6 +565,9 @@ struct LevelBuilder {
                                      { PropKind::Ore, 0.038f, true, false }, { PropKind::Mushroom, 0.03f, false, false } };
         PropKind crystal = PropKind::Ore;
         if (propKindNamed("DragonCrystal", crystal)) kinds.push_back({ crystal, 0.008f, true, false });
+        // Sulfur has deposits of its own, on the higher ground, a third as many as Ore
+        PropKind sulfur = PropKind::Ore;
+        if (propKindNamed("SulfurDeposit", sulfur)) kinds.push_back({ sulfur, 0.013f, true, false });
 
         const uint64_t seed = (uint64_t)t.surface().seed;
         const int span = std::min(size, RESOURCE_SPAN);   // a map bigger than that is done round the middle

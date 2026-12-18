@@ -4,6 +4,7 @@
 #include "commerce.h"
 #include "systems_internal.h"
 #include "faction_rules.h"
+#include "felling.h"
 
 using namespace play;
 
@@ -85,7 +86,8 @@ ObjectId App::menuTargetAt(float mx, float my) {
         const PropInfo& pk = propInfo(kind);
         const bool shiftBreak = (SDL_GetModState() & SDL_KMOD_SHIFT) != 0 && (pk.perimeter || pk.tower || pk.slope);
         if (pk.stairs && !world.has<Blueprint>(p) && !shiftBreak) continue;
-        const bool orders = world.has<Blueprint>(p) || pk.ladder || pk.door || shiftBreak || (pk.perimeter && !pk.solid);
+        const bool orders = world.has<Blueprint>(p) || pk.ladder || pk.door || shiftBreak || (pk.perimeter && !pk.solid) ||
+                            pk.movable || pk.roadMark || !pk.regrowsInto.empty() || hasCargo(world, p);   // the land work (land_work.h)
         if ((propInfo(kind).use == PropUse::None && !destroyedByHand(kind) && !ownAltar(world, p) && !orders) || (hidden(p) && !world.has<Foundation>(p))) continue;
         const Transform* pt = world.get<Transform>(p);
         const float d2 = (pt->x - ex) * (pt->x - ex) + (pt->y - ey) * (pt->y - ey) + (pt->z - ez) * (pt->z - ez);
@@ -178,6 +180,8 @@ std::vector<MenuAction> App::menuActionsFor(ObjectId target) {
         // (all it holds is its meat and bones)
         const bool ownMob = world.has<Mob>(target) && factionOf(world, target) == FACTION_PLAYER;
         if (world.has<Commandable>(target) || ownMob) {
+            // A unit of yours with a Shovel in its hand finds a Mound to dig for Widgets (land_work.h)
+            if (!world.has<Mob>(target) && shovelInHand(world, target)) out.push_back(MenuAction::Prospect);
             if (world.has<Citizen>(target)) out.push_back(MenuAction::Recruit);
             if (!world.has<Mob>(target)) out.push_back(MenuAction::Trade);
             out.insert(out.end(), { MenuAction::Follow, MenuAction::Defend });
@@ -202,6 +206,7 @@ std::vector<MenuAction> App::menuActionsFor(ObjectId target) {
         // Your Altar manages your units, whether or not any are selected
         if (ownAltar(world, target)) {
             out.push_back(MenuAction::ManageUnits);
+            out.push_back(MenuAction::Research);   // the Research tree (research.h)
             out.push_back(MenuAction::BehaviorGroups);
             out.push_back(MenuAction::Schedule);
             out.push_back(MenuAction::AppeaseGhosts);
@@ -269,6 +274,25 @@ std::vector<MenuAction> App::menuActionsFor(ObjectId target) {
         // Working a prop by hand (harvesting, crafting). The standing tasks (Auto-Harvest, Auto-Haul) are not here: a citizen's are in its
         // Behavior tab, set from the Altar.
         if (isWorkProp(use)) out.push_back(MenuAction::Use);
+        // The land work (land_work.h), offered when a selected unit has what it takes (the reason is said when it is picked anyway):
+        // fell a tree with a Hatchet, dig up a Stump or a road with a Shovel, load a Boulder or the like into the vehicle a unit holds,
+        // feed Stone to a spent one, put down what a vehicle holds
+        if (!world.has<Blueprint>(target) && !picked.empty()) {
+            const PropInfo& pi = propInfo(p->kind);
+            if (pi.fellable && unitWithTool(world, picked, ToolKind::Hatchet) != NO_OBJECT) out.push_back(MenuAction::Fell);
+            if (propTakesLandJob(world, target, LandJob::DigUp) || propTakesLandJob(world, target, LandJob::DigMound)) out.push_back(MenuAction::DigUp);
+            if (propTakesLandJob(world, target, LandJob::DigRoad)) out.push_back(MenuAction::DigRoad);
+            if (propTakesLandJob(world, target, LandJob::Load)) {
+                for (ObjectId u : picked) {
+                    if (barrowOf(world, u) != NO_OBJECT) {
+                        out.push_back(MenuAction::LoadCargo);
+                        break;
+                    }
+                }
+            }
+            if (propTakesLandJob(world, target, LandJob::FeedStone)) out.push_back(MenuAction::FeedStone);
+        }
+        if (hasCargo(world, target)) out.push_back(MenuAction::Unload);
         // A Gate is opened and shut (it stands open); any other lock is locked and unlocked
         if (isGate) {
             if (ownGate(target)) out.push_back(gateShut(world, target) ? MenuAction::OpenGate : MenuAction::CloseGate);
@@ -285,6 +309,7 @@ std::vector<MenuAction> App::menuActionsFor(ObjectId target) {
             out.push_back(MenuAction::CancelBuild);
             if (connectedBlueprints(world, target).size() > 1) out.push_back(MenuAction::CancelAllBuild);
         }
+        if (propInfo(p->kind).roadMark && world.has<Owner>(target) && world.get<Owner>(target)->faction == FACTION_PLAYER) out.push_back(MenuAction::CancelBuild);
         // A bed in your building: open it to anyone, or keep it for your faction
         if (isBed(p->kind) && bedHouseOwner(world, target) == FACTION_PLAYER) {
             out.push_back(world.has<BedPublic>(target) ? MenuAction::BedPrivate : MenuAction::BedPublic);
@@ -372,6 +397,13 @@ std::vector<std::string> App::contextLabels() {
         case MenuAction::ClimbDown: labels.push_back(lang("UILABEL_CLIMB_DOWN")); break;
         case MenuAction::Disband: labels.push_back(lang("UILABEL_DISBAND")); break;
         case MenuAction::Destroy: labels.push_back(lang("UILABEL_BREAK")); break;
+        case MenuAction::Fell: labels.push_back(lang("UILABEL_FELL")); break;
+        case MenuAction::DigUp: labels.push_back(lang("UILABEL_DIG_UP")); break;
+        case MenuAction::LoadCargo: labels.push_back(lang("UILABEL_LOAD_CARGO")); break;
+        case MenuAction::FeedStone: labels.push_back(lang("UILABEL_FEED_STONE")); break;
+        case MenuAction::Unload: labels.push_back(lang("UILABEL_UNLOAD")); break;
+        case MenuAction::DigRoad: labels.push_back(lang("UILABEL_DIG_ROAD")); break;
+        case MenuAction::Prospect: labels.push_back(lang("UILABEL_PROSPECT")); break;
         case MenuAction::ManageUnits: labels.push_back(lang("UILABEL_MANAGE_UNITS")); break;
         case MenuAction::Rename: labels.push_back(lang("UILABEL_RENAME")); break;
         case MenuAction::BedPublic: labels.push_back(lang("UILABEL_BED_MAKE_PUBLIC")); break;
@@ -412,7 +444,7 @@ bool App::openContextMenuOn(ObjectId target, float mx, float my, bool squadPanel
     if (canBreak && (SDL_GetModState() & SDL_KMOD_SHIFT) != 0) actions.push_back(MenuAction::Destroy);
     if (actions.empty()) return false;
     if (menuActors(target).empty() && actions[0] == MenuAction::ManageUnits) {
-        session.contextMenu = ContextMenu{ true, mx, my, target, { MenuAction::ManageUnits, MenuAction::BehaviorGroups, MenuAction::Schedule, MenuAction::AppeaseGhosts, MenuAction::SetPerimeter, MenuAction::FactionInfo } };
+        session.contextMenu = ContextMenu{ true, mx, my, target, { MenuAction::ManageUnits, MenuAction::Research, MenuAction::BehaviorGroups, MenuAction::Schedule, MenuAction::AppeaseGhosts, MenuAction::SetPerimeter, MenuAction::FactionInfo } };
         playSfx(Sfx::UiMenuOpen);
         itemMenu.open = false;
         return true;
@@ -440,9 +472,9 @@ bool App::openContextMenuOn(ObjectId target, float mx, float my, bool squadPanel
         std::vector<MenuAction> alone;
         for (MenuAction a : actions) {
             if (a == MenuAction::CancelBuild || a == MenuAction::CancelAllBuild || a == MenuAction::StoreFilter || a == MenuAction::BedPublic || a == MenuAction::BedPrivate ||
-                a == MenuAction::StockStall || a == MenuAction::Recruit || a == MenuAction::CraftOrder || a == MenuAction::Research || ((a == MenuAction::Lock || a == MenuAction::Unlock) && ownDoor(target)) ||
+                a == MenuAction::StockStall || a == MenuAction::Recruit || a == MenuAction::Prospect || a == MenuAction::CraftOrder || a == MenuAction::Research || ((a == MenuAction::Lock || a == MenuAction::Unlock) && ownDoor(target)) ||
                 ((a == MenuAction::OpenGate || a == MenuAction::CloseGate) && ownGate(target)) ||
-                a == MenuAction::UpgradeStone || a == MenuAction::UpgradeIron || a == MenuAction::UpgradeCrystal) {
+                a == MenuAction::UpgradeStone || a == MenuAction::UpgradeIron || a == MenuAction::UpgradeCrystal || a == MenuAction::Unload) {
                 alone.push_back(a);
             }
         }
@@ -659,11 +691,23 @@ bool App::pickPropAction(MenuAction a, ObjectId target, ObjectId clicked) {
         playSfx(Sfx::UiMenuOpen);
         return true;
     }
+    // What a vehicle holds is put down beside it, by whoever holds it or nobody (land_work.h)
+    if (a == MenuAction::Unload) {
+        if (!unloadCargo(world, terrain, target)) refuse(lang("MISC_NO_UNLOAD_SPOT"));
+        else playSfx(Sfx::UiClick);
+        return true;
+    }
     if (a == MenuAction::CancelBuild) {
         // The blueprint goes, and whatever was brought to it and not yet built with drops where it stood; a foundation
         // takes the blueprints laid on it with it
         const Prop* tp = world.get<Prop>(target);
         const std::string name = tp ? lang(propInfo(tp->kind).nameKey) : std::string();
+        if (tp && propInfo(tp->kind).roadMark) {
+            removeProp(world, target);   // a road not yet dug: just its mark
+            showNotice(langf("MISC_BUILD_CANCELLED", { name }));
+            playSfx(Sfx::UiClick);
+            return true;
+        }
         if (!world.has<Blueprint>(target) || !destroyBuilding(world, target)) return true;
         showNotice(langf("MISC_BUILD_CANCELLED", { name }));
         playSfx(Sfx::UiClick);
@@ -678,6 +722,17 @@ void App::pickMenuAction(MenuAction a) {
     session.contextMenu.open = false;
     if (a == MenuAction::CraftOrder || a == MenuAction::Research) {
         openCraftWindow(clicked, a == MenuAction::Research);
+        return;
+    }
+    if (a == MenuAction::Prospect) {
+        // The unit clicked prospects itself (land_work.h)
+        int minutes = 0;
+        if (const char* why = prospectBlock(world, clicked, &minutes)) {
+            refuse(langf(why, { std::to_string(minutes) }));
+            return;
+        }
+        if (prospect(world, terrain, clicked) == NO_OBJECT) refuse(lang("MISC_PROSPECT_NOTHING"));
+        else playSfx(Sfx::UiOrder);
         return;
     }
     if (a == MenuAction::Recruit) {
@@ -850,7 +905,43 @@ void App::pickMenuAction(MenuAction a) {
     case MenuAction::StoreFilter:
         break;
     case MenuAction::CancelBuild:
+    case MenuAction::Unload:
+    case MenuAction::Prospect:
         break;
+    case MenuAction::Fell: {
+        // A tree felled on your order, by a unit with a Hatchet: logs and a Stump, which grows back unless it is dug up (felling.h)
+        const ObjectId u = unitWithTool(world, actors, ToolKind::Hatchet);
+        if (u == NO_OBJECT) {
+            refuse(lang("MISC_NEEDS_HATCHET"));
+            return;
+        }
+        markToFell(world, target, factionOf(world, u), false);
+        issuePropOrder(world, terrain, { u }, target, PropAction::Use);
+        break;
+    }
+    case MenuAction::DigUp:
+    case MenuAction::LoadCargo:
+    case MenuAction::FeedStone:
+    case MenuAction::DigRoad: {
+        // One unit that can is sent (land_work.h); if none can, the first reason is said
+        const LandJob job = a == MenuAction::DigUp ? (propInfo(world.get<Prop>(target)->kind).mound ? LandJob::DigMound : LandJob::DigUp) : a == MenuAction::LoadCargo ? LandJob::Load
+                          : a == MenuAction::FeedStone ? LandJob::FeedStone : LandJob::DigRoad;
+        const char* why = nullptr;
+        bool sent = false;
+        for (ObjectId u : actors) {
+            const char* not_ = nullptr;
+            if (orderLandJob(world, terrain, u, target, job, &not_)) {
+                sent = true;
+                break;
+            }
+            if (!why) why = not_;
+        }
+        if (!sent) {
+            refuse(langf(why ? why : "MISC_SELECT_UNIT_FIRST", { std::to_string(propInfo(world.get<Prop>(target)->kind).regrowStone) }));
+            return;
+        }
+        break;
+    }
     case MenuAction::ManStall: {
         BehaviorRule add;
         add.kind = BehaviorKind::ManStall;

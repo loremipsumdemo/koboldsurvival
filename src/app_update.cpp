@@ -7,6 +7,7 @@
 #include "raid_mode.h"
 #include "recipes.h"
 #include "profile.h"
+#include "land_work.h"
 
 using namespace play;
 
@@ -606,6 +607,7 @@ void App::updateHover() {
             }
             under.push_back({ lockShutFor(world, e, NO_OBJECT) ? langf("MISC_LOCKED_NAME", { name }) : name, HUD_PROP_COLOR });
             for (const std::string& line : altarInfoLines(world, e)) under.push_back({ line, HUD_PROP_COLOR });
+            if (const std::string land = landInfoLine(world, e); !land.empty()) under.push_back({ land, HUD_PROP_COLOR });   // land_work.h
         }
 
         for (size_t i = 0; i < under.size() && i < HOVER_NAME_LIMIT; ++i) hud.push_back(under[i]);

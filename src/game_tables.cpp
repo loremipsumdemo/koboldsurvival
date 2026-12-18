@@ -1,5 +1,6 @@
 #include "recipes.h"
 #include "game_tables.h"
+#include "research.h"
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -393,6 +394,28 @@ bool readPropFlags(const std::string& text, PropInfo& p, std::string& why) {
             }
         }
         else if (flag == "trap") p.trap = true;
+        else if (flag == "sapling") p.sapling = true;
+        else if (flag == "movable") p.movable = true;
+        else if (flag == "road_mark") p.roadMark = true;
+        else if (flag == "mound") p.mound = true;
+        else if (flag.rfind("runs_out:", 0) == 0) {
+            // runs_out:Key:n, gives n items and then turns into the prop Key (land_work.h)
+            char key[64] = {};
+            if (std::sscanf(flag.c_str(), "runs_out:%63[^:]:%d", key, &p.runsOutAfter) != 2 || p.runsOutAfter < 1) {
+                why = "a runs_out flag that is not runs_out:Key:n (a prop key, then 1 or more items)";
+                return false;
+            }
+            p.runsOutInto = key;
+        }
+        else if (flag.rfind("regrows:", 0) == 0) {
+            // regrows:Key:hours:stone, turns into the prop Key that many game hours after it is fed that much Stone (land_work.h)
+            char key[64] = {};
+            if (std::sscanf(flag.c_str(), "regrows:%63[^:]:%lf:%d", key, &p.regrowHours, &p.regrowStone) != 3 || p.regrowHours <= 0.0 || p.regrowStone < 0) {
+                why = "a regrows flag that is not regrows:Key:hours:stone (a prop key, hours above 0, Stone 0 or more)";
+                return false;
+            }
+            p.regrowsInto = key;
+        }
         else if (flag == "sleeping") p.sleeping = true;
         else if (flag == "resting") p.resting = true;
         else if (flag == "cage") p.cage = true;
@@ -651,7 +674,8 @@ static bool loadWholeFile(const char* file, bool (*load)(const std::string&, std
 
 bool loadGameTables(std::string& err) {
     return loadWholeFile("data/itemdb.txt", loadItemDbText, err) && loadWholeFile("data/factions.txt", loadFactions, err) && loadWholeFile("data/diplomats.txt", loadDiplomats, err) && loadSfx(err) && loadBgm(err) && loadNumberedFiles("data/emotes.txt", EMOTE_KEYS, emoteFiles, err) &&
-           loadNumberedFiles("data/icons.txt", ICON_KEYS, iconFiles, err) && loadModels(err) && loadPropsFile(err) && loadWholeFile("data/recipes.txt", loadRecipes, err) && loadMobs(err) && loadFonts(err) &&
+           loadNumberedFiles("data/icons.txt", ICON_KEYS, iconFiles, err) && loadModels(err) && loadPropsFile(err) && loadWholeFile("data/recipes.txt", loadRecipes, err) &&
+           loadWholeFile("data/research.txt", loadResearch, err) && loadMobs(err) && loadFonts(err) &&
            loadStoryMissions(err);   // last: missions name items, props, mobs and factions
 }
 

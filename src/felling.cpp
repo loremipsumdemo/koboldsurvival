@@ -20,21 +20,26 @@ PropKind firstKind(bool (*test)(const PropInfo&), PropKind fallback) {
     }
     return fallback;
 }
+}
 
-// Puts a prop of another kind where this one stands (its turn, floor and mark kept), and takes this one away
 ObjectId replaceProp(World& w, ObjectId e, PropKind kind) {
     const Transform at = *w.get<Transform>(e);
     const float yaw = w.get<Prop>(e)->yaw;
     const int storey = storeyOf(w, e);
     const bool marked = w.has<FellMark>(e);
     const FellMark mark = marked ? *w.get<FellMark>(e) : FellMark{};
+    const Owner* own = w.get<Owner>(e);
+    const int owner = own ? own->faction : -1;
     releasePropLinks(w, e);
     w.destroy(e);
     const ObjectId out = makeProp(w, kind, at, yaw);
     if (storey > 0) w.add(out, Storey{ storey });
     if (marked) w.add(out, mark);
+    if (owner >= 0) {
+        if (Owner* o = w.get<Owner>(out)) o->faction = owner;
+        else w.add(out, Owner{ owner });
+    }
     return out;
-}
 }
 
 PropKind stumpKind() {
@@ -75,6 +80,8 @@ void fellTree(World& w, ObjectId tree, const std::vector<ObjectId>& workers) {
     queueSoundFrom(w, Sfx::Drop, tree);
     const ObjectId stump = replaceProp(w, tree, stumpKind());
     w.add(stump, StumpSince{ w.resource<WorldClock>().seconds });
+    // A tree you felled on your order (land_work.h) leaves a Stump of no one's mark: dug up for a Sapling, or left to grow back
+    if (const FellMark* m = w.get<FellMark>(stump); m && m->faction == FACTION_PLAYER && !m->inWay) w.remove<FellMark>(stump);
     if (logs > 0) spawnGroundItem(w, Transform{ at.x + 0.6f, at.y, at.z }, logs, FELL_LOGS, storey);
 }
 
@@ -113,6 +120,8 @@ void fellingSystem(World& w) {
             if (!info.fellable && !info.stump) continue;
             if (std::hypot(tr->x - c.x, tr->z - c.z) > c.radius) continue;
             if (const FellMark* m = w.get<FellMark>(p); m && m->faction != c.owner) continue;
+            // A tree the faction planted itself (land_work.h) stands where it was put, for its wood
+            if (const Owner* o = w.get<Owner>(p); o && o->faction == c.owner && info.fellable) continue;
             wood.push_back(p);
         }
         if (wood.empty()) continue;

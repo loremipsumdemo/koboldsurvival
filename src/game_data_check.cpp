@@ -1,9 +1,11 @@
 #include "game_data_check.h"
 #include "factions.h"
+#include "game_tables.h"
 #include "items.h"
 #include "mobs.h"
 #include "props.h"
 #include "useitem.h"
+#include "research.h"
 
 std::vector<std::string> gameDataProblems() {
     std::vector<std::string> out;
@@ -15,10 +17,13 @@ std::vector<std::string> gameDataProblems() {
         const std::string who = "item " + std::to_string(d.id);
         needItem(d.cooksInto, who + "'s cooks_into");
         needItem(d.smeltsInto, who + "'s smelts_into");
+        if (PropKind k{}; !d.setsDown.empty() && !propKindNamed(d.setsDown, k)) out.push_back(who + "'s sets_down names prop " + d.setsDown + ", which is not in data/props.txt");
         std::vector<UseEffect> effects;
         std::string err;
         if (!d.onUse.empty() && !parseUseScript(d.onUse, effects, err)) out.push_back(who + " has a bad on_use: " + err);
     }
+
+    for (const std::string& p : researchProblems()) out.push_back(p);
 
     for (int i = 1; i <= mobKindCount(); ++i) {
         const MobKind kind = (MobKind)i;
@@ -33,6 +38,9 @@ std::vector<std::string> gameDataProblems() {
         needItem(p.item, "prop " + p.key + "'s item");
         needItem(p.input, "prop " + p.key + "'s input");
         needItem(p.altItem, "prop " + p.key + "'s other item");
+        PropKind into{};
+        if (!p.runsOutInto.empty() && !propKindNamed(p.runsOutInto, into)) out.push_back("prop " + p.key + "'s runs_out names prop " + p.runsOutInto + ", which is not in data/props.txt");
+        if (!p.regrowsInto.empty() && !propKindNamed(p.regrowsInto, into)) out.push_back("prop " + p.key + "'s regrows names prop " + p.regrowsInto + ", which is not in data/props.txt");
         if (!p.bomb) continue;
         needItem(p.bombItemId, "prop " + p.key + "'s bomb flag");
         for (int j = 0; j < i; ++j) {

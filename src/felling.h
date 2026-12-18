@@ -35,6 +35,8 @@ struct FellingClock {
 };
 
 PropKind stumpKind();
+// Puts a prop of another kind where this one stands (its turn, floor, mark and owner kept), and takes this one away
+ObjectId replaceProp(World& w, ObjectId e, PropKind kind);
 PropKind treeKind();
 // Whether a prop is one to be marked rather than broken when it is in the way: a fellable tree, or Debris (a Stump)
 bool markedNotBroken(PropKind kind);

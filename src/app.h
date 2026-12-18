@@ -605,6 +605,8 @@ struct App : AppSession {
     void openCraftWindow(ObjectId prop, bool research);
     bool pressOnCraftWindow();
     void scrollCraftWindow(float notches);
+    bool pressOnResearchTree();   // the Research tree (research.h), in the craft window's place
+    void drawResearchTree();
     void drawCraftWindow();
     // Faction Rules: your faction's rules for outsiders (app_faction_rules.cpp)
     // The Faction tab's Settings (app_faction_rules.cpp): an Edit button's menu of what a detail can be
@@ -640,6 +642,7 @@ struct App : AppSession {
     void useSlot(ObjectId unit, int slot);
     // Whether a Bomb's spot is being picked (bombs.h): its carrier is still yours and up, and the Bomb is what is being placed
     bool bombPlacing();
+    bool saplingPlacing();   // picking where a unit of yours plants a Sapling (land_work.h)
     // While a bomb's spots are picked: the tiles its blast would reach from the one under the pointer (orange outlines), and the
     // spots its carrier was already sent to (green)
     void bombPreview(BuildPreview& bp, int storey);

@@ -198,6 +198,11 @@ bool upgrade21to22(Lines& lines) {
     return true;
 }
 
+// Version 23 adds the land work (land_work.h): "nodetaken" (what an Ore or Dragon Crystal has given), "regrow" (a fed spent one or a
+// planted Sapling: game seconds until it grows back), "cargo" (a Boulder or the like loaded in a vehicle) and "roadtile" (a tile dug
+// into a road). An older save has none of them: its Ore has given nothing yet.
+bool upgrade22to23(Lines&) { return true; }
+
 struct Step {
     int from;
     bool (*upgrade)(Lines&);
@@ -219,6 +224,7 @@ constexpr Step STEPS[] = {
     { 19, upgrade19to20 },
     { 20, upgrade20to21 },
     { 21, upgrade21to22 },
+    { 22, upgrade22to23 },
 };
 }
 

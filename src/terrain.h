@@ -93,6 +93,13 @@ public:
     // The chunk made again from its source (a source that changes, as the Map Editor's does): the ground held and the chunk drawn both
     void reloadChunk(int cx, int cz);
     const std::unordered_map<long long, float>& heightEdits() const { return heightEdits_; }
+    // Ground types changed in play (a road dug, land_work.h): a tile's Biome by cornerKey, laid over the source's as heights are;
+    // the chunks it is in are made and drawn again. Opening a map clears them; a save's are put back by the land work.
+    void setTileBiome(int x, int z, uint8_t biome);
+    void clearTileBiome(int x, int z);
+    // All of them at once (a save's), each chunk they touch made again once
+    void setTileEdits(const std::unordered_map<long long, uint8_t>& edits);
+    const std::unordered_map<long long, uint8_t>& tileEdits() const { return tileEdits_; }
     // The piece of open ground a tile is in, numbered from 1; 0 for closed ground. On a map too big to work them out, all
     // open ground is piece 1.
     int areaAt(int x, int y) const { return walkable(x, y) ? areaOf(x, y) : 0; }
@@ -123,7 +130,7 @@ private:
     };
     const GroundChunk& groundOf(int cx, int cz) const;
     void findAreas();
-    void applyEdits(int cx, int cz, std::vector<float>& heights) const;
+    void applyEdits(int cx, int cz, ChunkData& c) const;
     void refreshCorner(int x, int z);
     int areaOf(int x, int y) const;
     struct Nav;
@@ -163,6 +170,7 @@ private:
     std::unordered_map<long long, float> sightBlocks_;
     std::unordered_set<long long> decks_;
     std::unordered_map<long long, float> heightEdits_;
+    std::unordered_map<long long, uint8_t> tileEdits_;
     mutable std::future<std::shared_ptr<FarField>> farJob_;
     mutable std::shared_ptr<FarField> far_;
     mutable bool farDone_ = false;

@@ -13,7 +13,7 @@ enum class MenuAction { Talk, Shop, Trade, Follow, Defend, Attack, AttackUnprovo
                         Unlock, Lock, PickUp, PutDown, Disband, Destroy, Evacuate,
                         ManageUnits, Rename, AppeaseGhosts, BehaviorGroups, Schedule, FactionInfo, SeeUnits, SeeGroups, SeeSchedule, SeePerimeter, SeeDiplomat, StoreFilter, CancelBuild, Construct, Climb, ClimbDown,
                         BedPublic, BedPrivate, StockStall, ManStall, DealWith, GetOut, CraftOrder, Research, Recruit, CancelAllBuild, SetPerimeter, OpenGate, CloseGate,
-                        UpgradeStone, UpgradeIron, UpgradeCrystal, DepositAll };
+                        UpgradeStone, UpgradeIron, UpgradeCrystal, DepositAll, Fell, DigUp, LoadCargo, FeedStone, Unload, DigRoad, Prospect };
 struct ContextMenu {
     bool open = false;
     float x = 0.0f, y = 0.0f;
@@ -47,6 +47,8 @@ struct PlaySession {
     int speed = 1;   // how many times real time the game runs (the Information panel's Speed tab: 1, 2, 4 or 8)
     BuildPick buildPick;
     ObjectId bombUnit = NO_OBJECT;   // planting bombs (bombs.h): the unit of yours that carries them, while their spots are picked...
+    int setDownItem = 0;   // with saplingUnit: the packed vehicle (or other sets_down item) being set down, 0 for a Sapling
+    ObjectId saplingUnit = NO_OBJECT;   // planting a Sapling (land_work.h): the unit of yours that carries it, while its spot is picked
     int bombItem = 0;                // ...and which kind: the Bomb, Mega Bomb or Omega Bomb
     // A foundation being dragged out from this tile, and the tile last painted with a piece
     bool foundationDrag = false;

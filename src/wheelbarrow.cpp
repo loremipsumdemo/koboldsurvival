@@ -68,7 +68,10 @@ bool largeAnimal(World& w, ObjectId u) {
 float vehiclePace(World& w, ObjectId u) {
     const Pushing* p = w.get<Pushing>(u);
     const Prop* bp = p ? w.get<Prop>(p->barrow) : nullptr;
-    if (!bp || !propInfo(bp->kind).pulled || largeAnimal(w, u)) return 1.0f;
+    if (!bp || largeAnimal(w, u)) return 1.0f;
+    // A Boulder, Ore or crystal loaded in it (land_work.h) is heavy, in a Wheelbarrow too
+    if (hasCargo(w, p->barrow)) return PULLED_SPEED;
+    if (!propInfo(bp->kind).pulled) return 1.0f;
     // An empty one is no weight to pull
     const Storage* st = w.get<Storage>(p->barrow);
     bool loaded = false;

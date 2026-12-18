@@ -6,6 +6,7 @@
 #include "items.h"
 #include "mobs.h"
 #include "motivation.h"
+#include "land_work.h"
 #include <algorithm>
 
 float wornWeight(const Equipment& worn) {
@@ -48,6 +49,7 @@ float walkSpeedOf(World& w, ObjectId e, bool running) {
     if (running) speed *= 1.0f + RUN_SPEED_BONUS;
     if (hauntedUnit(w, e)) speed *= HAUNTED_SPEED;
     speed *= vehiclePace(w, e);   // pulling a Wagon
+    if (const Transform* at = w.get<Transform>(e); at && storeyOf(w, e) == 0) speed *= roadPace(w, at->x, at->z);   // a dug road (land_work.h)
     speed *= motivationSpeedFactor(w, e);   // a motivated faction walks faster in its own claims
     if (const Combat* c = w.get<Combat>(e); c && c->slowedLeft > 0.0f) speed *= DAMAGE_SLOW_FACTOR;
     if (const SpawnHome* home = w.get<SpawnHome>(e); home && home->returning) {

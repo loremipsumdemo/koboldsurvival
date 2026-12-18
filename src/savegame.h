@@ -14,7 +14,7 @@
 // Plain text, one record per line. Terrain comes from the named map; everything else is in the file.
 // Props, mobs, behaviors and stats are named by their keys, so adding one needs no new version. Whenever a line changes,
 // raise SAVE_VERSION and add a step to save_migrate.cpp that turns the old lines into the new. A file from a version older than SAVE_OLDEST_VERSION or newer than this game is not read.
-inline constexpr int SAVE_VERSION = 22;
+inline constexpr int SAVE_VERSION = 23;
 inline constexpr int SAVE_OLDEST_VERSION = 6;
 inline constexpr int AUTOSAVE_SLOTS = 3;
 
@@ -140,6 +140,14 @@ struct SaveProp {
     std::optional<Blueprint> blueprint;   // its autoPlaced, ghost and stage: lines bpauto
     bool condemned = false;               // part of an NPC building being pulled down
     double freeBuildHours = -1.0;         // a free blueprint: game hours since it was placed; -1 for none
+    int nodeTaken = 0;                    // from version 23 (land_work.h): items an Ore or Dragon Crystal has given
+    double regrowLeft = -1.0;             //   game seconds until a fed spent one or a planted Sapling grows back; -1 for none
+    struct Cargo {
+        std::string key;                  //   a prop loaded in this vehicle: its key, NodeTaken and regrowLeft
+        int taken = 0;
+        double left = -1.0;
+    };
+    std::vector<Cargo> cargo;
     int material = 0;
     std::optional<std::uint32_t> storeFilter;
     bool bedPublic = false;
@@ -179,6 +187,7 @@ struct SaveData {
     std::vector<SaveGround> ground;
     std::vector<SaveUnit> units;
     std::vector<std::array<float, 3>> groundEdits;   // ground levelled in play: a corner's x, z and height
+    std::vector<std::pair<int, int>> roads;          // from version 23: tiles dug into roads in play (land_work.h)
     std::string story;   // from version 20: the Story Mode mission being played, as storyStateText says; empty for none
     std::vector<std::pair<int, std::string>> storyPropTags, storyUnitTags;   // the props and units it names (their indices)
 };

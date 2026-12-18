@@ -1,6 +1,6 @@
 # Plan: the Tool Workbench, Shovel, Pickaxe and Hatchet, moving Boulders and Ore, replanting, roads, Dragon Crystals that grow back
 
-Status: **plan only, nothing built.** Written 2026-12-18 from the owner's request:
+Status: **built** (owner: "continue until complete with recommended", 2026-12-18). Parts A to I are in the game; see Done so far at the end. Written 2026-12-18 from the owner's request:
 
 > should be workbench for tools, Shovel, Pickaxe, Hatchet. Shovel lets you make roads or dig up tree stumps to replant them inside
 > your base. you can pick up boulders into an empty wheelbarrow to move them inside your base. etc. dragon crystals can be
@@ -95,18 +95,18 @@ and committed one at a time, in this order, each playable on its own.
 - NPC factions could lay roads between their buildings' doors and the gate later (Part F); the raid town already paints its roads.
 - Test: dig a 10-tile road, save, load, it is still there; a unit walks it faster (`units` speed).
 
-## Part E: Dragon Crystals that grow back
+## Part E: Ore and Dragon Crystals that grow back with Stone
 
-- **Harvest instead of Break:** a Dragon Crystal becomes a `resource` worked with a **Pickaxe** (2 game hours, Mining), giving
-  **2 Dragon Crystals**; it leaves a new prop **`SpentCrystal`** (a dull, cracked stub model) instead of vanishing.
-  Break by hand stays for a unit with no Pickaxe (1 crystal, and still leaves the stub).
-- **Feed it Stone:** right-click the SpentCrystal: **Feed Stone** takes **5 Stone** from the unit (or from a store within reach). After
-  **24 game hours** it is a Dragon Crystal again; with no Stone it stays spent for ever. Its glow comes back slowly (drawn: a small
-  glow growing over the day, optional).
-- Saved: a fed stub's start time (the same `GrowsSince` record as Part C).
-- Movable in a vehicle (Part B) whether spent, fed or grown, so a base can keep its crystal inside the walls.
-- Test: harvest, feed, 24 h, harvest again; the count of Dragon Crystals in store goes 0 -> 2 -> 4.
+Owner's word (2026-12-18): Ore grows back the same way, **once every other day**; a Dragon Crystal **once every 4 days**.
 
+- **Ore runs out:** an Ore node gives **8 Iron Ore** in all, then turns into a new prop **SpentOre** (a bare, cracked rock).
+- **Dragon Crystal:** worked as a esource with a **Pickaxe** (Mining) for **2 Dragon Crystals**, then turns into **SpentCrystal**
+  (a dull stub). Break by hand stays for a unit without a Pickaxe (1 crystal, and still leaves the stub).
+- **Feed it Stone:** right-click a SpentOre or SpentCrystal: **Feed Stone** takes **5 Stone** from the unit. It grows back after
+  **48 game hours** (Ore) or **96 game hours** (Dragon Crystal). With no Stone it stays spent for ever.
+- Saved: the fed node's start time (the same GrowsSince record as Part C).
+- Movable in a vehicle (Part B) whether spent, fed or grown.
+- Test: harvest, feed, skip the hours, harvest again.
 ## Part F: NPC factions and DEMO play use all this (after A to E work for the player)
 
 - NPC builders queue a **ToolBench** among their first buildings, and citizens craft one tool of each kind per 5 citizens (the
@@ -119,6 +119,39 @@ and committed one at a time, in this order, each playable on its own.
 - The player's faction gets all of this under **DEMO play** for free (it runs the same NPC code, Part 5 of the base plan). It also
   fixes the wood shortage seen in the DEMO test (trees inside the base).
 
+## Part G: vehicles made at workstations (owner, 2026-12-18: "make something for it")
+
+- A vehicle is crafted as a packed item, then set down where it is wanted, as a Sapling is planted: the item's
+  right-click menu has **Set Down**, the spot is picked like a prop's, the unit walks there and the prop appears.
+- Recipes: Wheelbarrow at the Tool Workbench (Wood Log x4, Iron Ingot x1), Wagon at the Tool Workbench
+  (Wood Log x8, Iron Ingot x2), Airship at the Weapon Workbench (Wood Log x12, Iron Ingot x6, Dragon Crystal x2).
+  The Wagon and Airship are research nodes (Part H). Building them from the Build tab stays as it is.
+
+## Part H: the Research tree, at the Altar (owner: "part of the altar than a workbench on its own")
+
+- Today: a Research Table prop holds Gizmos; its right-click Research window lists every recipe that costs Gizmos
+  and unlocks one per click, for the whole faction. There is no order, no picture, no branching.
+- New: the Altar's right-click menu has **Research**, which opens a skill tree window. Each node has a round icon
+  (the picture of what it unlocks), a name, a description, its cost in **Widgets** and lines to the nodes it needs.
+  Locked nodes are dim, ones you can afford glow, done ones are gold; a bar shows how much of the tree is done.
+  The tree scrolls and wheels; clicking an affordable node unlocks it.
+- Widgets: the item now called Gizmo is shown as **Widget** (same id and key, so saves keep working). They are
+  spent from your faction's stores in the claim (and the packs of units of yours standing in it).
+- The tree lives in `data/research.txt` (key, branch, icon item, cost, needs, unlocks recipes), read with the other
+  tables and checked by the data check. Branches: Weapons, Armor, Ammunition, Tools and Vehicles. A recipe a node
+  unlocks is locked until that node is done; recipes in no node are known from the start.
+- The Research Table stays as a prop for old saves and levels but leaves the Build tab; its menu opens the same tree.
+- Saved: the done nodes, by key (old saves' researched recipes count their nodes as done).
+
+## Part I: Prospecting and Mounds (owner's rules)
+
+- **Prospect** is a unit action (its right-click menu, and the unit panel's): only for a unit with a Shovel in its
+  hand, and once per game hour per unit.
+- It puts a **Mound** (a temporary prop, like a resource node) on free open ground 30 to 100 tiles from the unit, and
+  says which way and how far. The Mound lasts 60 seconds of play (it counts the game's own speed); left undug it
+  disappears.
+- Digging it is a Shovel job (a few seconds): 1 to 5 Widgets, or 20 at a 5% chance, into the digger's pack.
+- The Mound shows on the world map and its hover says the seconds left.
 ## Not in this plan (ideas for later, say if wanted)
 
 - A Pickaxe digging into hills (lowering ground corners) and a Shovel raising them, saved by the existing `groundedit` record.
@@ -137,3 +170,22 @@ F: `npc_builders.cpp`, `npc_roles.cpp`, `felling.cpp`, `automation.cpp`.
 
 Every new string in both language files; `debug-room.md` gets any new control verbs; each part tested in one game run under 3 real
 minutes, from a pre-set scene where it can be.
+
+## Done so far (2026-12-18)
+
+Tested through the control channel (`land ...` verbs, docs/debug-room.md) in four short Freeplay runs:
+
+- A: the Tool Workbench makes Stone tools from the start and Iron ones once researched; tools speed work from the pack or the hand.
+- B: a unit holding a Wheelbarrow loads a Boulder (Pickaxe), walks slower while it is loaded, and Unload puts it down.
+- C: Fell (Hatchet) leaves a Stump; Dig Up (Shovel) gives a Sapling; Plant puts it in the ground, where it grows into a tree.
+- D: the Build tab's Road is dragged out like a foundation; one Dig Road order digs the whole drag, tile after tile.
+- E: Ore ran out after 8 items into Spent Ore; 5 Stone fed to a Spent Dragon Crystal grew it back after 96 hours.
+- F: NPC factions (and yours in DEMO play) keep the trees they planted, and replant from a Stump when they have fewer than 3.
+  Not built: NPCs making tools, moving Boulders, feeding Stone or digging roads, and Auto-Construct citizens digging your
+  Road marks. The replanting rule did not get a chance to fire in the test runs.
+- G: Packed Wheelbarrow, Wagon and Airship items; Set Down from the item's menu, like Plant.
+- H: the Research tree at the Altar (18 nodes, 4 branches), with Widgets spent from your stores and packs.
+- I: Prospect: 5 Mounds found 34 to 94 tiles away, all dug in time, 1 to 5 Widgets each. A heavily loaded unit (speed 0.8)
+  could not reach one 53 tiles away within the minute.
+- Sulfur (owner, 2026-12-18): Sulfur Deposits of its own, mined for Sulfur Ore, running out into a Spent Sulfur Deposit after 8,
+  regrown by 5 Stone in 48 hours. Ore no longer gives Sulfur Ore. NPC citizens Auto-Harvest Sulfur Deposits too.

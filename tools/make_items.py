@@ -1796,6 +1796,75 @@ def write_recoloured(items, sources=None):
     return out
 
 
+
+ROCK = ((128, 126, 120), (168, 166, 158), (88, 86, 82))
+
+
+def shovel_of(m):
+    def draw(c):
+        c.line(WOOD[0], 2.6, (6, 4), (19, 19))
+        c.line(WOOD[1], 3.4, (4, 2), (8, 6))
+        c.poly(m[0], (17, 17), (24, 15), (29, 25), (26, 29), (16, 24))
+        c.poly(m[1], (17, 17), (24, 15), (26, 20), (19, 21))
+        c.line(m[2], 0.8, (19, 21), (27, 27))
+    return draw
+
+
+def pickaxe_of(m):
+    def draw(c):
+        c.line(WOOD[0], 2.6, (8, 29), (20, 9))
+        c.poly(m[0], (6, 10), (14, 5), (22, 5), (30, 11), (29, 13), (21, 9), (15, 9), (7, 13))
+        c.poly(m[1], (14, 5), (22, 5), (21, 8), (15, 8))
+        c.circ(m[2], 18.5, 7, 1.6)
+    return draw
+
+
+def hatchet_of(m):
+    def draw(c):
+        c.line(WOOD[0], 2.6, (9, 29), (19, 9))
+        c.poly(m[0], (16, 6), (25, 4), (28, 12), (22, 15), (17, 12))
+        c.poly(m[1], (25, 4), (28, 12), (26, 12), (23, 6))
+        c.circ(WOOD[1], 18, 9.5, 1.3)
+    return draw
+
+
+def sapling_item(c):
+    c.poly((104, 80, 56), (8, 27), (24, 27), (22, 31), (10, 31))
+    c.line((92, 68, 48), 1.6, (16, 28), (16, 12))
+    c.circ((66, 132, 62), 16, 9, 5.5)
+    c.circ((44, 100, 56), 11, 14, 3.6)
+    c.circ((66, 132, 62), 21, 14, 3.6)
+    c.circ((120, 180, 100), 15, 7, 1.6)
+
+def packed_vehicle(kind):
+    """A vehicle in pieces: a lashed bundle of planks with an iron wheel on top (a Wheelbarrow, a Wagon), or for the Airship
+    a crate with a folded tan envelope and a strap of rope."""
+    def draw(c):
+        plank, plank2, rope, iron = (150, 106, 62), (122, 84, 50), (214, 196, 150), (96, 92, 100)
+        if kind == 'airship':
+            c.rect(plank2, 4, 14, 28, 29, 1)
+            c.rect(plank, 5, 15, 27, 20)
+            c.rect(plank, 5, 22, 27, 28)
+            c.circ((206, 182, 132), 16, 11, 9)
+            c.circ((228, 208, 160), 13, 8, 4)
+            c.line(rope, 1.4, (4, 21), (28, 21))
+            c.circ((176, 110, 200), 16, 25, 2)
+            return
+        n = 3 if kind == 'wheelbarrow' else 4
+        for i in range(n):
+            y = 26 - i * 4
+            c.rect(plank if i % 2 else plank2, 4 + i, y - 3, 28 - i, y)
+        c.line(rope, 1.4, (10, 13), (10, 27))
+        c.line(rope, 1.4, (22, 13), (22, 27))
+        c.circ(iron, 16, 9, 7 if kind == 'wagon' else 6)
+        c.circ(plank2, 16, 9, 4.5 if kind == 'wagon' else 3.8)
+        c.circ(iron, 16, 9, 1.6)
+        for a in range(4):
+            import math as _m
+            t = a * _m.pi / 4
+            c.line(iron, 1.0, (16 - 4 * _m.cos(t), 9 - 4 * _m.sin(t)), (16 + 4 * _m.cos(t), 9 + 4 * _m.sin(t)))
+    return draw
+
 PLAIN = {
     'Gizmo': gizmo, 'Torch': torch,
     'Iron Ore': ore, 'Rotten Log': rotten_log, 'Healing Herb': healing_herb, 'Gold Coin': gold_coin, 'Wolf Pelt': wolf_pelt,
@@ -1805,6 +1874,9 @@ PLAIN = {
     'Trail Ration': ration, 'Wood Log': wood_log, 'Water': water, 'Iron Ingot': ingot, 'Mushroom': plain_mushroom,
     'Poison Mushroom': poison_mushroom, 'Bones': bones_generic, 'Stone': stone,
     'Dragon Crystal': dragon_crystal, 'Sulfur': sulfur, 'Bomb': bomb,
+    'Shovel': shovel_of(IRON), 'Pickaxe': pickaxe_of(IRON), 'Hatchet': hatchet_of(IRON), 'Stone Shovel': shovel_of(ROCK),
+    'Stone Pickaxe': pickaxe_of(ROCK), 'Stone Hatchet': hatchet_of(ROCK), 'Sapling': sapling_item,
+    'Packed Wheelbarrow': packed_vehicle('wheelbarrow'), 'Packed Wagon': packed_vehicle('wagon'), 'Packed Airship': packed_vehicle('airship'),
 }
 
 

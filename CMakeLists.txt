@@ -67,6 +67,7 @@ set(SIM_SOURCES
     src/siege.cpp
     src/alarm.cpp
     src/felling.cpp
+    src/land_work.cpp
     src/bombs.cpp
     src/raid.cpp
     src/raid_mode.cpp
@@ -96,6 +97,7 @@ set(SIM_SOURCES
     src/taming.cpp
     src/faction_rules.cpp
     src/recipes.cpp
+    src/research.cpp
     src/building.cpp
     src/building_climb.cpp
     src/gates.cpp

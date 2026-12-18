@@ -14,6 +14,7 @@
 #include "language.h"
 #include "game_log.h"
 #include "prop_index.h"
+#include "land_work.h"
 
 namespace {
 bool makesClaims(PropKind kind) { return propInfo(kind).claimsLand || kind == PropKind::Campfire; }
@@ -396,12 +397,19 @@ void breakBuilding(World& w, ObjectId e, bool leaveDebris) {
     const std::vector<ItemStack> held = propHoldings(w, e);
     airshipLost(w, e);
     if (destroyedByHand(kind)) {
+        const float yaw = w.get<Prop>(e) ? w.get<Prop>(e)->yaw : 0.0f;
         releaseProp(w, e);
         w.destroy(e);
         dropStacks(w, at, held, storey);
-        // Broken: it leaves its item (a Dragon Crystal's crystals), or bones
+        // Broken: it leaves its item (a Dragon Crystal's crystals), or bones. One that runs out (land_work.h) gives one and leaves
+        // its spent prop, to grow back when it is fed Stone.
         const int left = propInfo(kind).item > 0 ? propInfo(kind).item : itemTagged(ITEM_TAG_COMMON_BONES);
-        spawnGroundItem(w, at, left, BONES_ITEM_COUNT, storey);
+        const bool spends = runsOutKind(kind) != kind;
+        spawnGroundItem(w, at, left, spends ? 1 : BONES_ITEM_COUNT, storey);
+        if (spends) {
+            const ObjectId stub = makeProp(w, runsOutKind(kind), at, yaw);
+            if (storey > 0) w.add(stub, Storey{ storey });
+        }
         return;
     }
     releaseProp(w, e);

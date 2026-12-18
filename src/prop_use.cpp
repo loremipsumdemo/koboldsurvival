@@ -86,7 +86,8 @@ bool systems_detail::standsOffFor(World& w, ObjectId prop, PropAction action) {
     const PropInfo& info = propInfo(p->kind);
     if (info.airship || info.wheelbarrow || info.foundation || info.upperFloor) return false;
     switch (action) {
-    case PropAction::Use: return info.use == PropUse::Resource || info.use == PropUse::Crafting;
+    // A job of the land work (land_work.h) is done from beside the prop too, but a road is dug standing on its tile
+    case PropAction::Use: return info.use == PropUse::Resource || info.use == PropUse::Crafting || (landWorkable(w, prop) && !info.roadMark);
     case PropAction::Store:
     case PropAction::Deposit:
     case PropAction::Inventory: return hasStorage(info);
@@ -429,6 +430,14 @@ std::vector<PropArrival> propOrderSystem(World& w, Terrain& t) {
                 if (hasStorage(info) && !w.has<Blueprint>(prop)) out.push_back(a);
                 continue;
             }
+            // A spent Ore or Crystal fed Stone, a Road Mark dug (land_work.h): props with no use of their own, worked as a job
+            if (action == PropAction::Use && (info.use == PropUse::None || info.use == PropUse::Storage) && landWorkable(w, prop)) {
+                a.craft = tryStartWork(w, u, prop);
+                a.started = a.craft == WorkStart::Started;
+                a.taken = a.craft == WorkStart::Full;
+                out.push_back(a);
+                continue;
+            }
             switch (info.use) {
             case PropUse::Storage:
                 break;
@@ -569,7 +578,7 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
         const Working* wk = w.get<Working>(u);
         const ObjectId prop = wk->prop;
         const bool shut = lockShutFor(w, prop, u);
-        const bool valid = wk->unlocking ? shut : (isWorkProp(useOf(w, prop)) && !shut);
+        const bool valid = wk->unlocking ? shut : ((isWorkProp(useOf(w, prop)) || landWorkable(w, prop)) && !shut);
         if (!valid) {
             w.remove<Working>(u);
             continue;
@@ -635,18 +644,24 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
             }
             continue;
         }
+        // A job of the land work meant here (dig up, load, feed Stone, dig a road): land_work.h does it
+        if (landJobWork(w, prop, workers, gameSeconds)) continue;
         if (propInfo(propKind).fellable && w.has<FellMark>(prop)) {
             // A tree marked to clear away (felling.h) is chopped down to a stump, not harvested
             PropWork& pw = w.has<PropWork>(prop) ? *w.get<PropWork>(prop) : w.add(prop, PropWork{});
             pw.workers = (int)workers.size();
-            pw.progress += gameSeconds / 3600.0 * (double)workers.size() / FELL_HOURS;
+            double hands = 0.0;
+            for (ObjectId u : workers) hands += toolWorkFactor(w, u, propKind, StatId::Woodcutting);
+            pw.progress += gameSeconds / 3600.0 * hands / FELL_HOURS;
             if (pw.progress >= 1.0) fellTree(w, prop, workers);
             continue;
         }
         if (propInfo(propKind).debris) {
             PropWork& pw = w.has<PropWork>(prop) ? *w.get<PropWork>(prop) : w.add(prop, PropWork{});
             pw.workers = (int)workers.size();
-            pw.progress += gameSeconds / 3600.0 * (double)workers.size() / DEBRIS_CLEAR_HOURS;
+            double hands = 0.0;
+            for (ObjectId u : workers) hands += toolWorkFactor(w, u, propKind, StatId::Strength);   // a Shovel on a Stump
+            pw.progress += gameSeconds / 3600.0 * hands / DEBRIS_CLEAR_HOURS;
             if (pw.progress >= 1.0) {
                 for (ObjectId u : workers) {
                     w.remove<Working>(u);
@@ -673,11 +688,12 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
         double perHour = 0.0;
         for (ObjectId u : workers) {
             perHour += propInfo(w.get<Prop>(prop)->kind).speed / workHoursFor(levelOf(statsOf(w, u), info.stat)) *
-                       restedWorkFactor(w.get<Needs>(u));
+                       restedWorkFactor(w.get<Needs>(u)) * (crafting ? 1.0f : toolWorkFactor(w, u, propKind, info.stat));
         }
         pw.progress += gameSeconds / 3600.0 * perHour;
 
-        while (pw.progress >= 1.0 && !workers.empty()) {
+        bool ranOut = false;   // a node with runs_out gave its last (land_work.h)
+        while (pw.progress >= 1.0 && !workers.empty() && !ranOut) {
             if (info.advanced) {
                 // One batch into its output, and no more until that is carried out
                 const ObjectId maker = workers[pw.turn % workers.size()];
@@ -767,6 +783,7 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
                     queueLog(w, langf("MISC_GATHERS", { nameOf(w, got), itemName }), LogKind::Pickup, npcOnly(w, got));
                 }
                 grantXp(w, got, info.stat, WORK_XP_PER_ITEM, yours ? "MISC_REASON_GATHERING" : nullptr);
+                ranOut = nodeGaveItem(w, prop);
             } else {
                 if (const Transform* ut = w.get<Transform>(got)) {
                     spawnGroundItem(w, Transform{ ut->x, ut->y, ut->z }, gives, 1, storeyOf(w, got));
@@ -780,6 +797,10 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
         }
         pw.workers = (int)workers.size();
         if (workers.empty() && !crafting) pw.progress = std::min(pw.progress, 0.999);
+        if (ranOut) {
+            for (ObjectId u : workers) w.remove<Working>(u);
+            runOutNode(w, prop);
+        }
     }
     return gains;
 }
@@ -875,7 +896,7 @@ int depositAll(World& w, ObjectId unit, ObjectId prop) {
 
 WorkStart tryStartWork(World& w, ObjectId unit, ObjectId prop) {
     const Prop* p = w.get<Prop>(prop);
-    if (!p || !isWorkProp(propInfo(p->kind).use) || !w.get<Transform>(unit)) return WorkStart::TooFar;
+    if (!p || !(isWorkProp(propInfo(p->kind).use) || landWorkable(w, prop)) || !w.get<Transform>(unit)) return WorkStart::TooFar;
     if (w.has<Mob>(unit)) return WorkStart::TooFar;
     if (const Working* wk = w.get<Working>(unit); wk && wk->prop == prop) return WorkStart::Started;
     if (flatGap(w, unit, prop) > STORAGE_CLOSE_RANGE) return WorkStart::TooFar;
@@ -1002,6 +1023,7 @@ std::uint32_t storeFilterOf(World& w, ObjectId prop) {
 bool propTakesItem(World& w, ObjectId prop, int item) {
     const Prop* p = w.get<Prop>(prop);
     if (!p || !propAcceptsItem(p->kind, item)) return false;
+    if (hasCargo(w, prop)) return false;   // a vehicle loaded with a Boulder or the like (land_work.h) takes no items
     if (!hasStoreFilter(p->kind)) return true;
     return (storeFilterOf(w, prop) & storeBit(storeCategoryOf(item))) != 0;
 }
