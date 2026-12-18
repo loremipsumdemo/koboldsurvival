@@ -116,9 +116,9 @@ struct FactionDef {
     FactionColor color;
     int units = 0;
     bool playerControlled = false;   // "control=player": its units are yours to order. The rest run themselves.
-    // The patron that speaks for it ("patron=<id>", an id in data/patrons.txt): one to a faction, never chosen apart from it. Yours is the one
-    // of the color you are. 0: none named, so it is given one of those left (patrons.h).
-    int patron = 0;
+    // The diplomat that speaks for it ("diplomat=<id>", an id in data/diplomats.txt): one to a faction, never chosen apart from it. Yours is the one
+    // of the color you are. 0: none named, so it is given one of those left (diplomats.h).
+    int diplomat = 0;
     FactionRules rules;
 };
 

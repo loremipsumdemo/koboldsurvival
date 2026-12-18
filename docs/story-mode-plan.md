@@ -5,13 +5,26 @@ Status: plan only (17 December). Nothing built yet.
 ## What it is
 
 Four short missions, played in order, each a small story about how the colored factions stand with one another. There is
-no one faction you play for the whole of Story Mode: each mission is locked to one faction (its color, patron and rules),
+no one faction you play for the whole of Story Mode: each mission is locked to one faction (its color, Diplomat and rules),
 and its story is told between that faction and two or three specific others. The next mission can put you on the other
 side: Mission 2 has you play the faction that was the threat in Mission 1.
 
+**Only the mission's factions exist in it.** A mission's world holds the factions its story names and no others: no camps,
+units, Diplomats or Reputation rows for the other twelve, so nothing on the map or in the panels is there that the story
+does not need. A faction the story talks about but never meets on the map is present as a voice only: its Diplomat
+speaks, it has no camp and no units. (Mob factions, the wildlife, stay only where a mission places animals.) Everything
+the player sees (the Reputation tab, the Diplomats window, the Diplomat banner) lists only these.
+
+| | On the map | Voice only |
+|---|---|---|
+| 1 | Jade (you), Verdant (the downed scout) | Garnet |
+| 2 | Garnet (you), Verdant (the watch post) | Jade, Thicket |
+| 3 | Thicket (you), Garnet (the raiders), Umber (two spearmen, on the bonus) | none |
+| 4 | Tidal (you), Garnet (the camp and its cages), Amber (the stall), Jade (the 3 caged herbalists) | none |
+
 Each mission uses more of the game than the one before and gets harder:
 
-| | Faction you play (patron) | Story with | Features it teaches | Speedrun | First play |
+| | Faction you play (Diplomat) | Story with | Features it teaches | Speedrun | First play |
 |---|---|---|---|---|---|
 | 1 | Jade (Thistle Fen) | Verdant, Garnet | select, move, harvest, haul, build, cook, rescue | ~2:00 | ~4:30 |
 | 2 | Garnet (Rook Ashfang) | Verdant, Jade | squads, formations, attack orders, bows, gear, loot and carry | ~2:30 | ~5:00 |
@@ -23,7 +36,7 @@ player on a first try. Both are checked before a mission ships (see Checking the
 
 ## Why these factions
 
-Their rules in `data/factions.txt`, their patrons' natures in the language files and their places on the color loop
+Their rules in `data/factions.txt`, their Diplomats' natures in the language files and their places on the color loop
 (neighbors +100, the far side -100) already give each a voice and a side:
 
 - **Jade** (107, Thistle Fen, "a gentle herbalist who remembers every kindness"): carries the downed out of its land.
@@ -47,7 +60,7 @@ A Verdant scout lies downed at the edge of Jade's land after a Garnet ambush. Th
 - **Goals, in order:** gather 8 logs → build a Campfire → cook 3 meals → build a Bed → carry the Verdant scout to the Bed
   (Rescue) before nightfall.
 - **Limits:** 4 units, a 64 x 64 clearing, 15:00 to 20:00 (the scout bleeds out at dark: fail).
-- **Talk:** opens with Thistle and Fenn Willow (the scout's patron) by the banner. When the scout wakes, Fenn thanks Jade,
+- **Talk:** opens with Thistle and Fenn Willow (the scout's Diplomat) by the banner. When the scout wakes, Fenn thanks Jade,
   and Rook Ashfang cuts in from off-map: Garnet saw who sheltered its quarry.
 - **Teaches:** selecting units, move orders, Auto-Harvest, hauling to a store, laying and supplying a blueprint, a cooking
   order, the Rescue order.
@@ -100,14 +113,19 @@ Garnet caged 3 Jade herbalists after Mission 2. Elian Tide promised Thistle Fen 
    <n>`, `carried_home <n>`, `freed <tag> <n>`, `alive <tag>`, `prop_standing <tag>`, `before_hour <h>`, `units_left <n>`,
    `survive_until <h>`. Goals unlock in order; a bonus goal can run alongside. Units and props a goal names are tagged in the
    level file.
-3. **Story dialogue.** The Patron Dialogue banner already shows a call and response between two patrons (app_patron.cpp).
-   Story lines are queued through it with the mission's own text: on start, on each goal done, on fail, and on cues (first
-   unit downed, alarm, crossing into a claim). Story lines always show, whatever the patron-dialogue setting.
-4. **Mission flow and screens.** Title > Story Mode: four mission cards (locked until the one before is won, best time
-   shown), a short brief with both patrons' portraits, the goal list on the HUD (what to do now, ticked when done), a mission
+3. **Story dialogue.** The Diplomat Dialogue banner already shows a call and response between two Diplomats
+   (app_diplomat.cpp). Story lines are queued through it with the mission's own text: on start,
+   on each goal done, on fail, and on cues (first unit downed, alarm, crossing into a claim). Story lines always show,
+   whatever the Diplomat Dialogue setting, and the usual event and idle chatter is off in missions, so only the story speaks.
+4. **Only the mission's factions.** A mission lists its factions (on the map, or voice only). World set-up creates just
+   those: no camps or units for the rest, and the Reputation tab, Diplomats window and banner skip any faction the mission
+   does not list. The color loop still sets how the listed ones stand with each other, unless the mission file overrides a
+   pair.
+5. **Mission flow and screens.** Title > Story Mode: four mission cards (locked until the one before is won, best time
+   shown), a short brief with both Diplomats' portraits, the goal list on the HUD (what to do now, ticked when done), a mission
    clock, a win screen (time, best, next mission) and a fail screen (why, retry). Progress and best times go in
    `settings.cfg` or a `story.cfg` in the user-files folder.
-5. **Mission scripting hooks** the goals need: start a raid band at an hour, open a stall with set stock, arrive allies on a
+6. **Mission scripting hooks** the goals need: start a raid band at an hour, open a stall with set stock, arrive allies on a
    bonus, put the downed scout down. Kept as small named actions in the mission file, carried out by the sim.
 
 ## Checking the pace
@@ -131,4 +149,4 @@ Garnet caged 3 Jade herbalists after Mission 2. Elian Tide promised Thistle Fen 
 - **Game speed:** can the player speed up time in a mission? The plan assumes x1 to x3 allowed and the clock counting real
   time. Fixing it at x1 makes the 3-minute target tighter.
 - **Failing:** restart the whole mission, or from the last goal reached?
-- **Patron pictures:** the 16 portraits exist (data/profile/patron); story missions may want an expression or two more each.
+- **Diplomat pictures:** the 16 portraits exist (data/profile/diplomat); story missions may want an expression or two more each.

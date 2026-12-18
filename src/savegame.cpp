@@ -188,7 +188,7 @@ void writeSaveLines(std::ostream& out, const SaveData& d) {
         }
     }
     for (const auto& [faction, value] : d.motivation) w.line("motivation", faction, value);
-    for (const auto& [faction, patron] : d.patrons) w.line("patron", faction, patron);
+    for (const auto& [faction, diplomat] : d.diplomats) w.line("diplomat", faction, diplomat);
     for (const SaveSchedule& s : d.schedules) w.line("schedule", s.ref, s.override ? 1 : 0, s.hours);
     for (const auto& g : d.groundEdits) w.line("groundedit", (int)g[0], (int)g[1], g[2]);
     for (size_t i = 0; i < d.props.size(); ++i) writeProp(w, i, d.props[i]);
@@ -464,10 +464,16 @@ const std::unordered_map<std::string, Handler>& handlers() {
             l.d.groups.push_back(std::move(g));
             return true;
         } },
-        { "patron", [](Line& l) {
-            int faction = 0, patron = 0;
-            if (!l.read(faction, patron)) return false;
-            l.d.patrons.push_back({ faction, patron });
+        { "diplomat", [](Line& l) {
+            int faction = 0, diplomat = 0;
+            if (!l.read(faction, diplomat)) return false;
+            l.d.diplomats.push_back({ faction, diplomat });
+            return true;
+        } },
+        { "patron", [](Line& l) {   // the old name of the line above, in saves from before the rename
+            int faction = 0, diplomat = 0;
+            if (!l.read(faction, diplomat)) return false;
+            l.d.diplomats.push_back({ faction, diplomat });
             return true;
         } },
         { "motivation", [](Line& l) {

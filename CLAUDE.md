@@ -68,7 +68,7 @@ On the title screen the content pipeline runs **World Generation** (a `.map` is 
 
 ### Data tables
 
-The tables in `data/*.txt` (`itemdb`, `props`, `mobs`, `recipes`, `factions`, `models`, `sfx`, `bgm`, `emotes`, `icons`, `fonts`, `languages`, `patrons`) are read from the pak by `loadGameTables` (`game_tables.cpp`) and cross-checked by `gameDataProblems()` (`game_data_check.cpp`). A mistake is a fatal start-up error ("The game's data has a mistake: ...") that says what is wrong, with the file and line for a malformed row. Each file's header comment documents its columns and flags, so read it before editing.
+The tables in `data/*.txt` (`itemdb`, `props`, `mobs`, `recipes`, `factions`, `models`, `sfx`, `bgm`, `emotes`, `icons`, `fonts`, `languages`, `diplomats`) are read from the pak by `loadGameTables` (`game_tables.cpp`) and cross-checked by `gameDataProblems()` (`game_data_check.cpp`). A mistake is a fatal start-up error ("The game's data has a mistake: ...") that says what is wrong, with the file and line for a malformed row. Each file's header comment documents its columns and flags, so read it before editing.
 
 - Prefer a new column or flag over a new named enum entry (`props.h` explains why). A plain prop is just a `props.txt` row plus a model.
 - Kinds the code names (`Sfx`, `MobKind`, the named `PropKind`s, `EmoteId`, icon ids) each have a parallel key array in `game_tables.cpp` (`SFX_KEYS`, `MOB_KEYS`, `PROP_KEYS`, `EMOTE_KEYS`, `ICON_KEYS`). Adding one takes the enum entry, the key array entry, the table row and, for art, the script. `tools/asset_names.py` regex-parses `EMOTE_KEYS` and `ICON_KEYS`, so keep their `{ "Key", N }` shape.

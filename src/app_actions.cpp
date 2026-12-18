@@ -1,4 +1,4 @@
-#include "patrons.h"
+#include "diplomats.h"
 #include "app.h"
 #include "factions.h"
 #include "scenario.h"
@@ -81,7 +81,7 @@ void App::startMapLevel(const MapChoice& choice) {
         buildLevel(world, terrain, rng, (unsigned)std::time(nullptr), scenario, progress);
     }
     settleFactionHomes(world, terrain);
-    newPatrons(world);   // each faction its own, yours the one of the color you are
+    newDiplomats(world);   // each faction its own, yours the one of the color you are
     // The party from the menu replaces the units that the seed made: its people, then its mobs after them
     std::vector<MobKind> mobKinds;
     for (const PartyMember& m : party) {

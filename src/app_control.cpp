@@ -333,6 +333,31 @@ std::string App::controlCommand(const std::string& line) {
         debugRoom.hideMenus = on != "on";
         return debugRoom.hideMenus ? "menus hidden" : "menus shown";
     }
+    // click X Y: a left press and release at that window pixel, through SDL's event queue like a real mouse, to try buttons
+    if (verb == "click") {
+        float x = -1.0f, y = -1.0f;
+        words >> x >> y;
+        if (x < 0.0f || y < 0.0f) return "click needs X Y in window pixels";
+        const SDL_WindowID id = SDL_GetWindowID(window);
+        SDL_Event ev{};
+        ev.motion.type = SDL_EVENT_MOUSE_MOTION;
+        ev.motion.windowID = id;
+        ev.motion.x = x;
+        ev.motion.y = y;
+        SDL_PushEvent(&ev);
+        for (const bool down : { true, false }) {
+            ev = SDL_Event{};
+            ev.button.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+            ev.button.windowID = id;
+            ev.button.button = SDL_BUTTON_LEFT;
+            ev.button.down = down;
+            ev.button.clicks = 1;
+            ev.button.x = x;
+            ev.button.y = y;
+            SDL_PushEvent(&ev);
+        }
+        return "clicked " + std::to_string((int)x) + " " + std::to_string((int)y);
+    }
     if (verb == "shot") {
         std::string name;
         words >> name;

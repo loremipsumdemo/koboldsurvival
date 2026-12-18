@@ -630,7 +630,7 @@ void Renderer::drawUnitPicture(int sprite, const Rect& r) {
     drawFitted(unitPicture(sprite), r, WHITE);
 }
 
-void Renderer::drawPatronPicture(int patron, const Rect& r, RGBA tint) {
-    if (patron < 0 || (size_t)patron >= patronPics_.size()) return;
-    drawFitted(patronPics_[(size_t)patron], r, tint);
+void Renderer::drawDiplomatPicture(int diplomat, const Rect& r, RGBA tint) {
+    if (diplomat < 0 || (size_t)diplomat >= diplomatPics_.size()) return;
+    drawFitted(diplomatPics_[(size_t)diplomat], r, tint);
 }

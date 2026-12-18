@@ -523,7 +523,9 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
     const float lineH = listTextHeight("Ag") + 2.0f * s;
     const Rect open = panelRect(PanelId::Info, place, winW, winH);
     const float bodyH = open.h;
-    const int linesVisible = std::max(1, (int)std::floor((bodyH - barH - tabH - 2.0f * pad) / lineH));
+    // The Diplomats tab keeps a row at the bottom for its All Diplomats button (the tab row has no room for it)
+    const float buttonRow = std::clamp(tab, 0, 3) == 3 ? tabH + 2.0f * gap : 0.0f;
+    const int linesVisible = std::max(1, (int)std::floor((bodyH - barH - tabH - 2.0f * pad - buttonRow) / lineH));
 
     GameLogLayout L;
     L.linesVisible = linesVisible;
@@ -548,7 +550,11 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
     L.textW = w - 2.0f * pad - scrollW - gap;
     // The lines are laid out from here, in the middle of what is left of the body; the Game tab's start with a * button
     const float rowsFrom = L.bodyTop + tabH;
-    L.rowsTop = rowsFrom + (L.bodyBottom - rowsFrom - (float)linesVisible * lineH) * 0.5f;
+    L.rowsTop = rowsFrom + (L.bodyBottom - buttonRow - rowsFrom - (float)linesVisible * lineH) * 0.5f;
+    if (buttonRow > 0.0f) {
+        const float bw = std::min(L.textW, listTextWidth(lang("UILABEL_ALL_DIPLOMATS")) + 24.0f * s);
+        L.diplomatsBtn = Rect{ std::floor(x + (w - bw) * 0.5f), L.bodyBottom - gap - tabH, bw, tabH };
+    }
     L.starW = listTextWidth("*") + 10.0f * s;
 
     const int end = lineCount - L.offset;
@@ -556,7 +562,7 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
     L.first = end - L.shown;
 
     const float trackX = x + w - pad * 0.5f - scrollW * 0.5f;
-    const float trackY = y + barH + tabH + pad, trackH = h - barH - tabH - 2.0f * pad;
+    const float trackY = y + barH + tabH + pad, trackH = h - barH - tabH - 2.0f * pad - buttonRow;
     L.track = Rect{ trackX, trackY, scrollW * 0.5f, trackH };
     if (L.scrollable()) {
         const float frac = L.maxOffset() > 0 ? (float)L.offset / (float)L.maxOffset() : 0.0f;
@@ -568,9 +574,9 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
     L.tabMessage = Rect{ x + pad * 0.5f, tabY + 2.0f * s, tabW("UILABEL_MESSAGE"), tabH - 2.0f * s };
     L.tabGame = Rect{ L.tabMessage.x + L.tabMessage.w + 4.0f * s, tabY + 2.0f * s, tabW("UILABEL_GAME"), tabH - 2.0f * s };
     L.tabTime = Rect{ L.tabGame.x + L.tabGame.w + 4.0f * s, tabY + 2.0f * s, tabW("UILABEL_TIME"), tabH - 2.0f * s };
-    L.tabPatrons = Rect{ L.tabTime.x + L.tabTime.w + 4.0f * s, tabY + 2.0f * s, tabW("UILABEL_PATRONS_TITLE"), tabH - 2.0f * s };
+    L.tabDiplomats = Rect{ L.tabTime.x + L.tabTime.w + 4.0f * s, tabY + 2.0f * s, tabW("UILABEL_DIPLOMATS_TITLE"), tabH - 2.0f * s };
     {
-        const float tabsEnd = L.tabPatrons.x + L.tabPatrons.w + 4.0f * s;
+        const float tabsEnd = L.tabDiplomats.x + L.tabDiplomats.w + 4.0f * s;
         const float fw = listTextWidth(lang("UILABEL_FILTER")) + 14.0f * s;
         const float fx = std::max(tabsEnd, x + w - pad - scrollW - fw);
         L.filterBtn = Rect{ fx, tabY + 2.0f * s, std::max(0.0f, std::min(fw, x + w - 2.0f * s - fx)), tabH - 2.0f * s };
@@ -597,7 +603,7 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
     }
     if (collapsed) {
         L.track = L.thumb = Rect{};
-        L.tabMessage = L.tabGame = L.tabTime = L.tabPatrons = L.filterBtn = Rect{};
+        L.tabMessage = L.tabGame = L.tabTime = L.tabDiplomats = L.filterBtn = L.diplomatsBtn = Rect{};
     }
     return L;
 }
@@ -623,8 +629,9 @@ void Renderer::drawGameLog(const GameLogLayout& L, const std::vector<const LogLi
     tab(L.tabMessage, lang("UILABEL_MESSAGE"), L.tab == 0);
     tab(L.tabGame, lang("UILABEL_GAME"), L.tab == 1);
     tab(L.tabTime, lang("UILABEL_TIME"), L.tab == 2);
-    tab(L.tabPatrons, lang("UILABEL_PATRONS_TITLE"), L.tab == 3);
+    tab(L.tabDiplomats, lang("UILABEL_DIPLOMATS_TITLE"), L.tab == 3);
     if (L.tab == 1) drawButton(L.filterBtn, lang("UILABEL_FILTER"), true, L.filterBtn.contains(mx, my) || L.filterOpen);
+    if (L.tab == 3) drawButton(L.diplomatsBtn, lang("UILABEL_ALL_DIPLOMATS"), true, L.diplomatsBtn.contains(mx, my));
 
     const float tabH = 20.0f * s;
     const float bodyTop = L.bodyTop + tabH;
@@ -648,7 +655,7 @@ void Renderer::drawGameLog(const GameLogLayout& L, const std::vector<const LogLi
     const float top = L.rowsTop;
     const int count = (int)rows.size();
     // The Game tab's lines each start with a * that goes to where the message happened: gold when it has a place
-    const bool stars = L.tab == 1 || L.tab == 3;   // the Patrons tab's go to play the dialogue again
+    const bool stars = L.tab == 1 || L.tab == 3;   // the Diplomats tab's go to play the dialogue again
     const float startX = L.textX + (stars ? L.starW : 0.0f), startW = L.textW - (stars ? L.starW : 0.0f);
     for (int k = 0; k < L.shown && L.first + k < count; ++k) {
         const LogLine& ln = *rows[(size_t)(L.first + k)];
@@ -659,7 +666,7 @@ void Renderer::drawGameLog(const GameLogLayout& L, const std::vector<const LogLi
             const bool live = L.tab == 3 ? ln.replay >= 0 : ln.located;
             if (live && star.contains(mx, my)) {
                 noteHover(star);
-                noteTip(lang(L.tab == 3 ? "UILABEL_PATRON_REPLAY_TIP" : "UILABEL_LOG_GO_TO"), star);
+                noteTip(lang(L.tab == 3 ? "UILABEL_DIPLOMAT_REPLAY_TIP" : "UILABEL_LOG_GO_TO"), star);
                 drawRect(star, RGBA{ 1.0f, 1.0f, 1.0f, 0.12f });
             }
             drawListText("*", star.x + (star.w - listTextWidth("*")) * 0.5f, y, live ? theme::GOLD : theme::alpha(gray, 0.45f));

@@ -1,4 +1,4 @@
-#include "patrons.h"
+#include "diplomats.h"
 #include "world_labels.h"
 #include "stuck.h"
 #include <algorithm>
@@ -356,7 +356,7 @@ bool breakStep(World& w, Terrain& t, ObjectId u, Stuck& st, float d, bool moving
     double hit = 2.0;
     if (w.has<Combat>(u)) hit = std::max(1.0, (double)numbersOf(w, u).attack);
     h->value -= hit;
-    if (const Owner* ow = w.get<Owner>(target)) patronEvent(w, PatronEvent::Damage, factionOf(w, u), ow->faction);
+    if (const Owner* ow = w.get<Owner>(target)) diplomatEvent(w, DiplomatEvent::Damage, factionOf(w, u), ow->faction);
     queueSoundFrom(w, pieceHitSound(w, target), target);
     queueHitSmoke(w, target);
     if (h->value > 0.0) return false;

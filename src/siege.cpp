@@ -5,7 +5,7 @@
 #include "combat.h"
 #include "inventory.h"
 #include "language.h"
-#include "patrons.h"
+#include "diplomats.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -53,7 +53,7 @@ void siegeSystem(World& w, Terrain& t, float dt) {
             }
             ah->value -= ah->max * num.swingTime / (ALTAR_HOLD_SECONDS * strength);
             wall->hp = (float)(wall->max * std::max(0.0, ah->value / ah->max));
-            patronEvent(w, PatronEvent::Damage, factionOf(w, e), ownerOf(w, b.altar));
+            diplomatEvent(w, DiplomatEvent::Damage, factionOf(w, e), ownerOf(w, b.altar));
             queueSoundFrom(w, Sfx::Hit, b.altar);
             queueHitSmoke(w, b.altar);
             if (ah->value <= 0.0) {

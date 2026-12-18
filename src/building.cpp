@@ -1,4 +1,4 @@
-#include "patrons.h"
+#include "diplomats.h"
 #include "building.h"
 #include "siege.h"
 #include "gates.h"
@@ -1850,7 +1850,7 @@ void doorSystem(World& w, float dt) {
         // A boss smashes any piece in BOSS_WALL_SECONDS of strikes, however strong; anyone else by its attack
         const Mob* mob = w.get<Mob>(u);
         h->value -= mob && isBossMob(mob->kind) ? h->max * (double)n.swingTime / (double)BOSS_WALL_SECONDS : std::max(1.0, (double)n.attack);
-        patronEvent(w, PatronEvent::Damage, factionOf(w, u), owner);
+        diplomatEvent(w, DiplomatEvent::Damage, factionOf(w, u), owner);
         queueSoundFrom(w, pieceHitSound(w, at.door), at.door);
         queueHitSmoke(w, at.door);
         if (h->value <= 0.0) {

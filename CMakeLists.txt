@@ -100,7 +100,7 @@ set(SIM_SOURCES
     src/build_plan.cpp
     src/npc_builders.cpp
     src/npc_roles.cpp
-    src/patrons.cpp
+    src/diplomats.cpp
     src/world_setup.cpp
     src/faction_land.cpp
     src/unit_spawn.cpp
@@ -187,7 +187,7 @@ add_executable(koboldsurvival
     src/app_spawn.cpp
     src/app_faction_rules.cpp
     src/app_faction_info.cpp
-    src/app_patron.cpp
+    src/app_diplomat.cpp
     src/app_scenario.cpp
     src/app_map_editor.cpp
     src/app_faction_pick.cpp

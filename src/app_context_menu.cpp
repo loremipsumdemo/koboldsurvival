@@ -207,10 +207,10 @@ std::vector<MenuAction> App::menuActionsFor(ObjectId target) {
             out.push_back(MenuAction::AppeaseGhosts);
             out.push_back(MenuAction::SetPerimeter);
             out.push_back(MenuAction::FactionInfo);
-            out.push_back(MenuAction::SeePatron);
+            out.push_back(MenuAction::SeeDiplomat);
         } else if (const int owner = altarOwnerOf(world, target); owner >= 0 && !isMobFaction(owner)) {
             // Another faction's Altar: its setup, as yours is, to look at
-            out.insert(out.end(), { MenuAction::FactionInfo, MenuAction::SeeUnits, MenuAction::SeeGroups, MenuAction::SeeSchedule, MenuAction::SeePerimeter, MenuAction::SeePatron });
+            out.insert(out.end(), { MenuAction::FactionInfo, MenuAction::SeeUnits, MenuAction::SeeGroups, MenuAction::SeeSchedule, MenuAction::SeePerimeter, MenuAction::SeeDiplomat });
         }
         if (propInfo(p->kind).claimsLand) {
             const std::vector<ObjectId> sel = selectedUnits(world);
@@ -351,7 +351,7 @@ std::vector<std::string> App::contextLabels() {
         case MenuAction::SeeGroups: labels.push_back(lang("UILABEL_SEE_BEHAVIOR_GROUPS")); break;
         case MenuAction::SeeSchedule: labels.push_back(lang("UILABEL_SEE_SCHEDULE")); break;
         case MenuAction::SeePerimeter: labels.push_back(lang("UILABEL_SEE_PERIMETER")); break;
-        case MenuAction::SeePatron: labels.push_back(lang("UILABEL_SEE_PATRON")); break;
+        case MenuAction::SeeDiplomat: labels.push_back(lang("UILABEL_SEE_DIPLOMAT")); break;
         case MenuAction::SetPerimeter: labels.push_back(lang("UILABEL_SET_PERIMETER")); break;
         case MenuAction::StoreFilter: labels.push_back(lang("UILABEL_STORE_FILTER")); break;
         case MenuAction::CancelBuild: labels.push_back(lang("UILABEL_CANCEL_BUILD")); break;
@@ -530,8 +530,8 @@ bool App::pickWindowAction(MenuAction a, ObjectId target) {
         openSchedule(target, altarOwnerOf(world, target));
         return true;
     }
-    if (a == MenuAction::SeePatron) {
-        openPatrons(altarOwnerOf(world, target));
+    if (a == MenuAction::SeeDiplomat) {
+        openDiplomats(altarOwnerOf(world, target));
         return true;
     }
     if (a == MenuAction::SeePerimeter) {
@@ -818,7 +818,7 @@ void App::pickMenuAction(MenuAction a) {
     case MenuAction::SeeGroups:
     case MenuAction::SeeSchedule:
     case MenuAction::SeePerimeter:
-    case MenuAction::SeePatron:
+    case MenuAction::SeeDiplomat:
     case MenuAction::StoreFilter:
         break;
     case MenuAction::CancelBuild:

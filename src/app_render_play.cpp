@@ -357,8 +357,8 @@ void App::drawPlayingScreen() {
     drawManageSquads();
     drawRuleMenu();
     drawFactionInfo();
-    drawPatronChat();
-    drawPatrons();
+    drawDiplomatChat();
+    drawDiplomats();
     drawCraftWindow();
     drawDeveloper();
     drawBlueprintPanel();

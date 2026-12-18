@@ -166,8 +166,9 @@ struct GameLogLayout {
     Rect tabMessage;
     Rect tabGame;
     Rect tabTime;
-    Rect tabPatrons;
+    Rect tabDiplomats;
     Rect filterBtn;
+    Rect diplomatsBtn;   // the Diplomats tab's All Diplomats button: the window of all of them
     bool filterOpen = false;
     Rect filterMenu;
     struct FilterRow {

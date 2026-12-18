@@ -171,7 +171,7 @@ struct SaveData {
     int playerSlot = -1;  // the color you are, a slot of the loop (factions.h); -1 in a file from before the colors
     std::vector<Ghost> ghosts;
     std::vector<SaveGroup> groups;   // empty in a file from before behavior groups: the defaults are used
-    std::vector<std::pair<int, int>> patrons;   // each faction's patron (patrons.h)
+    std::vector<std::pair<int, int>> diplomats;   // each faction's diplomat (diplomats.h)
     std::vector<std::pair<int, double>> motivation;   // each faction's Motivation (motivation.h)
     std::vector<SaveSchedule> schedules;   // none in a file from before schedules: the default one
     std::vector<SaveProp> props;

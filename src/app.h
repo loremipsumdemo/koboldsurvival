@@ -8,7 +8,7 @@
 #include <array>
 #include <cctype>
 #include <deque>
-#include "patrons.h"
+#include "diplomats.h"
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -167,8 +167,8 @@ struct AppSession {
     std::vector<std::pair<ObjectId, Transform>> simTrue;
 };
 
-// A patron portrait's tint for a faction color (app_patron.cpp)
-RGBA patronTintOf(const FactionColor& c, float k = 1.0f, float a = 1.0f);
+// A diplomat portrait's tint for a faction color (app_diplomat.cpp)
+RGBA diplomatTintOf(const FactionColor& c, float k = 1.0f, float a = 1.0f);
 
 struct App : AppSession {
     int init();
@@ -725,9 +725,9 @@ struct App : AppSession {
     bool factionRulesNaming = false;
     void stopFactionRulesNaming();
     bool factionInfoOpen = false;
-    // Patrons (app_patron.cpp): the window of them all, and the banner of what they say
-    bool patronOpen = false;
-    int patronFaction = 0;   // the Altar's faction whose patron is lit
+    // Diplomats (app_diplomat.cpp): the window of them all, and the banner of what they say
+    bool diplomatOpen = false;
+    int diplomatFaction = 0;   // the Altar's faction whose diplomat is lit
     // Character creation's faction color (app_faction_pick.cpp): the window of the 16, and the slot of the loop you pick (factions.h), -1 a random one
     bool factionPickOpen = false;
     int factionPick = -1;
@@ -740,30 +740,30 @@ struct App : AppSession {
     bool pressOnFactionPick();
     void drawFactionPick();
     struct ChatLine {
-        int patron = -1;
+        int diplomat = -1;
         int faction = -1;   // the faction it speaks for, whose color tints its portrait
         bool right = false;
         std::string text;
-        bool replay = false;   // played again from the Patrons tab: shown with (Replay) by the name
+        bool replay = false;   // played again from the Diplomats tab: shown with (Replay) by the name
         // On the banner: where it is (0 the top place, 1 the one below), how seen it is, how darkened, and when it came
         float slot = 0.0f, slotTarget = 0.0f, alpha = 0.0f, dim = 0.0f;
         bool exiting = false;
         Uint64 shownAt = 0;
     };
-    // What the patrons said and what made them say it, kept for the Patrons tab's * to play again
-    struct PatronMemory {
-        PatronEvent event = PatronEvent::Raid;
-        int caller = 0, responder = 0, callerPatron = -1, responderPatron = -1;
+    // What the diplomats said and what made them say it, kept for the Diplomats tab's * to play again
+    struct DiplomatMemory {
+        DiplomatEvent event = DiplomatEvent::Raid;
+        int caller = 0, responder = 0, callerDiplomat = -1, responderDiplomat = -1;
         std::string call, response;
     };
-    std::vector<PatronMemory> patronMemory;
-    void queuePatronChat(const PatronMemory& m, bool replay);
-    // Remembers and queues one call and response, given the language key they begin with (PATRON_RAID: _CALL, _RESPONSE, _TRIGGER)
-    void patronSpeak(PatronEvent event, int caller, int responder, const std::string& base);
-    double patronQuietSince = -1.0;   // the game clock when something last happened between factions (-1: not yet)
-    int patronQuietStage = 0;          // how many times it has been quiet long enough for the patrons to talk of it
-    void replayPatronEvent(int index);
-    struct PatronChat {
+    std::vector<DiplomatMemory> diplomatMemory;
+    void queueDiplomatChat(const DiplomatMemory& m, bool replay);
+    // Remembers and queues one call and response, given the language key they begin with (DIPLOMAT_RAID: _CALL, _RESPONSE, _TRIGGER)
+    void diplomatSpeak(DiplomatEvent event, int caller, int responder, const std::string& base);
+    double diplomatQuietSince = -1.0;   // the game clock when something last happened between factions (-1: not yet)
+    int diplomatQuietStage = 0;          // how many times it has been quiet long enough for the diplomats to talk of it
+    void replayDiplomatEvent(int index);
+    struct DiplomatChat {
         std::deque<ChatLine> queue, history;   // waiting to be shown; the last ten shown
         std::vector<ChatLine> shown;           // on the banner now, two at most
         Uint64 lastTick = 0, clock = 0;   // the banner's own clock (ms), which stands still while the game is paused
@@ -771,12 +771,12 @@ struct App : AppSession {
         bool fadeOut = false;
         std::map<long long, double> last;      // the game clock when each event between two factions was last spoken of
     };
-    PatronChat patronChat;
-    void openPatrons(int faction);
-    bool pressOnPatrons();
-    void drawPatrons();
-    void updatePatronChat();
-    void drawPatronChat();
+    DiplomatChat diplomatChat;
+    void openDiplomats(int faction);
+    bool pressOnDiplomats();
+    void drawDiplomats();
+    void updateDiplomatChat();
+    void drawDiplomatChat();
     int factionInfoFaction = 0;
     // The Research or Crafting Order window, and the prop it is for
     struct CraftUi {

@@ -399,7 +399,7 @@ bool App::mouseDownOnPopups() {
     if (pressOnManageSquads()) return true;
     if (pressOnRuleMenu()) return true;
     if (pressOnFactionInfo()) return true;
-    if (pressOnPatrons()) return true;
+    if (pressOnDiplomats()) return true;
     if (pressOnCraftWindow()) return true;
     if (pressOnDeveloper()) return true;
     if (pressOnBlueprint()) return true;

@@ -1,4 +1,4 @@
-#include "patrons.h"
+#include "diplomats.h"
 #include "factions.h"
 #include "ecs.h"
 #include "mobs.h"
@@ -14,22 +14,22 @@ namespace {
 const char* const DEFAULT_TEXT =
     "faction\t0\tFACTION_PLAYER\t#c77dff\t0\tcontrol=player\n"
     "faction\t6\tFACTION_FACTIONLESS\t#9a9a9a\t0\ttake=food aid=own\n"
-    "faction\t100\tFACTION_EMBER\t#FF4000\t30\tfactionless=hostile trespass=attack downed=cage take=weapons trade=allies markup=25 aid=own build=base_first gates=sleep patron=5\n"
-    "faction\t101\tFACTION_SOLAR\t#EFDF00\t30\ttake=weapons trade=not_factionless markup=15 recruit=factionless build=balanced gates=open patron=13\n"
-    "faction\t102\tFACTION_AMBER\t#AF8010\t30\ttrespass=warn take=food markup=20 build=balanced gates=sleep patron=6\n"
-    "faction\t103\tFACTION_DAWN\t#FFCFAF\t30\tfactionless=friendly downed=carry_out recruit=rescued aid=anyone build=perimeter_first gates=sleep patron=2\n"
-    "faction\t104\tFACTION_UMBER\t#704020\t30\ttrespass=attack downed=cage take=weapons trade=allies markup=30 aid=own build=base_first gates=shut patron=9\n"
-    "faction\t105\tFACTION_THICKET\t#305000\t30\ttrespass=warn aid=own build=perimeter_first gates=shut patron=1\n"
-    "faction\t106\tFACTION_VERDANT\t#00FF40\t30\tfactionless=friendly downed=carry_out recruit=both aid=anyone build=balanced gates=open patron=10\n"
-    "faction\t107\tFACTION_JADE\t#509F70\t30\tdowned=carry_out markup=10 build=perimeter_first gates=sleep patron=3\n"
-    "faction\t108\tFACTION_TIDAL\t#007080\t30\ttrespass=warn downed=carry_out take=food markup=10 build=perimeter_first gates=shut patron=12\n"
-    "faction\t109\tFACTION_GLACIER\t#00EFEF\t30\ttrespass=warn trade=allies markup=15 aid=own build=perimeter_first gates=shut patron=14\n"
-    "faction\t110\tFACTION_ZEPHYR\t#40AFFF\t30\trecruit=factionless aid=anyone build=balanced gates=open patron=7\n"
-    "faction\t111\tFACTION_COBALT\t#1000EF\t30\ttrespass=attack downed=cage take=weapons markup=20 trade=allies aid=own build=base_first gates=sleep patron=11\n"
-    "faction\t112\tFACTION_MYSTIC\t#9F70FF\t30\ttrade=not_factionless markup=25 recruit=rescued build=balanced gates=sleep patron=16\n"
-    "faction\t113\tFACTION_VEIL\t#EFCFFF\t30\tfactionless=friendly downed=carry_out aid=anyone build=balanced gates=open patron=4\n"
-    "faction\t114\tFACTION_GARNET\t#8F0050\t30\tfactionless=hostile trespass=attack downed=finish_off take=everything trade=nobody aid=own build=base_first gates=sleep patron=8\n"
-    "faction\t115\tFACTION_BLOSSOM\t#FF508F\t30\tfactionless=friendly downed=carry_out recruit=both trade=anyone aid=anyone build=balanced gates=open patron=15\n";
+    "faction\t100\tFACTION_EMBER\t#FF4000\t30\tfactionless=hostile trespass=attack downed=cage take=weapons trade=allies markup=25 aid=own build=base_first gates=sleep diplomat=5\n"
+    "faction\t101\tFACTION_SOLAR\t#EFDF00\t30\ttake=weapons trade=not_factionless markup=15 recruit=factionless build=balanced gates=open diplomat=13\n"
+    "faction\t102\tFACTION_AMBER\t#AF8010\t30\ttrespass=warn take=food markup=20 build=balanced gates=sleep diplomat=6\n"
+    "faction\t103\tFACTION_DAWN\t#FFCFAF\t30\tfactionless=friendly downed=carry_out recruit=rescued aid=anyone build=perimeter_first gates=sleep diplomat=2\n"
+    "faction\t104\tFACTION_UMBER\t#704020\t30\ttrespass=attack downed=cage take=weapons trade=allies markup=30 aid=own build=base_first gates=shut diplomat=9\n"
+    "faction\t105\tFACTION_THICKET\t#305000\t30\ttrespass=warn aid=own build=perimeter_first gates=shut diplomat=1\n"
+    "faction\t106\tFACTION_VERDANT\t#00FF40\t30\tfactionless=friendly downed=carry_out recruit=both aid=anyone build=balanced gates=open diplomat=10\n"
+    "faction\t107\tFACTION_JADE\t#509F70\t30\tdowned=carry_out markup=10 build=perimeter_first gates=sleep diplomat=3\n"
+    "faction\t108\tFACTION_TIDAL\t#007080\t30\ttrespass=warn downed=carry_out take=food markup=10 build=perimeter_first gates=shut diplomat=12\n"
+    "faction\t109\tFACTION_GLACIER\t#00EFEF\t30\ttrespass=warn trade=allies markup=15 aid=own build=perimeter_first gates=shut diplomat=14\n"
+    "faction\t110\tFACTION_ZEPHYR\t#40AFFF\t30\trecruit=factionless aid=anyone build=balanced gates=open diplomat=7\n"
+    "faction\t111\tFACTION_COBALT\t#1000EF\t30\ttrespass=attack downed=cage take=weapons markup=20 trade=allies aid=own build=base_first gates=sleep diplomat=11\n"
+    "faction\t112\tFACTION_MYSTIC\t#9F70FF\t30\ttrade=not_factionless markup=25 recruit=rescued build=balanced gates=sleep diplomat=16\n"
+    "faction\t113\tFACTION_VEIL\t#EFCFFF\t30\tfactionless=friendly downed=carry_out aid=anyone build=balanced gates=open diplomat=4\n"
+    "faction\t114\tFACTION_GARNET\t#8F0050\t30\tfactionless=hostile trespass=attack downed=finish_off take=everything trade=nobody aid=own build=base_first gates=sleep diplomat=8\n"
+    "faction\t115\tFACTION_BLOSSOM\t#FF508F\t30\tfactionless=friendly downed=carry_out recruit=both trade=anyone aid=anyone build=balanced gates=open diplomat=15\n";
 
 // Each rule's words in factions.txt and saves, and the language keys the Faction Rules window shows them by, in the
 // order of its enum
@@ -253,7 +253,8 @@ bool parseTable(const std::string& text, Table& out, std::string& err) {
             std::string word, rules;
             while (ls >> word) {
                 if (word == "control=player" || word == "control=npc") f.playerControlled = word == "control=player";
-                else if (word.rfind("patron=", 0) == 0) f.patron = std::max(0, std::atoi(word.c_str() + 7));
+                else if (word.rfind("diplomat=", 0) == 0) f.diplomat = std::max(0, std::atoi(word.c_str() + 9));
+                else if (word.rfind("patron=", 0) == 0) f.diplomat = std::max(0, std::atoi(word.c_str() + 7));   // the old name
                 else rules += word + " ";
             }
             std::string why;
@@ -342,7 +343,7 @@ const std::vector<FactionDef>& active() {
         if (mine && f.id == FACTION_PLAYER) {
             g_active.back().nameKey = mine->nameKey;
             g_active.back().color = mine->color;
-            g_active.back().patron = mine->patron;   // its patron comes with its color
+            g_active.back().diplomat = mine->diplomat;   // its diplomat comes with its color
         }
     }
     // The test factions: colors round the hue circle, each step the golden angle on from the last (no two alike)
@@ -613,9 +614,9 @@ int changePlayerReputation(World& w, int faction, int delta) {
     const int before = reputation(w, FACTION_PLAYER, faction);
     const int next = std::clamp(before + delta, REP_MIN, REP_MAX);
     standings(w)[faction] = next;
-    // Its patron speaks when it turns hostile to you, or allied to you
-    if (before > REP_HOSTILE && next <= REP_HOSTILE) patronEvent(w, PatronEvent::Hostile, faction, FACTION_PLAYER);
-    else if (before < REP_ALLIED && next >= REP_ALLIED) patronEvent(w, PatronEvent::Allied, faction, FACTION_PLAYER);
+    // Its diplomat speaks when it turns hostile to you, or allied to you
+    if (before > REP_HOSTILE && next <= REP_HOSTILE) diplomatEvent(w, DiplomatEvent::Hostile, faction, FACTION_PLAYER);
+    else if (before < REP_ALLIED && next >= REP_ALLIED) diplomatEvent(w, DiplomatEvent::Allied, faction, FACTION_PLAYER);
     return next;
 }
 

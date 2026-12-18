@@ -231,6 +231,7 @@ has answered.
 | `units` | Every unit and beast: side, state, health, place, whom it fights and how far off, its orders |
 | `hour <h>`, `view <n>`, `menus on\|off` | The hour, the camera on spot n, the menus |
 | `shot <name>` | Save `screenshots/<name>.png`, and answer with its path |
+| `click <x> <y>` | A left click at that window pixel (as a real mouse would), to try buttons and tabs; read the pixel off a `shot` |
 | `quit` | Close the game |
 
 [tools/kobold_control.ps1](../tools/kobold_control.ps1) does the file handling from PowerShell:
