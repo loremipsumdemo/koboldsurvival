@@ -309,6 +309,29 @@ bool App::infoPanelClick(int W, int H, float tx, float ty) {
         logFilterOpen = false;
         return true;
     }
+    if (cl.tabSpeed.contains(tx, ty)) {
+        if (infoTab != 4) { infoTab = 4; logOffset = 0; }
+        logFilterOpen = false;
+        return true;
+    }
+    // The Speed tab's buttons: Pause stops the game (as the space bar does), the others run it that many times real time
+    if (infoTab == 4) {
+        for (int i = 0; i < GameLogLayout::SPEED_CHOICES; ++i) {
+            if (!cl.speedBtns[i].contains(tx, ty)) continue;
+            const int v = GameLogLayout::SPEEDS[i];
+            const bool wasPaused = session.paused;
+            if (v == 0) {
+                session.paused = !session.paused;
+            } else {
+                session.speed = v;
+                session.paused = false;
+            }
+            session.autoPaused = false;
+            if (session.paused != wasPaused) playSfx(session.paused ? Sfx::UiPause : Sfx::UiResume);
+            else playSfx(Sfx::UiClick);
+            return true;
+        }
+    }
     if (infoTab == 1 && cl.filterBtn.contains(tx, ty)) {
         logFilterOpen = !logFilterOpen;
         return true;

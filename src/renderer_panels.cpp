@@ -523,8 +523,9 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
     const float lineH = listTextHeight("Ag") + 2.0f * s;
     const Rect open = panelRect(PanelId::Info, place, winW, winH);
     const float bodyH = open.h;
-    // The Diplomats tab keeps a row at the bottom for its All Diplomats button (the tab row has no room for it)
-    const float buttonRow = std::clamp(tab, 0, 3) == 3 ? tabH + 2.0f * gap : 0.0f;
+    // The Game tab keeps a row at the bottom for its Filter button, the Diplomats tab for its All Diplomats button (the tab
+    // row has no room for them)
+    const float buttonRow = tab == 1 || tab == 3 ? tabH + 2.0f * gap : 0.0f;
     const int linesVisible = std::max(1, (int)std::floor((bodyH - barH - tabH - 2.0f * pad - buttonRow) / lineH));
 
     GameLogLayout L;
@@ -532,7 +533,7 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
     L.lineCount = lineCount;
     L.lineH = lineH;
     L.offset = std::clamp(offset, 0, L.maxOffset());
-    L.tab = std::clamp(tab, 0, 3);
+    L.tab = std::clamp(tab, 0, 4);
     L.filterOpen = filterOpen && L.tab == 1 && !collapsed;
 
     const float w = open.w;
@@ -552,8 +553,9 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
     const float rowsFrom = L.bodyTop + tabH;
     L.rowsTop = rowsFrom + (L.bodyBottom - buttonRow - rowsFrom - (float)linesVisible * lineH) * 0.5f;
     if (buttonRow > 0.0f) {
-        const float bw = std::min(L.textW, listTextWidth(lang("UILABEL_ALL_DIPLOMATS")) + 24.0f * s);
-        L.diplomatsBtn = Rect{ std::floor(x + (w - bw) * 0.5f), L.bodyBottom - gap - tabH, bw, tabH };
+        const float bw = std::min(L.textW, listTextWidth(lang(tab == 1 ? "UILABEL_FILTER" : "UILABEL_ALL_DIPLOMATS")) + 24.0f * s);
+        const Rect r{ std::floor(x + (w - bw) * 0.5f), L.bodyBottom - gap - tabH, bw, tabH };
+        (tab == 1 ? L.filterBtn : L.diplomatsBtn) = r;
     }
     L.starW = listTextWidth("*") + 10.0f * s;
 
@@ -570,16 +572,41 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
     }
 
     const float tabY = y + barH;
-    auto tabW = [&](const char* key) { return std::max(48.0f * s, listTextWidth(lang(key)) + 16.0f * s); };
-    L.tabMessage = Rect{ x + pad * 0.5f, tabY + 2.0f * s, tabW("UILABEL_MESSAGE"), tabH - 2.0f * s };
-    L.tabGame = Rect{ L.tabMessage.x + L.tabMessage.w + 4.0f * s, tabY + 2.0f * s, tabW("UILABEL_GAME"), tabH - 2.0f * s };
-    L.tabTime = Rect{ L.tabGame.x + L.tabGame.w + 4.0f * s, tabY + 2.0f * s, tabW("UILABEL_TIME"), tabH - 2.0f * s };
-    L.tabDiplomats = Rect{ L.tabTime.x + L.tabTime.w + 4.0f * s, tabY + 2.0f * s, tabW("UILABEL_DIPLOMATS_TITLE"), tabH - 2.0f * s };
+    // The five tabs, each as wide as its label and a margin; when they do not all fit, the margins shrink first, then the
+    // tabs share what room there is (the labels are cut to fit)
+    const char* tabKeys[5] = { "UILABEL_MESSAGE", "UILABEL_GAME", "UILABEL_TIME", "UILABEL_DIPLOMATS_TITLE", "UILABEL_SPEED_TAB" };
+    float tabWs[5], textsW = 0.0f;
+    for (int i = 0; i < 5; ++i) {
+        tabWs[i] = listTextWidth(lang(tabKeys[i]));
+        textsW += tabWs[i];
+    }
     {
-        const float tabsEnd = L.tabDiplomats.x + L.tabDiplomats.w + 4.0f * s;
-        const float fw = listTextWidth(lang("UILABEL_FILTER")) + 14.0f * s;
-        const float fx = std::max(tabsEnd, x + w - pad - scrollW - fw);
-        L.filterBtn = Rect{ fx, tabY + 2.0f * s, std::max(0.0f, std::min(fw, x + w - 2.0f * s - fx)), tabH - 2.0f * s };
+        const float room = w - pad - 4.0f * 4.0f * s;
+        const float margin = std::clamp((room - textsW) / 5.0f, 6.0f * s, 16.0f * s);
+        float tabsW = 0.0f;
+        for (float& tw : tabWs) {
+            tw = std::max(32.0f * s, tw + margin);
+            tabsW += tw;
+        }
+        if (tabsW > room && room > 0.0f) for (float& tw : tabWs) tw = std::floor(tw * room / tabsW);
+    }
+    Rect* tabRects[5] = { &L.tabMessage, &L.tabGame, &L.tabTime, &L.tabDiplomats, &L.tabSpeed };
+    float tabX = x + pad * 0.5f;
+    for (int i = 0; i < 5; ++i) {
+        *tabRects[i] = Rect{ tabX, tabY + 2.0f * s, tabWs[i], tabH - 2.0f * s };
+        tabX += tabWs[i] + 4.0f * s;
+    }
+    if (tab == 4) {
+        // A row of buttons in the middle of the body, a line of text under it
+        const float top = L.bodyTop + tabH, bottom = L.bodyBottom;
+        const float btnH = 26.0f * s, bgap = 6.0f * s, textH = listTextHeight("Ag");
+        const float blockH = btnH + bgap * 2.0f + textH;
+        const float by = std::floor(top + std::max(0.0f, (bottom - top - blockH) * 0.5f));
+        const float bw = std::floor((w - 2.0f * pad - (GameLogLayout::SPEED_CHOICES - 1) * bgap) / GameLogLayout::SPEED_CHOICES);
+        const float rowW = GameLogLayout::SPEED_CHOICES * bw + (GameLogLayout::SPEED_CHOICES - 1) * bgap;
+        const float bx = std::floor(x + (w - rowW) * 0.5f);
+        for (int i = 0; i < GameLogLayout::SPEED_CHOICES; ++i) L.speedBtns[i] = Rect{ bx + i * (bw + bgap), by, bw, btnH };
+        L.speedTextY = by + btnH + bgap * 2.0f;
     }
 
     if (L.filterOpen) {
@@ -591,9 +618,10 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
         const float stateW = std::max(listTextWidth(lang("UILABEL_ON")), listTextWidth(lang("UILABEL_OFF")));
         const float menuW = std::min((float)winW, std::max({ 160.0f * s, L.filterBtn.w, longest + 20.0f * s + stateW + 10.0f * s }));
         const float menuH = kFilterRowCount * rowH + 8.0f * s;
-        const float below = tabY + tabH;
-        const float menuY = below + menuH <= winH ? below : std::max(0.0f, tabY - menuH);
-        const float menuX = std::clamp(L.filterBtn.x + L.filterBtn.w - menuW, 0.0f, std::max(0.0f, winW - menuW));
+        // Beside the panel, from its tab row down (the menu is taller than the room under the Filter button at the panel's
+        // foot, and must not cover the button): on the left, or on the right when the panel sits at the left edge
+        const float menuY = std::clamp(tabY, 0.0f, std::max(0.0f, winH - menuH));
+        const float menuX = x - menuW - 4.0f * s >= 0.0f ? x - menuW - 4.0f * s : std::min(x + w + 4.0f * s, std::max(0.0f, winW - menuW));
         L.filterMenu = Rect{ menuX, menuY, menuW, menuH };
         for (int i = 0; i < kFilterRowCount; ++i) {
             const Rect r{ L.filterMenu.x, L.filterMenu.y + 4.0f * s + i * rowH, menuW, rowH };
@@ -603,7 +631,8 @@ GameLogLayout Renderer::gameLogLayout(int winW, int winH, int tab, bool filterOp
     }
     if (collapsed) {
         L.track = L.thumb = Rect{};
-        L.tabMessage = L.tabGame = L.tabTime = L.tabDiplomats = L.filterBtn = L.diplomatsBtn = Rect{};
+        L.tabMessage = L.tabGame = L.tabTime = L.tabDiplomats = L.tabSpeed = L.filterBtn = L.diplomatsBtn = Rect{};
+        for (Rect& r : L.speedBtns) r = Rect{};
     }
     return L;
 }
@@ -623,19 +652,41 @@ void Renderer::drawGameLog(const GameLogLayout& L, const std::vector<const LogLi
     auto tab = [&](const Rect& r, const std::string& label, bool selected) {
         if (r.contains(mx, my)) noteHover(r);
         drawRect(r, selected ? lit : dim);
-        drawListText(label, r.x + (r.w - listTextWidth(label)) * 0.5f, r.y + (r.h - listTextHeight("Ag")) * 0.5f,
-                     selected ? WHITE : gray);
+        const std::string t = fitText(label, r.w - 6.0f * s, false);
+        drawListText(t, r.x + (r.w - listTextWidth(t)) * 0.5f, r.y + (r.h - listTextHeight("Ag")) * 0.5f, selected ? WHITE : gray);
     };
     tab(L.tabMessage, lang("UILABEL_MESSAGE"), L.tab == 0);
     tab(L.tabGame, lang("UILABEL_GAME"), L.tab == 1);
     tab(L.tabTime, lang("UILABEL_TIME"), L.tab == 2);
     tab(L.tabDiplomats, lang("UILABEL_DIPLOMATS_TITLE"), L.tab == 3);
+    tab(L.tabSpeed, lang("UILABEL_SPEED_TAB"), L.tab == 4);
     if (L.tab == 1) drawButton(L.filterBtn, lang("UILABEL_FILTER"), true, L.filterBtn.contains(mx, my) || L.filterOpen);
     if (L.tab == 3) drawButton(L.diplomatsBtn, lang("UILABEL_ALL_DIPLOMATS"), true, L.diplomatsBtn.contains(mx, my));
 
     const float tabH = 20.0f * s;
     const float bodyTop = L.bodyTop + tabH;
 
+    if (L.tab == 4) {
+        // Pause, x1, x2, x4, x8: the one the game runs at is lit
+        for (int i = 0; i < GameLogLayout::SPEED_CHOICES; ++i) {
+            const Rect& r = L.speedBtns[i];
+            const int v = GameLogLayout::SPEEDS[i];
+            const bool on = v == 0 ? time.paused : !time.paused && time.speed == v;
+            const std::string label = v == 0 ? lang("UILABEL_SPEED_PAUSE") : langf("UILABEL_SPEED_TIMES", { std::to_string(v) });
+            const bool hot = r.contains(mx, my);
+            if (hot) {
+                noteHover(r);
+                noteTip(v == 0 ? lang("UILABEL_SPEED_PAUSE_TIP") : langf("UILABEL_SPEED_TIMES_TIP", { std::to_string(v) }), r);
+            }
+            drawRect(r, on ? lit : hot ? theme::alpha(theme::SLOT_HOT, 0.6f) : dim);
+            const std::string t = fitText(label, r.w - 4.0f * s, false);
+            drawListText(t, r.x + (r.w - listTextWidth(t)) * 0.5f, r.y + (r.h - listTextHeight("Ag")) * 0.5f, on ? WHITE : gray);
+        }
+        const std::string now = time.paused ? lang("UILABEL_SPEED_NOW_PAUSED") : langf("UILABEL_SPEED_NOW", { std::to_string(time.speed) });
+        const std::string t = fitText(now, L.panel.w - 16.0f * s, false);
+        drawListText(t, L.panel.x + (L.panel.w - listTextWidth(t)) * 0.5f, L.speedTextY, theme::LOG_TEXT);
+        return;
+    }
     if (L.tab == 2) {
         const RGBA logGray = theme::LOG_TEXT;
         const float bigH = uiTextHeight("Ag"), smallH = listTextHeight("Ag"), gap = 4.0f * s;

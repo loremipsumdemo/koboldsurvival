@@ -263,13 +263,13 @@ void App::stepSimulation() {
     if (screen != Screen::Playing || editing) return;
     // The Debug Room runs the game only in a live scene (Combat) while it is started; otherwise only its clock goes by,
     // when asked to. A live scene may run faster than real time (its speed).
-    int speed = 1;
+    int speed = std::clamp(session.speed, 1, 8);   // the Information panel's Speed tab
     if (debugRoom.active) {
         updateDebugRoom();
         if (!debugRoom.live || !debugRoom.running) return;
         speed = std::max(1, debugRoom.speed);
     }
-    if (world.resource<StoryState>().mission != 0) speed = std::max(1, storySpeed);   // set only by the control file's tests
+    if (world.resource<StoryState>().mission != 0 && storySpeed > 1) speed = storySpeed;   // set only by the control file's tests
     if (session.paused) return;
     if (bpEdit.active) {
         PROFILED("blueprintEditor", updateBlueprintEditor());

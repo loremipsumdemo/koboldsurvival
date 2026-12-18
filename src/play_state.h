@@ -44,6 +44,7 @@ struct PlaySession {
     float talkCooldown = 0.0f;
     bool paused = false;
     bool autoPaused = false;
+    int speed = 1;   // how many times real time the game runs (the Information panel's Speed tab: 1, 2, 4 or 8)
     BuildPick buildPick;
     ObjectId bombUnit = NO_OBJECT;   // planting a Bomb (bombs.h): the unit of yours that carries it, while the spot is picked
     // A foundation being dragged out from this tile, and the tile last painted with a piece

@@ -27,7 +27,7 @@ void GameLog::say(const std::string& text) {
 
 std::vector<const LogLine*> infoLines(const GameLog& log, int tab, const LogFilter& f) {
     std::vector<const LogLine*> out;
-    if (tab == 2) return out;
+    if (tab == 2 || tab == 4) return out;   // Time and Speed have no lines
     if (tab == 0) {
         for (const LogLine& ln : log.spoken) out.push_back(&ln);
         return out;
@@ -45,7 +45,7 @@ std::vector<const LogLine*> infoLines(const GameLog& log, int tab, const LogFilt
 }
 
 size_t infoLineCount(const GameLog& log, int tab, const LogFilter& f) {
-    if (tab == 2) return 0;
+    if (tab == 2 || tab == 4) return 0;
     if (tab == 0) return log.spoken.size();
     if (tab == 3) return log.diplomats.size();
     size_t n = 0;

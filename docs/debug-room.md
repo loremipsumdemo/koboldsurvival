@@ -235,7 +235,7 @@ has answered.
 | `hover <x> <y>` / `hover off` | The game takes the pointer to be at that window pixel (the real one stays put), to show tooltips and aim the wheel; `off` gives the real pointer back |
 | `wheel <x> <y> <n>` | n turns of the mouse wheel at that pixel (negative: down); for a panel that checks the pointer, `hover` there first |
 | `language <id>` | Switches the language for this run only, by its file id (`language_en`, `language_zh-CN`); the settings file is not written |
-| `infopanel` | The Information panel's tab, whether it is folded, whether the Diplomats window is open, its buttons' centres, and the camera and the unit it follows |
+| `infopanel` | The Information panel's tab, whether it is folded, whether the Diplomats window is open, its tabs' and buttons' centres (the Speed tab's too), the game speed, and the camera and the unit it follows |
 | `story <n> [demo\|play] [speed]` | Starts Story Mode mission n on its baked map; with `demo` the DEMO-NPC plays it (docs/story-mode-plan.md). `speed` runs it that many times real time (1 to 16), for tests only. Needs no Debug Room scene |
 | `storyreport` | The mission's state in one line (goal, time at x1, hour, WON or FAILED and why), then each of your units (where, what it is doing, what it carries) and each tagged unit or prop |
 | `save <name>` / `load <name>` | Saves the game to, or loads it from, `saves/<name>.sav`, as the Save and Load windows do |

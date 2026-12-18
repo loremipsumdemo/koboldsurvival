@@ -486,6 +486,13 @@ UILABEL_UNIT_PANEL	Unit Panel
 UILABEL_INFORMATION_PANEL	Information Panel
 UILABEL_INTERACTION_PANEL	Interaction Panel
 UILABEL_DAYS_PASSED	Days passed: {0}
+UILABEL_SPEED_TAB	Speed
+UILABEL_SPEED_PAUSE	Pause
+UILABEL_SPEED_TIMES	x{0}
+UILABEL_SPEED_PAUSE_TIP	Stop the game, or start it again (the space bar does the same)
+UILABEL_SPEED_TIMES_TIP	Run the game at {0} times real time
+UILABEL_SPEED_NOW	The game runs at {0} times real time
+UILABEL_SPEED_NOW_PAUSED	The game is paused
 UILABEL_NO_UNIT_SELECTED	No unit selected
 UILABEL_UNNAMED_UNIT	Unnamed Unit
 UILABEL_PROFILE	Profile

@@ -141,6 +141,8 @@ struct InfoTime {
     std::string date;
     std::string ymd;
     std::string days;
+    int speed = 1;         // the Speed tab: how many times real time the game runs
+    bool paused = false;
 };
 
 struct GameLogLayout {
@@ -167,6 +169,12 @@ struct GameLogLayout {
     Rect tabGame;
     Rect tabTime;
     Rect tabDiplomats;
+    Rect tabSpeed;
+    // The Speed tab: Pause, then x1, x2, x4 and x8; the line under them says how the game runs
+    static constexpr int SPEED_CHOICES = 5;
+    static constexpr int SPEEDS[SPEED_CHOICES] = { 0, 1, 2, 4, 8 };   // 0: Pause
+    Rect speedBtns[SPEED_CHOICES];
+    float speedTextY = 0.0f;
     Rect filterBtn;
     Rect diplomatsBtn;   // the Diplomats tab's All Diplomats button: the window of all of them
     bool filterOpen = false;

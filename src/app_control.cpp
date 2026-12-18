@@ -1,4 +1,5 @@
 #include "alarm.h"
+#include "play_state.h"
 #include "squads.h"
 #include "app.h"
 #include "airship.h"
@@ -214,7 +215,10 @@ std::string App::controlCommand(const std::string& line) {
         at("time", L.tabTime);
         at("diplomats", L.tabDiplomats);
         at("allDiplomats", L.diplomatsBtn);
+        at("speed", L.tabSpeed);
+        for (int i = 0; i < GameLogLayout::SPEED_CHOICES; ++i) at(i == 0 ? "speedPause" : ("speedX" + std::to_string(GameLogLayout::SPEEDS[i])).c_str(), L.speedBtns[i]);
         at("toggle", L.toggle);
+        out += "\ngame speed x" + std::to_string(play::session.speed) + (play::session.paused ? " paused" : "");
         out += "\ncamera " + std::to_string((int)cam.focusX) + "," + std::to_string((int)cam.focusZ) + " following " +
                (followUnit != NO_OBJECT ? std::to_string(followUnit) : std::string("none"));
         return out;

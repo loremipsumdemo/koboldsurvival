@@ -107,6 +107,8 @@ void App::drawGamePanels() {
         timeInfo.ymd = formatYmd(gs.clockSeconds);
         timeInfo.days = langf("UILABEL_DAYS_PASSED", { std::to_string(dayIndexOf(gs.clockSeconds)) });
     }
+    timeInfo.speed = std::clamp(session.speed, 1, 8);
+    timeInfo.paused = session.paused;
     renderer.drawGameLog(cl, infoLines(gameLog, infoTab, logFilter), logFilter, mouseX, mouseY, timeInfo);
     if (!cl.filterOpen) drawPanelLock(PanelId::Info);
     PROFILE_LAP(lap, "panels: unit sidebar");
@@ -132,7 +134,6 @@ void App::drawGamePanels() {
                                   labels, mouseX, mouseY);
         }
     }
-    renderer.drawGameLogFilter(cl, logFilter, mouseX, mouseY);
     if (itemDrag) {
         const ItemStack dragged = draggedStack();
         if (dragged.item != 0) renderer.drawDraggedStack(mouseX, mouseY, dragged.item, dragged.count);
@@ -359,6 +360,8 @@ void App::drawPlayingScreen() {
     drawFactionInfo();
     drawDiplomatChat();
     drawStoryHud();
+    // The Information panel's Filter menu opens beside the panel, so it goes over the Diplomat chat and the mission's lines
+    if (logFilterOpen) renderer.drawGameLogFilter(gameLogPanel(winW, winH), logFilter, mouseX, mouseY);
     drawDiplomats();
     drawCraftWindow();
     drawDeveloper();
