@@ -110,18 +110,22 @@ RaidTownLayout raidTownLayout(unsigned seed) {
 
 RaidTownStock stockRaidBase(World& w, int faction, int barrelIngots) {
     RaidTownStock out;
-    if (barrelIngots > 0) {
-        const int ingot = itemTagged(ITEM_TAG_IRON_INGOT);
-        for (ObjectId e : w.view<Prop, Owner, Storage>()) {
-            if (w.get<Owner>(e)->faction == faction && w.get<Prop>(e)->kind == PropKind::Barrel) w.get<Storage>(e)->slots[0] = ItemStack{ ingot, barrelIngots };
-        }
-    }
+    const int ingot = itemTagged(ITEM_TAG_IRON_INGOT);
     for (ObjectId e : w.view<Prop, Owner>()) {
         if (w.get<Owner>(e)->faction != faction) continue;
         const PropKind k = w.get<Prop>(e)->kind;
         if (k == PropKind::Barrel) {
             ++out.barrels;
-            out.stock += std::max(0, barrelIngots);
+            Storage* st = w.get<Storage>(e);
+            const Transform* tr = w.get<Transform>(e);
+            if (barrelIngots <= 0 || !st || st->slots.empty() || !tr) continue;
+            // As many times barrelIngots as its building is tougher than wood (the foundation under it, on any floor)
+            const ObjectId ground = foundationAt(w, tileOf(tr->x), tileOf(tr->z));
+            const double tough = ground != NO_OBJECT ? materialToughness(materialOf(w, ground)) : 1.0;
+            const int n = std::min(stackLimit(ingot), (int)std::lround(barrelIngots * tough));
+            st->slots[0] = ItemStack{ ingot, n };
+            out.stock += n;
+            continue;
         }
         Storage* st = w.get<Storage>(e);
         if (!st || (k != PropKind::WoodStockpile && k != PropKind::StoneStockpile)) continue;

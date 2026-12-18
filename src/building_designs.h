@@ -28,6 +28,7 @@ struct BuildingGenes {
 struct BuildingOut {
     std::function<void(PropKind, int, int, int)> put;   // a piece on a tile (in the tiles map gives), on a level: called as it is designed
     std::vector<PlanPiece> turned;                        // pieces with their own turn (furniture, Wall Torches), in the same tiles
+    int purpose = -1;                                     // what it was made for (a BuildingPurpose; rolled for the raid town)
     int doors = 0;                                        // doors, inner and outer
     int storeSpots = 0;                                   // barrels
     int storeys = 1;

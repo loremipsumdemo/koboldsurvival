@@ -76,7 +76,7 @@ Run `out/build/x64-Release/koboldsurvival.exe`. Settings, saves and the debug lo
 | Space | Pause or resume |
 | M | Open or close the world map (the buttons down its right side show or hide each kind of mark: units, Altars, claims, stores, vehicles, props, resource nodes, items; your choice is kept) |
 | Esc | Go back, or open the game menu |
-| F12 | Take a screenshot |
+| F12 | Take a screenshot, in any mode (saved in the `screenshots` folder beside the game; a notice names the file) |
 
 ## Making maps and levels
 

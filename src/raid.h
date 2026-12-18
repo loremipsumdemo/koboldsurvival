@@ -21,7 +21,9 @@
 inline constexpr float RAID_LOOK_SECONDS = 3.0f;
 inline constexpr float RAID_REACH = 80.0f;
 inline constexpr int RAID_MOST_BOMBS = 100;   // a stone Perimeter Gate takes 80
-inline constexpr float RAID_STEAL_REACH = 1.7f;
+// How near a raider must be to take from a store: up to two tiles off, like any unit working a prop. At 1.7, carriers whose way ended
+// 2.2 from a store packed among others waited there for good, and the town raid stopped on day 3
+inline constexpr float RAID_STEAL_REACH = 2.5f;
 inline constexpr int RAID_CARRY_ITEMS = 100;
 inline constexpr float RAID_HOME_REACH = 8.0f;
 inline constexpr float RAID_PROBE_SECONDS = 12.0f;
@@ -66,7 +68,11 @@ struct RaidSteal {
     ObjectId store = NO_OBJECT;
     float waited = 0.0f;
     bool sent = false;
+    float nearest = 1e9f, stale = 0.0f;   // the nearest it has been to the store, and for how long it has come no nearer
 };
+// A raider on its way that comes no nearer a store for this long leaves it, and the band leaves it for RAID_OUT_OF_REACH_SECONDS:
+// one walled in, or packed among others, is no use waiting by (its door is for the bombers)
+inline constexpr float RAID_STALE_SECONDS = 20.0f, RAID_OUT_OF_REACH_SECONDS = 120.0f;
 // Loot being carried home. Not saved.
 struct RaidCarry {
     int barrels = 0;
@@ -90,6 +96,7 @@ struct RaidState {
     std::map<int, float> gathering;   // by band: seconds it has been gathering at home for its next wave
     int waves = 0;
     int wagonLoads = 0;   // full Wagons brought home
+    std::map<unsigned, float> outOfReach;   // stores (ObjectId) a raider could not get to, and the seconds till they are tried again
     struct Haul {
         int barrels = 0, items = 0, dropped = 0;
     };

@@ -357,7 +357,7 @@ comes back in stone with a Trap inside). Then a Freeplay run at x8 with `builds`
 
 `raid.city` in the Debug Room: `designCityBase(7)` lays the town (64 buildings, winding roads, Boulders and Trees) on ground of
 its own; 20 bombers (8 Bombs each, more at home) and 12 carriers with Wagons of a raider faction run on `raidSystem`'s best attack;
-a Raider Barrel (tests only) at their home, 30 tiles south of the town's way in, counts what reaches it; 10 game days; nobody home
+a Raider Barrel (tests only) at their home, 30 tiles south of the town's way in, counts what reaches it; 3 game days; nobody home
 in the town.
 
 Everything a player needs to raid by hand is already in the game: Use a Bomb from the item menu (the unit plants it), take hold of
@@ -428,8 +428,14 @@ in the score file.
   follow the limits your clicks have, one bomb to a tile and no more spots than bombs carried (docs/bombs-and-raiding.md). Raider
   bands pick their own tiles within their bomb's reach, as many as the piece still needs.
 - **A Standing Torch beside the Raider Barrel**, so home is easy to find at night (a raid starts at dusk).
-- **Next**: Endless and Custom raids; 5 missions of about 3 minutes (5-minute limit); stone, iron and Dragon Crystal buildings in
-  the town.
+- **Stone, iron and Dragon Crystal buildings** (built 2026-12-18): each building of the town is made of its own material
+  (`townMaterial`, rolled by what it is for: Vaults mostly crystal and iron, Armories iron and stone, Stores and Guardhouses
+  often stone, homes mostly wood; a roll of its own, so the layout and its hash are unchanged). Town 7 has 36 wood, 17 stone,
+  7 iron and 4 crystal buildings. A door takes as many more bombs as its material is tough (stone twice a wooden one's, iron
+  two and a half, crystal three times), and the barrels in it hold that much more (4, 8, 10 and 12 Iron Ingots). NPC raiders
+  plant the weakest kind that does the job (docs/bombs-and-raiding.md; test `raid.materials`). Metal is rust brown now, so it is
+  never taken for stone, and Dragon Crystal walls and doors are flat on top (their points stood up into the floor above).
+- **Next**: Endless and Custom raids; 5 missions of about 3 minutes (5-minute limit).
 
 ---
 

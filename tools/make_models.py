@@ -839,7 +839,9 @@ WALL_HEIGHT = 2.4   # src/building.h FLOOR_HEIGHT: the upper floor sits on the w
 # A building piece's colours by material: main, dark, light, footing
 WOOD_PAL = (WOOD, DARK_WOOD, PALE_WOOD, DARK_STONE)
 STONE_PAL = ((158, 152, 140), (112, 108, 100), (192, 186, 172), (82, 80, 78))
-IRON_PAL = ((132, 138, 150), (84, 88, 100), (178, 184, 196), (70, 72, 80))   # shown as Metal; made of Iron Ingots
+# Shown as Metal; made of Iron Ingots. Rust brown, so it is never taken for stone (its texture, metal_plates.png, blotches it more orange
+# and browner)
+IRON_PAL = ((160, 84, 48), (106, 56, 38), (184, 128, 92), (72, 46, 36))
 CRYSTAL_PAL = ((150, 92, 212), (98, 54, 152), (206, 166, 252), (72, 52, 92))
 # Each material's models sit beside the wood one: wall_wood.glb has wall_metal.glb, wall_crystal_straight.glb and so on.
 # The game also lays each material's texture over them (tools/make_building_textures.py).
@@ -945,18 +947,21 @@ def metal_wall_tile(arms, pal=IRON_PAL):
 
 
 def crystal_wall_tile(arms, pal=CRYSTAL_PAL):
-    """A tile of crystal wall: a tall crystal stood on its corner with a point on top, and arms of crystal slab with a
-    darker band at the foot, small points along the top and shards leaning at the foot."""
+    """A tile of crystal wall: a tall crystal stood on its corner under a flat cut cap, and arms of crystal slab with a darker
+    band at the foot, a flat rim along the top, a diamond set in each face and shards leaning at the foot. Flat on top, 0.01
+    under the floor above, as every material's wall is (points on top stood up into the floor laid on it)."""
     main, dark, light, foot = pal
-    point = 0.34
-    parts = wall_specks(dark) + [box(0, 0, 0, 0.34, WALL_HEIGHT - point, 0.34, dark, 45),
-                                 pyramid(0, WALL_HEIGHT - point, 0, 0.34, point, 0.34, light, 45)]
-    top = WALL_HEIGHT - 0.3
+    cap = WALL_HEIGHT - 0.1
+    parts = wall_specks(dark) + [box(0, 0, 0, 0.34, cap + 0.05, 0.34, dark, 45),   # the crystal runs up into its cap
+                                 box(0, cap, 0, 0.4, 0.1, 0.4, light, 45)]
+    top = WALL_HEIGHT - 0.01   # the rim's top, 0.01 under the floor above
     for dx, dz in arms:
-        parts.append(arm_box(dx, dz, 0.33, 0.18, 0, top, main))
-        parts.append(arm_box(dx, dz, 0.326, 0.2, 0, 0.35, dark))
+        parts.append(arm_box(dx, dz, 0.33, 0.18, 0, top - 0.04, main))         # the slab, running up into the rim
+        parts.append(arm_box(dx, dz, 0.326, 0.2, 0, 0.35, dark))               # the darker band at the foot
+        parts.append(arm_box(dx, dz, 0.326, 0.22, top - 0.05, 0.05, light))    # the rim along the top
+        # A diamond set in the slab, a little proud of both faces (turned to face across the arm)
+        parts.append(box(dx * 0.3, 1.05, dz * 0.3, 0.18, 0.18, 0.21, light, 0 if dx else 90, 45))
         for along in (0.24, 0.4):
-            parts.append(pyramid(dx * along, top, dz * along, 0.12, 0.2, 0.12, light, 45))
             sx, sz = (0, 0.13) if dx else (0.13, 0)
             for sgn in (-1, 1):
                 parts.append(pyramid(dx * along + sgn * sx, 0, dz * along + sgn * sz, 0.08, 0.32, 0.08, light, 45))
@@ -1031,16 +1036,17 @@ def metal_door(pal=IRON_PAL):
 
 
 def crystal_door(pal=CRYSTAL_PAL):
-    """A door of crystal panes set with diamonds, between two pointed crystal pillars."""
+    """A door of crystal panes set with diamonds, between two crystal pillars under flat cut caps, with a crystal head across the
+    top: flat on top, 0.01 under the floor above, as the wall beside it is."""
     main, dark, light, foot = pal
-    point = 0.3
+    cap = WALL_HEIGHT - 0.1
     parts = []
     for x in (-0.4, 0.4):
-        parts.append(box(x, 0, 0, 0.16, WALL_HEIGHT - point, 0.16, dark, 45))
-        parts.append(pyramid(x, WALL_HEIGHT - point, 0, 0.16, point, 0.16, light, 45))
-    parts.append(box(0, WALL_HEIGHT - 0.6, 0, 0.62, 0.14, 0.18, light))   # the head between the pillars
-    parts.append(box(0, 0, 0, 0.6, WALL_HEIGHT - 0.66, 0.1, main))
-    for y in (0.35, 0.85, 1.35):
+        parts.append(box(x, 0, 0, 0.16, cap + 0.05, 0.16, dark, 45))      # the pillar runs up into its cap
+        parts.append(box(x, cap, 0, 0.18, 0.1, 0.18, light, 45))
+    parts.append(box(0, WALL_HEIGHT - 0.25, 0, 0.66, 0.24, 0.18, light))  # the head, ending inside the pillars
+    parts.append(box(0, 0, 0, 0.6, WALL_HEIGHT - 0.27, 0.1, main))        # the pane, a hair under the head
+    for y in (0.4, 0.95, 1.5):
         parts.append(box(0, y, 0, 0.2, 0.2, 0.13, light, 0, 45))           # diamonds, a little proud of the pane
     return parts
 

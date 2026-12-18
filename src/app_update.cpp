@@ -472,6 +472,13 @@ void App::update() {
     lastTicks = now;
     if (dt > 0.25f) dt = 0.25f;
     if (noticeSec > 0.0f) noticeSec -= dt;
+    // A raid test in stats only is quiet unless its Sound button is on (hundreds of game seconds of noise a real second); every other
+    // mode keeps the player's sound. The player's settings are not changed
+    if (const bool mute = statsOnlyNow() && !tests.statsSound; mute != statsMuted) {
+        statsMuted = mute;
+        setSfxMuted(mute);
+        applyAudio();
+    }
     // Even while paused, new and loaded units go straight into squads
     if (screen == Screen::Playing && gameActive) PROFILED("update: settleSquads", settleSquads(world));
     if (screen == Screen::Playing) PROFILED("update: unitPanelState", updateUnitPanelState());

@@ -137,7 +137,16 @@ under test has to happen; checked once a game second and stopped as soon as it p
 in game seconds and a hard cap of 3 real minutes (`app_debug_tests.cpp`; the plan for every area of the game is
 `docs/test-plan.md`). Run them on the control channel: `test list`, `test felling.chop`, `test felling` (an area) or
 `test all`, answered with one PASS/FAIL line a case and written to `control/tests.txt`; or `Test-Kobold felling`
-from `tools/kobold_control.ps1`. Each line ends with the NPC sanity watch's count.
+from `tools/kobold_control.ps1`. Each line ends with the NPC sanity watch's count. `test <name> <seconds>` stops each
+case (failed, with how far it got) once it has run that many real seconds. While a test runs the channel holds every
+other command back until the test answers, except two answered at once: `progress` (the case, its game hours of its
+whole, its pace, about how long it has to go and the case's note so far) and `shot` (a picture of the screen as it is).
+
+The raid tests (`raid.defense`, `raid.attack`, `raid.tunnel`, `raid.city`) show how far they are over the world: the
+day, the pace, about how long they have to go, and a bar across the run's days, over their graph. **Stats only** (F3,
+or `stats on` before the test) draws no world and gives the frame to the simulation: the heading from the first frame,
+then the sets' graph and table, or for `raid.tunnel` and `raid.city` the share of barrels and items taken and doors
+broken by game hour, and their figures (bombs planted, what the carriers are doing, Wagon loads home, the target).
 
 The **NPC sanity watch** runs in every live scene: an NPC unit whose village is on alarm, or that has a foe near it, and
 that goes on for 5 game seconds with something else (in a bed or seat, working a prop, a task other than Rescue or Deal
@@ -235,7 +244,8 @@ has answered.
 | `assist on\|off` | `on` also sends idle NPC fighters at the nearest foe; off (the default) leaves them to the game's AI |
 | `units` | Every unit and beast: side, state, health, place, whom it fights and how far off, its orders |
 | `hour <h>`, `view <n>`, `menus on\|off` | The hour, the camera on spot n, the menus |
-| `shot <name>` | Save `screenshots/<name>.png`, and answer with its path |
+| `shot <name>` | Save `screenshots/<name>.png`, and answer with its path (answered at once while a test runs, too) |
+| `progress` | While a test runs (answered at once): how far it is, its pace, about how long it has to go, and its note so far |
 | `click <x> <y>` | A left click at that window pixel (as a real mouse would), to try buttons and tabs; read the pixel off a `shot` |
 | `rclick <x> <y>` | A right click at that window pixel, as `click`: a context menu, an item menu, a move |
 | `type <text>` | Types the text into the game window (an SDL text-input event), as into the Raid Mode town field |

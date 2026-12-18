@@ -4,7 +4,7 @@
 using namespace play;
 
 void App::applyAudio() {
-    audio::setGlobal(settings.globalVolume, settings.globalOn);
+    audio::setGlobal(settings.globalVolume, settings.globalOn && !statsMuted);   // stats only is quiet unless its Sound is on
     audio::setBus(audio::Bus::Music, settings.musicVolume, settings.musicOn);
     audio::setBus(audio::Bus::Ambient, settings.ambientVolume, settings.ambientOn);
     audio::setBus(audio::Bus::Effects, settings.effectsVolume, settings.effectsOn);

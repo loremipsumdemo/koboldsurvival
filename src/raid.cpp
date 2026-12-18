@@ -1,3 +1,5 @@
+#include "profile.h"
+#include "prop_index.h"
 #include "raid.h"
 #include <cstring>
 #include <algorithm>
@@ -84,38 +86,66 @@ int piecesInBlast(World& w, int f, int target, float x, float z) {
 // (or, for two in one, those whose blast hits two pieces first)
 std::vector<Vec2> bombSpotsFor(World& w, const Terrain& t, ObjectId piece, Vec2 from, int f, int target, bool twoInOne, int most,
                                float reach = BOMB_REACH, bool ordered = false) {
-    if (!twoInOne) return bombSpotsReaching(w, t, piece, reach, from, most, ordered);
+    if (!twoInOne) return bombSpotsReaching(w, t, piece, reach, from, most, ordered, nullptr, f);
     return bombSpotsReaching(w, t, piece, reach, from, most, ordered,
-                             [&](Vec2 s) { return piecesInBlast(w, f, target, s.x, s.z) >= 2 ? -1000.0f : 0.0f; });
+                             [&](Vec2 s) { return piecesInBlast(w, f, target, s.x, s.z) >= 2 ? -1000.0f : 0.0f; }, f);
 }
 
-// Sends a raider to plant as many of its strongest bombs round the piece as `most` (and the free tiles its blast reaches from) allow,
-// one to a tile, laid together and lit once the last is down, as a player's clicks would: how many
-int sendToBomb(World& w, const Terrain& t, ObjectId u, ObjectId piece, int f, int target, bool twoInOne, int most) {
+// What is left of a piece to break once what is already on its way to it has gone off (bombs down by it, and spots raiders are sent to)
+double healthLeft(World& w, ObjectId piece) {
+    const Health* h = w.get<Health>(piece);
+    return (h ? h->value : pieceDefaultHealth(w, piece)) - bombDamageComing(w, piece);
+}
+
+// The kind of bomb a raider plants at a piece, `left` to break: of the kinds it carries, the weakest that breaks it within two
+// volleys of its own (it carries enough, and enough tiles round the piece that this kind's blast reaches it from, taken by another
+// raider or not), so a wooden door gets Bombs and the bigger kinds are kept for the doors too tough for them; when none can, the one
+// that takes off most in a volley (the stronger of equals). 0 when it carries none.
+int bombKindFor(World& w, const Terrain& t, ObjectId u, ObjectId piece, int f, int target, bool twoInOne, double left) {
     const Inventory* inv = w.get<Inventory>(u);
     const Transform* tr = w.get<Transform>(u);
-    const int item = inv ? strongestBombIn(*inv) : 0;
-    if (!tr || item <= 0 || most <= 0) return 0;
-    const float reach = propInfo(bombKindOf(item)).bombReach;
+    if (!inv || !tr) return 0;
+    int best = 0;
+    double bestVolley = -1.0;
+    for (int item : bombItems()) {   // the weakest first
+        const int have = countInSlots(inv->slots.data(), INVENTORY_SLOTS, item);
+        if (have <= 0) continue;
+        const PropInfo& kind = propInfo(bombKindOf(item));
+        const double hit = BOMB_DAMAGE * kind.bombPower;
+        const int need = std::max(1, (int)std::ceil(left / hit - 1e-9));
+        // The tiles for it, as many as it takes to tell: half what it needs, or as many as one volley of it can use
+        const int look = std::min(BOMB_ORDER_SPOTS, std::max((need + 1) / 2, std::min(have, need)));
+        const int tiles = (int)bombSpotsFor(w, t, piece, Vec2{ tr->x, tr->z }, f, target, twoInOne, look, kind.bombReach, true).size();
+        if (tiles <= 0) continue;
+        if (need <= have && need <= 2 * tiles) return item;
+        const double volley = hit * (double)std::min({ have, tiles, need });
+        if (volley >= bestVolley) {
+            bestVolley = volley;
+            best = item;
+        }
+    }
+    return best;
+}
+
+// Sends a raider to plant bombs round the piece, of the kind bombKindFor picks: with `together` as many as the piece still needs (as
+// many as it carries, and the free tiles that kind's blast reaches it from allow), else one; one to a tile, laid together and lit once
+// the last is down, as a player's clicks would. How many.
+int sendToBomb(World& w, const Terrain& t, ObjectId u, ObjectId piece, int f, int target, bool twoInOne, bool together) {
+    const Inventory* inv = w.get<Inventory>(u);
+    const Transform* tr = w.get<Transform>(u);
+    const double left = healthLeft(w, piece);
+    if (!inv || !tr || left <= 0.0) return 0;
+    const int item = bombKindFor(w, t, u, piece, f, target, twoInOne, left);
+    if (item <= 0) return 0;
+    const PropInfo& kind = propInfo(bombKindOf(item));
+    const int need = (int)std::ceil(left / (BOMB_DAMAGE * kind.bombPower) - 1e-9);
+    const int most = together ? std::min(need, countInSlots(inv->slots.data(), INVENTORY_SLOTS, item)) : 1;
     int n = 0;
-    for (const Vec2& s : bombSpotsFor(w, t, piece, Vec2{ tr->x, tr->z }, f, target, twoInOne, most, reach)) {
+    for (const Vec2& s : bombSpotsFor(w, t, piece, Vec2{ tr->x, tr->z }, f, target, twoInOne, most, kind.bombReach)) {
         if (!orderPlantBomb(w, u, s.x, s.z, 0, item, n > 0)) break;
         ++n;
     }
     return n;
-}
-
-// How many of a raider's strongest bombs (as many as it carries at most) break what is left of a piece, after what is already on
-// its way to it (bombs down by it, and spots raiders are sent to)
-int bombsStillNeeded(World& w, ObjectId u, ObjectId piece) {
-    const Inventory* inv = w.get<Inventory>(u);
-    const int item = inv ? strongestBombIn(*inv) : 0;
-    if (item <= 0) return 0;
-    const Health* h = w.get<Health>(piece);
-    const double left = (h ? h->value : pieceDefaultHealth(w, piece)) - bombDamageComing(w, piece);
-    if (left <= 0.0) return 0;
-    const double hit = BOMB_DAMAGE * propInfo(bombKindOf(item)).bombPower;
-    return std::min(countInSlots(inv->slots.data(), INVENTORY_SLOTS, item), (int)std::ceil(left / hit - 1e-9));
 }
 
 bool isStockpile(PropKind k) {
@@ -152,8 +182,13 @@ ObjectId lootNear(World& w, int f, int target, Vec2 from, const std::vector<Obje
 }
 
 bool propOnTile(World& w, int x, int z, int level, ObjectId except) {
-    for (ObjectId e : w.view<Prop, Transform>()) {
-        if (e == except) continue;
+    // Only the props the index has near the tile: looking through all of them (a town has over 20,000) for every tile round a store,
+    // each step, for each raider on its way, was most of a raid's time
+    static std::vector<ObjectId> near;
+    near.clear();
+    propsNear(w, (float)x + 0.5f, (float)z + 0.5f, 1.0f, near);
+    for (ObjectId e : near) {
+        if (e == except || !w.has<Prop>(e) || !w.has<Transform>(e)) continue;
         const PropInfo& info = propInfo(w.get<Prop>(e)->kind);
         if (info.foundation || info.upperFloor || info.trap) continue;
         const Transform* tr = w.get<Transform>(e);
@@ -315,6 +350,8 @@ void dropRaidLoot(World& w, Terrain& t, ObjectId u) {
 
 void raidSystem(World& w, Terrain& t, float dt) {
     RaidState& rs = w.resource<RaidState>();
+    PROFILE_LAPS(lap);
+    PROFILE_LAP(lap, "raid: steal");
     // Raiders on their way to a store: there, they take its loot
     for (ObjectId u : w.view<RaidSteal, Transform>()) {
         RaidSteal& o = *w.get<RaidSteal>(u);
@@ -351,6 +388,15 @@ void raidSystem(World& w, Terrain& t, float dt) {
             takeFrom(w, u, o.store);
             continue;
         }
+        if (const float d = std::hypot(ut->x - st->x, ut->z - st->z); d < o.nearest - 0.5f) {
+            o.nearest = d;
+            o.stale = 0.0f;
+        } else if (o.sent && (o.stale += dt) > RAID_STALE_SECONDS) {
+            rs.outOfReach[(unsigned)o.store] = RAID_OUT_OF_REACH_SECONDS;
+            w.remove<SoloMove>(u);
+            w.remove<RaidSteal>(u);
+            continue;
+        }
         if (walkingNow(w, u)) continue;
         if (o.sent && (o.waited += dt) > BOMB_GIVE_UP_SECONDS) {
             w.remove<RaidSteal>(u);
@@ -359,6 +405,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
         walkSoloTo(w, t, u, besideStore(w, t, o.store, Vec2{ ut->x, ut->z }), storeyOf(w, o.store));
         o.sent = true;
     }
+    PROFILE_LAP(lap, "raid: carry");
     // Raiders carrying loot: home with it; one downed drops it
     for (ObjectId u : w.view<RaidCarry, Transform>()) {
         if (outCold(w, u) || w.has<Carried>(u)) {
@@ -408,6 +455,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
         }
         if (!walkingNow(w, u) && !w.has<TrapHeld>(u) && !w.has<BombDodge>(u)) walkSoloTo(w, t, u, home, 0);
     }
+    PROFILE_LAP(lap, "raid: wagonHome");
     // Full Wagons pulled home: there the load is theirs, and the carrier is free again
     for (ObjectId u : w.view<RaidWagonHome, Transform>()) {
         const RaidUnit* ru = w.get<RaidUnit>(u);
@@ -444,6 +492,11 @@ void raidSystem(World& w, Terrain& t, float dt) {
     }
     if ((rs.left -= dt) > 0.0f) return;
     rs.left = RAID_LOOK_SECONDS;
+    for (auto it = rs.outOfReach.begin(); it != rs.outOfReach.end();) {
+        if ((it->second -= RAID_LOOK_SECONDS) <= 0.0f || !w.has<Prop>((ObjectId)it->first)) it = rs.outOfReach.erase(it);
+        else ++it;
+    }
+    PROFILE_LAP(lap, "raid: look");
     // The raiders: NPC units carrying Bombs, and those sent raiding (RaidUnit), by band
     std::map<int, std::vector<ObjectId>> bands;
     for (ObjectId u : w.view<Entity, Inventory, Transform>()) {
@@ -471,6 +524,12 @@ void raidSystem(World& w, Terrain& t, float dt) {
         }
         if (held) out = false;
         if (out) {
+            // One back on its feet (knocked out when the wave went, or since) joins the wave that is out at once: it has its bombs
+            // or its Wagon still, and one out of bombs is sent home for more with the rest. Left out, it stood idle till every other
+            // raider was spent, which a band with carriers taking loot never is
+            for (ObjectId u : all) {
+                if (!outCold(w, u)) w.get<RaidUnit>(u)->inWave = true;
+            }
             bool going = false;
             for (ObjectId u : all) {
                 going = going || (w.get<RaidUnit>(u)->inWave && !outCold(w, u) && (bombsOn(w, u) > 0 || w.has<RaidSteal>(u)));
@@ -533,7 +592,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
         for (ObjectId u : list) hasCarriers = hasCarriers || (w.get<RaidUnit>(u) && w.get<RaidUnit>(u)->carrier);
         if (hasCarriers) {
             std::vector<ObjectId> taken;
-            for (ObjectId u : w.view<RaidSteal>()) taken.push_back(w.get<RaidSteal>(u)->store);
+            for (ObjectId u : w.view<RaidSteal>()) taken.push_back(w.get<RaidSteal>(u)->store); for (const auto& [store, left] : rs.outOfReach) taken.push_back((ObjectId)store);
             for (ObjectId u : list) {
                 const RaidUnit* ru = w.get<RaidUnit>(u);
                 if (!ru || !ru->carrier || !free(u)) continue;
@@ -548,8 +607,8 @@ void raidSystem(World& w, Terrain& t, float dt) {
                 }
             }
             // The bombers don't wait on one door for the whole band: each free one takes the nearest store still shut away from it
-            // and bombs what is in the way (at most two on a piece), so many doors go at once and the carriers always have more to
-            // fetch. One out of Bombs goes home for more.
+            // and bombs what is in the way (with what the door still needs, of the kind it calls for), so many doors go at once and
+            // the carriers always have more to fetch. One out of Bombs goes home for more.
             // The doors to break, found once a look: every standing ground-floor door of the raided faction with loot within 12 tiles
             // of it (behind it, or near), each with a spot to bomb it from. (Not by the way to each store: from open ground, stuckBlocker
             // and stuckReachable give up looking and see no door.)
@@ -597,7 +656,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
                     return std::hypot(a->spot.x - at.x, a->spot.z - at.z) < std::hypot(b->spot.x - at.x, b->spot.z - at.z);
                 });
                 for (const Shut* s : byNear) {
-                    if (sendToBomb(w, t, u, s->piece, f, target, false, bombsStillNeeded(w, u, s->piece)) > 0) break;
+                    if (sendToBomb(w, t, u, s->piece, f, target, false, true) > 0) break;
                 }
             }
             int bombersFree = 0, bombersWalking = 0, bombersBusy = 0, sentNow = 0;
@@ -651,7 +710,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
             else if (target_ == NO_OBJECT) {
                 // The way is open: free raiders to a store each (with the plan, one first, the rest once it is through)
                 std::vector<ObjectId> taken;
-                for (ObjectId u : w.view<RaidSteal>()) taken.push_back(w.get<RaidSteal>(u)->store);
+                for (ObjectId u : w.view<RaidSteal>()) taken.push_back(w.get<RaidSteal>(u)->store); for (const auto& [store, left] : rs.outOfReach) taken.push_back((ObjectId)store);
                 int sent = 0, most = (int)list.size();
                 if (plan.probeTraps) {
                     auto it = rs.probe.find(band);
@@ -776,8 +835,8 @@ void raidSystem(World& w, Terrain& t, float dt) {
         for (ObjectId u : list) busy = busy || w.has<PlantBomb>(u);
         if (busy) continue;
         // The volley: the free bombers, the nearest first, each sent to plant on tiles of its own round the piece that its bombs
-        // reach, one bomb to a tile (as a player plants them): together, as many as the piece still needs between them (each as
-        // many as it carries); otherwise one bomb
+        // reach, one bomb to a tile (as a player plants them), of the kind the piece calls for (bombKindFor): together, as many as
+        // the piece still needs between them (each as many as it carries); otherwise one bomb
         std::vector<ObjectId> bombers;
         for (ObjectId u : list) {
             if (free(u) && bombsOn(w, u) > 0) bombers.push_back(u);
@@ -788,9 +847,8 @@ void raidSystem(World& w, Terrain& t, float dt) {
             return std::hypot(ta->x - spots[0].x, ta->z - spots[0].z) < std::hypot(tb->x - spots[0].x, tb->z - spots[0].z);
         });
         for (ObjectId u : bombers) {
-            const int most = plan.together ? bombsStillNeeded(w, u, target_) : 1;
-            if (most <= 0) break;
-            if (sendToBomb(w, t, u, target_, f, target, plan.twoInOne, most) > 0 && !plan.together) break;
+            if (healthLeft(w, target_) <= 0.0) break;
+            if (sendToBomb(w, t, u, target_, f, target, plan.twoInOne, plan.together) > 0 && !plan.together) break;
         }
     }
     rs.raids = next;

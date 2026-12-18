@@ -10,8 +10,10 @@
 
 // Raid Mode (docs/npc-bases-raid-mode-plan.md, part 4): the raid tests' town (raid.city), raided by hand against the clock.
 //  - The town: designCityBase(seed) on ground of its own, RAID_TOWN_WORLD tiles each way, its roads painted and its Boulders and Trees
-//    standing, built finished in wood; every barrel holds RAID_TOWN_BARREL_INGOTS iron ingots and every stockpile is full. The same
-//    seed always makes the same town, so scores compare. The raid test lays the same town with raidTownLayout and placeRaidTown.
+//    standing, built finished, each building of its own material (wood, stone, iron or Dragon Crystal, by what it is for:
+//    townMaterial); every barrel holds RAID_TOWN_BARREL_INGOTS iron ingots for each time its building is tougher than wood (4, 8, 10,
+//    12: what takes more bombs pays more) and every stockpile is full. The same seed always makes the same town, so scores compare.
+//    The raid test lays the same town with raidTownLayout and placeRaidTown.
 //  - Your raiders start at home, RAID_HOME_SOUTH tiles south of the town's way in: RAID_MODE_BOMBERS bombers with RAID_MODE_BOMBS
 //    Bombs each and RAID_MODE_HAULERS haulers, each beside a Wagon; a barrel at home holds RAID_MODE_SPARE_BOMBS more, and the Raider
 //    Barrel stands beside it. Locks are not picked in a raid (NoLockpicking): the way in is blown open, or broken.
@@ -26,7 +28,7 @@
 //    units never sleep or go hungry during a raid.
 inline constexpr int RAID_TOWN_WORLD = 512;           // the town's ground, tiles each way
 inline constexpr int RAID_TOWN_Z = 40;                // the plan's north edge (it is set in the middle east to west)
-inline constexpr int RAID_TOWN_BARREL_INGOTS = 4;     // each barrel of the town: iron ingots
+inline constexpr int RAID_TOWN_BARREL_INGOTS = 4;     // each barrel of the town: iron ingots (in a wooden building; times its toughness)
 inline constexpr float RAID_HOME_SOUTH = 30.0f;       // the raiders' home: this far south of the town's way in
 inline constexpr unsigned RAID_TOWN_TEST_SEED = 7;    // the town of the raid test (raid.city)
 inline constexpr int RAID_MODE_BOMBERS = 4, RAID_MODE_HAULERS = 4;
@@ -59,10 +61,11 @@ RaidTownLayout raidTownLayout(unsigned seed);
 struct RaidTownStock {
     int barrels = 0, stock = 0, piles = 0, missed = 0;   // missed: the plan's pieces that could not be put down
 };
-// Every barrel of the faction gets barrelIngots iron ingots (none: left empty) and every Wood and Stone stockpile a full load
+// Every barrel of the faction gets barrelIngots iron ingots times its building's toughness (materialToughness; none: left empty) and
+// every Wood and Stone stockpile a full load
 RaidTownStock stockRaidBase(World& w, int faction, int barrelIngots);
-// Puts the town down on its ground (the terrain opened from layout.ground first): its Trees and Boulders, the town finished in wood for
-// the faction, and its stores stocked
+// Puts the town down on its ground (the terrain opened from layout.ground first): its Trees and Boulders, the town finished for the
+// faction (each building of its own material), and its stores stocked
 RaidTownStock placeRaidTown(World& w, Terrain& t, const RaidTownLayout& layout, int faction);
 
 // A world resource: the raid under way, if any. Not saved (a raid is never saved).

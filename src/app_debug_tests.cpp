@@ -73,7 +73,7 @@ enum CaseId {
     SanityRecreation, SanityNight,
     BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, BombMake, BombTiers, BombReach, BombSeveral, StabilityOverhang,
     BossWallReach, BossUnitReach,
-    RaidBreach, RaidDefense, RaidAttack, RaidTunnel, RaidCity,
+    RaidBreach, RaidMaterials, RaidDefense, RaidAttack, RaidTunnel, RaidCity,
     BuildingCatalog, ClimbDrop, BuildNeeds, BuildCustom, BuildRepair,
     CaseCount
 };
@@ -121,10 +121,11 @@ const Case CASES[CaseCount] = {
     { "boss.wall_reach", 900, 12, "a boss at a whole Perimeter, nobody home: it strikes a piece from its body's edge, breaks it in ~120 s, the Altar falls in ~30 s" },
     { "boss.unit_reach", 120, 12, "a boss against 8 guards with swords: both sides strike, from the boss's body edge, not its middle" },
     { "raid.breach", 300, 12, "4 raiders with 2 bombs each, at war with a house whose door faces away: they pick the door, plant 4, it breaks" },
+    { "raid.materials", 240, 12, "a house each of wood, stone, iron and Dragon Crystal, and a raider for each carrying a Raid Mode bomber's 8 Bombs, 4 Mega and 4 Omega Bombs, planting together: each picks the kind its door needs, Bombs on wood (4, in two volleys), Mega Bombs on stone (4), Omega Bombs on iron and crystal (4 each)" },
     { "raid.defense", 21800, 0, "16 base designs from the tournament pool, each a faction of 3 builders that starts with one barrel, 100 wood and 20 stone on one foundation and gets the same again each morning, growing its base to keep them, against bands of 3 raiders on the same attack; the first 48 hours all building, then turns of 12 hours each, raiders (8 Bombs each, refilled at home each wave) then builders, till day 20; everyone works every hour (no sleep, no free time); a run where no raider has taken anything by day 5 is stopped as broken; the side out of turn is penned out cold; the fewest items missed wins, and designs doing 50% worse than the average are replaced" },
     { "raid.attack", 21800, 6, "An attack strategy per set, each a band of 3 raiders against its own faction on the same defence; days as raid.defense" },
-    { "raid.tunnel", 7300, 0, "a sprawling base: a main tunnel forking into west and east arms, 32 rooms of their own sizes, 1-4 storeys, doors and kinds (stores, vaults, armories, barracks, workshops, halls, pantries, decoys), nobody home; 3 bombers (8 Bombs, more at home) and 7 loot carriers take all they can in 10 days; stopped as broken if nothing is taken by day 5" },
-    { "raid.city", 7300, 0, "a whole town: a main road from the south crossed by 4 streets, 64 buildings along them (5x5 to 20x20, most L, T, U or cross shaped, inner walls and doors, 1-3 storeys, each a kind: stores, vaults, armories, barracks, workshops, halls, pantries, decoys), nobody home; 3 bombers (8 Bombs, more at home) and 7 loot carriers take all they can in 10 days; stopped as broken if nothing is taken by day 5" },
+    { "raid.tunnel", 7300, 0, "a sprawling base: a main tunnel forking into west and east arms, 32 rooms of their own sizes, 1-4 storeys, doors and kinds (stores, vaults, armories, barracks, workshops, halls, pantries, decoys), nobody home; 3 bombers (8 Bombs, more at home) and 7 loot carriers take all they can in 3 days; stopped as broken if nothing is taken in the first day" },
+    { "raid.city", 7300, 0, "a whole town: a main road from the south crossed by 4 streets, 64 buildings along them (5x5 to 20x20, most L, T, U or cross shaped, inner walls and doors, 1-3 storeys, each a kind: stores, vaults, armories, barracks, workshops, halls, pantries, decoys; each of wood, stone, iron or Dragon Crystal), nobody home; 20 bombers (8 Bombs, 4 Mega and 4 Omega Bombs each, more at home) and 12 loot carriers with a Wagon each take all they can in 3 days; stopped as broken if nothing is taken in the first day" },
     { "building.catalog", 10, 12, "the 64 catalog buildings (8 purposes in 8 shapes) built finished: no piece missed, no floor falls, every room lit and reached, and each has the rooms its purpose promises (a Cottage a bedroom, Barracks barracks, a Kitchen a kitchen, a Great Hall a great hall, a Storehouse or Vault storerooms, a Workshop a forge or workshop, a Guardhouse beds)" },
     { "climb.drop", 60, 12, "units of yours upstairs sent to the ground: one with a gap in its upper wall and no ladder drops through it (losing a storey's fall, 15% of its health) and walks on; one behind whole walls stays up, unhurt; one with the gap and a ladder takes the ladder, unhurt; one whose floor breaks under it falls to the ground floor, hurt the same" },
     { "build.needs", 60, 12, "an NPC faction of 12 with no beds under a roof: the first building it lays is a Barracks (beds come first)" },
@@ -139,6 +140,9 @@ bool up(World& w, ObjectId e) {
 
 // raid.defense and raid.attack (docs/raid-defense.md, docs/raid-tournament.md)
 constexpr int RAID_SETS = 16, RAID_DEFENDERS = 3, RAID_RAIDERS = 3, RAID_BOMBS = 8;   // Bombs a raider carries, filled up again at home each wave (more slows it: 40 weighed 60 against a carry limit of 40, a tenth of its speed)
+// What a raid.tunnel or raid.city bomber carries of a kind of bomb, filled up again at home: the tunnel's (all wood) RAID_BOMBS Bombs;
+// the town's what a Raid Mode bomber carries, Mega and Omega Bombs too, for its stone, iron and Dragon Crystal doors
+int raidLoad(int item, bool city) { return item == bombItem() ? RAID_BOMBS : city ? RAID_MODE_BIG_BOMBS : 0; }
 // Each set's zones, in 4 columns and 4 rows of the RAID_WORLD-tile room: a RAID_BUILD_ZONE square building zone, the raiders' zone east
 // of it and open into it, the defenders' waiting zone south of it, apart
 constexpr int RAID_WORLD = 512, RAID_COLUMNS = 4;
@@ -163,9 +167,12 @@ constexpr double RAID_FROM_HOUR = 0.0, RAID_TO_HOUR = 12.0;   // the raiders' ho
 constexpr int RAID_FIRST_DAY = 2, RAID_LAST_DAY = 20, RAID_STEAL_BY_DAY = 5;
 constexpr int RAID_BARREL_ITEMS = 100;   // a barrel of loot counts as this many items (a raider's load of stock)
 constexpr int RAID_SPEED = 64;
-// raid.city is for watching: it plays at x4 (the Debug Room's speed buttons still change it), with no real-time limit to speak of
+// raid.city is for watching: drawn, it plays at x4 (the Debug Room's speed buttons still change it), with no real-time limit to speak
+// of; stats only, it runs as fast as the others
 constexpr bool RAID_CITY_WATCH = true;   // raid.city at x4, to be watched
 constexpr double RAID_REAL_MOST_MS = 900000.0;   // the raid tests' 30 days: up to 15 real minutes, drawn plain (tests.plain)
+constexpr int RAID_TOWN_DAYS = 3, RAID_TOWN_BROKEN_DAY = 1;   // raid.tunnel and raid.city: 3 days; nothing taken in the first day, broken
+constexpr int RAID_TOWN_FIGURE_ROWS = 9;                       // the rows of their stats (drawRaidTownFigures)
 constexpr int RAID_BEST_DEFENSE = 2, RAID_BEST_ATTACK = 6;    // what the other side uses: the best so far (vault won the zoned 30-day run)
 struct RaidSetRun {
     int faction = -1, defense = 0, attack = 0;
@@ -199,8 +206,18 @@ struct RaidSetRun {
     // The latest hour's numbers, for the stats table: barrels it has, items lost so far, pieces built of the plan, the raiders' take
     int barrelsNow = 0, lostNow = 0, builtNow = 0, planPieces = 0, takenNow = 0, brokenNow = 0;
 };
+// raid.tunnel and raid.city, for their stats: the figures now (once a game second), and a point each game hour of the share taken
+struct RaidTownRun {
+    bool on = false;
+    int barrels = 0, barrelsAll = 0, items = 0, itemsAll = 0, piles = 0, doorsStanding = 0, doorsAll = 0, walls = 0, planted = 0, given = 0;
+    int bombers = 0, carriers = 0, toStore = 0, carrying = 0, wagonHome = 0, idle = 0, wagonLoads = 0;
+    int downed = 0, downedByOwn = 0, dead = 0;   // raiders out cold (by their own side's blows or bombs), and dead
+    int buildings = 0, pieces = 0, storeys = 0;
+    std::vector<float> barrelsLine, itemsLine, doorsLine;   // per cent of all: barrels and items taken, doors broken
+};
 struct RaidRun {
     std::vector<RaidSetRun> sets;
+    RaidTownRun town;
     int sampledHour = -1;
     int progressDay = 0;   // the last morning the progress file was written
     std::string stopped;   // why the run was stopped as useless: a unit out of its set's zones, an Altar lost or out of its zone
@@ -210,6 +227,9 @@ struct RaidRun {
     std::string poolNote;
 };
 RaidRun raidRun;
+// How fast the current test runs: the real clock (ms) and the game's (live seconds) about once a real second, the last TEST_PACE_KEPT
+constexpr size_t TEST_PACE_KEPT = 15;
+std::vector<std::pair<uint64_t, double>> testPace;
 
 // The raid tournament's pool (docs/raid-tournament.md): this generation's designs and their scores so far, kept in control/raid-pool.txt
 // beside the game. Missed: the items a base was given over the run that it does not have at the end (taken by raiders, or never given
@@ -850,11 +870,56 @@ void App::buildTestScene() {
         spot((float)x0 + 2.5f, (float)z0 + 2.5f, 30.0f);
         break;
     }
+    case RaidMaterials: {
+        // A 5x5 house of each material in a row (wood, stone, iron, Dragon Crystal), 20 tiles apart, each of a faction of its own, its
+        // door on its south side; 8 tiles south of each door a raider of a band of its own (RaidUnit) that raids only that house's
+        // faction and plants together, carrying what a Raid Mode bomber does. With nothing to steal, each lays siege to the cheapest
+        // piece it can get at: its door.
+        world.resource<EveryoneAtWar>().on = true;
+        world.resource<RaidState>() = RaidState{};
+        world.resource<BombTally>() = BombTally{};
+        const int raiders = testFaction(5);
+        world.resource<NoLockpicking>().factions.insert(raiders);
+        int together = 0;
+        for (size_t i = 0; i < attackStrategies().size(); ++i) {
+            if (std::string(attackStrategies()[i].name) == "together") together = (int)i;
+        }
+        for (int m = 0; m < 4; ++m) {
+            const int g = testFaction(1 + m), x0 = (int)TEST_X + 20 * m, z0 = (int)TEST_Z;
+            placeFoundation(world, terrain, x0, z0, x0 + 4, z0 + 4, g, TIER_MATERIALS[m]);
+            finishAllBlueprints(world, terrain);
+            for (int z = z0; z <= z0 + 4; ++z) {
+                for (int x = x0; x <= x0 + 4; ++x) {
+                    if (x != x0 && x != x0 + 4 && z != z0 && z != z0 + 4) continue;
+                    const bool door = x == x0 + 2 && z == z0 + 4;
+                    const ObjectId p = placePiece(world, terrain, door ? PropKind::WoodDoor : PropKind::WoodWall, x, z, g, TIER_MATERIALS[m], 0, door ? 2 : 0);
+                    if (door) tests.state.ids.push_back(p);
+                }
+            }
+            finishAllBlueprints(world, terrain);
+            const ObjectId u = spawnUnit(world, terrain, rng, raiders, (float)x0 + 2.5f, (float)z0 + 12.5f);
+            if (u != NO_OBJECT) {
+                if (Behaviors* b = world.get<Behaviors>(u)) b->passive = true;
+                RaidUnit ru;
+                ru.band = m;
+                ru.target = g;
+                ru.strategy = together;
+                world.add(u, ru);
+                if (Inventory* inv = world.get<Inventory>(u)) {
+                    for (int b : bombItems()) addToInventory(*inv, b, b == bombItem() ? RAID_MODE_BOMBS : RAID_MODE_BIG_BOMBS);
+                }
+            }
+            tests.units.push_back(u);
+        }
+        spot(TEST_X + 32.5f, TEST_Z + 6.0f, 50.0f);
+        break;
+    }
     case RaidTunnel:
     case RaidCity: {
         // The base: one faction's, nobody home, no Altar (nothing mends); the raiders' home 30 tiles south of its way in. The town is
         // Raid Mode's (raid_mode.h): the same set-up, on ground of its own with its roads painted on
         const bool city = (CaseId)id == RaidCity;
+        raidRun = RaidRun{};   // no sets: the stats are the town's (raidRun.town)
         RaidTownLayout town;
         if (city) {
             town = raidTownLayout(RAID_TOWN_TEST_SEED);
@@ -937,7 +1002,11 @@ void App::buildTestScene() {
             }
             world.add(e, ru);
             if (!ru.carrier) {
-                if (Inventory* inv = world.get<Inventory>(e)) addToInventory(*inv, bombItem(), RAID_BOMBS);
+                if (Inventory* inv = world.get<Inventory>(e)) {
+                    for (int b : bombItems()) {
+                        if (raidLoad(b, city) > 0) addToInventory(*inv, b, raidLoad(b, city));
+                    }
+                }
             }
             tests.units.push_back(e);
         }
@@ -2031,22 +2100,61 @@ int App::testCheck() {
         if (at("broken") >= 0.0) return used == 4 ? 1 : -1;
         return used > 4 ? -1 : 0;
     }
+    case RaidMaterials: {
+        // What each raider has used (Bomb/Mega/Omega) when its door breaks, read before its next look sends it at a wall: Bombs on
+        // wood (4: three tiles in front reach it, so two volleys), Mega Bombs on stone (4, one volley), Omega Bombs on iron and
+        // Dragon Crystal (4 each: iron would take 5 Mega, more than one raider carries)
+        const std::vector<int>& kinds = bombItems();
+        if (kinds.size() != 3 || s.ids.size() != 4 || tests.units.size() != 4) return -1;
+        static const int WANT[4][3] = { { 4, 0, 0 }, { 0, 4, 0 }, { 0, 0, 4 }, { 0, 0, 4 } };
+        bool all = true, wrong = false;
+        std::string got = "used when the door broke (Bomb/Mega/Omega):";
+        for (int m = 0; m < 4; ++m) {
+            const ObjectId u = tests.units[(size_t)m];
+            const Inventory* inv = u != NO_OBJECT ? world.get<Inventory>(u) : nullptr;
+            if (!inv) return -1;
+            const std::string key = "door" + std::to_string(m);
+            int used[3];
+            for (int k = 0; k < 3; ++k) {
+                used[k] = (k == 0 ? RAID_MODE_BOMBS : RAID_MODE_BIG_BOMBS) - countInSlots(inv->slots.data(), INVENTORY_SLOTS, kinds[(size_t)k]);
+            }
+            const bool standing = world.has<Prop>(s.ids[(size_t)m]);
+            if (!standing && !s.at.count(key)) {
+                mark(key);
+                for (int k = 0; k < 3; ++k) s.at[key + "_" + std::to_string(k)] = used[k];
+            }
+            if (s.at.count(key)) {
+                for (int k = 0; k < 3; ++k) used[k] = (int)s.at[key + "_" + std::to_string(k)];
+            }
+            const Health* h = world.get<Health>(s.ids[(size_t)m]);
+            const std::string state = standing ? " (stands at " + std::to_string(h ? (int)h->value : 0) + ")" : " at " + std::to_string((int)at(key)) + " s";
+            got += std::string(" ") + TIER_MATERIAL_NAMES[m] + " " + std::to_string(used[0]) + "/" + std::to_string(used[1]) + "/" +
+                   std::to_string(used[2]) + state;
+            all = all && !standing;
+            for (int k = 0; k < 3; ++k) wrong = wrong || used[k] > WANT[m][k] || (!standing && used[k] != WANT[m][k]);
+        }
+        s.note = got + "; want wood 4/0/0, stone 0/4/0, iron 0/0/4, crystal 0/0/4; raid: " + world.resource<RaidState>().last;
+        if (wrong) return -1;
+        return all ? 1 : 0;
+    }
     case RaidTunnel:
     case RaidCity: {
         if (s.spots.empty() || !s.at.count("faction")) return -1;
         const int g = (int)s.at["faction"];
         const Vec2 home = s.spots[0];
-        // Nobody sleeps or starves: every hour is raiding. Bombers home get their 8 Bombs back
+        // Nobody sleeps or starves: every hour is raiding. Bombers home get their bombs back (raidLoad)
+        const bool city = (CaseId)tests.current == RaidCity;
         for (ObjectId u : tests.units) {
             if (Needs* n = world.get<Needs>(u)) n->rested = n->maxRested, n->hunger = n->maxHunger, n->comfort = n->maxComfort;
             const RaidUnit* ru = world.get<RaidUnit>(u);
             const Transform* tr = world.get<Transform>(u);
             Inventory* inv = world.get<Inventory>(u);
-            if (!ru || ru->carrier || !tr || !inv) continue;
-            const int have = countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem());
-            if (have < RAID_BOMBS && std::hypot(tr->x - home.x, tr->z - home.z) < RAID_HOME_REACH) {
-                addToInventory(*inv, bombItem(), RAID_BOMBS - have);
-                s.at["bombsGiven"] += RAID_BOMBS - have;
+            if (!ru || ru->carrier || !tr || !inv || std::hypot(tr->x - home.x, tr->z - home.z) >= RAID_HOME_REACH) continue;
+            for (int b : bombItems()) {
+                const int have = countInSlots(inv->slots.data(), INVENTORY_SLOTS, b), want = raidLoad(b, city);
+                if (have >= want) continue;
+                addToInventory(*inv, b, want - have);
+                s.at["bombsGiven"] += want - have;
             }
         }
         const RaidState& rs = world.resource<RaidState>();
@@ -2077,18 +2185,51 @@ int App::testCheck() {
             doors += info.door ? 1 : 0;
             walls += info.wallRule ? 1 : 0;
         }
+        // For the stats: the figures now, and each game hour a point of the share taken
+        RaidTownRun& tw = raidRun.town;
+        tw.on = true;
+        // (barrels: the tunnel's raiders carry them off whole, the town's empty them where they stand, their ingots counted with the items)
+        tw.barrels = taken + emptied, tw.barrelsAll = (int)s.at["barrels"], tw.items = items, tw.itemsAll = (int)s.at["stock"], tw.piles = (int)s.at["piles"];
+        tw.doorsStanding = doors, tw.doorsAll = (int)s.at["doors"], tw.walls = walls, tw.planted = planted, tw.given = (int)s.at["bombsGiven"];
+        tw.wagonLoads = rs.wagonLoads, tw.buildings = (int)s.at["buildings"], tw.pieces = (int)s.at["pieces"], tw.storeys = (int)s.at["storeys"];
+        tw.bombers = tw.carriers = tw.toStore = tw.carrying = tw.wagonHome = tw.idle = 0;
+        tw.downed = tw.downedByOwn = tw.dead = 0;
+        for (ObjectId u : tests.units) {
+            const RaidUnit* ru = world.get<RaidUnit>(u);
+            if (!ru || !world.has<Entity>(u)) continue;
+            if (world.has<Corpse>(u)) ++tw.dead;
+            else if (const Unconscious* un = world.get<Unconscious>(u)) {
+                ++tw.downed;
+                tw.downedByOwn += un->koFaction == factionOf(world, u) ? 1 : 0;
+            }
+            if (!ru->carrier) {
+                ++tw.bombers;
+                continue;
+            }
+            ++tw.carriers;
+            if (world.has<RaidWagonHome>(u)) ++tw.wagonHome;
+            else if (world.has<RaidCarry>(u)) ++tw.carrying;
+            else if (world.has<RaidSteal>(u)) ++tw.toStore;
+            else ++tw.idle;
+        }
+        auto share = [](int n, int all) { return all > 0 ? 100.0f * (float)std::clamp(n, 0, all) / (float)all : 0.0f; };
+        while ((int)tw.barrelsLine.size() <= (int)(t / GAME_HOUR_LIVE)) {
+            tw.barrelsLine.push_back(share(tw.barrels, tw.barrelsAll));
+            tw.itemsLine.push_back(share(items, tw.itemsAll));
+            tw.doorsLine.push_back(share(tw.doorsAll - doors, tw.doorsAll));
+        }
         std::string days;
-        for (int d = 1; d < day && d <= 10; ++d) days += " " + std::to_string((int)s.at["day" + std::to_string(d)]) + "/" + std::to_string((int)s.at["day" + std::to_string(d) + "i"]);
+        for (int d = 1; d < day && d <= RAID_TOWN_DAYS; ++d) days += " " + std::to_string((int)s.at["day" + std::to_string(d)]) + "/" + std::to_string((int)s.at["day" + std::to_string(d) + "i"]);
         std::snprintf(line, sizeof line, "day %d: %d of %d barrels and %d of %d items (%d stockpiles) taken (barrels/items by day:%s); %d pieces, %d storeys; %d Bombs planted, %d given at home; doors standing %d of %d, walls %d; set-up missed %d pieces",
                       day, taken, (int)s.at["barrels"], items, (int)s.at["stock"], (int)s.at["piles"], days.c_str(), (int)s.at["pieces"], (int)s.at["storeys"], planted, (int)s.at["bombsGiven"], doors, (int)s.at["doors"], walls, (int)s.at["missed"]);
-        s.note = std::string(line) + "; barrels emptied " + std::to_string(emptied) + ", Wagon loads home " + std::to_string(rs.wagonLoads) + " (in Wagons now " + std::to_string(wagonItems) + " items; wagoners pulling " + std::to_string(pulling) + ", going home " + std::to_string(goingHome) + ", to a store " + std::to_string(wagonSteal) + ", carrying " + std::to_string(wagonCarry) + ", idle " + std::to_string(wagonIdle) + ")" + ", raiders " + std::to_string(tests.units.size()) + ", buildings " + std::to_string((int)s.at["buildings"]) + "; raid: " + rs.last;
+        s.note = std::string(line) + "; barrels emptied " + std::to_string(emptied) + ", Wagon loads home " + std::to_string(rs.wagonLoads) + " (in Wagons now " + std::to_string(wagonItems) + " items; wagoners pulling " + std::to_string(pulling) + ", going home " + std::to_string(goingHome) + ", to a store " + std::to_string(wagonSteal) + ", carrying " + std::to_string(wagonCarry) + ", idle " + std::to_string(wagonIdle) + ")" + ", raiders " + std::to_string(tests.units.size()) + " (out cold " + std::to_string(tw.downed) + ", " + std::to_string(tw.downedByOwn) + " by their own side; dead " + std::to_string(tw.dead) + ")" + ", buildings " + std::to_string((int)s.at["buildings"]) + "; raid: " + rs.last;
         // Each game hour, a line in the log (Debug logging on) to follow a long watched run by: how far, and what the bands are doing
         if (const int hour = (int)(t / GAME_HOUR_LIVE); hour > (int)s.at["loggedHour"]) {
             s.at["loggedHour"] = hour;
             debuglog::line("test", "raid hour %d: %s; %s", hour, s.note.substr(0, 600).c_str(), rs.last.substr(0, 400).c_str());
         }
-        if (day > 5 && taken + items == 0) return -1;   // nothing by day 5: broken
-        if (day > 10 || (taken >= (int)s.at["barrels"] && items >= (int)s.at["stock"])) return 1;
+        if (day > RAID_TOWN_BROKEN_DAY && taken + items == 0) return -1;   // nothing in the first day: broken
+        if (day > RAID_TOWN_DAYS || (taken + emptied >= (int)s.at["barrels"] && items >= (int)s.at["stock"])) return 1;
         return 0;
     }
     case RaidDefense:
@@ -2886,6 +3027,11 @@ void App::testStep() {
     }
     int v = testCheck();
     const double realMs = (double)(SDL_GetTicks() - tests.realStart);
+    // The pace, for the time to go: the two clocks about once a real second
+    if (testPace.empty() || SDL_GetTicks() - testPace.back().first >= 1000) {
+        testPace.emplace_back(SDL_GetTicks(), debugRoom.liveSeconds);
+        if (testPace.size() > TEST_PACE_KEPT) testPace.erase(testPace.begin());
+    }
     std::string why;
     if (const std::string two = bombsStacked(world); !two.empty()) {
         v = -1;
@@ -2895,10 +3041,10 @@ void App::testStep() {
         v = -1;
         why = "; ran out of time (cap " + std::to_string((int)CASES[tests.current].cap) + " s)";
     }
-    const double realMost = RAID_CITY_WATCH && tests.current == RaidCity ? 4.0 * 3600000.0 : tests.plain ? RAID_REAL_MOST_MS : TEST_REAL_MOST_MS;
+    const double realMost = testRealMostMs();
     if (v == 0 && realMs >= realMost) {
         v = -1;
-        why = "; over " + std::to_string((int)(realMost / 60000.0)) + " real minutes";
+        why = "; over " + std::to_string((int)(realMost / 1000.0)) + " real s";
     }
     if (v == 0) return;
     char head[200];
@@ -2921,6 +3067,7 @@ void App::startNextTest() {
     tests.queue.erase(tests.queue.begin());
     tests.caseDone = false;
     tests.realStart = SDL_GetTicks();
+    testPace.clear();
     sanity = SanityWatch{};
     const int scene = debugTestsScene();
     if (debugRoom.active) buildDebugScene(scene, 0);
@@ -2944,12 +3091,13 @@ void App::testFrame() {
     if (tests.running && tests.caseDone) startNextTest();
 }
 
-std::string App::testCommand(const std::string& which) {
+std::string App::testCommand(const std::string& which, double realMostSeconds) {
     if (which.empty() || which == "list") {
-        std::string out = "test cases (test <name>, test <area>, test all):\n";
+        std::string out = "test cases (test <name>, test <area>, test all; test <name> <seconds>: each stops once it has run that many real seconds):\n";
         for (const Case& c : CASES) out += std::string("  ") + c.name + "  " + c.what + "\n";
         return out;
     }
+    tests.realMostMs = realMostSeconds * 1000.0;
     tests.queue.clear();
     for (int i = 0; i < CaseCount; ++i) {
         const std::string name = CASES[i].name;
@@ -2974,6 +3122,180 @@ std::string App::testSummary() {
 }
 
 const char* testCaseName(int i) { return CASES[std::clamp(i, 0, CaseCount - 1)].name; }
+
+// When a test is over, in live seconds, if nothing stops it sooner: raid.tunnel and raid.city after day RAID_TOWN_DAYS, the sets' runs
+// after their last raid day, any other case at its cap
+static double testEndSeconds(int c) {
+    if (c == RaidTunnel || c == RaidCity) return RAID_TOWN_DAYS * 24.0 * GAME_HOUR_LIVE;
+    if (c == RaidDefense || c == RaidAttack) return ((double)RAID_LAST_DAY * 24.0 + RAID_TO_HOUR - CASES[c].hour) * GAME_HOUR_LIVE;
+    return CASES[c].cap;
+}
+
+// The days a test's heading counts to: the town's, the sets' last raid day, else as many as its end takes
+static int testLastDay(int c) {
+    if (c == RaidTunnel || c == RaidCity) return RAID_TOWN_DAYS;
+    if (c == RaidDefense || c == RaidAttack) return RAID_LAST_DAY;
+    return std::max(1, (int)std::ceil(testEndSeconds(c) / (GAME_HOUR_LIVE * 24.0) - 1e-9));
+}
+
+// Live seconds a real second: over the samples kept (about the last TEST_PACE_KEPT real seconds), else since the case was set out
+static double testPaceNow(double live, Uint64 realStart) {
+    if (testPace.size() >= 2 && testPace.back().first > testPace.front().first) {
+        return (testPace.back().second - testPace.front().second) * 1000.0 / (double)(testPace.back().first - testPace.front().first);
+    }
+    const double realS = (double)(SDL_GetTicks() - realStart) / 1000.0;
+    return realS > 0.0 ? live / realS : 0.0;
+}
+
+// A stretch of real time as the stats show it: 45 s, 3 min 05 s, 2 h 10 min
+static std::string realTimeText(double seconds) {
+    const long s = std::max(0L, std::lround(seconds));
+    char two[8];
+    if (s < 60) return langf("UILABEL_DEBUG_TIME_S", { std::to_string(s) });
+    if (s < 3600) {
+        std::snprintf(two, sizeof two, "%02ld", s % 60);
+        return langf("UILABEL_DEBUG_TIME_MIN_S", { std::to_string(s / 60), std::string(two) });
+    }
+    std::snprintf(two, sizeof two, "%02ld", s / 60 % 60);
+    return langf("UILABEL_DEBUG_TIME_H_MIN", { std::to_string(s / 3600), std::string(two) });
+}
+
+// The real time the current test may take: what `test <name> <seconds>` gave; raid.city drawn, hours (it is there to be watched at x4);
+// the other raid tests, and raid.city stats only, RAID_REAL_MOST_MS; any other case 3 minutes
+double App::testRealMostMs() const {
+    if (tests.realMostMs > 0.0) return tests.realMostMs;
+    if (RAID_CITY_WATCH && tests.current == RaidCity && !tests.statsOnly) return 4.0 * 3600000.0;
+    return tests.plain ? RAID_REAL_MOST_MS : TEST_REAL_MOST_MS;
+}
+
+// Real seconds the test still has: to its end at the pace of the last few real seconds, or to its real-time limit if that comes first
+double App::testToGoSeconds() {
+    const double realS = (double)(SDL_GetTicks() - tests.realStart) / 1000.0;
+    const double toLimit = std::max(0.0, testRealMostMs() / 1000.0 - realS);
+    const double pace = testPaceNow(debugRoom.liveSeconds, tests.realStart);
+    if (pace <= 0.0) return toLimit;
+    return std::min(toLimit, std::max(0.0, testEndSeconds(tests.current) - debugRoom.liveSeconds) / pace);
+}
+
+std::string App::testProgress() {
+    if (!tests.running) return "no test running";
+    const double realS = (double)(SDL_GetTicks() - tests.realStart) / 1000.0;
+    char line[360];
+    std::snprintf(line, sizeof line, "%s: %.1f of %.0f game h, %.0f real s, %.1f game h a real minute; about %.0f real s to go (it stops at %.0f real s at most): ",
+                  CASES[tests.current].name, debugRoom.liveSeconds / GAME_HOUR_LIVE, testEndSeconds(tests.current) / GAME_HOUR_LIVE, realS,
+                  testPaceNow(debugRoom.liveSeconds, tests.realStart) * 60.0 / GAME_HOUR_LIVE, testToGoSeconds(), testRealMostMs() / 1000.0);
+    return line + tests.state.note;
+}
+
+float App::raidProgressHeight(bool statsLine) { return ((statsLine ? 4.2f : 2.8f) + 0.5f) * renderer.uiTextHeight("Ag"); }
+
+// The heading of a raid test's stats: the case, its day of its days, its real time and pace; about how long it has to go and the most it
+// may take; with statsLine, what stats only does; then a bar of how far through its days it is, a mark at each day. The y under it
+float App::drawRaidProgress(float x, float y, float w, bool statsLine) {
+    const float th = renderer.uiTextHeight("Ag");
+    const RGBA grey{ 0.7f, 0.7f, 0.7f, 1.0f };
+    const double dayS = GAME_HOUR_LIVE * 24.0, end = testEndSeconds(tests.current);
+    const double realS = (double)(SDL_GetTicks() - tests.realStart) / 1000.0;
+    const int lastDay = testLastDay(tests.current), day = std::min(lastDay, (int)(debugRoom.liveSeconds / dayS) + 1);
+    char speed[32];
+    std::snprintf(speed, sizeof speed, "%.1f", testPaceNow(debugRoom.liveSeconds, tests.realStart) * 60.0 / dayS);
+    renderer.drawUiText(langf("UILABEL_DEBUG_RAID_PROGRESS", { std::string(CASES[tests.current].name), std::to_string(day), std::to_string(lastDay),
+                                                               std::to_string((int)realS), std::string(speed) }), x, y, theme::TEXT);
+    renderer.drawUiText(langf("UILABEL_DEBUG_RAID_TO_GO", { realTimeText(testToGoSeconds()), realTimeText(testRealMostMs() / 1000.0) }), x, y + 1.4f * th, grey);
+    if (statsLine) renderer.drawUiText(lang("UILABEL_DEBUG_RAID_STATS_ONLY"), x, y + 2.8f * th, grey);
+    const float by = y + (statsLine ? 4.2f : 2.8f) * th, bh = 0.5f * th;
+    renderer.drawRect(Rect{ x, by, w, bh }, RGBA{ 1.0f, 1.0f, 1.0f, 0.1f });
+    renderer.drawRect(Rect{ x, by, w * (float)std::clamp(debugRoom.liveSeconds / end, 0.0, 1.0), bh }, RGBA{ 0.45f, 0.72f, 0.38f, 1.0f });
+    for (int d = 1; d * dayS < end; ++d) {
+        const float lx = x + w * (float)(d * dayS / end);
+        renderer.drawLine2D(lx, by, lx, by + bh, 1.0f, RGBA{ 0.0f, 0.0f, 0.0f, 0.7f });
+    }
+    return by + bh;
+}
+
+// raid.tunnel and raid.city: a line each for the share of barrels and of items taken and of doors broken, a point each game hour over the
+// run's days, each named down the right with its figures now
+void App::drawRaidTown(float x, float y, float w, float h) {
+    const RaidTownRun& tw = raidRun.town;
+    const float pad = 6.0f;
+    const RGBA grey{ 0.7f, 0.7f, 0.7f, 1.0f };
+    renderer.drawRect(Rect{ x, y, w, h }, RGBA{ 0.0f, 0.0f, 0.0f, 0.85f });
+    const std::string title = lang("UILABEL_DEBUG_RAID_TOWN_GRAPH");
+    const float th = renderer.uiTextHeight(title);
+    renderer.drawUiText(title, x + pad, y + pad, theme::TEXT);
+    struct Series {
+        const std::vector<float>* line;
+        RGBA c;
+        std::string name;
+    };
+    const Series series[] = {
+        { &tw.barrelsLine, RGBA{ 0.96f, 0.76f, 0.3f, 1.0f }, langf("UILABEL_DEBUG_RAID_TOWN_BARRELS", { std::to_string(tw.barrels), std::to_string(tw.barrelsAll) }) },
+        { &tw.itemsLine, RGBA{ 0.42f, 0.76f, 0.96f, 1.0f },
+          langf("UILABEL_DEBUG_RAID_TOWN_ITEMS", { std::to_string(tw.items), std::to_string(tw.itemsAll), std::to_string(tw.piles) }) },
+        { &tw.doorsLine, RGBA{ 0.95f, 0.42f, 0.36f, 1.0f },
+          langf("UILABEL_DEBUG_RAID_TOWN_DOORS", { std::to_string(std::max(0, tw.doorsAll - tw.doorsStanding)), std::to_string(tw.doorsAll), std::to_string(tw.walls) }) },
+    };
+    float legendW = 0.0f;
+    for (const Series& s : series) legendW = std::max(legendW, renderer.uiTextWidth(s.name));
+    const float axisW = renderer.uiTextWidth("100%") + 6.0f;
+    const float gx = x + pad + axisW, gy = y + 2.0f * pad + th, gw = std::max(40.0f, w - 4.0f * pad - axisW - legendW), gh = h - 3.0f * pad - 2.0f * th;
+    const float hoursAll = (float)(RAID_TOWN_DAYS * 24);
+    renderer.drawRect(Rect{ gx, gy, gw, gh }, RGBA{ 1.0f, 1.0f, 1.0f, 0.06f });
+    for (int pc = 0; pc <= 100; pc += 25) {   // a line each quarter; none, half and all named
+        const float ly = gy + gh * (1.0f - (float)pc / 100.0f);
+        renderer.drawLine2D(gx, ly, gx + gw, ly, 1.0f, RGBA{ 1.0f, 1.0f, 1.0f, pc % 50 == 0 ? 0.15f : 0.07f });
+        if (pc % 50 != 0) continue;
+        const std::string label = std::to_string(pc) + "%";
+        renderer.drawUiText(label, gx - 4.0f - renderer.uiTextWidth(label), ly - 0.5f * th, grey);
+    }
+    // Each day named under its middle (every other day when they don't fit), a line at its end
+    const float dayW = gw / (float)RAID_TOWN_DAYS;
+    const int every = dayW >= renderer.uiTextWidth(langf("UILABEL_DEBUG_RAID_DAY", { std::to_string(RAID_TOWN_DAYS) })) + 10.0f ? 1 : 2;
+    for (int d = 1; d <= RAID_TOWN_DAYS; ++d) {
+        const float x0 = gx + dayW * (float)(d - 1), x1 = x0 + dayW;
+        if (d < RAID_TOWN_DAYS) renderer.drawLine2D(x1, gy, x1, gy + gh, 1.0f, RGBA{ 1.0f, 1.0f, 1.0f, 0.12f });
+        if ((d - 1) % every != 0) continue;
+        const std::string label = langf("UILABEL_DEBUG_RAID_DAY", { std::to_string(d) });
+        renderer.drawUiText(label, 0.5f * (x0 + x1) - 0.5f * renderer.uiTextWidth(label), gy + gh + 2.0f, grey);
+    }
+    // The lines, each a little off the next so equal ones (none of each at the start) show as a band of both colors
+    float ly = gy;
+    for (size_t si = 0; si < std::size(series); ++si) {
+        const Series& s = series[si];
+        const std::vector<float>& line = *s.line;
+        const float off = 2.0f * ((float)si - 1.0f);
+        for (size_t k = 1; k < line.size(); ++k) {
+            const float xa = gx + gw * (float)(k - 1) / hoursAll, xb = gx + gw * (float)k / hoursAll;
+            renderer.drawLine2D(xa, gy + gh * (1.0f - line[k - 1] / 100.0f) + off, xb, gy + gh * (1.0f - line[k] / 100.0f) + off, 2.0f, s.c);
+        }
+        renderer.drawUiText(s.name, gx + gw + 2.0f * pad, ly, s.c);
+        ly += 1.3f * th;
+    }
+}
+
+// raid.tunnel and raid.city: their figures now, a row each, and when the run ends
+void App::drawRaidTownFigures(float x, float y, float w) {
+    const RaidTownRun& tw = raidRun.town;
+    const float pad = 6.0f, rowH = 1.35f * renderer.uiTextHeight("Ag");
+    auto n = [](int v) { return std::to_string(v); };
+    const std::string rows[] = {
+        langf("UILABEL_DEBUG_RAID_TOWN_BARRELS", { n(tw.barrels), n(tw.barrelsAll) }),
+        langf("UILABEL_DEBUG_RAID_TOWN_ITEMS", { n(tw.items), n(tw.itemsAll), n(tw.piles) }),
+        langf("UILABEL_DEBUG_RAID_TOWN_DOORS", { n(std::max(0, tw.doorsAll - tw.doorsStanding)), n(tw.doorsAll), n(tw.walls) }),
+        langf("UILABEL_DEBUG_RAID_TOWN_BOMBS", { n(tw.planted), n(tw.given) }),
+        langf("UILABEL_DEBUG_RAID_TOWN_RAIDERS", { n(tw.bombers), n(tw.carriers), n(tw.downed), n(tw.downedByOwn), n(tw.dead) }),
+        langf("UILABEL_DEBUG_RAID_TOWN_CARRIERS", { n(tw.toStore), n(tw.carrying), n(tw.wagonHome), n(tw.idle) }),
+        langf("UILABEL_DEBUG_RAID_TOWN_WAGONS", { n(tw.wagonLoads) }),
+        langf("UILABEL_DEBUG_RAID_TOWN_TARGET", { n(tw.buildings), n(tw.pieces), n(tw.storeys) }),
+        langf("UILABEL_DEBUG_RAID_TOWN_ENDS", { n(RAID_TOWN_DAYS), n(RAID_TOWN_BROKEN_DAY) }),
+    };
+    static_assert(sizeof rows / sizeof rows[0] == RAID_TOWN_FIGURE_ROWS, "a row each");
+    renderer.drawRect(Rect{ x, y, w, rowH * (float)RAID_TOWN_FIGURE_ROWS + 2.0f * pad }, RGBA{ 0.0f, 0.0f, 0.0f, 0.85f });
+    for (int r = 0; r < RAID_TOWN_FIGURE_ROWS; ++r) {
+        const bool last = r == RAID_TOWN_FIGURE_ROWS - 1;
+        renderer.drawUiText(rows[r], x + pad, y + pad + rowH * (float)r, last ? RGBA{ 0.7f, 0.7f, 0.7f, 1.0f } : theme::TEXT);
+    }
+}
 
 // The raid graph: two panels side by side in the box given, each set's line in its faction's color, a point each game hour, the
 // strategies named down the right. The left one, the defenders' items kept; the right one, the raiders' take
@@ -3031,27 +3353,85 @@ void App::drawRaidPanels(float x, float y, float w, float h) {
     panel(x + panelW + gap, "UILABEL_DEBUG_RAID_TAKEN", false);
 }
 
-// While a raid test is drawn: the graph along the bottom, over the world (F3: stats only)
+// While a raid test is drawn: how far it is and how long it has to go with a Stats Only button, and its graph along the bottom, over the
+// world (F3 or the button: stats only)
+constexpr float RAID_GRAPH_H = 220.0f;
 void App::drawRaidGraph() {
-    if (raidRun.sets.empty()) return;
-    const float w = std::min(1120.0f, (float)winW - 16.0f), h = 220.0f;
-    drawRaidPanels(8.0f, (float)winH - h - 44.0f, w, h);
+    if (raidRun.sets.empty() && !raidRun.town.on) return;
+    const Rect box = raidHeadingBox();
+    renderer.drawRect(box, RGBA{ 0.0f, 0.0f, 0.0f, 0.85f });
+    const Rect stats = raidStatsButton();
+    drawRaidProgress(box.x + 6.0f, box.y + 6.0f, box.w - 12.0f, false);
+    drawRaidButton(stats, lang("UILABEL_DEBUG_RAID_STATS_BUTTON"), false);
+    const float gy = box.y + box.h + 4.0f;
+    if (raidRun.sets.empty()) drawRaidTown(box.x, gy, box.w, RAID_GRAPH_H);
+    else drawRaidPanels(box.x, gy, box.w, RAID_GRAPH_H);
 }
 
-// Stats only: no world. How far the run is, the graph across the top half, and a row for each set, best first
+Rect App::raidHeadingBox() {
+    const float w = std::min(1120.0f, (float)winW - 16.0f), h = raidProgressHeight(false) + 12.0f;
+    return Rect{ 8.0f, (float)winH - RAID_GRAPH_H - 44.0f - 4.0f - h, w, h };
+}
+
+// The heading's text is on the left; the button in its top right corner, clear of the bar under the text
+Rect App::raidStatsButton() {
+    const Rect box = raidHeadingBox();
+    const std::string label = lang("UILABEL_DEBUG_RAID_STATS_BUTTON");
+    const float w = renderer.uiTextWidth(label) + 24.0f, h = renderer.uiTextHeight(label) + 10.0f;
+    return Rect{ box.x + box.w - 6.0f - w, box.y + 6.0f, w, h };
+}
+
+// Stats only's buttons along the top right: Designs (the sets' runs only) at the edge, then Show the World, then Sound
+Rect App::raidWorldButton() {
+    const std::string label = lang("UILABEL_DEBUG_RAID_SHOW_WORLD");
+    const float w = renderer.uiTextWidth(label) + 24.0f, h = renderer.uiTextHeight(label) + 12.0f;
+    const float right = raidRun.sets.empty() ? (float)winW - 12.0f : raidDesignsButton().x - 8.0f;
+    return Rect{ right - w, 12.0f, w, h };
+}
+
+Rect App::raidSoundButton() {
+    const std::string a = lang("UILABEL_DEBUG_RAID_SOUND_OFF"), b = lang("UILABEL_DEBUG_RAID_SOUND_ON");
+    const float w = std::max(renderer.uiTextWidth(a), renderer.uiTextWidth(b)) + 24.0f, h = renderer.uiTextHeight(a) + 12.0f;
+    return Rect{ raidWorldButton().x - 8.0f - w, 12.0f, w, h };
+}
+
+void App::drawRaidButton(const Rect& b, const std::string& label, bool on) {
+    renderer.drawRect(b, on ? RGBA{ 0.35f, 0.45f, 0.25f, 1.0f } : RGBA{ 0.2f, 0.22f, 0.28f, 1.0f });
+    renderer.drawUiText(label, b.x + 0.5f * (b.w - renderer.uiTextWidth(label)), b.y + 0.5f * (b.h - renderer.uiTextHeight(label)), theme::TEXT);
+}
+
+bool App::pressOnRaidButtons(float x, float y) {
+    if (!tests.running || !tests.plain || !debugRoom.active) return false;
+    if (statsOnlyNow()) {
+        if (raidSoundButton().contains(x, y)) tests.statsSound = !tests.statsSound;
+        else if (raidWorldButton().contains(x, y)) tests.statsOnly = false;
+        else if (!raidRun.sets.empty() && raidDesignsButton().contains(x, y)) tests.showDesigns = !tests.showDesigns;
+        else return false;
+    } else {
+        if ((raidRun.sets.empty() && !raidRun.town.on) || !raidStatsButton().contains(x, y)) return false;
+        tests.statsOnly = true;
+    }
+    playSfx(Sfx::UiClick);
+    return true;
+}
+
+// Stats only: no world. How far the run is and how long it has to go, from the first frame; then the sets' graph across the top half
+// and a row for each set, best first, or the town's (raid.tunnel, raid.city) graph and its figures
 void App::drawRaidStats() {
-    if (raidRun.sets.empty()) return;
+    const float m = 12.0f, th = renderer.uiTextHeight("Ag");
+    const float top = drawRaidProgress(m, m, (float)winW - 2.0f * m, true) + m;
+    // Sound (off until turned on) and Show the World, top right, from the first frame
+    drawRaidButton(raidSoundButton(), lang(tests.statsSound ? "UILABEL_DEBUG_RAID_SOUND_ON" : "UILABEL_DEBUG_RAID_SOUND_OFF"), tests.statsSound);
+    drawRaidButton(raidWorldButton(), lang("UILABEL_DEBUG_RAID_SHOW_WORLD"), false);
+    if (raidRun.sets.empty()) {
+        if (!raidRun.town.on) return;   // still being set out
+        const float figuresH = 1.35f * th * (float)RAID_TOWN_FIGURE_ROWS + 12.0f;
+        const float graphH = std::clamp((float)winH - top - figuresH - 2.0f * m, 140.0f, 0.55f * (float)winH);
+        drawRaidTown(m, top, (float)winW - 2.0f * m, graphH);
+        drawRaidTownFigures(m, top + graphH + m, (float)winW - 2.0f * m);
+        return;
+    }
     const bool defending = (CaseId)tests.current == RaidDefense;
-    const float m = 12.0f;
-    const double realS = (double)(SDL_GetTicks() - tests.realStart) / 1000.0;
-    const double gameDays = debugRoom.liveSeconds / (GAME_HOUR_LIVE * 24.0);
-    char speed[32];
-    std::snprintf(speed, sizeof speed, "%.1f", realS > 0.0 ? gameDays / realS * 60.0 : 0.0);
-    const std::string head = langf("UILABEL_DEBUG_RAID_PROGRESS", { std::string(CASES[tests.current].name), std::to_string((int)gameDays + 1),
-                                                                     std::to_string(RAID_LAST_DAY), std::to_string((int)realS), speed });
-    renderer.drawUiText(head, m, m, theme::TEXT);
-    renderer.drawUiText(lang("UILABEL_DEBUG_RAID_STATS_ONLY"), m, m + 1.4f * renderer.uiTextHeight(head), RGBA{ 0.7f, 0.7f, 0.7f, 1.0f });
-    const float top = m + 3.0f * renderer.uiTextHeight(head);
     const float graphH = std::max(140.0f, (raidRun.sets.size() > 12 ? 0.3f : 0.45f) * (float)winH);
     drawRaidPanels(m, top, (float)winW - 2.0f * m, graphH);
     // The table: best first (still in by items lost, then out, the later the better)
@@ -3066,7 +3446,7 @@ void App::drawRaidStats() {
                            "UILABEL_DEBUG_RAID_COL_TAKEN", "UILABEL_DEBUG_RAID_COL_BROKEN", "UILABEL_DEBUG_RAID_COL_OUT" };
     const int COLS = 7;
     const float y0 = top + graphH + m;
-    const float rowH = 1.3f * renderer.uiTextHeight(head);
+    const float rowH = 1.3f * th;
     // As many tables side by side as it takes for every row to fit under the graph (32 sets: two)
     const int fit = std::max(1, (int)(((float)winH - y0 - 8.0f) / rowH) - 1);
     const int tables = std::clamp(((int)order.size() + fit - 1) / fit, 1, 3), perTable = ((int)order.size() + tables - 1) / tables;
@@ -3092,10 +3472,7 @@ void App::drawRaidStats() {
     }
     // The Designs button, and the plans over the right half when it is on
     if (tests.showDesigns) drawRaidDesigns();
-    const Rect b = raidDesignsButton();
-    renderer.drawRect(b, tests.showDesigns ? RGBA{ 0.35f, 0.45f, 0.25f, 1.0f } : RGBA{ 0.2f, 0.22f, 0.28f, 1.0f });
-    const std::string label = lang(tests.showDesigns ? "UILABEL_DEBUG_RAID_DESIGNS_HIDE" : "UILABEL_DEBUG_RAID_DESIGNS");
-    renderer.drawUiText(label, b.x + 0.5f * (b.w - renderer.uiTextWidth(label)), b.y + 0.5f * (b.h - renderer.uiTextHeight(label)), theme::TEXT);
+    drawRaidButton(raidDesignsButton(), lang(tests.showDesigns ? "UILABEL_DEBUG_RAID_DESIGNS_HIDE" : "UILABEL_DEBUG_RAID_DESIGNS"), tests.showDesigns);
 }
 
 Rect App::raidDesignsButton() {
@@ -3107,7 +3484,7 @@ Rect App::raidDesignsButton() {
 constexpr uint64_t RAID_DESIGN_CYCLE_MS = 5000, RAID_DESIGN_HOLD_MS = 20000;
 
 Rect App::raidDesignsPanel() {
-    const float m = 12.0f, top = m + 3.0f * renderer.uiTextHeight("Ag");
+    const float m = 12.0f, top = m + raidProgressHeight(true) + m;   // under the heading (drawRaidProgress)
     return Rect{ 0.5f * (float)winW, top, 0.5f * (float)winW - m, (float)winH - top - m };
 }
 

@@ -1963,12 +1963,16 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
     plan.name = "raid_city";
     std::mt19937 rng(seed);
     auto roll = [&](int lo, int hi) { return hi <= lo ? lo : lo + (int)(rng() % (unsigned)(hi - lo + 1)); };
+    std::mt19937 madeOf(seed * 2654435761u + 0x5bd1e995u);   // the buildings' materials: rolls of their own, the layout's untouched
     using Tile = std::pair<int, int>;
     std::set<Tile> road;
     std::vector<std::tuple<PropKind, int, int, int>> pieces;   // kind, x, z, level, before the shift into the plan's tiles
+    std::vector<int> pieceMade;                                // each piece's material (PlanPiece::material)
     std::set<std::tuple<int, int, int, int>> have;
     auto put = [&](PropKind k, int x, int z, int level = 0) {
-        if (have.insert({ (int)k, x, z, level }).second) pieces.push_back({ k, x, z, level });
+        if (!have.insert({ (int)k, x, z, level }).second) return;
+        pieces.push_back({ k, x, z, level });
+        pieceMade.push_back(-1);
     };
     std::vector<PlanPiece> torches;   // already in the town's tiles, facing their way (yaw): Wall Torches, seats
     int storeysMost = 1;
@@ -2064,7 +2068,13 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
         }
         BuildingOut one;
         one.put = [&](PropKind k, int x, int z, int level) { put(k, x, z, level); };
+        const size_t first = pieces.size();
         designBuilding(rng, w, d, at, BuildingGenes{}, one);
+        // What it is made of, by what it is for
+        const BuildMaterial made = townMaterial(one.purpose, (int)(madeOf() % 100u));
+        for (size_t i = first; i < pieces.size(); ++i) pieceMade[i] = (int)made;
+        for (PlanPiece& p : one.turned) p.material = (int)made;
+        ++out.built[(int)made];
         out.doors += one.doors;
         out.storeSpots += one.storeSpots;
         storeysMost = std::max(storeysMost, one.storeys);
@@ -2106,7 +2116,11 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
     plan.d = Mz - mz + 1;
     plan.floors = storeysMost;
     out.floors = storeysMost;
-    for (const auto& [k, x, z, level] : pieces) plan.pieces.push_back(piece(k, x - mx, z - mz, level));
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        const auto& [k, x, z, level] = pieces[i];
+        plan.pieces.push_back(piece(k, x - mx, z - mz, level));
+        plan.pieces.back().material = pieceMade[i];
+    }
     for (PlanPiece p : torches) {
         p.x -= (float)mx;
         p.z -= (float)mz;
@@ -2120,10 +2134,44 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
     for (Tile& t : trees) t = { t.first - mx, t.second - mz };
     return out;
 }
+BuildMaterial townMaterial(int purpose, int roll) {
+    // Of rolls 0 to 99: Dragon Crystal below the first, iron below the second, stone below the third, wood the rest
+    static const int ODDS[(int)BuildingPurpose::Count][3] = {
+        { 0, 10, 50 },     // Store
+        { 40, 80, 100 },   // Vault
+        { 15, 55, 90 },    // Armory
+        { 0, 0, 25 },      // Barracks
+        { 0, 10, 45 },     // Workshop
+        { 0, 0, 30 },      // Hall
+        { 0, 0, 20 },      // Pantry
+        { 10, 25, 50 },    // Decoy: as tough-looking as what it stands in for
+        { 0, 0, 20 },      // Cottage
+        { 0, 0, 20 },      // Kitchen
+        { 0, 20, 60 },     // Guardhouse
+    };
+    if (purpose < 0 || purpose >= (int)BuildingPurpose::Count) return BuildMaterial::Wood;
+    const int* o = ODDS[purpose];
+    return roll < o[0] ? BuildMaterial::Crystal : roll < o[1] ? BuildMaterial::Iron : roll < o[2] ? BuildMaterial::Stone : BuildMaterial::Wood;
+}
+
 int buildPlanNow(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int faction, BuildMaterial material) {
+    auto madeOf = [&](const PlanPiece& p) {
+        return p.material >= 0 && p.material < (int)BuildMaterial::Count ? (BuildMaterial)p.material : material;
+    };
     int missed = 0;
-    for (const PlanRect& r : planFoundationRects(plan)) {
-        if (placeFoundation(w, t, x + r.x0, z + r.z0, x + r.x1, z + r.z1, faction, material) == NO_OBJECT) ++missed;
+    // The foundation: each material's tiles in rectangles of their own
+    std::map<int, BuildPlan> grounds;
+    for (const PlanPiece& p : plan.pieces) {
+        if (!propInfo(p.kind).foundation) continue;
+        BuildPlan& g = grounds[(int)madeOf(p)];
+        g.w = plan.w;
+        g.d = plan.d;
+        g.pieces.push_back(p);
+    }
+    for (const auto& [m, ground] : grounds) {
+        for (const PlanRect& r : planFoundationRects(ground)) {
+            if (placeFoundation(w, t, x + r.x0, z + r.z0, x + r.x1, z + r.z1, faction, (BuildMaterial)m) == NO_OBJECT) ++missed;
+        }
     }
     finishAllBlueprints(w, t);
     for (int stage = 1; stage < planStageCount(plan); ++stage) {
@@ -2141,7 +2189,7 @@ int buildPlanNow(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int 
             const bool structure = info.wallRule || info.door || p.kind == PropKind::Ladder || p.kind == PropKind::UpperFloor;
             if (!structure && !info.trap) placed = placeBuiltProp(w, t, p.kind, (float)tx + 0.5f, (float)tz + 0.5f, p.yaw, faction, p.level);
             else if (info.trap) placed = placeCostedProp(w, t, p.kind, (float)tx + 0.5f, (float)tz + 0.5f, 0.0f, faction, p.level);
-            else placed = placePiece(w, t, p.kind, tx, tz, faction, takesMaterial(p.kind) ? material : BuildMaterial::Wood, p.level, 0);
+            else placed = placePiece(w, t, p.kind, tx, tz, faction, takesMaterial(p.kind) ? madeOf(p) : BuildMaterial::Wood, p.level, 0);
             if (placed == NO_OBJECT) ++missed;
             if (placed != NO_OBJECT && !w.has<Owner>(placed)) w.add(placed, Owner{ faction });
         }

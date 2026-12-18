@@ -115,6 +115,47 @@ void App::controlReply(const std::string& command, const std::string& answer) {
 
 void App::controlFrame() {
     if (!control.on) return;
+    // What was added to in.txt since the last look
+    std::error_code ec;
+    const std::string inPath = control.dir + "/in.txt";
+    const auto size = std::filesystem::exists(inPath, ec) ? (unsigned long long)std::filesystem::file_size(inPath, ec) : 0ull;
+    if (size < control.readTo) control.readTo = 0;   // the file was emptied: read it from the top
+    if (size > control.readTo) {
+        std::ifstream in(inPath, std::ios::binary);
+        in.seekg((std::streamoff)control.readTo);
+        std::string fresh((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        control.readTo += fresh.size();
+        control.partial += fresh;
+    }
+    // A picture taken while a test runs: answered once it is written
+    if (!control.shotWaiting.empty() && !screenshotPending && ++control.shotFrames >= 2) {
+        controlReply(control.shotWaiting, "screenshots/" + capture.name + ".png");
+        capture.name.clear();   // F12 names its own again
+        control.shotWaiting.clear();
+    }
+    // While a test runs, `progress` (how far it is, how long it has to go) and `shot` (a picture of the screen as it is) are answered out
+    // of turn; every other command waits for the test's answer
+    if (tests.running && control.waiting.rfind("test", 0) == 0) {
+        size_t from = 0;
+        for (size_t end = control.partial.find('\n'); end != std::string::npos; end = control.partial.find('\n', from)) {
+            std::string line = control.partial.substr(from, end - from);
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+            const bool shot = (line == "shot" || line.rfind("shot ", 0) == 0) && control.shotWaiting.empty() && !screenshotPending;
+            if (line != "progress" && !shot) {
+                from = end + 1;
+                continue;
+            }
+            control.partial.erase(from, end + 1 - from);
+            if (!shot) {
+                controlReply(line, testProgress());
+                continue;
+            }
+            capture.name = line.size() > 5 ? line.substr(5) : std::string("control");
+            screenshotPending = true;
+            control.shotWaiting = line;
+            control.shotFrames = 0;
+        }
+    }
     // A command that answers later: a run until it pauses, a screenshot once it is written
     if (!control.waiting.empty()) {
         if (control.waiting.rfind("run", 0) == 0 || control.waiting.rfind("replay", 0) == 0) {
@@ -130,18 +171,6 @@ void App::controlFrame() {
             capture.name.clear();   // F12 names its own again
         }
         control.waiting.clear();
-    }
-    std::error_code ec;
-    const std::string inPath = control.dir + "/in.txt";
-    const auto size = std::filesystem::exists(inPath, ec) ? (unsigned long long)std::filesystem::file_size(inPath, ec) : 0ull;
-    if (size < control.readTo) control.readTo = 0;   // the file was emptied: read it from the top
-    if (size == control.readTo && control.partial.empty()) return;
-    if (size > control.readTo) {
-        std::ifstream in(inPath, std::ios::binary);
-        in.seekg((std::streamoff)control.readTo);
-        std::string fresh((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        control.readTo += fresh.size();
-        control.partial += fresh;
     }
     // One whole line at a time; a command that waits holds the rest back until it has answered
     while (control.waiting.empty()) {
@@ -182,10 +211,12 @@ std::string App::controlCommand(const std::string& line) {
         return std::string("stats only ") + (tests.statsOnly ? "on" : "off");
     }
     if (verb == "test") {
-        // test list; test <name>, test <area> (felling, perimeter, roles, alarm, sanity) or test all: answered once they have run
+        // test list; test <name>, test <area> (felling, perimeter, roles, alarm, sanity) or test all: answered once they have run.
+        // test <name> <seconds>: each case stops (failed) once it has run that many real seconds
         std::string which;
-        words >> which;
-        const std::string answer = testCommand(which);
+        int seconds = 0;
+        words >> which >> seconds;
+        const std::string answer = testCommand(which, std::max(0, seconds));
         if (answer.empty()) control.waiting = line;
         return answer;
     }
@@ -510,9 +541,12 @@ std::string App::controlCommand(const std::string& line) {
         mix(d.floors);
         char hex[32];
         std::snprintf(hex, sizeof(hex), "%016llx", (unsigned long long)h);
+        // (The buildings' materials are not in the hash: they have rolls of their own, and the layout is what it checks)
         return "seed " + std::to_string(seed) + ": " + d.plan.name + ", " + std::to_string(d.plan.pieces.size()) + " pieces, " + std::to_string(d.doors) + " doors, " +
                std::to_string(d.floors) + " floors, " + std::to_string(d.storeSpots) + " barrels, " + std::to_string(planUnheldFloors(d.plan)) +
-               " floor tiles unheld, hash " + hex;
+               " floor tiles unheld, hash " + hex + "; buildings wood " + std::to_string(d.built[(int)BuildMaterial::Wood]) + ", stone " +
+               std::to_string(d.built[(int)BuildMaterial::Stone]) + ", iron " + std::to_string(d.built[(int)BuildMaterial::Iron]) + ", crystal " +
+               std::to_string(d.built[(int)BuildMaterial::Crystal]);
     }
     // catalog: the 64 catalog buildings (building_designs.h), one line each: its size, storeys, pieces, doors (and any connectRooms had
     // to add), pillars, floor tiles left unheld, and its furniture; catalog write: each written as a plan file in MAP/BLUEPRINT

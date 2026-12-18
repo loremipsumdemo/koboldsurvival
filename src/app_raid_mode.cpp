@@ -564,17 +564,27 @@ std::string App::raidReport() {
     const Storage* barrel = world.get<Storage>(rm.barrel);
     out += "\n  raiders " + std::to_string(raiders) + ", pulling Wagons " + std::to_string(pulling) + "; Raider Barrel store " +
            (barrel ? std::to_string(barrel->slots.size()) + " slots" : std::string("MISSING"));
-    // For tests that aim the camera: home, and the town's door and barrel nearest it
+    // For tests that aim the camera: home, and the town's door and barrel nearest it; its locked doors by material, the nearest of each
     if (const Transform* home = world.get<Transform>(rm.barrel)) {
-        ObjectId door = NO_OBJECT, store = NO_OBJECT;
-        float doorD = 1e9f, storeD = 1e9f;
+        constexpr int MADE = (int)BuildMaterial::Count;
+        static const char* const MADE_NAMES[MADE] = { "wood", "iron", "crystal", "stone" };   // BuildMaterial's order
+        ObjectId door = NO_OBJECT, store = NO_OBJECT, madeDoor[MADE];
+        float doorD = 1e9f, storeD = 1e9f, madeD[MADE];
+        int doors[MADE] = {}, ingots = 0;
+        for (int m = 0; m < MADE; ++m) madeDoor[m] = NO_OBJECT, madeD[m] = 1e9f;
         for (ObjectId e : world.view<Prop, Owner, Transform>()) {
             if (world.get<Owner>(e)->faction != rm.town) continue;
             const Transform* t = world.get<Transform>(e);
             const float d = std::hypot(t->x - home->x, t->z - home->z);
             const PropKind k = world.get<Prop>(e)->kind;
             if (world.has<Lock>(e) && d < doorD) door = e, doorD = d;
+            if (world.has<Lock>(e) && propInfo(k).door) {
+                const int m = std::clamp((int)materialOf(world, e), 0, MADE - 1);
+                ++doors[m];
+                if (d < madeD[m]) madeDoor[m] = e, madeD[m] = d;
+            }
             if (k == PropKind::Barrel && d < storeD) store = e, storeD = d;
+            if (const Storage* st = k == PropKind::Barrel ? world.get<Storage>(e) : nullptr) ingots += storedCount(*st);
         }
         auto where = [&](ObjectId e) {
             const Transform* t = world.get<Transform>(e);
@@ -584,6 +594,11 @@ std::string App::raidReport() {
         };
         out += "\n  home " + where(rm.barrel) + "; nearest locked door " + (door != NO_OBJECT ? where(door) : "none") + "; nearest barrel " +
                (store != NO_OBJECT ? where(store) : "none");
+        out += "\n  locked doors by material:";
+        for (int m : { 0, 3, 1, 2 }) {   // wood, stone, iron, crystal
+            out += std::string(" ") + MADE_NAMES[m] + " " + std::to_string(doors[m]) + (madeDoor[m] != NO_OBJECT ? " (nearest " + where(madeDoor[m]) + ")" : "") + ";";
+        }
+        out += " items in the town's barrels " + std::to_string(ingots);
     }
     for (const auto& [item, n] : rm.taken) out += "\n  taken " + std::to_string(n) + "x " + itemNameOf(item) + " (" + std::to_string(valueOf(item)) + " each)";
     if (raidUi.endShown) out += "\n  end window up: place " + std::to_string(raidUi.place) + " of " + std::to_string(raidUi.of);

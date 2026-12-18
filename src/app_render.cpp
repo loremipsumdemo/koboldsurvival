@@ -358,7 +358,9 @@ void App::drawFrameOverlays() {
                                        percentPrompt.error, mouseX, mouseY);
         }
     }
-    if (noticeSec > 0.0f && !menusHidden()) renderer.drawNotice(notice, winW, winH);
+    // An F12 picture's notice shows with the menus hidden too (it is how one knows the picture was saved), but never in the next
+    // F12 picture
+    if (noticeSec > 0.0f && (noticeIsShot ? !(screenshotPending && screenshotByKey) : !menusHidden())) renderer.drawNotice(notice, winW, winH);
     ++fpsFrames;
     if (const Uint64 at = SDL_GetTicks(); at - fpsSince >= 500) {
         fpsText = std::to_string((int)std::lround(fpsFrames * 1000.0 / (double)(at - fpsSince))) + " FPS";
@@ -408,8 +410,13 @@ void App::drawFrameOverlays() {
     if (screenshotPending) {
         screenshotPending = false;
         const std::string saved = saveScreenshot(window, capture.name);
-        // A picture run's screenshots follow one another, and none of them should show the notice of the one before
-        if (!capture.on && !capture.quit && !control.on) showNotice(saved.empty() ? std::string(lang("MISC_SCREENSHOT_FAILED")) : langf("MISC_SCREENSHOT_SAVED", { saved }));
+        // F12 always says where its picture went, in every mode and with a control or picture run going. Those runs' own pictures say
+        // nothing: they follow one another, and none of them should show the notice of the one before
+        if (screenshotByKey) {
+            showNotice(saved.empty() ? std::string(lang("MISC_SCREENSHOT_FAILED")) : langf("MISC_SCREENSHOT_SAVED", { "screenshots/" + saved }));
+            noticeIsShot = true;
+        }
+        screenshotByKey = false;
     }
 }
 

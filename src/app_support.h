@@ -31,6 +31,8 @@ private:
 };
 long long nowMs();
 void playSfx(Sfx s, float volume = 1.0f, float pan = 0.0f);
+// While set, playSfx plays nothing: a raid test in stats only with its Sound off (the simulation's noise at many times speed)
+void setSfxMuted(bool muted);
 int menuFontPercent(int uiScale, int windowH);
 
 struct UiFonts {

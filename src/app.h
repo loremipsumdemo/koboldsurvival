@@ -985,6 +985,8 @@ struct App : AppSession {
         std::string partial;          // a line not yet ended
         std::string waiting;          // the command whose answer waits (run <seconds>, shot), or empty
         int waitFrames = 0;
+        std::string shotWaiting;      // a shot asked for while a test runs (answered out of turn, once written), or empty
+        int shotFrames = 0;
         float pointerX = -1.0f, pointerY = -1.0f;   // hover X Y: where the game takes the pointer to be (the real one is not moved); -1: the real one
     };
     Control control;
@@ -1014,12 +1016,14 @@ struct App : AppSession {
         std::vector<int> queue;
         std::vector<std::string> results;
         Uint64 realStart = 0;    // SDL_GetTicks when the current case was set out
+        double realMostMs = 0.0;   // test <name> <seconds>: the real time each case may take; 0, its own (testRealMostMs)
         double hour = 12.0;      // the hour the case's scene starts at
         bool plain = false;      // the case draws the cheapest way (plain units, no clouds, plain ground): what is drawn does not matter to it
         bool plainThemed = false;   // the plain look's default theme is set (once, as a plain test starts)
         // Stats only (F3 in the Debug Room, or the control channel's `stats on`): a plain test draws no world, only its graph and a table
         // of how each side is doing, and gives the frame to the simulation instead (as many steps as fit in STATS_ONLY_FRAME_MS)
         bool statsOnly = false;
+        bool statsSound = false;    // stats only plays the game's sound (its Sound button); off, it is quiet. No other mode is muted
         bool showDesigns = false;   // stats only: each set's base plan drawn from above (the Designs button)
         // The plan shown: the next every RAID_DESIGN_CYCLE_MS, unless one was clicked in the last RAID_DESIGN_HOLD_MS
         int designShown = 0;
@@ -1046,6 +1050,7 @@ struct App : AppSession {
         State state;
     };
     TestRun tests;
+    bool statsMuted = false;   // the sound is off for stats only (applyAudio; set each frame in update)
     // The NPC sanity watch: NPC units that went on with something else for a while under threat (their village on alarm, a foe near)
     struct SanityWatch {
         std::map<ObjectId, int> badFor;   // game seconds each has been at it
@@ -1062,6 +1067,19 @@ struct App : AppSession {
     void drawRaidGraph();   // the raid tests' live graph: each set's defenders' items kept and raiders' take, by game hour
     void drawRaidStats();   // stats only: the graph full size and a table of each set
     void drawRaidPanels(float x, float y, float w, float h);
+    float drawRaidProgress(float x, float y, float w, bool statsLine);   // a raid test's day, pace, time to go and bar; the y under it
+    float raidProgressHeight(bool statsLine);
+    void drawRaidTown(float x, float y, float w, float h);   // raid.tunnel and raid.city: the share taken, by game hour
+    void drawRaidTownFigures(float x, float y, float w);
+    std::string testProgress();   // the control channel's `progress`: how far the test is and how long it has to go
+    Rect raidHeadingBox();        // drawn: the heading's box over the world, above the graph
+    Rect raidStatsButton();       // drawn: Stats Only, in the heading's box
+    Rect raidWorldButton();       // stats only: Show the World, top right
+    Rect raidSoundButton();       // stats only: Sound on or off, beside it
+    void drawRaidButton(const Rect& b, const std::string& label, bool on);
+    bool pressOnRaidButtons(float x, float y);   // a click on any of them (and Designs): whether it was one
+    double testRealMostMs() const;
+    double testToGoSeconds();
     Rect raidDesignsButton();   // stats only: the button that shows or hides the base plans, top right
     Rect raidDesignsPanel();                 // where the plans are drawn: the right half under the heading
     std::vector<Rect> raidDesignChips();     // a clickable name for each set's design, at the top of the panel
@@ -1073,7 +1091,7 @@ struct App : AppSession {
     void testStep();
     void startNextTest();
     void testFrame();
-    std::string testCommand(const std::string& which);
+    std::string testCommand(const std::string& which, double realMostSeconds = 0.0);
     std::string testSummary();
     void sanityTick();
     std::string sanityReport();
@@ -1191,6 +1209,7 @@ struct App : AppSession {
 
     bool running = true;
     bool screenshotPending = false;
+    bool screenshotByKey = false;   // the picture pending is F12's: it says where it went, whatever else is running
     float pressX = 0.0f, pressY = 0.0f;
     float lastX = 0.0f, lastY = 0.0f;
     std::string lastTitle;
@@ -1201,6 +1220,7 @@ struct App : AppSession {
 
     std::string notice;
     float noticeSec = 0.0f;
+    bool noticeIsShot = false;   // the notice says where an F12 picture went (shown with the menus hidden too, never in the next one)
 
     Uint64 lastTicks = 0;
     // Fades (FADE_NS long): the first screen and the game come up out of black, and a menu goes to black before the game

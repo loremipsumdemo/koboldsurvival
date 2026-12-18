@@ -120,10 +120,13 @@ long long nowMs() {
 }
 
 constexpr Uint64 SFX_REPEAT_GAP_MS = 50;
+static bool sfxMuted = false;
+void setSfxMuted(bool muted) { sfxMuted = muted; }
+
 void playSfx(Sfx s, float volume, float pan) {
     static Uint64 lastStart[(int)Sfx::Count] = {};
     static bool started[(int)Sfx::Count] = {};
-    if (volume <= 0.0f) return;
+    if (volume <= 0.0f || sfxMuted) return;
     const int i = (int)s;
     if (i >= 0 && i < (int)Sfx::Count) {
         const Uint64 now = SDL_GetTicks();

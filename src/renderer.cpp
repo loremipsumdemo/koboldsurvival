@@ -190,7 +190,7 @@ in float vHue;
 in vec3 vWorld;
 in vec3 vNormal;
 uniform sampler2D uTex;
-uniform sampler2D uGrain;   // a building material's gray texture around 0.5, tiling; on unit 1
+uniform sampler2D uGrain;   // a building material's texture around 0.5 (gray, or tinted: rusty metal), tiling; on unit 1
 uniform float uGrainOn;     // 1 for building pieces, 0 for everything else
 uniform float uPlain;       // 1: shapes only, flat gray (no colors from the texture, no grain): the cheapest look (setPlainUnits)
 uniform float uGrainTile;   // world units one copy of the texture covers
@@ -217,7 +217,7 @@ void main() {
         if (n.y >= n.x && n.y >= n.z) p = vWorld.xz;        // floors and tops: grain along z
         else if (n.x >= n.z) p = vec2(vWorld.z, vWorld.y);  // walls facing x: grain upright
         else p = vec2(vWorld.x, vWorld.y);                  // walls facing z: grain upright
-        float g = texture(uGrain, p / uGrainTile).r;
+        vec3 g = texture(uGrain, p / uGrainTile).rgb;
         c.rgb = clamp(c.rgb * (g * 2.0), 0.0, 1.0);
     }
     // A copy with no faction color (every prop) or at full saturation (nearly everything) leaves its colors as they are: the mixes

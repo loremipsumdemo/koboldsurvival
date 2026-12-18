@@ -40,6 +40,7 @@ void designBuilding(std::mt19937& rng, int w, int d, const std::function<std::pa
     propKindNamed("BombMachine", bombMachine);
     propKindNamed("WallTorch", torch);
     const int kind = genes.purpose >= 0 ? genes.purpose : roll(0, TOWN_KINDS - 1);   // what it is for: first, as a Great Hall has no inner walls
+    out.purpose = kind;
     std::vector<std::vector<char>> f((size_t)w, std::vector<char>((size_t)d, 1));   // in the footprint
     auto cut = [&](int i0, int j0, int i1, int j1) {
         for (int i = std::max(0, i0); i <= std::min(w - 1, i1); ++i)

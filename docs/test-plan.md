@@ -136,18 +136,24 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
   Another spot on a taken tile is refused, a 5th past the 4 it carries is refused, a Bomb put down on a tile with one is refused;
   all 4 are lit together once the last is down, the door goes down 45 at once (the one two out does not reach it; it stands at
   15), and the unit is unhurt with none left.
-- `raid.tunnel` (10 game days, run with -Stats: longer than 3 minutes by design): a sprawling base from `designTunnelBase(7)`, put
+- `raid.materials` (a few real seconds): a 5x5 house each of wood, stone, iron and Dragon Crystal, and a raider for each carrying
+  a Raid Mode bomber's 8 Bombs, 4 Mega and 4 Omega Bombs, planting together. Each must pick the kind its door needs and use no
+  other: Bombs on wood (4, three then one), Mega Bombs on stone (4), Omega Bombs on iron and crystal (4 each). It fails at once if a
+  raider plants a kind its door doesn't want, or more of one than it wants.
+- `raid.tunnel` (3 game days, run with -Stats): a sprawling base from `designTunnelBase(7)`, put
   down finished by `buildPlanNow`: a main tunnel from the way in forks into west and east arms, lined by 32 rooms, each its own
   size (3-7 tiles inside), 1-4 storeys, reached by a tunnel door, a corridor or only through its neighbour, many with doors between
   neighbours, each a kind (store, vault with a Trap, armory, barracks, workshop, hall, pantry with full stockpiles, decoy with all its
   barrels upstairs). Nobody home, no Altar (nothing mends). 3 bombers (8 Bombs each, refilled at home) and 7 loot carriers
   (RaidUnit `carrier`: no Bombs, they go for stores once a way is open) take all they can. The note gives barrels and items taken by
-  each day's end, Bombs planted, doors still standing. Stopped as broken if nothing is taken by day 5.
+  each day's end, Bombs planted, doors still standing. Stopped as broken if nothing is taken in the first day.
 
-- `raid.city` (10 game days, about 2 real minutes): a town from `designCityBase(7)` on ground of its own: boulders (grey Rock
+- `raid.city` (3 game days, about 40 real s stats only): a town from `designCityBase(7)` on ground of its own: boulders (grey Rock
   tiles nobody walks on, debug ground only) with round clearings, tan Road winding between them, 64 buildings fitted beside the
   roads (5x5 to 20x20; L, T, U, cross, circle, oval, two-oval and now and then box shapes; 1-4 doors out, inner walls with doors;
-  1-3 storeys; kinds as in the tunnel). Barrels hold 4 iron ingots each; stockpiles are full. 32 raiders: 20 bombers (each bombs its own nearest shut door, empty ones go home for more) and 12
+  1-3 storeys; kinds as in the tunnel), each of its own material (wood, stone, iron or Dragon Crystal). Barrels hold 4 iron ingots
+  each in wood, 8 in stone, 10 in iron, 12 in crystal; stockpiles are full. 32 raiders: 20 bombers (8 Bombs, 4 Mega and 4 Omega
+  Bombs each; each bombs its own nearest shut door, empty ones go home for more) and 12
   carriers with Wagons (park outside, carry loot to the Wagon, pull it home full). Home has a Raider Barrel (tests only): what
   comes home is counted and gone. The note gives items by day, barrels emptied, Wagon loads home and what the wagoners are doing.
 - `building.catalog` (a few real seconds): the 64 catalog buildings (`building_designs.h`, 8 purposes in 8 shapes) built finished

@@ -1159,7 +1159,25 @@ UILABEL_DEBUG_RAID_KEPT	防守方：保住的物品（基地内 + 用于建造�
 UILABEL_DEBUG_RAID_TAKEN	袭击者：偷走的物品 + 炸毁的建筑块
 UILABEL_DEBUG_RAID_DAY	第 {0} 天
 UILABEL_DEBUG_RAID_PROGRESS	{0}：第 {1} 天 / 共 {2} 天，实际 {3} 秒，每实际分钟 {4} 游戏天
-UILABEL_DEBUG_RAID_STATS_ONLY	仅统计：不绘制世界，测试以最快速度运行（F3 显示世界）
+UILABEL_DEBUG_RAID_STATS_ONLY	仅统计：不绘制世界，测试以最快速度运行；除非打开声音，否则静音（按 F3 或“显示世界”恢复绘制）
+UILABEL_DEBUG_RAID_SHOW_WORLD	显示世界
+UILABEL_DEBUG_RAID_STATS_BUTTON	仅统计
+UILABEL_DEBUG_RAID_SOUND_OFF	声音：关
+UILABEL_DEBUG_RAID_SOUND_ON	声音：开
+UILABEL_DEBUG_RAID_TO_GO	按此速度约还需 {0}（最多 {1} 后停止）
+UILABEL_DEBUG_TIME_S	{0} 秒
+UILABEL_DEBUG_TIME_MIN_S	{0} 分 {1} 秒
+UILABEL_DEBUG_TIME_H_MIN	{0} 小时 {1} 分
+UILABEL_DEBUG_RAID_TOWN_GRAPH	袭击者拿走的，按游戏小时（占全部的比例）
+UILABEL_DEBUG_RAID_TOWN_BARRELS	已清空或搬走的木桶：{0} / {1}
+UILABEL_DEBUG_RAID_TOWN_ITEMS	已拿走的物品：{0} / {1}（来自 {2} 个堆放区）
+UILABEL_DEBUG_RAID_TOWN_DOORS	已炸开的门：{0} / {1}（仍立着的墙：{2}）
+UILABEL_DEBUG_RAID_TOWN_BOMBS	已放置的炸弹：{0}（另有 {1} 枚在家中发给爆破手）
+UILABEL_DEBUG_RAID_TOWN_RAIDERS	袭击者：{0} 名爆破手，{1} 名搬运工；{2} 名昏迷（{3} 名被自己一方打倒），{4} 名死亡
+UILABEL_DEBUG_RAID_TOWN_CARRIERS	搬运工现状：{0} 名前往储物处，{1} 名把战利品运回家，{2} 名拉马车回家，{3} 名在等待
+UILABEL_DEBUG_RAID_TOWN_WAGONS	运回家的马车货物：{0} 车
+UILABEL_DEBUG_RAID_TOWN_TARGET	目标：{0} 座建筑，{1} 个建筑块，{2} 层
+UILABEL_DEBUG_RAID_TOWN_ENDS	全部拿走或第 {0} 天过后结束；到第 {1} 天仍一无所获则失败
 UILABEL_DEBUG_RAID_COL_STRATEGY	策略
 UILABEL_DEBUG_RAID_COL_BARRELS	保住的桶
 UILABEL_DEBUG_RAID_COL_LOST	损失物品
@@ -2393,7 +2411,7 @@ UILABEL_RAID_TIME	时间
 UILABEL_RAID_TIME_HALF_DAY	半天
 UILABEL_RAID_TIME_DAY	一天
 UILABEL_RAID_TIME_TWO_DAYS	两天
-UILABEL_RAID_ABOUT	你的突袭者：{0} 名爆破手，每人带 {1} 枚炸弹、{4} 枚超级炸弹和 {4} 枚终极炸弹；{2} 名搬运工，各拉着一辆货车；家里的桶中还有 {3} 枚炸弹、{5} 枚超级炸弹和 {5} 枚终极炸弹。城里的门都锁着，而且撬不开：右键点击爆破手的炸弹，选择“放置”，再点击门旁边的空格子，每格只能放一颗。爆炸范围碰到门的每颗炸弹都会伤到它，所以在门周围多放几颗能更快炸开；超级炸弹的威力是炸弹的两倍，终极炸弹是三倍，而且波及得更远。拿走你找到的东西带回家，在时间用完之前对掠夺者木桶使用“全部存入”：每件物品按交易价值计分。只有从城里抢来的东西才计分。
+UILABEL_RAID_ABOUT	你的突袭者：{0} 名爆破手，每人带 {1} 枚炸弹、{4} 枚超级炸弹和 {4} 枚终极炸弹；{2} 名搬运工，各拉着一辆货车；家里的桶中还有 {3} 枚炸弹、{5} 枚超级炸弹和 {5} 枚终极炸弹。城里的门都锁着，而且撬不开：右键点击爆破手的炸弹，选择“放置”，再点击门旁边的空格子，每格只能放一颗。爆炸范围碰到门的每颗炸弹都会伤到它，所以在门周围多放几颗能更快炸开；超级炸弹的威力是炸弹的两倍，终极炸弹是三倍，而且波及得更远。城里的建筑有木、石、铁和龙晶四种：石门要用的炸弹是木门的两倍，铁门两倍半，龙晶门三倍，它们桶里的东西也按这个倍数更多。拿走你找到的东西带回家，在时间用完之前对掠夺者木桶使用“全部存入”：每件物品按交易价值计分。只有从城里抢来的东西才计分。
 UILABEL_RAID_LASTS	突袭从黄昏开始，持续 {0} 个游戏小时：正常速度下为 {1} 分钟。
 UILABEL_RAID_SCORES	最高分：城镇 {0}
 UILABEL_RAID_NO_SCORES	这个城镇在这些设置下还没有突袭记录。

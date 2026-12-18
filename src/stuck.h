@@ -3,6 +3,7 @@
 #include "rng.h"
 #include "terrain.h"
 #include <string>
+#include <utility>
 #include <vector>
 
 // Units that cannot get where they are going, because they are shut in (walls round them, a flight of stairs in the way). Any unit,
@@ -96,6 +97,12 @@ void setPathGoal(World& w, ObjectId u, Vec2 goal);
 // Whether the goal can be walked to from here over open ground (and doors), looking no further than a large area: more open ground
 // than that counts as a yes
 bool stuckReachable(World& w, const Terrain& t, Vec2 from, Vec2 goal);
+// Whether the ground round `at` is a pocket shut in on every side: the tiles that can be walked to from it, never through the `shut`
+// ones (doors that stay closed, say), run out within `most` tiles and never reach `to`'s tile. stuckReachable looks from the walker's
+// end, so open ground round the walker says yes even when the goal is in a closed room; this looks from the goal's end. A pocket
+// bigger than `most`, or reaching further than a square of that many tiles round `at`, counts as open ground (a no). Cheap: a few
+// hundred tiles at most.
+bool stuckShutIn(World& w, const Terrain& t, Vec2 at, Vec2 to, const std::vector<std::pair<int, int>>& shut, int most);
 // What is in the way: the piece (wall, door, gate, Perimeter Wall, ladder, stairs ...) on the cheapest way from here to the goal,
 // cheapest by health (see above), or NO_OBJECT if no way is shut by one
 ObjectId stuckBlocker(World& w, const Terrain& t, Vec2 from, Vec2 goal);

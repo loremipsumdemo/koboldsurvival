@@ -8,6 +8,7 @@ using namespace play;
 void App::handleEvent() {
     if (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_F12 && !e.key.repeat) {
         screenshotPending = true;
+        screenshotByKey = true;
         return;
     }
     switch (e.type) {
@@ -546,11 +547,7 @@ void App::onMouseWheel() {
 }
 
 void App::onMouseButtonDown() {
-    if (statsOnlyNow() && e.button.button == SDL_BUTTON_LEFT && raidDesignsButton().contains(e.button.x, e.button.y)) {
-        tests.showDesigns = !tests.showDesigns;
-        playSfx(Sfx::UiClick);
-        return;
-    }
+    if (e.button.button == SDL_BUTTON_LEFT && pressOnRaidButtons(e.button.x, e.button.y)) return;   // a raid test's Stats Only, Sound, ...
     if (statsOnlyNow() && tests.showDesigns && e.button.button == SDL_BUTTON_LEFT) {
         const std::vector<Rect> chips = raidDesignChips();
         for (size_t k = 0; k < chips.size(); ++k) {

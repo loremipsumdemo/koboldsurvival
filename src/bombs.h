@@ -111,12 +111,13 @@ bool bombOnTile(World& w, float x, float z, int storey);
 // reach, on the floors a blast reaches)
 bool blastReaches(World& w, ObjectId piece, int tx, int tz, int storey, float reach);
 // Where bombs of this reach may go to blast a piece, as a player picks them, one to a tile: free spots (bombSpotOk: no bomb on the
-// tile, nothing in the way) on the piece's floor whose blast reaches it and that a unit at `from` can walk to (looked at on the
-// ground floor), and not a tile some unit is already sent to unless `ordered`; at most `most`, the best first: the nearest to
-// `from`, a tile straight beside the piece before a slantwise one or one further out, plus `score` if given (lower first). NPC
-// raiders pick their spots by it.
+// tile, nothing in the way) on the piece's floor whose blast reaches it and that a unit of `faction` at `from` can walk to (looked
+// at on the ground floor): never a tile behind the piece, inside the house whose door it is, that is only got to through the piece
+// itself or a door locked to that faction (any locked door when it is -1); and not a tile some unit is already sent to unless
+// `ordered`. At most `most`, the best first: the nearest to `from`, a tile straight beside the piece before a slantwise one or one
+// further out, plus `score` if given (lower first). NPC raiders pick their spots by it.
 std::vector<Vec2> bombSpotsReaching(World& w, const Terrain& t, ObjectId piece, float reach, Vec2 from, int most, bool ordered = false,
-                                    const std::function<float(Vec2)>& score = nullptr);
+                                    const std::function<float(Vec2)>& score = nullptr, int faction = -1);
 // The damage on its way to a piece: bombs lit or laid whose blast reaches it, and the spots units are sent to plant at that will
 // (a spot's bomb taken as the strongest its planter carries)
 double bombDamageComing(World& w, ObjectId piece);

@@ -33,6 +33,7 @@ void App::enterLevel() {
 void App::showNotice(const std::string& text, float seconds) {
     notice = text;
     noticeSec = seconds;
+    noticeIsShot = false;
 }
 
 void App::refuse(const std::string& text) {

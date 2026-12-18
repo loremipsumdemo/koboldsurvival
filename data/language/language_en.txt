@@ -1159,7 +1159,25 @@ UILABEL_DEBUG_RAID_KEPT	Defenders: items kept (in the base + spent on building)
 UILABEL_DEBUG_RAID_TAKEN	Raiders: items stolen + pieces broken
 UILABEL_DEBUG_RAID_DAY	day {0}
 UILABEL_DEBUG_RAID_PROGRESS	{0}: day {1} of {2}, {3} real s, {4} game days a real minute
-UILABEL_DEBUG_RAID_STATS_ONLY	Stats only: the world is not drawn, so the test runs as fast as it can (F3 shows the world)
+UILABEL_DEBUG_RAID_STATS_ONLY	Stats only: the world is not drawn, so the test runs as fast as it can; quiet unless Sound is on (F3 or Show the World draws it again)
+UILABEL_DEBUG_RAID_SHOW_WORLD	Show the World
+UILABEL_DEBUG_RAID_STATS_BUTTON	Stats Only
+UILABEL_DEBUG_RAID_SOUND_OFF	Sound: Off
+UILABEL_DEBUG_RAID_SOUND_ON	Sound: On
+UILABEL_DEBUG_RAID_TO_GO	About {0} to go at this speed (it stops after {1} at most)
+UILABEL_DEBUG_TIME_S	{0} s
+UILABEL_DEBUG_TIME_MIN_S	{0} min {1} s
+UILABEL_DEBUG_TIME_H_MIN	{0} h {1} min
+UILABEL_DEBUG_RAID_TOWN_GRAPH	Taken by the raiders, by game hour (share of all)
+UILABEL_DEBUG_RAID_TOWN_BARRELS	Barrels emptied or carried off: {0} of {1}
+UILABEL_DEBUG_RAID_TOWN_ITEMS	Items taken: {0} of {1} (from {2} stockpiles)
+UILABEL_DEBUG_RAID_TOWN_DOORS	Doors broken: {0} of {1} (walls standing: {2})
+UILABEL_DEBUG_RAID_TOWN_BOMBS	Bombs planted: {0} ({1} more given to bombers at home)
+UILABEL_DEBUG_RAID_TOWN_RAIDERS	Raiders: {0} bombers, {1} carriers; {2} out cold ({3} by their own side), {4} dead
+UILABEL_DEBUG_RAID_TOWN_CARRIERS	Carriers now: {0} going to a store, {1} carrying loot home, {2} pulling a Wagon home, {3} waiting
+UILABEL_DEBUG_RAID_TOWN_WAGONS	Wagon loads brought home: {0}
+UILABEL_DEBUG_RAID_TOWN_TARGET	The target: {0} buildings, {1} pieces, {2} storeys
+UILABEL_DEBUG_RAID_TOWN_ENDS	Ends once everything is taken or after day {0}; fails if nothing is taken by day {1}
 UILABEL_DEBUG_RAID_COL_STRATEGY	Strategy
 UILABEL_DEBUG_RAID_COL_BARRELS	Barrels kept
 UILABEL_DEBUG_RAID_COL_LOST	Items lost
@@ -2393,7 +2411,7 @@ UILABEL_RAID_TIME	Time
 UILABEL_RAID_TIME_HALF_DAY	Half a day
 UILABEL_RAID_TIME_DAY	One day
 UILABEL_RAID_TIME_TWO_DAYS	Two days
-UILABEL_RAID_ABOUT	Your raiders: {0} bombers, each with {1} Bombs, {4} Mega Bombs and {4} Omega Bombs; {2} haulers pulling Wagons; and {3} Bombs, {5} Mega and {5} Omega Bombs in the barrel at home. The town's doors are locked and can't be picked: right-click a bomber's bombs, pick Plant, and click free tiles by a door, one bomb to a tile. Every bomb whose blast reaches the door hurts it, so several round it break it faster; a Mega Bomb blows twice as hard as a Bomb and an Omega Bomb three times, each reaching further. Take what you find, bring it home, and use Deposit All on the Raider Barrel before time runs out: each item scores its trading value. Only what came from the town scores.
+UILABEL_RAID_ABOUT	Your raiders: {0} bombers, each with {1} Bombs, {4} Mega Bombs and {4} Omega Bombs; {2} haulers pulling Wagons; and {3} Bombs, {5} Mega and {5} Omega Bombs in the barrel at home. The town's doors are locked and can't be picked: right-click a bomber's bombs, pick Plant, and click free tiles by a door, one bomb to a tile. Every bomb whose blast reaches the door hurts it, so several round it break it faster; a Mega Bomb blows twice as hard as a Bomb and an Omega Bomb three times, each reaching further. The town is built of wood, stone, iron and Dragon Crystal: a stone door takes twice the bombs of a wooden one, iron two and a half times and Dragon Crystal three times, and their barrels hold that much more. Take what you find, bring it home, and use Deposit All on the Raider Barrel before time runs out: each item scores its trading value. Only what came from the town scores.
 UILABEL_RAID_LASTS	The raid lasts {0} game hours from dusk: {1} minutes at normal speed.
 UILABEL_RAID_SCORES	High scores: town {0}
 UILABEL_RAID_NO_SCORES	No raids on this town with these settings yet.

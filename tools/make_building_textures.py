@@ -1,16 +1,17 @@
-"""Makes the seamless gray textures the game lays over its building pieces, one for each material:
+"""Makes the seamless textures the game lays over its building pieces, one for each material:
 
   data/texture/wood_grain.png       Wood: foundations, walls, doors and floors of wood, and every ladder and stairs
   data/texture/stone_blocks.png     Stone
-  data/texture/metal_plates.png     Metal (made of Iron Ingots)
+  data/texture/metal_plates.png     Metal (made of Iron Ingots), rusty: the one in color
   data/texture/crystal_facets.png   Dragon Crystal
 
 Run it with:  python tools/make_building_textures.py     (needs Python 3 and Pillow: pip install pillow)
 With names after the script's (python tools/make_building_textures.py stone), only those are written.
 Then build the game, which packs data/ into data.pak.
 
-Each picture is gray around a middle of 128: the game multiplies a piece's own colors by it (128 leaves a color as it is,
-darker darkens it, lighter lightens it), so the piece's model keeps its colors and shading. Each tiles both ways and
+Each picture is gray around a middle of 128 (metal's tinted with rust): the game multiplies a piece's own colors by it, red,
+green and blue each by its own (128 leaves a color as it is, darker darkens it, lighter lightens it), so the piece's model keeps
+its colors and shading. Each tiles both ways and
 covers GRAIN_TILE world units in the game (src/renderer.cpp). Laid on a wall, the picture's v runs up the wall, so the
 wood grain stands upright and the stone's courses and the metal's brushing lie level; on a floor, v runs along z.
 """
@@ -27,12 +28,17 @@ SIDE = 256
 
 def periodic_noise(rng, cells):
     """Smooth noise over [0, 1) that wraps at both edges: a lattice of random values, blended with a smooth curve."""
-    grid = [[rng.random() for _ in range(cells)] for _ in range(cells)]
+    return periodic_noise_rect(rng, cells, cells)
+
+
+def periodic_noise_rect(rng, cells_u, cells_v):
+    """periodic_noise with a count of cells of its own each way: many across and few up makes long streaks running up the picture."""
+    grid = [[rng.random() for _ in range(cells_u)] for _ in range(cells_v)]
 
     def at(u, v):
-        x, y = u * cells, v * cells
-        x0, y0 = int(math.floor(x)) % cells, int(math.floor(y)) % cells
-        x1, y1 = (x0 + 1) % cells, (y0 + 1) % cells
+        x, y = u * cells_u, v * cells_v
+        x0, y0 = int(math.floor(x)) % cells_u, int(math.floor(y)) % cells_v
+        x1, y1 = (x0 + 1) % cells_u, (y0 + 1) % cells_v
         fx, fy = x - math.floor(x), y - math.floor(y)
         sx, sy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
         top = grid[y0][x0] * (1 - sx) + grid[y0][x1] * sx
@@ -49,6 +55,15 @@ def wrap(d):
 def gray(k, lift=0):
     g = max(0, min(255, int(round(128 * k + lift))))
     return (g, g, g, 255)
+
+
+def tinted(k, tint, lift=0):
+    """gray's shade in a color: its red, green and blue each times tint's own (1, 1, 1 is gray)."""
+    return tuple(max(0, min(255, int(round((128 * k + lift) * c)))) for c in tint) + (255,)
+
+
+def mix(a, b, t):
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
 
 
 def wood(u, v, tools):
@@ -96,22 +111,37 @@ def stone(u, v, tools):
     return gray(k, 8)
 
 
+RUST_FRESH = (1.12, 0.92, 0.74)   # fresh rust: more orange than the model's own rust brown
+RUST_OLD = (0.97, 0.95, 0.99)     # old rust: browner (and darker, by its shade)
+
+
 def metal(u, v, tools):
-    """Riveted plates with seams between them, brushed level, each a shade apart, with a faint sheen across."""
-    brush, blotch = tools
+    """Riveted plates gone to rust, with seams between them: each plate a shade apart, blotched with fresh orange rust and old
+    brown, pitted, with rust run down from each rivet and from the seam above (on a wall the picture's v runs up, so down is toward
+    v = 0). The one picture in color: the models' own colors (IRON_PAL in tools/make_models.py) are rust brown already, and this
+    turns them more orange in places and browner in others, so metal is never taken for stone."""
+    brush, blotch, rust, pits, runs = tools
     plates = 2
     pu, pv = u * plates % 1.0, v * plates % 1.0
     iu, iv = int(u * plates), int(v * plates)
     seam = min(pu, 1 - pu, pv, 1 - pv) / plates
     if seam < 0.006:
-        return gray(0.58)
+        return tinted(0.52, RUST_OLD)
     k = 0.96 + 0.06 * ((iu * 3 + iv * 5) % 4 - 1.5) / 1.5
-    k += 0.10 * (brush(u * 0.5 % 1.0, v * 8 % 1.0) - 0.5)       # streaks running level
-    k += 0.06 * (blotch(u, v) - 0.5)
-    k += 0.05 * math.sin(2 * math.pi * (pu + pv))                # a sheen across each plate
+    k += 0.04 * (brush(u, v) - 0.5)                               # faint brushing running level, under the rust
+    k += 0.08 * (blotch(u, v) - 0.5)
+    fresh = min(1.0, max(0.0, (rust(u, v) - 0.35) / 0.4))         # 0 old brown rust .. 1 fresh orange
+    k += 0.08 * (fresh - 0.5)
+    tint = mix(RUST_OLD, RUST_FRESH, fresh)
+    if pits(u, v) > 0.82:
+        k -= 0.10                                                 # a little pitting (more would look like stone's speckles)
+    if pv > 0.66:
+        s = ((pv - 0.66) / 0.34) ** 2 * runs(u, v)                # rust run down from the seam above
+        k -= 0.24 * s
+        tint = mix(tint, RUST_FRESH, 0.5 * s)
     if seam < 0.014:
-        k += 0.10 if (pu < 0.5) == (pv < 0.5) else -0.08         # the plate's raised lip
-    # Rivets: a row along each plate's edges
+        k += 0.10 if (pu < 0.5) == (pv < 0.5) else -0.08          # the plate's raised lip
+    # Rivets: a row along each plate's edges, each with a streak of rust run down from it
     inset = 0.06
     for ru in (inset, 0.5, 1 - inset):
         for rv in (inset, 0.5, 1 - inset):
@@ -119,10 +149,15 @@ def metal(u, v, tools):
                 continue
             d = math.hypot(pu - ru, pv - rv) / plates
             if d < 0.011:
-                k = 1.25 - 40.0 * d   # a bright dome
-            elif d < 0.016:
-                k -= 0.18             # its shadow
-    return gray(k, 10)
+                return tinted(1.2 - 35.0 * d, mix(RUST_OLD, RUST_FRESH, 0.3), 10)   # a dome, its top rubbed less rusty
+            if d < 0.016:
+                k -= 0.18                                         # its shadow
+            across, below = abs(pu - ru) / plates, (rv - pv) / plates
+            if across < 0.01 and 0.0 < below < 0.16:
+                s = (1.0 - below / 0.16) * (1.0 - across / 0.01)
+                k -= 0.26 * s
+                tint = mix(tint, RUST_FRESH, 0.7 * s)
+    return tinted(k, tint, 10)
 
 
 def crystal(u, v, tools):
@@ -166,7 +201,9 @@ TEXTURE_LIST = {
              lambda r: (periodic_noise(r, 4), periodic_noise(r, 9), periodic_noise(r, 32), periodic_noise(r, 3))),
     'stone': ('stone_blocks.png', 11, stone,
               lambda r: (periodic_noise(r, 24), periodic_noise(r, 4), periodic_noise(r, 40))),
-    'metal': ('metal_plates.png', 13, metal, lambda r: (periodic_noise(r, 32), periodic_noise(r, 3))),
+    'metal': ('metal_plates.png', 13, metal,
+              lambda r: (periodic_noise_rect(r, 12, 128), periodic_noise(r, 3), periodic_noise(r, 5), periodic_noise(r, 64),
+                         periodic_noise_rect(r, 64, 4))),
     'crystal': ('crystal_facets.png', 17, crystal,
                 lambda r: ([(r.random(), r.random()) for _ in range(14)], periodic_noise(r, 6))),
 }

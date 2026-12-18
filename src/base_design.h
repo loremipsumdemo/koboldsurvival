@@ -80,6 +80,7 @@ struct BaseDesign {
     std::vector<int> stoneOrder;    // plan pieces in the order stone goes to them (the strategy's StonePlan); the rest stay wood
     // Every room has a way out (connectRooms): walls made doors so it has, and tiles still shut in after that (none if it worked)
     int doorsAdded = 0, shutIn = 0;
+    int built[(int)BuildMaterial::Count] = {};   // the raid town: its buildings of each material (by BuildMaterial)
 };
 
 // A sprawling base for raid tests (raid.tunnel), the same for a seed: a main tunnel from its way in (a door at its south end) forks
@@ -92,11 +93,18 @@ BaseDesign designTunnelBase(unsigned seed);
 // round clearings cut in them, roads 3 tiles wide winding from clearing to clearing (from the way in at the south edge), and 64
 // buildings fitted beside the roads where there is room, each its own footprint from 5 by 5 up to 20 by 20 tiles, most of them L, T, U or cross
 // shaped, its door facing the road; the bigger ones split by inner walls with doors; 1-3 storeys; each a kind as in the tunnel base.
+// Each is made of its own material (its pieces' PlanPiece::material), by what it is for (townMaterial), from a roll of its own, so
+// the layout is the same as it was before buildings had materials.
 // `roads` gets the plan's road tiles (not pieces: ground to paint as Road), `boulders` and `trees` the tiles of the Boulders and Trees left standing (scattered, a few in clumps: the land the town is laid round).
 BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads, std::vector<std::pair<int, int>>& boulders,
                           std::vector<std::pair<int, int>>& trees);
+// What a raid town building of this purpose (a BuildingPurpose) is made of, for a roll of 0 to 99: vaults mostly Dragon Crystal or
+// iron, armories iron or stone, stores and workshops often stone, the rest mostly wood (about half the town wood, a quarter stone,
+// one in seven iron, one in twelve Dragon Crystal)
+BuildMaterial townMaterial(int purpose, int roll);
 // Puts a plan down finished at once, stage by stage (foundation, each floor's pieces, the floor over them): walls, doors, ladders,
-// upper floors, Traps and barrels; for test scenes. The pieces it could not place.
+// upper floors, Traps and barrels; for test scenes. Each piece made of its own material if it has one, else `material`. The pieces it
+// could not place.
 int buildPlanNow(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int faction, BuildMaterial material);
 
 // Every room of the plan given a way out from outside (a walk on the ground, through doors, up ladders): a wall between a room that has

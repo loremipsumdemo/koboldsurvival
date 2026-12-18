@@ -110,7 +110,7 @@ drops what it carries.
   most designs had built 9-62% of their plan, and the score measured plan size, not design.
 - **The first 48 hours are all building**, then the sides take turns of 12 hours, raiders first, till day 20 (the run starts at
   midnight; a day's raid is midnight to noon). Everyone works every hour: the test factions' schedules are all Work, no sleep and no
-  free time. If no raider anywhere has taken anything by the end of day 5 (4 raids), the run is stopped as broken. The raiders have
+  free time. If no raider anywhere has taken anything by the end of the first day, the run is stopped as broken. The raiders have
   8 Bombs a carry, refilled each wave, filled up again whenever they get home (get in, take loot,
   bring it to their drop point, where it is destroyed).
 - **Out of the game**: a faction left with no barrel after a raid is out (no more barrels, wood or building). The test should be
@@ -136,9 +136,9 @@ drops what it carries.
   when a torch or fire is in it or a Wall Torch faces into it.
 - **Raiders bomb their way in**: they never pick a lock (`NoLockpicking`: every unit can pick a level-1 door, which would make doors
   free), and Perimeter Gates are shut through the raiders' hours (an NPC faction otherwise leaves its gates open).
-- **Stats only** (F3, or `Test-Kobold raid.defense -Stats`): no world is drawn, only how far the run is, the graph and a table of
-  every set (barrels kept, items lost, pieces built, what raiders took and broke, the day it went out), best first; the frame goes to
-  the simulation. The simulation is what takes the time (about 4 game days a real minute either way), so this is for reading the
+- **Stats only** (F3, or `Test-Kobold raid.defense -Stats`): no world is drawn, only how far the run is (the day, the pace, about
+  how long it has to go, a bar across its days), the graph and a table of every set (barrels kept, items lost, pieces built, what
+  raiders took and broke, the day it went out), best first; the frame goes to the simulation. The simulation is what takes the time (about 4 game days a real minute either way), so this is for reading the
   numbers, not for speed. Each morning the standing is written to `control/raid-progress.txt` too, so a run closed early still
   leaves what it found.
 - **Drawn plain** (`tests.plain`): units as squares of their faction's color, models as gray shapes, no textures, effects, clouds or

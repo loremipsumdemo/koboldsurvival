@@ -256,6 +256,40 @@ bool stuckReachable(World& w, const Terrain& t, Vec2 from, Vec2 goal) {
     return false;
 }
 
+bool stuckShutIn(World& w, const Terrain& t, Vec2 at, Vec2 to, const std::vector<std::pair<int, int>>& shut, int most) {
+    (void)w;
+    const int sx = tileOf(at.x), sz = tileOf(at.z), gx = tileOf(to.x), gz = tileOf(to.z);
+    if (sx == gx && sz == gz) return false;
+    // Looked at in a window just wide enough for `most` tiles in a square round `at`: a pocket that reaches its edge is open ground
+    const int r = (int)std::ceil(std::sqrt((double)std::max(1, most))) + 1;
+    const Window win{ sx - r, sz - r, sx + r, sz + r };
+    std::vector<char> seen((size_t)win.w() * (size_t)win.h(), 0);
+    for (const auto& [x, z] : shut) {
+        if (win.has(x, z)) seen[(size_t)win.at(x, z)] = 1;
+    }
+    seen[(size_t)win.at(sx, sz)] = 1;
+    std::vector<int> open{ win.at(sx, sz) };
+    int count = 1;
+    while (!open.empty()) {
+        const int k = open.back();
+        open.pop_back();
+        const int x = win.x0 + k % win.w(), z = win.z0 + k / win.w();
+        const int dx[4] = { 1, -1, 0, 0 }, dz[4] = { 0, 0, 1, -1 };
+        for (int i = 0; i < 4; ++i) {
+            const int nx = x + dx[i], nz = z + dz[i];
+            if (nx == gx && nz == gz) return false;
+            if (!t.inBounds(nx, nz) || !t.walkable(nx, nz)) continue;
+            if (!win.has(nx, nz)) return false;   // out past the window: open ground
+            const size_t nk = (size_t)win.at(nx, nz);
+            if (seen[nk]) continue;
+            seen[nk] = 1;
+            if (++count > most) return false;
+            open.push_back((int)nk);
+        }
+    }
+    return true;
+}
+
 ObjectId stuckBlocker(World& w, const Terrain& t, Vec2 from, Vec2 goal) {
     const Vec2 sg = t.snap(goal);
     const int sx = tileOf(from.x), sz = tileOf(from.z), gx = tileOf(sg.x), gz = tileOf(sg.z);

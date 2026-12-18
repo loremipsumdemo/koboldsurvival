@@ -51,10 +51,21 @@ raiding behaviour, then NPC base designs built around being raided.
   **Everyone plants by these rules** (reviewed 2026-12-18). A player's clicks, NPC raiders and the Debug Room's tests all send a
   unit carrying the bombs (`orderPlantBomb`), which refuses a tile some order already has and never gives a unit more spots than
   it carries bombs for (of that kind, and in all). NPC raiders pick their tiles as a player would (`bombSpotsReaching`): each bomber
-  its own free tiles whose blast reaches the piece, for the kind it plants (its strongest), as many as the piece still needs after
-  what is already on its way to it (`bombDamageComing`: bombs down and spots raiders are sent to), up to what it carries, laid and
-  lit together; one bomb a look for the plans that bomb one at a time. A bomb put down without a unit (`placeBomb`: the Developer
-  panel's Props, a level) goes only where a planted one could. Every Debug Room case fails at once if two bombs share a tile.
+  its own free tiles whose blast reaches the piece, as many as the piece still needs after what is already on its way to it
+  (`bombDamageComing`: bombs down and spots raiders are sent to), up to what it carries, laid and lit together; one bomb a look
+  for the plans that bomb one at a time. Never a tile behind the piece: one inside the house whose door it is, got to only through
+  that door or another locked to the raider, is shut in (`stuckShutIn` looks out from the spot, a few hundred tiles at most; the
+  walker's own search, `stuckReachable`, said yes whenever there was open ground round the walker), so a Bomb has three tiles at a
+  door, not six. Whether the raider can walk to a spot at all is asked of the navigation regions (`walkOverGround`), not a search of
+  the ground for every spot (a raider weighing three kinds of bomb asks for spots three times). A bomb
+  put down without a unit (`placeBomb`: the Developer panel's Props, a level) goes only where a planted one could. Every Debug
+  Room case fails at once if two bombs share a tile.
+
+  **Which kind a raider plants** (`bombKindFor`, raid.cpp): the weakest that does the job, so the strong ones are kept for the
+  doors that need them. That is the first kind it carries enough of for what is left of the piece, in at most two volleys from the
+  tiles it has at it; failing every kind, the one whose single volley does the most. With a Raid Mode bomber's load (8 Bombs,
+  4 Mega and 4 Omega Bombs) that is Bombs on wood (4: three, then one), Mega Bombs on stone (4), and Omega Bombs on iron and
+  crystal (4 each). Test `raid.materials`.
 
 ## Stage 1: the bomb (done; `test bomb`, `test stability` all pass)
 

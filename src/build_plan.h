@@ -26,6 +26,9 @@ struct PlanPiece {
     PropVisual visual;
     bool bedPublic = false;     // a bed or bedroll set Public (open to anyone), not kept for its faction
     bool unlocked = false;      // a door or a lockable prop left unlocked
+    // A piece made of its own material (a BuildMaterial) rather than the one the plan is built in: the raid town's buildings, each
+    // its own. Never kept in a plan file (a plan names no material, above); -1 for the plan's.
+    int material = -1;
 };
 
 struct BuildPlan {

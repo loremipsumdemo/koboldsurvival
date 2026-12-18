@@ -11,6 +11,7 @@
 #include "items.h"
 #include "language.h"
 #include "diplomats.h"
+#include "factions.h"
 #include "prop_index.h"
 #include "spatial.h"
 #include "stuck.h"
@@ -23,6 +24,11 @@
 using namespace systems_detail;
 
 namespace {
+// A bomb spot shut in behind the piece it is for (bombSpotsReaching): the locked doors this near the piece count as shut, and a pocket
+// of more ground than SHUT_IN_MOST tiles round the spot counts as open (a big walled yard, say; a great hall is under 400)
+constexpr float SHUT_IN_LOOK = 30.0f;
+constexpr int SHUT_IN_MOST = 512;
+
 // A Bomb goes on a free spot, as a placed prop does (nothing's footprint in the way), on open ground or a finished floor, and
 // never on a tile with a bomb already
 bool bombSpotFree(World& w, const Terrain& t, float x, float z, int storey) {
@@ -281,12 +287,32 @@ bool bombOnTile(World& w, float x, float z, int storey) {
 }
 
 std::vector<Vec2> bombSpotsReaching(World& w, const Terrain& t, ObjectId piece, float reach, Vec2 from, int most, bool ordered,
-                                    const std::function<float(Vec2)>& score) {
+                                    const std::function<float(Vec2)>& score, int faction) {
     std::vector<Vec2> out;
     if (!w.has<Prop>(piece) || most <= 0) return out;
     int x0 = 0, z0 = 0, x1 = 0, z1 = 0;
     pieceTiles(w, piece, x0, z0, x1, z1);
     const int storey = storeyOf(w, piece), r = (int)std::floor(reach);
+    // The ground behind the piece (inside the house whose door it is) is no spot: walking there means going through the piece itself,
+    // or through a door that stays locked to the planter, however much open ground is round the planter
+    std::vector<std::pair<int, int>> shut;
+    if (storey == 0) {
+        for (int z = z0; z <= z1; ++z) {
+            for (int x = x0; x <= x1; ++x) shut.push_back({ x, z });
+        }
+        const float cx = 0.5f * (float)(x0 + x1 + 1), cz = 0.5f * (float)(z0 + z1 + 1);
+        for (ObjectId d : w.view<Lock, Transform>()) {
+            const Lock* l = w.get<Lock>(d);
+            const Transform* dt = w.get<Transform>(d);
+            if (d == piece || !l->locked || w.has<Blueprint>(d) || std::hypot(dt->x - cx, dt->z - cz) > SHUT_IN_LOOK) continue;
+            if (faction >= 0 && (l->faction == faction || factionsAllied(w, faction, l->faction))) continue;
+            int dx0 = 0, dz0 = 0, dx1 = 0, dz1 = 0;
+            pieceTiles(w, d, dx0, dz0, dx1, dz1);
+            for (int z = dz0; z <= dz1; ++z) {
+                for (int x = dx0; x <= dx1; ++x) shut.push_back({ x, z });
+            }
+        }
+    }
     std::vector<std::pair<float, Vec2>> spots;
     for (int z = z0 - r; z <= z1 + r; ++z) {
         for (int x = x0 - r; x <= x1 + r; ++x) {
@@ -302,9 +328,12 @@ std::vector<Vec2> bombSpotsReaching(World& w, const Terrain& t, ObjectId piece, 
         }
     }
     std::stable_sort(spots.begin(), spots.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    // Walked from the open ground nearest `from` (a home point by a barrel, a unit brushing a wall). walkOverGround asks the navigation
+    // regions, where a map has them, rather than searching the ground for every spot
+    const Vec2 start = storey == 0 && !spots.empty() ? t.snap(from) : from;
     for (const auto& [d, s] : spots) {
         if ((int)out.size() >= most) break;
-        if (storey == 0 && !stuckReachable(w, t, from, s)) continue;
+        if (storey == 0 && (stuckShutIn(w, t, s, start, shut, SHUT_IN_MOST) || !walkOverGround(w, t, start, s))) continue;
         out.push_back(s);
     }
     return out;
