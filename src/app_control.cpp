@@ -1,5 +1,6 @@
 #include "alarm.h"
 #include "base_design.h"
+#include "building_designs.h"
 #include "calendar.h"
 #include "claims.h"
 #include "felling.h"
@@ -495,7 +496,99 @@ std::string App::controlCommand(const std::string& line) {
         char hex[32];
         std::snprintf(hex, sizeof(hex), "%016llx", (unsigned long long)h);
         return "seed " + std::to_string(seed) + ": " + d.plan.name + ", " + std::to_string(d.plan.pieces.size()) + " pieces, " + std::to_string(d.doors) + " doors, " +
-               std::to_string(d.floors) + " floors, hash " + hex;
+               std::to_string(d.floors) + " floors, " + std::to_string(d.storeSpots) + " barrels, " + std::to_string(planUnheldFloors(d.plan)) +
+               " floor tiles unheld, hash " + hex;
+    }
+    // catalog: the 64 catalog buildings (building_designs.h), one line each: its size, storeys, pieces, doors (and any connectRooms had
+    // to add), pillars, floor tiles left unheld, and its furniture; catalog write: each written as a plan file in MAP/BLUEPRINT
+    if (verb == "catalog") {
+        std::string what;
+        words >> what;
+        std::string out;
+        // catalog show <n|name>: one catalog building's plan, storey by storey, a character a tile ('#' wall, 'D' door, 'H' ladder,
+        // '^' the opening a ladder comes up through, '*' a floor tile a Wall Torch lights, a letter a thing standing there)
+        if (what == "show") {
+            std::string which;
+            std::getline(words, which);
+            which.erase(0, which.find_first_not_of(' '));
+            const std::vector<CatalogBuilding>& all = buildingCatalog();
+            const CatalogBuilding* b = nullptr;
+            for (size_t k = 0; k < all.size() && !b; ++k) {
+                if (which == std::to_string(k) || (!which.empty() && all[k].name.find(which) != std::string::npos)) b = &all[k];
+            }
+            if (!b) return "usage: catalog show <0-63 | part of a name>";
+            const BuildPlan plan = catalogPlan(*b);
+            static const std::map<std::string, char> LETTER = {
+                { "Barrel", 'o' }, { "Bed", 'b' }, { "EndTable", 'e' }, { "Table", 't' }, { "Chair", 'c' }, { "Bench", '=' }, { "LockedChest", '$' },
+                { "StandingTorch", 'i' }, { "Trap", 'x' }, { "WoodStockpile", 'W' }, { "StoneStockpile", 'S' }, { "WeaponRack", 'w' },
+                { "ArmorStand", 'a' }, { "Forge", 'F' }, { "Stove", 'K' }, { "FoodStorage", 'f' }, { "RawFoodStorage", 'r' }, { "WaterTank", 'T' },
+                { "ResearchTable", 'R' }, { "WeaponBench", '1' }, { "ArmorBench", '2' }, { "AmmoBench", '3' }, { "BombMachine", 'B' } };
+            out = b->name + ", " + std::to_string(plan.w) + "x" + std::to_string(plan.d) + ", " + std::to_string(plan.floors) + " storeys";
+            std::map<char, std::string> used;   // the furniture letters drawn, for the key under the maps
+            for (int s = 0; s < plan.floors; ++s) {
+                std::vector<std::string> rows((size_t)plan.d, std::string((size_t)plan.w, ' '));
+                auto at = [&](float x, float z) -> char* {
+                    const int i = (int)std::floor(x), j = (int)std::floor(z);
+                    return i >= 0 && j >= 0 && i < plan.w && j < plan.d ? &rows[(size_t)j][(size_t)i] : nullptr;
+                };
+                for (const PlanPiece& p : plan.pieces) {   // the floor: the foundation, or the floor laid over the storey below
+                    const PropInfo& info = propInfo(p.kind);
+                    if ((s == 0 && info.foundation) || (s > 0 && info.upperFloor && p.level == s - 1))
+                        if (char* ch = at(p.x, p.z)) *ch = '.';
+                }
+                for (const PlanPiece& p : plan.pieces) {
+                    const PropInfo& info = propInfo(p.kind);
+                    char* ch = at(p.x, p.z);
+                    if (!ch) continue;
+                    if (s > 0 && info.ladder && p.level == s - 1) *ch = '^';
+                    if (p.level != s || info.foundation || info.upperFloor) continue;
+                    if (info.door) *ch = 'D';
+                    else if (info.wallRule) *ch = '#';
+                    else if (info.ladder) *ch = 'H';
+                    else if (info.wallDecor) {
+                        const int side = ((int)std::lround(p.yaw / 1.5707963f) % 4 + 4) % 4;
+                        if (char* lit = at(p.x + (float)SIDE_DX[side], p.z + (float)SIDE_DZ[side]); lit && *lit == '.') *lit = '*';
+                    } else {
+                        const auto it = LETTER.find(info.key);
+                        *ch = it != LETTER.end() ? it->second : '?';
+                        used[*ch] = it != LETTER.end() ? info.key : "other (" + info.key + ")";
+                    }
+                }
+                out += "\nstorey " + std::to_string(s) + ":";
+                for (const std::string& r : rows) out += "\n  " + r;
+            }
+            out += "\nkey: # wall, D door, H ladder, ^ a ladder's opening, * floor lit by a Wall Torch";
+            for (const auto& [letter, key] : used) out += std::string(", ") + letter + " " + key;
+            return out;
+        }
+        int unheldAll = 0, addedAll = 0, written = 0, lowStoreys = 0;
+        for (const CatalogBuilding& b : buildingCatalog()) {
+            int added = 0;
+            BuildingOut made;
+            const BuildPlan plan = catalogPlan(b, &added, &made);
+            const int unheld = planUnheldFloors(plan);
+            unheldAll += unheld;
+            addedAll += added;
+            lowStoreys += made.storeys < b.storeys ? 1 : 0;
+            std::map<std::string, int> things;
+            for (const PlanPiece& p : plan.pieces) {
+                const PropInfo& info = propInfo(p.kind);
+                if (!info.foundation && !info.wallRule && !info.door && !info.upperFloor && !info.ladder && !info.wallDecor) ++things[info.key];
+            }
+            char row[160];
+            std::snprintf(row, sizeof row, "\n%-28s %2dx%-2d %d/%d storeys, %4zu pieces, %2d doors (+%d), %d pillars, %d unheld |", b.name.c_str(), b.w,
+                          b.d, made.storeys, b.storeys, plan.pieces.size(), made.doors + added, added, made.pillars, unheld);
+            out += row;
+            for (const auto& [key, n] : things) out += " " + key + (n > 1 ? "x" + std::to_string(n) : "");
+            if (what == "write") {
+                std::string err;
+                written += writePlanFile(planFilePath(plan.name), plan, err) ? 1 : 0;
+            }
+        }
+        if (what == "write") reloadPlanLibrary();
+        return std::to_string(buildingCatalog().size()) + " buildings, " + std::to_string(lowStoreys) + " short of their storeys, " + std::to_string(unheldAll) +
+               " floor tiles unheld, " + std::to_string(addedAll) + " doors connectRooms added" +
+               (what == "write" ? ", " + std::to_string(written) + " written" : "") + out;
     }
     // near <x> <z> [r]: the ground round a tile, r tiles each way (3 if not given): a map of it ('#' a tile no one can stand on, '.' open,
     // 'U' a unit on an open tile, '!' a unit on a closed one), then every prop there (its key, owner, tile, whether it is a blueprint)
@@ -722,6 +815,16 @@ std::string App::controlCommand(const std::string& line) {
         return "looking at " + nameOf(world, found) + " #" + std::to_string((unsigned)found);
     }
     if (!needRoom()) return "open a Debug Room scene first (room <scene>)";
+    if (verb == "lookat") {
+        // lookat <x> <z> [distance]: the camera on a tile, as a spot V steps round (on a building, its floors over the one looked at are
+        // cut away, as in a game)
+        float x = 0.0f, z = 0.0f, distance = 20.0f;
+        if (!(words >> x >> z)) return "usage: lookat <x> <z> [distance]";
+        words >> distance;
+        debugRoom.spots.push_back({ "tile", x, z, std::clamp(distance, 4.0f, 200.0f) });
+        lookAtDebugSpot((int)debugRoom.spots.size() - 1);
+        return "looking at " + std::to_string((int)std::floor(x)) + "," + std::to_string((int)std::floor(z));
+    }
     if (verb == "siege") {
         std::string what, value;
         words >> what >> value;

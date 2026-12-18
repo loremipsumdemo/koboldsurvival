@@ -25,6 +25,7 @@
 #include "wheelbarrow.h"
 #include "trap.h"
 #include "base_design.h"
+#include "building_designs.h"
 #include "game_tables.h"
 #include "schedule.h"
 #include "behavior_groups.h"
@@ -69,8 +70,10 @@ enum CaseId {
     BombDoorFour, BombWallEight, BombArea, BombPlant, BombRunClear, BombHurt, BombMake, StabilityOverhang,
     BossWallReach, BossUnitReach,
     RaidBreach, RaidDefense, RaidAttack, RaidTunnel, RaidCity,
+    BuildingCatalog,
     CaseCount
 };
+constexpr int CATALOG_TEST_X = 16, CATALOG_TEST_Z = 16;   // building.catalog: the corner of its rows
 struct Case {
     const char* name;
     double cap;    // live seconds (a game hour is GAME_HOUR_LIVE of them)
@@ -107,6 +110,7 @@ const Case CASES[CaseCount] = {
     { "raid.attack", 21800, 6, "An attack strategy per set, each a band of 3 raiders against its own faction on the same defence; days as raid.defense" },
     { "raid.tunnel", 7300, 0, "a sprawling base: a main tunnel forking into west and east arms, 32 rooms of their own sizes, 1-4 storeys, doors and kinds (stores, vaults, armories, barracks, workshops, halls, pantries, decoys), nobody home; 3 bombers (8 Bombs, more at home) and 7 loot carriers take all they can in 10 days; stopped as broken if nothing is taken by day 5" },
     { "raid.city", 7300, 0, "a whole town: a main road from the south crossed by 4 streets, 64 buildings along them (5x5 to 20x20, most L, T, U or cross shaped, inner walls and doors, 1-3 storeys, each a kind: stores, vaults, armories, barracks, workshops, halls, pantries, decoys), nobody home; 3 bombers (8 Bombs, more at home) and 7 loot carriers take all they can in 10 days; stopped as broken if nothing is taken by day 5" },
+    { "building.catalog", 10, 12, "the 64 catalog buildings (8 purposes in 8 shapes) built finished: no piece missed, no floor falls, every room lit and reached, and each has the rooms its purpose promises (a Cottage a bedroom, Barracks barracks, a Kitchen a kitchen, a Great Hall a great hall, a Storehouse or Vault storerooms, a Workshop a forge or workshop, a Guardhouse beds)" },
 };
 
 bool up(World& w, ObjectId e) {
@@ -1096,6 +1100,40 @@ void App::buildTestScene() {
         testSettle();
         spot(TEST_X, TEST_Z, 30.0f);
         break;
+    case BuildingCatalog: {
+        // Every catalog building built finished in rows (a purpose a row, a shape a column) for one faction, nobody home. perHour keeps
+        // what the set-up counted, for the check: pieces missed, doors a second connectRooms pass would add, tiles it finds shut in,
+        // floor tiles the plans leave unheld, the plans' floor pieces, buildings with fewer storeys than meant (no room for a ladder), and
+        // doors the catalog's own connectRooms pass had to add (designBuilding should leave every room reachable by itself)
+        tests.faction = f;
+        const std::vector<CatalogBuilding>& catalog = buildingCatalog();
+        const std::vector<std::pair<int, int>> corners = catalogLayout(CATALOG_TEST_X, CATALOG_TEST_Z);
+        int missed = 0, added = 0, shut = 0, unheld = 0, floors = 0, low = 0, cut = 0, x1 = 0, z1 = 0;
+        for (size_t k = 0; k < catalog.size(); ++k) {
+            int doorsCut = 0;
+            const BuildPlan plan = catalogPlan(catalog[k], &doorsCut);
+            cut += doorsCut;
+            if (doorsCut > 0 && tests.state.why.size() < 400) tests.state.why += " | " + catalog[k].name + ": " + std::to_string(doorsCut) + " doors added to reach its rooms";
+            if (plan.floors < catalog[k].storeys) {
+                ++low;
+                if (tests.state.why.size() < 400) tests.state.why += " | " + catalog[k].name + ": " + std::to_string(plan.floors) + " storeys of " + std::to_string(catalog[k].storeys);
+            }
+            BuildPlan again = plan;
+            int shutIn = 0;
+            added += connectPlanRooms(again, shutIn);
+            shut += shutIn;
+            unheld += planUnheldFloors(plan);
+            for (const PlanPiece& p : plan.pieces) floors += propInfo(p.kind).upperFloor ? 1 : 0;
+            const int m = buildPlanNow(world, terrain, plan, corners[k].first, corners[k].second, f, BuildMaterial::Wood);
+            if (m > 0 && tests.state.why.size() < 400) tests.state.why += " | " + catalog[k].name + ": " + std::to_string(m) + " pieces missed";
+            missed += m;
+            x1 = std::max(x1, corners[k].first + plan.w);
+            z1 = std::max(z1, corners[k].second + plan.d);
+        }
+        tests.state.perHour = { missed, added, shut, unheld, floors, low, cut };
+        spot((float)(CATALOG_TEST_X + x1) * 0.5f, (float)(CATALOG_TEST_Z + z1) * 0.5f, (float)(x1 - CATALOG_TEST_X) * 0.6f);
+        break;
+    }
     case CaseCount:
         break;
     }
@@ -1450,6 +1488,77 @@ int App::testCheck() {
         std::snprintf(line, sizeof line, "floor tiles left: %d of the 20 held up, %d of the 10 past reach", near, far);
         s.note = line;
         return near == 20 && far == 0 && nearGone == 0 ? 1 : -1;
+    }
+    case BuildingCatalog: {
+        if (s.perHour.size() < 7) {
+            s.note = "set-up: nothing counted";
+            return -1;
+        }
+        // First the game's own look for floors with nothing under them; a second later, what stands
+        if (!s.at.count("looked")) {
+            collapseCheck(world);
+            mark("looked");
+            return 0;
+        }
+        const int missed = s.perHour[0], added = s.perHour[1], shut = s.perHour[2], unheld = s.perHour[3], planFloors = s.perHour[4], low = s.perHour[5];
+        const int cut = s.perHour[6];
+        int standing = 0;
+        for (ObjectId e : world.view<Prop, Owner>()) {
+            if (world.get<Owner>(e)->faction == f && propInfo(world.get<Prop>(e)->kind).upperFloor && !world.has<Blueprint>(e)) ++standing;
+        }
+        // Each building's rooms: those inside its box
+        const std::vector<Room> rooms = roomsOf(world, f);
+        const std::vector<CatalogBuilding>& catalog = buildingCatalog();
+        const std::vector<std::pair<int, int>> corners = catalogLayout(CATALOG_TEST_X, CATALOG_TEST_Z);
+        int good = 0, roomsAll = 0, litAll = 0;
+        std::string wrong;
+        for (size_t k = 0; k < catalog.size(); ++k) {
+            const CatalogBuilding& b = catalog[k];
+            const int x0 = corners[k].first, z0 = corners[k].second, x1 = x0 + b.w - 1, z1 = z0 + b.d - 1;
+            std::vector<Room> mine;
+            for (const Room& r : rooms) {
+                if (r.x0 >= x0 && r.z0 >= z0 && r.x1 <= x1 && r.z1 <= z1) mine.push_back(r);
+            }
+            auto has = [&](RoomKind a, RoomKind b2) {
+                for (const Room& r : mine)
+                    if (r.kind == a || r.kind == b2) return true;
+                return false;
+            };
+            bool promised = true;
+            switch (b.purpose) {
+            case BuildingPurpose::Cottage: promised = has(RoomKind::Bedroom, RoomKind::Bedroom); break;
+            case BuildingPurpose::Barracks: promised = has(RoomKind::Barracks, RoomKind::Barracks); break;
+            case BuildingPurpose::Kitchen: promised = has(RoomKind::Kitchen, RoomKind::Kitchen); break;
+            case BuildingPurpose::Hall: promised = has(RoomKind::GreatHall, RoomKind::GreatHall); break;
+            case BuildingPurpose::Store:
+            case BuildingPurpose::Vault: promised = has(RoomKind::Storeroom, RoomKind::Storeroom); break;
+            case BuildingPurpose::Workshop: promised = has(RoomKind::Forge, RoomKind::Workshop); break;
+            case BuildingPurpose::Guardhouse: promised = has(RoomKind::Barracks, RoomKind::Bedroom); break;
+            default: break;
+            }
+            int lit = 0;
+            for (const Room& r : mine) lit += r.lit ? 1 : 0;
+            roomsAll += (int)mine.size();
+            litAll += lit;
+            if (promised && !mine.empty() && lit == (int)mine.size()) {
+                ++good;
+            } else if (wrong.size() < 900) {
+                wrong += " | " + b.name + ": " + roomSummary(mine) + (promised ? "" : ", not what it promises");
+                for (const Room& r : mine) {   // where each unlit one is, in the building's own tiles
+                    if (r.lit) continue;
+                    std::snprintf(line, sizeof line, "; unlit on storey %d, tiles %d,%d to %d,%d", r.storey, r.x0 - x0, r.z0 - z0, r.x1 - x0, r.z1 - z0);
+                    wrong += line;
+                }
+            }
+        }
+        std::snprintf(line, sizeof line,
+                      "%d of %zu buildings have what their purpose promises, every room lit (%d rooms, %d lit); %d short of their storeys; %d pieces "
+                      "missed; floors %d of %d standing; plans: %d floor tiles unheld, %d doors added to reach rooms (then %d more), %d tiles shut in",
+                      good, catalog.size(), roomsAll, litAll, low, missed, standing, planFloors, unheld, cut, added, shut);
+        s.note = line + wrong + s.why;
+        return good == (int)catalog.size() && low == 0 && missed == 0 && standing == planFloors && unheld == 0 && cut == 0 && added == 0 && shut == 0
+                   ? 1
+                   : -1;
     }
     case BossWallReach: {
         if (s.foes.empty() || s.ids.empty()) {

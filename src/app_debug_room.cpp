@@ -2,13 +2,16 @@
 #include <algorithm>
 #include <map>
 #include <cctype>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 #include "airship.h"
 #include "build.h"
 #include "build_plan.h"
 #include "building.h"
+#include "building_designs.h"
 #include "calendar.h"
 #include "chunk_source.h"
 #include "combat.h"
@@ -217,6 +220,8 @@ int fpsBackAt() {
 }   // a line is drawn through at most this many samples
 
 constexpr int DEBUG_ROOM_AREA = 512;               // tiles each way
+constexpr int DEBUG_CATALOG_X = 24, DEBUG_CATALOG_Z = 200;   // the Buildings scene's building catalog: its corner, south of the saved plans
+constexpr float DEBUG_BUILDINGS_REACH = DEBUG_ROOM_AREA * 1.25f;   // the Buildings scene's claim: the whole room, from its Altar on the west side
 constexpr float DEBUG_VIEW_PITCH = 0.75f;   // the spots are seen from this far above level (radians)
 constexpr double DEBUG_ROOM_HOUR_SECONDS = 4.0;    // real seconds a game hour takes while the clock runs
 
@@ -650,14 +655,42 @@ void App::buildDebugScene(int scene, int variant) {
         break;
     }
     case DebugScene::Buildings: {
-        // Every saved Building Blueprint, as far apart as the widest, biggest in the middle
+        // An Altar of yours west of everything, its claim grown over the whole scene, as in the Building Blueprints editor: foundations
+        // go down only on your own claimed land
+        const ObjectId altar = placeBuiltProp(world, terrain, PropKind::Altar, 12.5f, 150.5f, 0.0f, FACTION_PLAYER);
+        if (altar != NO_OBJECT) world.add(altar, ClaimGrowth{ (int)((DEBUG_BUILDINGS_REACH - CLAIM_RADIUS) / CLAIM_GROWTH_STEP) + 1 });
+        // Every saved Building Blueprint, as far apart as the widest, biggest in the middle; but the catalog's, which stand with the
+        // rest of the catalog
+        std::set<std::string> catalogNames;
+        for (const CatalogBuilding& b : buildingCatalog()) catalogNames.insert(b.name);
         int widest = 4;
         std::vector<Thing> buildings;
         for (size_t i = 0; i < plans().size(); ++i) {
+            if (catalogNames.count(plans()[i].name)) continue;
             widest = std::max({ widest, plans()[i].w, plans()[i].d });
             buildings.push_back({ Put::Plan, (int)i });
         }
         setOut("all", buildings, (float)widest + 3.0f, 90.0f, 4.0f, 0);
+        // The building catalog (building_designs.h) south of them in rows, a purpose a row and a shape a column, each built finished (its
+        // saved plan if there is one, else as the catalog makes it), and a view of each row
+        const std::vector<CatalogBuilding>& catalog = buildingCatalog();
+        const std::vector<std::pair<int, int>> corners = catalogLayout(DEBUG_CATALOG_X, DEBUG_CATALOG_Z);
+        const size_t shapes = (size_t)BuildingShape::Count;
+        for (size_t row = 0; row * shapes < catalog.size(); ++row) {
+            int x0 = INT_MAX, x1 = INT_MIN, z0 = INT_MAX, z1 = INT_MIN;
+            for (size_t k = row * shapes; k < std::min(catalog.size(), (row + 1) * shapes); ++k) {
+                const BuildPlan* saved = nullptr;
+                for (const BuildPlan& p : plans()) {
+                    if (p.name == catalog[k].name) saved = &p;
+                }
+                const BuildPlan plan = saved ? *saved : catalogPlan(catalog[k]);
+                placePlanInstant(world, terrain, plan, corners[k].first, corners[k].second, FACTION_PLAYER);
+                x0 = std::min(x0, corners[k].first), z0 = std::min(z0, corners[k].second);
+                x1 = std::max(x1, corners[k].first + plan.w), z1 = std::max(z1, corners[k].second + plan.d);
+            }
+            spot("catalog_" + fileKey(catalog[row * shapes].purposeName), (float)(x0 + x1) * 0.5f, (float)(z0 + z1) * 0.5f,
+                 std::max(30.0f, (float)(x1 - x0) * 0.6f));
+        }
         break;
     }
     case DebugScene::Combat: {

@@ -107,11 +107,19 @@ void queueSoundFrom(World& w, Sfx s, ObjectId e);
 
 constexpr float SOUND_FULL_DISTANCE = 15.0f;
 constexpr float SOUND_SILENT_DISTANCE = 70.0f;
+// A Bomb going off carries much further: at full volume within 60 tiles of the camera, fading out by 320, so it is heard from as far
+// as the camera zooms out (200 tiles from what it looks at, where it plays at about a fifth) and from a base or two away
+constexpr float EXPLOSION_FULL_DISTANCE = 60.0f;
+constexpr float EXPLOSION_SILENT_DISTANCE = 320.0f;
 constexpr float SOUND_PAN_EDGE = 0.6f;
-inline float soundGain(float distance) {
-    if (distance <= SOUND_FULL_DISTANCE) return 1.0f;
-    if (distance >= SOUND_SILENT_DISTANCE) return 0.0f;
-    const float f = (SOUND_SILENT_DISTANCE - distance) / (SOUND_SILENT_DISTANCE - SOUND_FULL_DISTANCE);
+inline bool isExplosionSfx(Sfx s) { return s >= Sfx::ExplosionWoodA && s <= Sfx::ExplosionCrystalB; }
+// How loud a sound is this far from the camera: full near it, fading to nothing further out (an explosion over a far greater distance)
+inline float soundGain(float distance, bool explosion = false) {
+    const float full = explosion ? EXPLOSION_FULL_DISTANCE : SOUND_FULL_DISTANCE;
+    const float silent = explosion ? EXPLOSION_SILENT_DISTANCE : SOUND_SILENT_DISTANCE;
+    if (distance <= full) return 1.0f;
+    if (distance >= silent) return 0.0f;
+    const float f = (silent - distance) / (silent - full);
     return f * f;
 }
 inline float soundPan(float clipX) {

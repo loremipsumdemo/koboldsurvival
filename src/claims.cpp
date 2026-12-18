@@ -39,6 +39,19 @@ std::vector<Claim> computeClaims(World& w, const std::vector<ObjectId>& sources)
         if (const ClaimGrowth* g = w.get<ClaimGrowth>(e)) c.radius = CLAIM_RADIUS + CLAIM_GROWTH_STEP * (float)g->steps;
         out.push_back(c);
     }
+    // The Altar claims of two factions never overlap. New ones can't (an Altar is placed clear of every claim, and a claim grows only
+    // where there is room), but a save or level made when claims began smaller can have Altars nearer than two claims now reach: each
+    // then gives up its share of the overlap, in proportion to its size, so the two just meet
+    std::vector<float> fits(out.size());
+    for (size_t i = 0; i < out.size(); ++i) {
+        fits[i] = out[i].radius;
+        for (size_t j = 0; j < out.size(); ++j) {
+            if (j == i || out[j].owner == out[i].owner) continue;
+            const float apart = std::sqrt(distSq(out[i].x, out[i].z, out[j].x, out[j].z)), both = out[i].radius + out[j].radius;
+            if (apart < both) fits[i] = std::min(fits[i], out[i].radius * apart / both);
+        }
+    }
+    for (size_t i = 0; i < out.size(); ++i) out[i].radius = fits[i];
     // Camps: a campfire (yours or another faction's) that stands outside its own faction's Altar claim
     const size_t altars = out.size();
     for (ObjectId e : campfires) {

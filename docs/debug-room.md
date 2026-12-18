@@ -82,7 +82,11 @@ its outer walls. Off to one side are a unit and a Boulder lit by the moon alone.
 check models, skins and poses.
 
 **Buildings** (noon). Every saved Building Blueprint, built finished with Wall Torches on their outer walls, the biggest
-in the middle (`all`).
+in the middle (`all`). South of them stands the building catalog (`building_designs.h`): 64 buildings in rows, a purpose a row
+(Cottage, Barracks, Kitchen, Great Hall, Storehouse, Vault, Workshop, Guardhouse) and a shape a column (Box, L, T, U, Cross, Round,
+Oval, Twin), built finished with their furniture, a view for each row (`catalog_cottage` to `catalog_guardhouse`). A catalog plan
+saved in `MAP/BLUEPRINT` (`catalog write`) is shown as saved, so a hand-edited one shows its edits. An Altar of yours on the west
+side claims the whole room, as in the Building Blueprints editor, because foundations go down only on your own claimed land.
 
 **Combat** (noon, live). Groups of fighters on open ground, with rings of Prisoner Cages round the arena, out of
 everyone's reach, with room for every fighter. Five set-ups:
@@ -225,6 +229,7 @@ has answered.
 | `history [s]` | Each side's standing/active units and the frame rate every s game seconds, the lowest frame rate, and from when and at how many active units it was back at 60 |
 | `replay <seconds>` | The same fight again from the start, exactly, run to that time and paused |
 | `look <#id\|name>` | The camera on that unit, close up; in the Debug Room also a spot V steps round. Works in a game too (the `builds` report's work spots line names a worker to look at) |
+| `lookat <x> <z> [distance]` | The Debug Room camera on a tile (20 tiles away if not given), as a spot V steps round. On a building, the floors over the one looked at are cut away, as in a game, so its ground floor shows |
 | `siege [health x\|damage x\|boss k\|round n]` | The Siege's table; or its bosses' health or damage multiplier (kept across Reset), boss kind (Gorlicorn, Griffin, Manticore), or round |
 | `events [n]` | The Siege's last n events |
 | `assist on\|off` | `on` also sends idle NPC fighters at the nearest foe; off (the default) leaves them to the game's AI |
@@ -240,7 +245,8 @@ has answered.
 | `gamespeed <n>` | The Information panel's Speed (1, 2, 4 or 8), unpaused |
 | `builds` | The resource nodes on the whole map by kind, then each faction with an Altar: its claim's radius, its Perimeter (0 nothing said yet, 1 whole, 2 open) and the props it owns, most first; its blueprints waiting (Perimeter ones too), trees marked to fell, wood and stone in its stores, its units by role, who sleeps in a bed or on the ground, what its citizens are doing and why their building tasks wait (the `BehaviorWait` number); its ghosts and blueprints (supplied of needed, stage, floor, place); its defences (Watchtowers built and manned, Guard Posts, the Fortified's gate, post and tower duties, how often it tried to arm a tower guard and could pay, and the Wood Logs in its stores); and, while its village is on alarm, the foes keeping it on. Last, a `work spots` line for every faction: units working a prop, how many stand in it, how many are on or off the spot beside it they hold, how many found none free or have none, the nearest and furthest any stands from its prop's middle, and how many walk to a spot. To see how NPC factions build in a real game, and where workers stand |
 | `logcount [text]` | How many of the game log's messages hold the text, and the last four of them in full with where each happened; with no text, the five said most, each with whose it was and where the last one happened |
-| `cityhash [seed]` | The raid town's plan for a seed (7 if not given) as a fingerprint: its name, pieces, doors and floors, and a hash of every piece and of its roads, boulders and trees, to check that moving its code changed nothing |
+| `cityhash [seed]` | The raid town's plan for a seed (7 if not given) as a fingerprint: its name, pieces, doors, floors, barrels and upper floor tiles that would fall (0 if every floor is held up), and a hash of every piece and of its roads, boulders and trees, to see whether a change to `designBuilding` changed the town |
+| `catalog [write \| show <n\|name>]` | The 64 catalog buildings (`building_designs.h`), a line each: size, storeys, pieces, doors (and how many `connectRooms` had to add), pillars, floor tiles that would fall, and its furniture. `catalog write` also writes each as a plan file in `MAP/BLUEPRINT` beside the exe (`Catalog L Cottage.blueprint`, ...) and reloads the plan list. `catalog show` draws one (by number or name, e.g. `Twin Storehouse`) as a text map, storey by storey: `#` wall, `D` door, `H` ladder, `^` the opening a ladder comes up through, `*` floor lit by a Wall Torch, and a letter for each piece of furniture (a key under the maps names them) |
 | `near <x> <z> [r]` | The ground r tiles round a tile (3 if not given): a small map (`#` no one can stand there, `.` open, `U` a unit on an open tile, `!` one on a closed tile), then every prop there with its owner and whether it is a blueprint |
 | `key <name>` | Press and let go a key in the game window, by its SDL name (`M` opens the world map) |
 | `story <n> [demo\|play] [speed]` | Starts Story Mode mission n on its baked map; with `demo` the DEMO-NPC plays it (docs/story-mode-plan.md). `speed` runs it that many times real time (1 to 16), for tests only. Needs no Debug Room scene |

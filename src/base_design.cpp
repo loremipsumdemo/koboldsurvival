@@ -1200,6 +1200,11 @@ static void connectRooms(BaseDesign& out) {
     }
     if (x1 < x0) return;
     --x0, --z0, ++x1, ++z1;   // a ring of open ground round it
+    int top = 0;   // the highest storey anything stands on: a floor laid at it or over it is a roof, which nobody has to reach
+    for (const PlanPiece& p : plan.pieces) {
+        const PropInfo& info = propInfo(p.kind);
+        if (!info.perimeter && !info.foundation && !info.upperFloor) top = std::max(top, p.level);
+    }
     const int W = x1 - x0 + 1, D = z1 - z0 + 1, N = W * D;
     for (int round = 0; round < 400; ++round) {
         std::vector<int> wall((size_t)(N * levels), -1);
@@ -1214,7 +1219,7 @@ static void connectRooms(BaseDesign& out) {
             if (info.perimeter) continue;
             const int x = (int)std::floor(p.x), z = (int)std::floor(p.z);
             if (info.foundation) need[at(0, x, z)] = 1;
-            else if (info.upperFloor && p.level + 1 < levels) floor[at(p.level + 1, x, z)] = need[at(p.level + 1, x, z)] = 1;
+            else if (info.upperFloor && p.level + 1 < levels && p.level < top) floor[at(p.level + 1, x, z)] = need[at(p.level + 1, x, z)] = 1;
             else if (info.ladder) ladder[at(p.level, x, z)] = 1;
             else if (info.wallRule && !info.door) wall[at(p.level, x, z)] = (int)i;
         }
@@ -1276,6 +1281,48 @@ static void connectRooms(BaseDesign& out) {
         ++out.doorsAdded;
         ++out.doors;
     }
+}
+
+int planUnheldFloors(const BuildPlan& plan) {
+    std::map<int, std::set<std::pair<int, int>>> floors, holders;   // by level: floor tiles, and tiles with something holding them up
+    for (const PlanPiece& p : plan.pieces) {
+        const PropInfo& info = propInfo(p.kind);
+        const std::pair<int, int> t{ (int)std::floor(p.x), (int)std::floor(p.z) };
+        if (info.upperFloor) floors[p.level].insert(t);
+        else if (info.wallRule || info.door || info.ladder || info.stairs) holders[p.level].insert(t);
+    }
+    int unheld = 0;
+    for (const auto& [level, tiles] : floors) {
+        std::map<std::pair<int, int>, int> far;
+        std::vector<std::pair<int, int>> open;
+        for (const auto& t : tiles) {
+            if (!holders[level].count(t)) continue;
+            far[t] = 0;
+            open.push_back(t);
+        }
+        for (size_t k = 0; k < open.size(); ++k) {
+            const std::pair<int, int> t = open[k];
+            const int dist = far[t];
+            if (dist >= FLOOR_SPAN) continue;
+            for (const auto& [dx, dz] : STEPS) {
+                const std::pair<int, int> n{ t.first + dx, t.second + dz };
+                if (!tiles.count(n) || far.count(n)) continue;
+                far[n] = dist + 1;
+                open.push_back(n);
+            }
+        }
+        unheld += (int)tiles.size() - (int)far.size();
+    }
+    return unheld;
+}
+
+int connectPlanRooms(BuildPlan& plan, int& shutIn) {
+    BaseDesign d;
+    d.plan = std::move(plan);
+    connectRooms(d);
+    plan = std::move(d.plan);
+    shutIn = d.shutIn;
+    return d.doorsAdded;
 }
 
 BaseDesign designRaidBase(const DefenseStrategy& s, int stores, int stockpiles) {
@@ -2064,6 +2111,8 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
         p.z -= (float)mz;
         plan.pieces.push_back(p);
     }
+    // Every room reached, as the catalog's are (its shutIn means little here: a lower building's roof counts as shut in)
+    connectRooms(out);
     roads.clear();
     for (const Tile& t : road) roads.push_back({ t.first - mx, t.second - mz });
     for (Tile& t : boulders) t = { t.first - mx, t.second - mz };

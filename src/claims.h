@@ -14,7 +14,11 @@ constexpr double ALTAR_HEALTH = 10.0;
 constexpr float ALTAR_STRUCTURE_HP = 1000.0f;   // its structure (AltarStructure): only bosses wear it down (siege.h)
 constexpr double ALTAR_RECOVER_PER_HOUR = 1.0;
 constexpr double PROP_MEND_SHARE_PER_HOUR = 0.1;   // a prop below its health mends this share of it an hour inside an Altar's claim
-constexpr float CLAIM_RADIUS = 25.0f;
+// An Altar's claim to begin with. NPC builders keep a building 7 tiles inside the Perimeter ring, which starts at the claim's edge and
+// moves out only once the claim has grown 8 past it (npc_builders.cpp), so this is the room the first buildings have: at 32 a town of
+// every catalog purpose at a middle size (building_designs.h) goes up; at 25 one stalled at about 3 buildings, and the biggest Great
+// Halls had no room at all.
+constexpr float CLAIM_RADIUS = 32.0f;
 // Every complete building (building.h) in an Altar's claim adds this much to its radius, if no other claim is in the way
 constexpr float CLAIM_GROWTH_STEP = 2.0f;
 constexpr int CLAIM_GROWTH_MOST = 20;

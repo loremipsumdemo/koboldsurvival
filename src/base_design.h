@@ -99,6 +99,13 @@ BaseDesign designCityBase(unsigned seed, std::vector<std::pair<int, int>>& roads
 // upper floors, Traps and barrels; for test scenes. The pieces it could not place.
 int buildPlanNow(World& w, Terrain& t, const BuildPlan& plan, int x, int z, int faction, BuildMaterial material);
 
+// Every room of the plan given a way out from outside (a walk on the ground, through doors, up ladders): a wall between a room that has
+// none and one that has becomes a door, till every room has. The doors added; shutIn gets the tiles still shut in (0 if it worked).
+int connectPlanRooms(BuildPlan& plan, int& shutIn);
+// The plan's upper floor tiles that would fall in once built (collapseCheck's rule): those not within FLOOR_SPAN tiles, across their
+// own floor, of a tile with a wall, door, ladder or stairs under it
+int planUnheldFloors(const BuildPlan& plan);
+
 // A base of this strategy whose core holds `stores` barrels, with room for `stockpiles` stockpiles on the core's ground floor. Its
 // corner is the plan's (0, 0); its first door faces +x (east).
 BaseDesign designRaidBase(const DefenseStrategy& s, int stores, int stockpiles);

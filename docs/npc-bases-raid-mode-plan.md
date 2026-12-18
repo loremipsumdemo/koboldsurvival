@@ -1,7 +1,7 @@
 # Plan: NPC defences and buildings, Raid Mode, DEMO-play, emotes, world generation
 
-Seven updates asked for on 18 December 2026. **Part 1 is being built (its section says what is done); the rest is not built
-yet.** Each part says what exists today (with the files),
+Seven updates asked for on 18 December 2026. **Parts 1 and 2 are being built (each section says what is done); the rest is not
+built yet.** Each part says what exists today (with the files),
 what would change, which code is reused rather than rewritten, and how it is tested (every test 3 real minutes at most).
 Questions are at the end.
 
@@ -194,6 +194,51 @@ Each of the 64 gets a fixed size inside its purpose's range that its shape needs
 
 **Tests**: a `catalog` case in the Tests scene: all 64 stand complete, `roomsOf` finds the rooms each purpose promises, and every
 room has a way out (`connectRooms` leaves none shut in). Then `KOBOLD_CAPTURE=buildings` for a few pictures.
+
+### Done so far
+
+- **One designer, used by both.** `designBuilding` (`building_designs.cpp`) is the only building designer: the raid town
+  (`designCityBase`) and the catalog both call it, so whatever improves one improves the other. Nothing is copied. Its regular
+  behaviour now, for both:
+  - Inner walls with their doors on every storey (upstairs used to be one open floor), laid before the doors out, so a door out
+    always opens onto floor. (Laid after them, two inner walls could cross beside a door and wall its inside tile in: a door out into
+    a closet, shut in altogether upstairs.)
+  - Every floor held up. A floor tile more than `FLOOR_SPAN` (4) tiles from a wall under it falls in, so where tiles are out of
+    reach a pillar (a lone wall tile in open floor) goes up under them. A Great Hall has no inner walls and stands on pillars.
+  - Ladders against a wall (not a door), with a tile of floor in front where the climb starts and ends, toward the back; failing
+    that, in open floor. Two storeys need one ladder; more take two side by side, by turns, so none stands in the opening another
+    comes up through.
+  - Furniture room by room, so each room is what the purpose needs (`roomsOf` names it): things along the walls facing into the room;
+    tables in the middle with their seats facing them; long tables with benches on both sides in a Great Hall, Standing Torches
+    clear of them. A purpose's key pieces (Forge, Stove, crafting benches, Research Table, chest, racks, stockpiles) go to the next
+    room with space rather than being left out. Tiles inside doors and round ladders are kept clear only on the storeys that need
+    them.
+  - A Wall Torch in every room on every storey.
+  - The town keeps its own 8 kinds; the catalog adds Cottage, Kitchen and Guardhouse. The town changed with all this, as it should
+    (`cityhash 7`: 18,915 pieces and 236 doors before; now 20,898 pieces, 298 doors and 987 barrels, no floor tile unheld,
+    hash 5bfebade50db4c93).
+- **The catalog**: 8 purposes x 8 shapes (Box, L, T, U, Cross, Round, Oval, Twin), each at its own size inside its purpose's range,
+  from the 6x6 Box Cottage to the 19x19 Cross Great Hall, 1 to 3 storeys, named "Catalog L Cottage" and so on (`buildingCatalog`,
+  `catalogPlan`, `catalogLayout`).
+- **Seeing them**: the Debug Room's Buildings scene sets all 64 out finished in rows south of the saved plans, a view per row
+  (`catalog_cottage` to `catalog_guardhouse`). Control commands: `catalog` (a line each: size, storeys, pieces, doors, pillars,
+  floor tiles unheld, furniture), `catalog show <name>` (one building as a text map, storey by storey), `catalog write` (the plan
+  files), and `lookat <x> <z>` (the Debug Room camera on a tile, cut away to the ground floor when it is in a building).
+- **Test** `building.catalog` passes: 64 of 64 buildings have the rooms their purpose promises; all 244 rooms lit; every building
+  has its storeys; no piece missed; all 9,944 floor tiles stand after the game's own collapse look; no door had to be added to
+  reach a room.
+- **Claims sized for the catalog**: an Altar's claim now starts at a radius of 32 tiles, not 25 (`CLAIM_RADIUS`), still growing 2
+  a finished building. NPC builders keep every corner of a building 7 tiles inside the Perimeter ring, which starts at the claim's
+  edge and moves out only once the claim has grown 8 past it. At 25 that left 18 tiles: the L and Cross Great Halls could not be
+  placed at all, and a town of every purpose at a middle size (two Cottages and seven others) stalled at about 3 buildings, too few
+  for the claim to grow past its ring. A simulation of the builders' own placement (random spots, a tile between buildings, the
+  growth and the ring moving out), 60 runs at each radius, buildings up of 9: 25 gave 3.3, 28 gave 5.1, 30 gave 7.0, 32 gave 8.8
+  (the whole town in 47 runs), 35 gave 8.9 (57 runs) for twice the land of 25. Factions are placed further apart to match (twice
+  the radius and 6). Altar claims of two factions never overlap: in a save or level from before, Altars nearer than two claims now
+  reach give up their overlap in proportion to their size (`computeClaims`).
+- **Not yet**: the 64 plan files are not in the repo's `MAP/BLUEPRINT`. They come with part 3, whose picker chooses plans by
+  purpose; today NPC factions pick plans at random, and would build a Great Hall for a camp of four. Until then catalog plans are
+  made with NPC building off.
 
 ---
 

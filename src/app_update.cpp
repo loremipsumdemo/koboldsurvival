@@ -430,7 +430,7 @@ void App::playQueuedSounds() {
         if (!settings.craftGatherSounds && isCraftGatherSfx(q.sfx)) continue;
         float v = 1.0f, p = 0.0f;
         if (q.placed) {
-            v = soundGain(std::sqrt((q.x - ex) * (q.x - ex) + (q.y - ey) * (q.y - ey) + (q.z - ez) * (q.z - ez)));
+            v = soundGain(std::sqrt((q.x - ex) * (q.x - ex) + (q.y - ey) * (q.y - ey) + (q.z - ez) * (q.z - ez)), isExplosionSfx(q.sfx));
             const float cx = vp.m[0] * q.x + vp.m[4] * q.y + vp.m[8] * q.z + vp.m[12];
             const float cw = vp.m[3] * q.x + vp.m[7] * q.y + vp.m[11] * q.z + vp.m[15];
             p = cw > 1e-4f ? soundPan(cx / cw) : 0.0f;

@@ -141,6 +141,12 @@ Each case lists **its set-up → what it checks → when it stops** (cap in game
   1-3 storeys; kinds as in the tunnel). Barrels hold 4 iron ingots each; stockpiles are full. 32 raiders: 20 bombers (each bombs its own nearest shut door, empty ones go home for more) and 12
   carriers with Wagons (park outside, carry loot to the Wagon, pull it home full). Home has a Raider Barrel (tests only): what
   comes home is counted and gone. The note gives items by day, barrels emptied, Wagon loads home and what the wagoners are doing.
+- `building.catalog` (a few real seconds): the 64 catalog buildings (`building_designs.h`, 8 purposes in 8 shapes) built finished
+  by `buildPlanNow` for one faction, in rows. Passes when no piece is missed, each has the storeys it was meant to have, no upper
+  floor falls at the game's own collapse look, no plan leaves a floor tile unheld (`planUnheldFloors`), a second `connectRooms`
+  pass finds no room shut in, every room `roomsOf` finds is lit, and each building has the rooms its purpose promises (a Cottage a
+  bedroom, Barracks barracks, a Kitchen a kitchen, a Great Hall a great hall, a Storehouse or Vault storerooms, a Workshop a forge
+  or workshop, a Guardhouse beds).
 
 ### 8. Combat
 - `combat.duel`: two equal melee units → a result, deterministic with the same seed (cap 120).

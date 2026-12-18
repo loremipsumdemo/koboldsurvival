@@ -2,6 +2,7 @@
 # Every key must be listed once. The last column is only a note. A missing file is silent.
 # The files are made by tools/make_sfx.py, which writes each sound to the file named here.
 # Working sounds play every 1.6 seconds while a unit works a prop near the camera (the Forge's every 3 seconds).
+# A sound out in the world is at full volume within 15 tiles of the camera and silent past 70; an explosion within 60 and past 320.
 
 UiClick	ui_click.mp3	interface	Interface: a button or control clicked
 Hit	hit.mp3	effects	Combat: an attack lands
