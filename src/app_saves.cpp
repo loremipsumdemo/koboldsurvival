@@ -1,4 +1,5 @@
 #include "app.h"
+#include "story.h"
 
 using namespace play;
 
@@ -200,7 +201,9 @@ void App::loadSave(std::string path) {
         refreshSaves();
         return;
     }
-    const std::optional<MapChoice> found = findMap(listMaps(), d.mapSource, d.mapStem);
+    // A Story Mode mission's map is in the game's data, not the MAP folder
+    const std::optional<MapChoice> found = d.mapSource == MAP_SOURCE_STORY ? std::optional<MapChoice>(MapChoice{ MAP_SOURCE_STORY, d.mapStem, d.name, d.mapStem })
+                                                                           : findMap(listMaps(), d.mapSource, d.mapStem);
     if (!found) {
         refuse(langf("MISC_MAP_MISSING", { d.name }));
         return;
@@ -215,6 +218,7 @@ void App::loadSave(std::string path) {
     audio::stopTracks();
     resetPlayState();
     restoreWorld(world, terrain, rng, d, progress);
+    storyEndShown = world.resource<StoryState>().result != StoryResult::Playing;   // a mission saved after its end is not won again
     currentMap = *found;
     gs = d.gs;
     enterLevel();

@@ -149,6 +149,10 @@ bool upgrade17to18(Lines& lines) {
 // plan). An older save has neither: its claims are as they were, and no faction is building from a plan.
 bool upgrade18to19(Lines&) { return true; }
 
+// Version 20 adds "story" (a Story Mode mission being played) and "storytag" (the units and props it names), and calls the
+// "patron" line "diplomat" (both are read). An older save is not a story mission.
+bool upgrade19to20(Lines&) { return true; }
+
 struct Step {
     int from;
     bool (*upgrade)(Lines&);
@@ -167,6 +171,7 @@ constexpr Step STEPS[] = {
     { 16, upgrade16to17 },
     { 17, upgrade17to18 },
     { 18, upgrade18to19 },
+    { 19, upgrade19to20 },
 };
 }
 

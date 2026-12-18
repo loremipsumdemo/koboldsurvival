@@ -59,7 +59,7 @@ UILABEL_RENAME	重命名
 # ----------------------------------------------------------------------
 # Title, pause, saves and scenarios
 # ----------------------------------------------------------------------
-UILABEL_NEW_GAME	新游戏
+UILABEL_NEW_GAME	自由模式
 UILABEL_LOAD_GAME	读取游戏
 UILABEL_SETTINGS	设置
 UILABEL_QUIT	退出
@@ -2317,3 +2317,39 @@ DIPLOMAT_IDLE4_CALL_2	整整八小时没有一次交锋，{0}。斥候们一定�
 DIPLOMAT_IDLE4_RESPONSE_2	或者在密谋，{0}。永远别排除密谋。
 DIPLOMAT_IDLE5_CALL_2	{0}，这太平持续得太久，我都开始信任它了。
 DIPLOMAT_IDLE5_RESPONSE_2	别信，{0}。每一场好仗都是从信任开始的。
+
+# ----------------------------------------------------------------------
+# Story Mode
+# ----------------------------------------------------------------------
+UILABEL_STORY_MODE	故事模式
+UILABEL_STORY_MISSION_ROW	{0}. {1}
+UILABEL_STORY_BEST	最佳时间：{0}
+UILABEL_STORY_NOT_WON	尚未完成
+UILABEL_STORY_PLAY	开始
+UILABEL_STORY_WATCH_DEMO	观看演示
+UILABEL_STORY_DEMO_TAG	（演示）
+UILABEL_STORY_BONUS	额外目标：{0}
+UILABEL_STORY_WON	任务完成
+UILABEL_STORY_FAILED	任务失败
+UILABEL_STORY_TIME	用时：{0}（标准 {1}）
+UILABEL_STORY_RETRY	重试
+UILABEL_STORY_MISSIONS	任务列表
+UILABEL_STORY_NEXT	下一个任务
+UILABEL_STORY_LINE	剧情：{0}
+STORY_1_TITLE	草药师的守护
+STORY_1_BRIEF	石榴红的一次伏击，让一名翠绿的斥候倒在标志着翡翠领地的溪流对岸。蓟沼从不把任何人留给黑夜。收集木材，在营地里造一张床，并在天黑前把斥候从浅滩背回床上。
+STORY_1_GOAL_LOGS	在木材堆放处存放 8 根原木
+STORY_1_GOAL_BED	在营地里建造一张床
+STORY_1_GOAL_SCOUT	把翠绿斥候背到床上
+STORY_1_FAIL_DARK	斥候还没被带回来，夜幕就降临了。
+STORY_1_FAIL_SCOUT	翠绿斥候没能活下来。
+STORY_1_START_CALL	{0}，你们的一个人倒在我们的溪流对岸。我们会把他带回来。
+STORY_1_START_RESPONSE	愿你平安，{0}。石榴红把他丢在那里流血。请快些。
+STORY_1_LOGS_CALL	木材够了，{0}。接下来造床，斥候不该在地上醒来。
+STORY_1_LOGS_RESPONSE	你想得真周到，{0}。我不会忘记的。
+STORY_1_BED_CALL	床准备好了吗，{0}？浅滩那里水不深。带他回家吧。
+STORY_1_BED_RESPONSE	我们这就过河，{0}。
+STORY_1_WIN_CALL	原来{0}会收留石榴红猎杀的人。我看见了，我会记住的。
+STORY_1_WIN_RESPONSE	好好记住，{0}。我记得每一份善意，也记得每一次残忍。
+STORY_1_FAIL_CALL	黑暗还是先来了，{0}。这不是你的错。
+STORY_1_FAIL_RESPONSE	可感觉就是，{0}。让我再试一次。

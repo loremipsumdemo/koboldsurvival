@@ -222,6 +222,9 @@ void App::performAction(Action action, int param) {
         openMapPick();
         return;
     }
+    case Action::StoryMode:
+        openStoryMenu();
+        return;
     case Action::DefaultWorldYes:
         makeDefaultWorld();
         return;

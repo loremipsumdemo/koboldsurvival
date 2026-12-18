@@ -1,4 +1,5 @@
 #include "app.h"
+#include "story.h"
 #include "bombs.h"
 #include "building.h"
 #include "camera_limit.h"
@@ -263,6 +264,7 @@ void App::stepSimulation() {
         if (!debugRoom.live || !debugRoom.running) return;
         speed = std::max(1, debugRoom.speed);
     }
+    if (world.resource<StoryState>().mission != 0) speed = std::max(1, storySpeed);   // set only by the control file's tests
     if (session.paused) return;
     if (bpEdit.active) {
         PROFILED("blueprintEditor", updateBlueprintEditor());
@@ -367,6 +369,7 @@ void App::showEvents() {
 
 void App::stepGame() {
     PROFILED("step: simStep", simStep(world, terrain, rng, gs, dt, runMode));
+    storySystem(world, terrain, gs.clockSeconds, dt);   // a Story Mode mission's goals, fails, lines and demo player
     for (FloatingNumber& f : floatingNumbers) f.age += dt;
     floatingNumbers.erase(std::remove_if(floatingNumbers.begin(), floatingNumbers.end(),
                                          [](const FloatingNumber& f) { return f.age >= FLOAT_LIFE; }),

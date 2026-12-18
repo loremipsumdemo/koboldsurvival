@@ -1,0 +1,69 @@
+﻿# Mission 1: What the Herbalist Keeps. You are Jade (Thistle Fen); Verdant (Fenn Willow); Garnet (Rook Ashfang), voice only.
+# In a CALL, {0} is the faction answering; in a RESPONSE, {0} is the faction that called.
+STORY_1_TITLE
+What the Herbalist Keeps
+草药师的守护
+
+STORY_1_BRIEF
+A Garnet ambush left a Verdant scout bleeding beyond the stream that marks Jade's land. Thistle Fen will not leave anyone to the dark. Gather wood, build a bed in your camp, and carry the scout across the ford to it before night falls.
+石榴红的一次伏击，让一名翠绿的斥候倒在标志着翡翠领地的溪流对岸。蓟沼从不把任何人留给黑夜。收集木材，在营地里造一张床，并在天黑前把斥候从浅滩背回床上。
+
+STORY_1_GOAL_LOGS
+Stack 8 Wood Logs on your Wood Stockpile
+在木材堆放处存放 8 根原木
+
+STORY_1_GOAL_BED
+Build a Bed in your camp
+在营地里建造一张床
+
+STORY_1_GOAL_SCOUT
+Carry the Verdant scout to the Bed
+把翠绿斥候背到床上
+
+STORY_1_FAIL_DARK
+Night fell before the scout was brought in.
+斥候还没被带回来，夜幕就降临了。
+
+STORY_1_FAIL_SCOUT
+The Verdant scout did not survive.
+翠绿斥候没能活下来。
+
+STORY_1_START_CALL
+{0}, one of yours lies past our stream. We will bring them in.
+{0}，你们的一个人倒在我们的溪流对岸。我们会把他带回来。
+
+STORY_1_START_RESPONSE
+Bless you, {0}. Garnet left them there to bleed. Please hurry.
+愿你平安，{0}。石榴红把他丢在那里流血。请快些。
+
+STORY_1_LOGS_CALL
+The wood is in, {0}. A bed is next; a scout should not wake on the ground.
+木材够了，{0}。接下来造床，斥候不该在地上醒来。
+
+STORY_1_LOGS_RESPONSE
+You think of everything, {0}. I will not forget it.
+你想得真周到，{0}。我不会忘记的。
+
+STORY_1_BED_CALL
+The bed is ready, {0}? Then the ford is shallow at the sand. Bring them home.
+床准备好了吗，{0}？浅滩那里水不深。带他回家吧。
+
+STORY_1_BED_RESPONSE
+We are crossing now, {0}.
+我们这就过河，{0}。
+
+STORY_1_WIN_CALL
+So, {0} shelters what Garnet hunts. I saw. I will remember.
+原来{0}会收留石榴红猎杀的人。我看见了，我会记住的。
+
+STORY_1_WIN_RESPONSE
+Remember it well, {0}. I keep every kindness, and every cruelty too.
+好好记住，{0}。我记得每一份善意，也记得每一次残忍。
+
+STORY_1_FAIL_CALL
+The dark came first, {0}. It was not your fault.
+黑暗还是先来了，{0}。这不是你的错。
+
+STORY_1_FAIL_RESPONSE
+It feels like it, {0}. Let me try again.
+可感觉就是，{0}。让我再试一次。

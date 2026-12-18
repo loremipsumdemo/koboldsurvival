@@ -59,7 +59,7 @@ UILABEL_RENAME	Rename
 # ----------------------------------------------------------------------
 # Title, pause, saves and scenarios
 # ----------------------------------------------------------------------
-UILABEL_NEW_GAME	New Game
+UILABEL_NEW_GAME	Freeplay
 UILABEL_LOAD_GAME	Load Game
 UILABEL_SETTINGS	Settings
 UILABEL_QUIT	Quit
@@ -2317,3 +2317,39 @@ DIPLOMAT_IDLE4_CALL_2	Eight hours without a single clash, {0}. The scouts must b
 DIPLOMAT_IDLE4_RESPONSE_2	Or plotting, {0}. Never rule out plotting.
 DIPLOMAT_IDLE5_CALL_2	{0}, this peace has gone on so long I have started to trust it.
 DIPLOMAT_IDLE5_RESPONSE_2	Don't, {0}. Trust is how every good war begins.
+
+# ----------------------------------------------------------------------
+# Story Mode
+# ----------------------------------------------------------------------
+UILABEL_STORY_MODE	Story Mode
+UILABEL_STORY_MISSION_ROW	{0}. {1}
+UILABEL_STORY_BEST	Best time: {0}
+UILABEL_STORY_NOT_WON	Not won yet
+UILABEL_STORY_PLAY	Play
+UILABEL_STORY_WATCH_DEMO	Watch Demo
+UILABEL_STORY_DEMO_TAG	(demo)
+UILABEL_STORY_BONUS	Bonus: {0}
+UILABEL_STORY_WON	Mission Complete
+UILABEL_STORY_FAILED	Mission Failed
+UILABEL_STORY_TIME	Your time: {0} (par {1})
+UILABEL_STORY_RETRY	Retry
+UILABEL_STORY_MISSIONS	Missions
+UILABEL_STORY_NEXT	Next Mission
+UILABEL_STORY_LINE	Story: {0}
+STORY_1_TITLE	What the Herbalist Keeps
+STORY_1_BRIEF	A Garnet ambush left a Verdant scout bleeding beyond the stream that marks Jade's land. Thistle Fen will not leave anyone to the dark. Gather wood, build a bed in your camp, and carry the scout across the ford to it before night falls.
+STORY_1_GOAL_LOGS	Stack 8 Wood Logs on your Wood Stockpile
+STORY_1_GOAL_BED	Build a Bed in your camp
+STORY_1_GOAL_SCOUT	Carry the Verdant scout to the Bed
+STORY_1_FAIL_DARK	Night fell before the scout was brought in.
+STORY_1_FAIL_SCOUT	The Verdant scout did not survive.
+STORY_1_START_CALL	{0}, one of yours lies past our stream. We will bring them in.
+STORY_1_START_RESPONSE	Bless you, {0}. Garnet left them there to bleed. Please hurry.
+STORY_1_LOGS_CALL	The wood is in, {0}. A bed is next; a scout should not wake on the ground.
+STORY_1_LOGS_RESPONSE	You think of everything, {0}. I will not forget it.
+STORY_1_BED_CALL	The bed is ready, {0}? Then the ford is shallow at the sand. Bring them home.
+STORY_1_BED_RESPONSE	We are crossing now, {0}.
+STORY_1_WIN_CALL	So, {0} shelters what Garnet hunts. I saw. I will remember.
+STORY_1_WIN_RESPONSE	Remember it well, {0}. I keep every kindness, and every cruelty too.
+STORY_1_FAIL_CALL	The dark came first, {0}. It was not your fault.
+STORY_1_FAIL_RESPONSE	It feels like it, {0}. Let me try again.

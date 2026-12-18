@@ -8,7 +8,7 @@ struct PanelPlace {
     bool barBottom = false;
 };
 
-enum class Screen { Title, Settings, Playing, Pause, MapSelect, ScenarioSelect, PartySetup, WorldGen, DefaultWorldAsk, ScenarioEdit };
+enum class Screen { Title, Settings, Playing, Pause, MapSelect, ScenarioSelect, PartySetup, WorldGen, DefaultWorldAsk, ScenarioEdit, StorySelect };
 
 enum class Action {
     Continue, NewGame, LoadGame, Settings, Language, Quit, WorldGeneration, AddCustomScenario, BuildingBlueprints,
@@ -46,7 +46,8 @@ enum class Action {
     PartyFaction,
     PartyConfirm,
     PartyMessage,
-    DebugRoom
+    DebugRoom,
+    StoryMode
 };
 
 struct Selection {

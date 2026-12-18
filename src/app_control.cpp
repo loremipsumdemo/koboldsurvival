@@ -5,6 +5,7 @@
 #include "combat.h"
 #include "factions.h"
 #include "hostility.h"
+#include "story.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -177,6 +178,63 @@ std::string App::controlCommand(const std::string& line) {
         running = false;
         return "closing";
     }
+    if (verb == "story") {
+        // story <n> [demo|play] [speed]: starts Story Mode mission n (the DEMO-NPC plays it with "demo"), at speed times real time
+        int n = 0, speed = 1;
+        std::string how;
+        words >> n >> how >> speed;
+        if (!storyMission(n)) return "no story mission " + std::to_string(n);
+        storySpeed = std::clamp(speed, 1, 16);
+        debugRoom = DebugRoom{};
+        if (!startStoryMission(n, how == "demo")) return "mission " + std::to_string(n) + " did not start";
+        return storyReport();
+    }
+    if (verb == "storyreport") return storyReport();
+    // save <name> / load <name>: the game saved to, or loaded from, saves/<name>.sav, as the Save and Load windows do
+    if (verb == "save" || verb == "load") {
+        std::string name;
+        words >> name;
+        if (name.empty()) return verb + " needs a name";
+        const std::string path = saveDir() + "/" + name + ".sav";
+        if (verb == "save") return writeSave(path, name, false) ? "saved " + path : "the save failed";
+        loadSave(path);
+        return "loaded " + path + "\n" + storyReport();
+    }
+    // click X Y: a left press and release at that window pixel, through SDL's event queue like a real mouse, to try buttons
+    if (verb == "click") {
+        float x = -1.0f, y = -1.0f;
+        words >> x >> y;
+        if (x < 0.0f || y < 0.0f) return "click needs X Y in window pixels";
+        const SDL_WindowID id = SDL_GetWindowID(window);
+        SDL_Event ev{};
+        ev.motion.type = SDL_EVENT_MOUSE_MOTION;
+        ev.motion.windowID = id;
+        ev.motion.x = x;
+        ev.motion.y = y;
+        SDL_PushEvent(&ev);
+        for (const bool down : { true, false }) {
+            ev = SDL_Event{};
+            ev.button.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+            ev.button.windowID = id;
+            ev.button.button = SDL_BUTTON_LEFT;
+            ev.button.down = down;
+            ev.button.clicks = 1;
+            ev.button.x = x;
+            ev.button.y = y;
+            SDL_PushEvent(&ev);
+        }
+        return "clicked " + std::to_string((int)x) + " " + std::to_string((int)y);
+    }
+    if (verb == "shot") {
+        std::string name;
+        words >> name;
+        if (name.empty()) name = "control";
+        capture.name = name;
+        screenshotPending = true;
+        control.waiting = line;
+        control.waitFrames = 0;
+        return std::string();
+    }
     if (!needRoom()) return "open a Debug Room scene first (room <scene>)";
     if (verb == "siege") {
         std::string what, value;
@@ -332,41 +390,6 @@ std::string App::controlCommand(const std::string& line) {
         words >> on;
         debugRoom.hideMenus = on != "on";
         return debugRoom.hideMenus ? "menus hidden" : "menus shown";
-    }
-    // click X Y: a left press and release at that window pixel, through SDL's event queue like a real mouse, to try buttons
-    if (verb == "click") {
-        float x = -1.0f, y = -1.0f;
-        words >> x >> y;
-        if (x < 0.0f || y < 0.0f) return "click needs X Y in window pixels";
-        const SDL_WindowID id = SDL_GetWindowID(window);
-        SDL_Event ev{};
-        ev.motion.type = SDL_EVENT_MOUSE_MOTION;
-        ev.motion.windowID = id;
-        ev.motion.x = x;
-        ev.motion.y = y;
-        SDL_PushEvent(&ev);
-        for (const bool down : { true, false }) {
-            ev = SDL_Event{};
-            ev.button.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-            ev.button.windowID = id;
-            ev.button.button = SDL_BUTTON_LEFT;
-            ev.button.down = down;
-            ev.button.clicks = 1;
-            ev.button.x = x;
-            ev.button.y = y;
-            SDL_PushEvent(&ev);
-        }
-        return "clicked " + std::to_string((int)x) + " " + std::to_string((int)y);
-    }
-    if (verb == "shot") {
-        std::string name;
-        words >> name;
-        if (name.empty()) name = "control";
-        capture.name = name;
-        screenshotPending = true;
-        control.waiting = line;
-        control.waitFrames = 0;
-        return std::string();
     }
     return "unknown command '" + verb + "'";
 }

@@ -1,6 +1,21 @@
 # Story Mode plan
 
-Status: plan only (17 December). Nothing built yet.
+Status (17 December): built and playing. Title > Story Mode lists the missions (each unlocked by winning the one before,
+best time kept in `story.txt` in the user-files folder); a mission runs on its own baked map, with its goals and clock at the
+top left, its Diplomat lines in the banner, and a won or failed window. Saves keep a mission (map source `story`, a `story`
+line and `storytag` lines, save version 20). Every mission is beaten by its DEMO-NPC (Watch Demo, or the control file's
+`story <n> demo`), which plays it with the same orders a player gives.
+
+How it is made:
+
+- `data/story/mission_<n>.txt`: the mission, read by `src/story.cpp` (every line kind is documented in `src/story.h`).
+- `data/story/map_<n>.txt`: its map, baked by `tools/make_story_maps.py` (each map drawn by hand there: a theme, not a
+  seed), read by `src/story_map.cpp`.
+- `tools/story_text/*.txt`: the story text in English and Simplified Chinese, put into the language files by
+  `tools/story_text.py`.
+- `src/app_story.cpp`: the mission list, the start, the goals on screen and the end window.
+
+The plan below was written first; where the missions differ from it, the mission files are what is played.
 
 ## What it is
 

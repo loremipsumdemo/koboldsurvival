@@ -358,6 +358,7 @@ void App::drawPlayingScreen() {
     drawRuleMenu();
     drawFactionInfo();
     drawDiplomatChat();
+    drawStoryHud();
     drawDiplomats();
     drawCraftWindow();
     drawDeveloper();

@@ -1,0 +1,38 @@
+# Story Mode, mission 1: What the Herbalist Keeps. Read by src/story.cpp, which documents every line kind (story.h).
+# Jade's small camp in a fen clearing; a Verdant scout lies downed past the stream after a Garnet ambush.
+title STORY_1_TITLE
+brief STORY_1_BRIEF
+map map_1
+play jade
+onmap verdant
+voice garnet
+day 172
+hour 8
+schedule 000000111111111111111100
+par 150
+
+altar you 46 64
+prop WoodStockpile you 50 60 tag=store
+unit you 44 61 count=4 tag=jade
+unit verdant 104 70 tag=scout
+down scout
+
+goal stock wood_log 8 STORY_1_GOAL_LOGS
+demo harvest Tree 4
+goal built Bed 1 STORY_1_GOAL_BED
+demo unharvest
+demo build Bed 43 67 3
+
+goal inprop scout Bed STORY_1_GOAL_SCOUT
+demo unharvest
+demo carry scout Bed
+
+fail hour 19 STORY_1_FAIL_DARK
+fail dead scout STORY_1_FAIL_SCOUT
+
+line start you verdant STORY_1_START_CALL STORY_1_START_RESPONSE
+line goal 1 you verdant STORY_1_LOGS_CALL STORY_1_LOGS_RESPONSE
+line goal 2 verdant you STORY_1_BED_CALL STORY_1_BED_RESPONSE
+line win garnet you STORY_1_WIN_CALL STORY_1_WIN_RESPONSE
+line fail verdant you STORY_1_FAIL_CALL STORY_1_FAIL_RESPONSE
+

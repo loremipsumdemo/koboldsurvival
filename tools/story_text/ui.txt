@@ -1,0 +1,60 @@
+# Story Mode's screens: key, English, Simplified Chinese
+UILABEL_STORY_MODE
+Story Mode
+故事模式
+
+UILABEL_STORY_MISSION_ROW
+{0}. {1}
+{0}. {1}
+
+UILABEL_STORY_BEST
+Best time: {0}
+最佳时间：{0}
+
+UILABEL_STORY_NOT_WON
+Not won yet
+尚未完成
+
+UILABEL_STORY_PLAY
+Play
+开始
+
+UILABEL_STORY_WATCH_DEMO
+Watch Demo
+观看演示
+
+UILABEL_STORY_DEMO_TAG
+(demo)
+（演示）
+
+UILABEL_STORY_BONUS
+Bonus: {0}
+额外目标：{0}
+
+UILABEL_STORY_WON
+Mission Complete
+任务完成
+
+UILABEL_STORY_FAILED
+Mission Failed
+任务失败
+
+UILABEL_STORY_TIME
+Your time: {0} (par {1})
+用时：{0}（标准 {1}）
+
+UILABEL_STORY_RETRY
+Retry
+重试
+
+UILABEL_STORY_MISSIONS
+Missions
+任务列表
+
+UILABEL_STORY_NEXT
+Next Mission
+下一个任务
+
+UILABEL_STORY_LINE
+Story: {0}
+剧情：{0}

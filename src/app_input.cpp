@@ -366,11 +366,15 @@ void App::onKeyDown() {
             performAction(Action::ReturnToTitle, 0);
         } else if (screen == Screen::DefaultWorldAsk) {
             performAction(Action::DefaultWorldNo, 0);
+        } else if (screen == Screen::StorySelect) {
+            playSfx(Sfx::UiBack);
+            screen = Screen::Title;
         }
     }
 }
 
 void App::onMouseWheel() {
+    if (wheelOnStoryList(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
     if (statsOnlyNow() && tests.showDesigns && raidDesignView().contains(e.wheel.mouse_x, e.wheel.mouse_y)) {
         const float before = tests.viewZoom;
         tests.viewZoom = std::clamp(tests.viewZoom * (e.wheel.y > 0.0f ? 1.1f : 1.0f / 1.1f), 0.3f, 10.0f);
@@ -619,6 +623,10 @@ void App::onMouseButtonDown() {
     }
     if (screen == Screen::ScenarioEdit) {
         if (e.button.button == SDL_BUTTON_LEFT) scenarioEditClick(e.button.x, e.button.y);
+        return;
+    }
+    if (screen == Screen::StorySelect) {
+        if (e.button.button == SDL_BUTTON_LEFT) storyScreenClick(e.button.x, e.button.y);
         return;
     }
     if (mapPickMouseDown()) return;

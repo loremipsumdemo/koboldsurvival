@@ -25,6 +25,8 @@ struct MapChoice {
 
 // A map made by World Generation, from a file in the MAP folder
 constexpr const char* MAP_SOURCE_FILE = "file";
+// A Story Mode mission's map, baked into the game's data (data/story/<stem>.txt, story.h)
+constexpr const char* MAP_SOURCE_STORY = "story";
 
 std::vector<MapChoice> listMaps();
 // A map's nickname: a name of the player's own, shown before the map's own ("nickname (map)") to tell maps apart. It is only a label: the

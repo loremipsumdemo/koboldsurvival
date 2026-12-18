@@ -13,6 +13,7 @@
 #include "hostility.h"
 #include "schedule.h"
 #include "loading.h"
+#include "story.h"
 #include <map>
 #include <sstream>
 #include <unordered_map>
@@ -578,6 +579,17 @@ void restoreWorld(World& world, Terrain& terrain, Rng& rng, const SaveData& d, c
         ++g.version;
     }
     restoreOrders(world, terrain, d, units, props);
+    // A Story Mode mission: where it stood, and what it names
+    world.resource<StoryState>() = StoryState{};
+    if (!d.story.empty()) {
+        readStoryState(d.story, world.resource<StoryState>());
+        for (const auto& [i, tag] : d.storyPropTags) {
+            if (i >= 0 && (size_t)i < props.size() && props[(size_t)i] != NO_OBJECT) world.add(props[(size_t)i], StoryTag{ tag });
+        }
+        for (const auto& [i, tag] : d.storyUnitTags) {
+            if (i >= 0 && (size_t)i < units.size() && units[(size_t)i] != NO_OBJECT) world.add(units[(size_t)i], StoryTag{ tag });
+        }
+    }
     settleSquads(world);
     rebuildBlocking(world, terrain);
     std::istringstream state(d.rngState);
@@ -628,6 +640,15 @@ SaveData captureWorld(World& w, const GameState& gs, const Camera& cam, const Rn
     for (size_t i = 0; i < units.size(); ++i) unitIds[units[i]] = (int)i;
     d.units.resize(units.size());
     for (size_t i = 0; i < units.size(); ++i) captureUnit(w, units[i], d.units[i], propIds, unitIds);
+    // A Story Mode mission: where it stands, and the props and units it names
+    if (w.resource<StoryState>().mission != 0) {
+        d.story = storyStateText(w.resource<StoryState>());
+        for (ObjectId e : w.view<StoryTag>()) {
+            const std::string& tag = w.get<StoryTag>(e)->tag;
+            if (const int p = idOf(propIds, e); p >= 0) d.storyPropTags.push_back({ p, tag });
+            else if (const int u = idOf(unitIds, e); u >= 0) d.storyUnitTags.push_back({ u, tag });
+        }
+    }
     return d;
 }
 

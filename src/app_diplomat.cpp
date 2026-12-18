@@ -1,5 +1,6 @@
 #include "app.h"
 #include "diplomats.h"
+#include "story.h"
 
 using namespace play;
 
@@ -172,6 +173,7 @@ void App::updateDiplomatChat() {
     for (const DiplomatCue& c : cues) {
         const int a = diplomatOf(world, c.caller), b = diplomatOf(world, c.responder);
         if (a < 0 || b < 0) continue;
+        if (!storyHasFaction(world, c.caller) || !storyHasFaction(world, c.responder)) continue;   // a Story Mode mission: its factions only
         const long long key = ((long long)c.event * 100 + std::min(c.caller, c.responder)) * 100 + std::max(c.caller, c.responder);
         const auto seen = diplomatChat.last.find(key);
         if (seen != diplomatChat.last.end() && gs.clockSeconds >= seen->second && gs.clockSeconds - seen->second < CHAT_SAME_SECONDS) continue;
@@ -180,8 +182,11 @@ void App::updateDiplomatChat() {
         diplomatQuietSince = gs.clockSeconds;
         diplomatQuietStage = 0;
     }
-    // Nothing between factions for 1, 2, 4, 8, then 16 hours (and every 16 after): two diplomats, picked at random, pass the time
-    {
+    // A Story Mode mission's own lines, as the mission says them
+    updateStoryLines();
+    // Nothing between factions for 1, 2, 4, 8, then 16 hours (and every 16 after): two diplomats, picked at random, pass the time.
+    // Not in a Story Mode mission, where the diplomats speak only of the story.
+    if (world.resource<StoryState>().mission == 0) {
         if (diplomatQuietSince < 0.0 || gs.clockSeconds < diplomatQuietSince) {
             diplomatQuietSince = gs.clockSeconds;
             diplomatQuietStage = 0;

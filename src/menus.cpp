@@ -16,6 +16,7 @@
 #include "stats.h"
 #include "props.h"
 #include "systems.h"
+#include "story.h"
 #include "textcase.h"
 #include "ui_layout.h"
 #include "play_state.h"
@@ -201,7 +202,7 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
         const TitleLayout tl = layoutTitle(W, H);
         const float iw = titleClamp(240.0f * s, W * 0.25f, 380.0f * s);
         const float ih = 44.0f * s, langH = 60.0f * s, ig = titleClamp(5.0f * s, H * 0.008f, 10.0f * s);
-        const float total = 9.0f * (ih + ig) + langH;
+        const float total = 10.0f * (ih + ig) + langH;
         const float x = W - tl.side - iw;
         float y = (H - total) * 0.5f;
         auto item = [&](const std::string& label, Action action, float h, bool enabled = true) {
@@ -210,6 +211,7 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
         };
         item(lang("UILABEL_CONTINUE"), Action::Continue, ih, hasSave);
         item(lang("UILABEL_NEW_GAME"), Action::NewGame, ih);
+        item(lang("UILABEL_STORY_MODE"), Action::StoryMode, ih, !storyMissions().empty());
         item(lang("UILABEL_LOAD_GAME"), Action::LoadGame, ih, hasSave);
         item(lang("UILABEL_WORLD_GENERATION"), Action::WorldGeneration, ih);
         item(lang("UILABEL_ADD_CUSTOM_SCENARIO"), Action::AddCustomScenario, ih);
@@ -243,6 +245,7 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
     case Screen::PartySetup:
     case Screen::WorldGen:
     case Screen::ScenarioEdit:
+    case Screen::StorySelect:
         break;
     }
     return out;
@@ -280,6 +283,7 @@ Soundtrack soundtrackFor(Screen screen) {
     case Screen::Title: return soundtrackNamed("Title");
     case Screen::Settings: return soundtrackNamed("Settings");
     case Screen::MapSelect:
+    case Screen::StorySelect:
     case Screen::ScenarioSelect: return soundtrackNamed("ScenarioSelect");
     case Screen::PartySetup: return soundtrackNamed("PartySetup");
     case Screen::Pause: return soundtrackNamed("Pause");

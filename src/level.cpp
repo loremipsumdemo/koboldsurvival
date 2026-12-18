@@ -7,6 +7,7 @@
 #include "play_state.h"
 #include "loading.h"
 #include "renderer.h"
+#include "story.h"
 
 using namespace play;
 
@@ -22,6 +23,11 @@ bool loadLevelGround(const MapChoice& c, Terrain& terrain, Renderer& renderer, s
         if (have || editsOut) terrain.open(editedSource(generatedChunkSource(settings), made));
         else terrain.open(generatedChunkSource(settings));
         if (editsOut) *editsOut = made;
+    } else if (c.source == MAP_SOURCE_STORY) {
+        const std::shared_ptr<const ChunkSource> source = storyMapSource(c.stem, err);
+        if (!source) return false;
+        terrain.open(source);
+        terrain.prepareNav();
     } else if (!terrain.openWorld(c.path, err)) {
         return false;
     }

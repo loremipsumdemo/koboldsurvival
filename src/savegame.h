@@ -14,7 +14,7 @@
 // Plain text, one record per line. Terrain comes from the named map; everything else is in the file.
 // Props, mobs, behaviors and stats are named by their keys, so adding one needs no new version. Whenever a line changes,
 // raise SAVE_VERSION and add a step to save_migrate.cpp that turns the old lines into the new. A file from a version older than SAVE_OLDEST_VERSION or newer than this game is not read.
-inline constexpr int SAVE_VERSION = 19;
+inline constexpr int SAVE_VERSION = 20;
 inline constexpr int SAVE_OLDEST_VERSION = 6;
 inline constexpr int AUTOSAVE_SLOTS = 3;
 
@@ -178,6 +178,8 @@ struct SaveData {
     std::vector<SaveGround> ground;
     std::vector<SaveUnit> units;
     std::vector<std::array<float, 3>> groundEdits;   // ground levelled in play: a corner's x, z and height
+    std::string story;   // from version 20: the Story Mode mission being played, as storyStateText says; empty for none
+    std::vector<std::pair<int, std::string>> storyPropTags, storyUnitTags;   // the props and units it names (their indices)
 };
 
 struct SaveSummary {

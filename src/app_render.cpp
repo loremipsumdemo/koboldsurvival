@@ -460,6 +460,7 @@ void App::render() {
     case Screen::WorldGen: drawWorldGenScreen(); break;
     case Screen::ScenarioEdit: drawScenarioEditScreen(); break;
     case Screen::DefaultWorldAsk: drawDefaultWorldAsk(); break;
+    case Screen::StorySelect: drawStoryScreen(); break;
     case Screen::Pause: drawPauseScreen(); break;
     }
     if (panelOpen) drawSavePanel();

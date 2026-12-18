@@ -776,6 +776,24 @@ struct App : AppSession {
     bool pressOnDiplomats();
     void drawDiplomats();
     void updateDiplomatChat();
+
+    // ---- Story Mode (app_story.cpp): the mission list, a mission's start, its goals on screen, its end
+    int storyPick = 1;            // the mission picked on the list
+    int storyScroll = 0;          // the first row shown of the list
+    bool storyEndShown = false;   // the won or failed window has been put up (and the game paused) for this mission
+    int storySpeed = 1;           // how many times real time a mission runs: 1 in play; the control file's "story" sets it for tests
+    std::string storyReport();    // a mission's state in one line, for the control file
+    void openStoryMenu();
+    void drawStoryScreen();
+    void storyScreenClick(float x, float y);
+    bool wheelOnStoryList(float x, float y, float wheel);
+    // Sets out a mission on its own baked map; demo: the DEMO-NPC plays it
+    bool startStoryMission(int number, bool demo);
+    void updateStoryLines();      // the mission's diplomat lines, to the banner and the Diplomats tab
+    void drawStoryHud();          // the goals, the mission clock, and the won or failed window
+    bool pressOnStoryHud(float x, float y);
+    int storyBest(int number) const;   // the best time (seconds) a mission was won in, 0 for not yet
+    int storyUnlocked() const;         // the highest mission that may be played
     void drawDiplomatChat();
     int factionInfoFaction = 0;
     // The Research or Crafting Order window, and the prop it is for

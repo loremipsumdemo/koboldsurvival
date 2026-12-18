@@ -194,6 +194,9 @@ void writeSaveLines(std::ostream& out, const SaveData& d) {
     for (size_t i = 0; i < d.props.size(); ++i) writeProp(w, i, d.props[i]);
     for (const SaveGround& g : d.ground) w.line("ground", g.at.x, g.at.y, g.at.z, g.item.item, g.item.count, g.item.hours);
     for (size_t i = 0; i < d.units.size(); ++i) writeUnit(w, i, d.units[i]);
+    if (!d.story.empty()) w.line("story", d.story);
+    for (const auto& [i, tag] : d.storyPropTags) w.line("storytag", "p", i, tag);
+    for (const auto& [i, tag] : d.storyUnitTags) w.line("storytag", "u", i, tag);
     w.line("end", d.props.size(), d.units.size());
 }
 
@@ -468,6 +471,14 @@ const std::unordered_map<std::string, Handler>& handlers() {
             int faction = 0, diplomat = 0;
             if (!l.read(faction, diplomat)) return false;
             l.d.diplomats.push_back({ faction, diplomat });
+            return true;
+        } },
+        { "story", [](Line& l) { return l.rest(l.d.story); } },
+        { "storytag", [](Line& l) {
+            std::string kind, tag;
+            int i = -1;
+            if (!l.read(kind, i, tag) || i < 0) return false;
+            (kind == "p" ? l.d.storyPropTags : l.d.storyUnitTags).push_back({ i, tag });
             return true;
         } },
         { "patron", [](Line& l) {   // the old name of the line above, in saves from before the rename

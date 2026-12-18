@@ -13,6 +13,7 @@
 #include "stats.h"
 #include "pak.h"
 #include "sounds.h"
+#include "story.h"
 
 namespace {
 struct Row {
@@ -641,7 +642,8 @@ static bool loadWholeFile(const char* file, bool (*load)(const std::string&, std
 
 bool loadGameTables(std::string& err) {
     return loadWholeFile("data/itemdb.txt", loadItemDbText, err) && loadWholeFile("data/factions.txt", loadFactions, err) && loadWholeFile("data/diplomats.txt", loadDiplomats, err) && loadSfx(err) && loadBgm(err) && loadNumberedFiles("data/emotes.txt", EMOTE_KEYS, emoteFiles, err) &&
-           loadNumberedFiles("data/icons.txt", ICON_KEYS, iconFiles, err) && loadModels(err) && loadPropsFile(err) && loadWholeFile("data/recipes.txt", loadRecipes, err) && loadMobs(err) && loadFonts(err);
+           loadNumberedFiles("data/icons.txt", ICON_KEYS, iconFiles, err) && loadModels(err) && loadPropsFile(err) && loadWholeFile("data/recipes.txt", loadRecipes, err) && loadMobs(err) && loadFonts(err) &&
+           loadStoryMissions(err);   // last: missions name items, props, mobs and factions
 }
 
 const SfxInfo& sfxInfo(Sfx s) {
