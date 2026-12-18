@@ -79,7 +79,8 @@ MapEditorLayout layoutMapEditor(int W, int H) {
     const float btnH = 30.0f * s;
     const float bottom = L.panel.y + L.panel.h - m;
     L.back = Rect{ x, bottom - btnH, w, btnH };
-    L.levels = Rect{ x, L.back.y - gap - btnH, w, btnH };
+    L.levels = Rect{ x, L.back.y - gap - btnH, half, btnH };
+    L.toWorldGen = Rect{ x + half + gap, L.levels.y, half, btnH };
     L.save = Rect{ x + half + gap, L.levels.y - gap - btnH, half, btnH };
     L.undo = Rect{ x, L.save.y, half, btnH };
     L.status = Rect{ x, L.undo.y - gap - 2.0f * 16.0f * s, w, 2.0f * 16.0f * s };
@@ -360,8 +361,11 @@ void App::drawMapEditorPanel() {
     line(u.dirty ? lang("UILABEL_MAPED_UNSAVED") : lang("UILABEL_MAPED_SAVED"), u.dirty ? gold : gray);
     renderer.drawButton(L.undo, lang("UILABEL_MAPED_UNDO"), !u.undo.empty());
     renderer.drawButton(L.save, lang("UILABEL_SAVE"), true);
-    renderer.drawButton(L.levels, lang("UILABEL_MAPED_TO_LEVELS"), true);
-    renderer.drawButton(L.back, lang(u.exitWarned ? "UILABEL_MAPED_BACK_SURE" : editorsFromFreeplay ? "UILABEL_MAPED_BACK_FREEPLAY" : "UILABEL_MAPED_BACK"), true);
+    renderer.drawButton(L.levels, renderer.fitListText(lang("UILABEL_LEVEL_EDITOR"), L.levels.w - 8.0f * s), true);
+    renderer.drawButton(L.toWorldGen, renderer.fitListText(lang("UILABEL_WORLD_GEN_SHORT"), L.toWorldGen.w - 8.0f * s), true);
+    renderer.noteTip(lang("UILABEL_MAPED_SAVES_FIRST_TIP"), L.levels);
+    renderer.noteTip(lang("UILABEL_MAPED_SAVES_FIRST_TIP"), L.toWorldGen);
+    renderer.drawButton(L.back, lang(u.exitWarned ? "UILABEL_MAPED_BACK_SURE" : toolsFromFreeplay ? "UILABEL_MAPED_BACK_FREEPLAY" : "UILABEL_MAPED_BACK"), true);
 }
 
 bool App::mapEditorMouseDown() {
@@ -411,6 +415,16 @@ bool App::mapEditorMouseDown() {
         playSfx(Sfx::UiClick);
         const std::string stem = u.stem;
         fadeOutThen([this, stem] { openLevelEditor(stem); });
+    } else if (L.toWorldGen.contains(x, y)) {
+        // The same map in World Generation; the edits are saved first, as for the Level Editor
+        if (u.dirty && !mapEditorSave()) return true;
+        playSfx(Sfx::UiClick);
+        const std::string stem = u.stem;
+        mapEditing = false;
+        editing = false;
+        gameActive = false;
+        audio::stopTracks();
+        openWorldGenOn(stem);
     } else if (L.back.contains(x, y)) {
         if (u.dirty && !u.exitWarned) {
             u.exitWarned = true;

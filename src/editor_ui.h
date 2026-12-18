@@ -47,6 +47,8 @@ ThemeLayout layoutThemePanel(const Rect& area, const ThemeUi& ui, float scale);
 
 struct WorldGenUi {
     WorldGenSettings settings;
+    bool changed = false;      // settings changed since the map was last generated or opened: leaving warns about it once
+    bool backWarned = false;
     bool themeTab = false;
     std::string name;          // UILABEL_GEN_DEFAULT_NAME and the seed until typed or picked
     bool nameEdited = false;   // typed or picked, so a language change leaves it alone
@@ -173,6 +175,7 @@ struct DeveloperLayout {
 DeveloperLayout layoutDeveloper(int W, int H, EditorTab tab = EditorTab::Entities);
 
 struct LevelEditorUi {
+    int switchWarned = 0;   // 1: Map Editor, 2: World Generation was clicked with unsaved edits, and warned about once
     bool useOwnUi = true;
     SpawnPicker spawn;
     std::string name;
@@ -187,6 +190,7 @@ struct LevelEditorUi {
 
 struct EditorLayout {
     Rect panel, themeTab, themeArea, nameBox, save, load, spawnTool, npcSpawnTool, eraseTool, clean, exit, status;
+    Rect toMapEditor, toWorldGen;   // above Exit: the same map in the Map Editor, or in World Generation
     SpawnPickerLayout picker;
     Rect uiToggle;
 };

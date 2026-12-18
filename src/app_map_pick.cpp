@@ -49,15 +49,18 @@ MapPickLayout layoutMapPick(int W, int H, int maps, int levels, int mapScroll, i
     const float boxW = std::min((float)W - 48.0f * s, 1000.0f * s), boxH = (float)H - 64.0f * s;
     L.box = Rect{ std::floor((W - boxW) * 0.5f), 32.0f * s, boxW, boxH };
     L.title = Rect{ L.box.x + pad, L.box.y + pad, boxW - 2.0f * pad, head };
-    L.back = Rect{ L.box.x + pad, L.box.y + boxH - pad - btnH, btnW, btnH };
-    L.next = Rect{ L.box.x + boxW - pad - btnW, L.back.y, btnW, btnH };
+    // Back and Next have short labels, so the three tool buttons between them get the room
+    const float navW = 130.0f * s;
+    L.back = Rect{ L.box.x + pad, L.box.y + boxH - pad - btnH, navW, btnH };
+    L.next = Rect{ L.box.x + boxW - pad - navW, L.back.y, navW, btnH };
     {
-        // The two editors' buttons, side by side in the middle of the row (narrower when the window is)
+        // World Generation and the two editors, side by side in the middle of the row (narrower when the window is)
         const float room = L.next.x - (L.back.x + L.back.w) - 2.0f * gap;
-        const float ew = std::max(0.0f, std::min(btnW, (room - gap) * 0.5f));
-        const float ex = std::floor(L.box.x + (boxW - (2.0f * ew + gap)) * 0.5f);
-        L.mapEditor = Rect{ ex, L.back.y, ew, btnH };
-        L.levelEditor = Rect{ ex + ew + gap, L.back.y, ew, btnH };
+        const float ew = std::max(0.0f, std::min(1.4f * btnW, (room - 2.0f * gap) / 3.0f));
+        const float ex = std::floor(L.box.x + (boxW - (3.0f * ew + 2.0f * gap)) * 0.5f);
+        L.worldGen = Rect{ ex, L.back.y, ew, btnH };
+        L.mapEditor = Rect{ ex + ew + gap, L.back.y, ew, btnH };
+        L.levelEditor = Rect{ ex + 2.0f * (ew + gap), L.back.y, ew, btnH };
     }
 
     const float top = L.title.y + head + 10.0f * s, bottom = L.back.y - gap;
@@ -106,21 +109,23 @@ void App::openMapPick() {
     if (!mapPick.maps.empty()) pickMap(0);
 }
 
-// Leaving the Map Editor or the Level Editor: back to Freeplay's map and level page when that is where they were opened from
-// (that map picked, and the level the editor saves, if there is one now), else to World Generation
-void App::editorReturn(const std::string& mapStem) {
-    if (!editorsFromFreeplay) {
-        openWorldGen();
-        return;
-    }
-    editorsFromFreeplay = false;
+// Leaving the Map Editor or the Level Editor: back to Freeplay's map and level page when the tools were opened from there,
+// else to World Generation, on the map that was being edited
+void App::editorReturn(const std::string& mapStem, const std::string& level) {
+    if (toolsFromFreeplay) freeplayReturn(mapStem, level);
+    else openWorldGenOn(mapStem);
+}
+
+// Freeplay's map and level page again, with that map picked (and its level, the one the Level Editor saves, if there is one now)
+void App::freeplayReturn(const std::string& mapStem, const std::string& level) {
+    toolsFromFreeplay = false;
     openMapPick();
     for (size_t i = 0; i < mapPick.maps.size(); ++i) {
         if (mapPick.maps[i].source != MAP_SOURCE_FILE || mapPick.maps[i].stem != mapStem) continue;
         if ((int)i != mapPick.map) pickMap((int)i);
         mapPick.mapScroll = (int)i;
         for (size_t k = 1; k < mapPick.levels.size(); ++k) {
-            if (mapPick.levels[k] == mapStem) pickLevel((int)k);
+            if (mapPick.levels[k] == (level.empty() ? mapStem : level)) pickLevel((int)k);
         }
         break;
     }
@@ -219,13 +224,22 @@ bool App::mapPickMouseDown() {
         performAction(Action::ReturnToTitle, 0);
         return true;
     }
-    // The picked map in the Map Editor or its level in the Level Editor; leaving either comes back here
+    // The picked map in World Generation, the Map Editor or the Level Editor; leaving any of them comes back here
     const bool editable = !mapPick.maps.empty() && pendingMap.source == MAP_SOURCE_FILE;
+    if (L.worldGen.contains(mx, my)) {
+        if (mapPreview) mapPreview->stop();
+        if (layoutPlanner) layoutPlanner->stop();
+        playSfx(Sfx::UiClick);
+        toolsFromFreeplay = true;
+        if (editable) openWorldGenOn(pendingMap.stem);
+        else openWorldGen();
+        return true;
+    }
     if ((L.mapEditor.contains(mx, my) || L.levelEditor.contains(mx, my)) && editable) {
         if (mapPreview) mapPreview->stop();
         if (layoutPlanner) layoutPlanner->stop();
         playSfx(Sfx::UiClick);
-        editorsFromFreeplay = true;
+        toolsFromFreeplay = true;
         const std::string stem = pendingMap.stem;
         if (L.mapEditor.contains(mx, my)) fadeOutThen([this, stem] { openMapEditor(stem); });
         else fadeOutThen([this, stem] { openLevelEditor(stem); });
@@ -336,6 +350,8 @@ void App::drawMapPickScreen() {
     renderer.drawButton(L.next, lang("UILABEL_NEXT"), !mapPick.maps.empty());
     // A map made from a world folder has no settings or edits to change, so only maps made by World Generation open in the editors
     const bool editable = !mapPick.maps.empty() && pendingMap.source == MAP_SOURCE_FILE;
+    renderer.drawButton(L.worldGen, renderer.fitListText(lang("UILABEL_WORLD_GENERATION"), L.worldGen.w - 8.0f * s), true);
+    if (!nicknameUi.open) renderer.noteTip(lang("UILABEL_MAP_PICK_WORLD_GEN_TIP"), L.worldGen);
     renderer.drawButton(L.mapEditor, renderer.fitListText(lang("UILABEL_MAP_EDITOR"), L.mapEditor.w - 8.0f * s), editable);
     renderer.drawButton(L.levelEditor, renderer.fitListText(lang("UILABEL_LEVEL_EDITOR"), L.levelEditor.w - 8.0f * s), editable);
     if (!nicknameUi.open) {

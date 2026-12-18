@@ -556,8 +556,15 @@ struct App : AppSession {
     bool pressOnRename();
     void drawRename();
     void openMapPick();
-    bool editorsFromFreeplay = false;   // the Map Editor or Level Editor was opened from Freeplay's map page, and goes back there
-    void editorReturn(const std::string& mapStem);
+    // World Generation, the Map Editor or the Level Editor was opened from Freeplay's map page: leaving any of them goes back there
+    // (else the editors go back to World Generation, and World Generation to the title screen)
+    bool toolsFromFreeplay = false;
+    void editorReturn(const std::string& mapStem, const std::string& level = std::string());
+    void freeplayReturn(const std::string& mapStem, const std::string& level = std::string());
+    void levelEditorSwitch(int to);
+    void openWorldGenOn(const std::string& mapStem);
+    bool worldGenOpenMap(const std::string& name);
+    void worldGenBack();
     void drawDefaultWorldAsk();
     void makeDefaultWorld();
     void pickMap(int i);

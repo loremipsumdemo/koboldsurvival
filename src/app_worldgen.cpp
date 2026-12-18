@@ -109,7 +109,9 @@ EditorLayout layoutEditor(int W, int H, bool ownUi) {
     y += btnH + gap;
     const float bottom = L.panel.y + L.panel.h - 10.0f * s;
     L.exit = Rect{ x, bottom - btnH, w, btnH };
-    L.status = Rect{ x, bottom - btnH - gap - 96.0f * s, w, 96.0f * s };
+    L.toMapEditor = Rect{ x, L.exit.y - gap - btnH, half, btnH };
+    L.toWorldGen = Rect{ x + half + gap, L.toMapEditor.y, half, btnH };
+    L.status = Rect{ x, L.toMapEditor.y - gap - 96.0f * s, w, 96.0f * s };
     // The spawn list, as the Developer panel has it; the theme panel takes the list's place
     L.picker = layoutSpawnPicker(Rect{ x, y, w, L.status.y - gap - y }, s);
     L.themeArea = L.picker.listArea;
@@ -714,6 +716,47 @@ void App::stopWorldGenName() {
 void App::worldGenChanged() {
     worldGenUi.previewDirty = true;
     worldGenUi.generated = false;
+    worldGenUi.changed = true;
+    worldGenUi.backWarned = false;
+}
+
+// World Generation with this map's settings, as picking it in its list of maps does
+void App::openWorldGenOn(const std::string& mapStem) {
+    openWorldGen();
+    worldGenOpenMap(mapStem);
+}
+
+bool App::worldGenOpenMap(const std::string& name) {
+    WorldGenUi& ui = worldGenUi;
+    std::string err;
+    WorldGenSettings opened;
+    if (!readMapFile(mapFilePath(name), opened, err)) {
+        refuse(err);
+        return false;
+    }
+    ui.settings = opened;
+    ui.name = name;
+    ui.nameEdited = true;
+    ui.previewDirty = true;
+    ui.generated = true;
+    ui.generatedName = name;
+    ui.changed = ui.backWarned = false;
+    return true;
+}
+
+// Back (or Esc): settings changed and not generated into a map are warned about once; then to Freeplay's map page when World
+// Generation was opened from there (the map it last made or opened picked), else to the title screen
+void App::worldGenBack() {
+    WorldGenUi& ui = worldGenUi;
+    if (ui.changed && !ui.backWarned) {
+        ui.backWarned = true;
+        refuse(lang("MISC_WORLDGEN_UNSAVED"));
+        return;
+    }
+    ui.backWarned = false;
+    playSfx(Sfx::UiBack);
+    if (toolsFromFreeplay) freeplayReturn(ui.generated ? ui.generatedName : std::string());
+    else screen = Screen::Title;
 }
 
 void App::drawWorldGenScreen() {
@@ -778,7 +821,7 @@ void App::drawWorldGenScreen() {
         renderer.drawButton(L.stepUp[(size_t)i], "+", true);
     }
     }
-    renderer.drawButton(L.back, lang("UILABEL_RETURN_TO_TITLE"), true);
+    renderer.drawButton(L.back, lang(ui.backWarned ? "UILABEL_EDITOR_EXIT_SURE" : toolsFromFreeplay ? "UILABEL_MAPED_BACK_FREEPLAY" : "UILABEL_RETURN_TO_TITLE"), true);
 
     renderer.drawListText(ui.generated ? langf("UILABEL_GEN_DONE", { ui.generatedName, std::to_string(mapFileText(ui.settings).size()) })
                                        : lang("UILABEL_GEN_PREVIEW"), L.previewLabel.x, L.previewLabel.y, gray);
@@ -971,17 +1014,14 @@ void App::worldGenClick(float x, float y) {
     } else if (L.sizeUp.contains(x, y)) {
         stepSize(1);
     } else if (L.back.contains(x, y)) {
-        playSfx(Sfx::UiBack);
-        screen = Screen::Title;
+        worldGenBack();
     } else if (L.generate.contains(x, y)) {
         generateWorld();
     } else if (L.mapEditor.contains(x, y) && ui.generated) {
         playSfx(Sfx::UiClick);
-        editorsFromFreeplay = false;   // opened from World Generation, so it goes back there
         fadeOutThen([this, name = ui.generatedName] { openMapEditor(name); });
     } else if (L.proceed.contains(x, y) && ui.generated) {
         playSfx(Sfx::UiClick);
-        editorsFromFreeplay = false;
         fadeOutThen([this, name = ui.generatedName] { openLevelEditor(name); });
     } else {
         for (int i = 0; i < WORLD_GEN_ROW_COUNT && !ui.themeTab; ++i) {
@@ -1002,18 +1042,7 @@ void App::worldGenClick(float x, float y) {
         for (size_t i = 0; i < L.mapRows.size(); ++i) {
             if (!L.mapRows[i].contains(x, y)) continue;
             const std::string name = ui.maps[(size_t)first + i];
-            std::string err;
-            WorldGenSettings opened;
-            if (!readMapFile(mapFilePath(name), opened, err)) {
-                refuse(err);
-                return;
-            }
-            ui.settings = opened;
-            ui.name = name;
-            ui.nameEdited = true;
-            ui.previewDirty = true;
-            ui.generated = true;
-            ui.generatedName = name;
+            if (!worldGenOpenMap(name)) return;
             playSfx(Sfx::UiClick);
             return;
         }
@@ -1042,6 +1071,7 @@ bool App::generateWorld(bool confirmed) {
         // The map is already as it is on screen, so there is nothing to write over
         ui.generated = true;
         ui.generatedName = name;
+        ui.changed = ui.backWarned = false;
         playSfx(Sfx::UiSaved);
         return true;
     }
@@ -1067,6 +1097,7 @@ bool App::generateWorld(bool confirmed) {
     }
     ui.generated = true;
     ui.generatedName = name;
+    ui.changed = ui.backWarned = false;
     ui.maps = listMapFiles();
     playSfx(Sfx::UiSaved);
     return true;
@@ -1214,7 +1245,9 @@ void App::drawEditorPanel() {
     line(langf("UILABEL_EDITOR_FILE", { std::to_string(text.size()) }) + (dirty ? " *" : ""), dirty ? gold : gray);
     line(lang("UILABEL_EDITOR_HELP1"), gray);
     line(lang("UILABEL_EDITOR_HELP2"), gray);
-    button(L.exit, lang(editor.exitWarned ? "UILABEL_EDITOR_EXIT_SURE" : editorsFromFreeplay ? "UILABEL_EDITOR_EXIT_FREEPLAY" : "UILABEL_EDITOR_EXIT"), false);
+    button(L.toMapEditor, renderer.fitListText(lang(editor.switchWarned == 1 ? "UILABEL_EDITOR_SWITCH_SURE" : "UILABEL_MAP_EDITOR"), L.toMapEditor.w - 8.0f * s), false);
+    button(L.toWorldGen, renderer.fitListText(lang(editor.switchWarned == 2 ? "UILABEL_EDITOR_SWITCH_SURE" : "UILABEL_WORLD_GEN_SHORT"), L.toWorldGen.w - 8.0f * s), false);
+    button(L.exit, lang(editor.exitWarned ? "UILABEL_EDITOR_EXIT_SURE" : toolsFromFreeplay ? "UILABEL_EDITOR_EXIT_FREEPLAY" : "UILABEL_EDITOR_EXIT"), false);
     if (editor.cleanAsk) {
         // Held down for 3 seconds, the button erases everything placed on the level
         dimScreen(0.45f);
@@ -1285,6 +1318,10 @@ bool App::editorMouseDown() {
             playSfx(Sfx::UiClick);
         } else if (L.exit.contains(x, y)) {
             editorExit();
+        } else if (L.toMapEditor.contains(x, y)) {
+            levelEditorSwitch(1);
+        } else if (L.toWorldGen.contains(x, y)) {
+            levelEditorSwitch(2);
         } else if (L.spawnTool.contains(x, y)) {
             setEditorTool(editor.spawn.tool == EditorTool::Spawn ? EditorTool::None : EditorTool::Spawn, 0);
             playSfx(Sfx::UiClick);
@@ -1506,8 +1543,38 @@ void App::editorExit() {
     editing = false;
     gameActive = false;
     audio::stopTracks();
-    editorReturn(editor.name);
+    editorReturn(currentMap.stem, editor.name);
     playSfx(Sfx::UiBack);
+}
+
+// The Level Editor's Map Editor (1) and World Generation (2) buttons: the same map there. Unsaved edits are warned about once,
+// as Exit does, and dropped the second time
+void App::levelEditorSwitch(int to) {
+    const std::string stem = currentMap.stem;
+    if (to == 1) {
+        refreshPlayedMaps();
+        if (worldHasSaves(stem)) {
+            refuse(langf("MISC_MAPED_HAS_SAVES", { stem }));
+            return;
+        }
+    }
+    if (editorDirty() && editor.switchWarned != to) {
+        editor.switchWarned = to;
+        refuse(lang("MISC_EDITOR_UNSAVED_LEAVE"));
+        return;
+    }
+    editor.switchWarned = 0;
+    setEditorTool(EditorTool::None, 0);
+    stopEditorName();
+    playSfx(Sfx::UiClick);
+    if (to == 1) {
+        fadeOutThen([this, stem] { openMapEditor(stem); });   // which sets up its own editing state
+        return;
+    }
+    editing = false;
+    gameActive = false;
+    audio::stopTracks();
+    openWorldGenOn(stem);
 }
 
 bool App::editorKeyDown() {

@@ -240,6 +240,7 @@ void App::performAction(Action action, int param) {
         screen = Screen::Title;
         return;
     case Action::WorldGeneration:
+        toolsFromFreeplay = false;   // from the title screen, so its Back goes back there
         openWorldGen();
         return;
     case Action::AddCustomScenario:

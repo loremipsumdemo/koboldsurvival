@@ -57,5 +57,6 @@ struct MapEditorLayout {
     Rect sizeDown, sizeBar, sizeUp, strengthDown, strengthBar, strengthUp;
     std::vector<Rect> biomes;
     Rect undo, save, levels, back;
+    Rect toWorldGen;   // beside the Level Editor button: the same map in World Generation
 };
 MapEditorLayout layoutMapEditor(int W, int H);

@@ -201,8 +201,7 @@ void App::onKeyDown() {
                 stopWorldGenName();
             }
         } else if (e.key.key == SDLK_ESCAPE) {
-            playSfx(Sfx::UiBack);
-            screen = Screen::Title;
+            worldGenBack();
         }
         return;
     }
