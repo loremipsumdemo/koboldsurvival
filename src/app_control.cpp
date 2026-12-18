@@ -1,4 +1,7 @@
 #include "alarm.h"
+#include "calendar.h"
+#include "claims.h"
+#include "npc_builders.h"
 #include "play_state.h"
 #include "squads.h"
 #include "app.h"
@@ -8,6 +11,7 @@
 #include "hostility.h"
 #include "story.h"
 #include <algorithm>
+#include <map>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -221,6 +225,51 @@ std::string App::controlCommand(const std::string& line) {
         out += "\ngame speed x" + std::to_string(play::session.speed) + (play::session.paused ? " paused" : "");
         out += "\ncamera " + std::to_string((int)cam.focusX) + "," + std::to_string((int)cam.focusZ) + " following " +
                (followUnit != NO_OBJECT ? std::to_string(followUnit) : std::string("none"));
+        return out;
+    }
+    // freeplay [n]: a Freeplay game on the n-th map of the list (0 first), with a random set-up, the Outpost and its party, as the
+    // menus would start it with nothing changed
+    if (verb == "freeplay") {
+        int n = 0;
+        words >> n;
+        openMapPick();
+        if (mapPick.maps.empty()) return "no maps";
+        pickMap(std::clamp(n, 0, (int)mapPick.maps.size() - 1));
+        pickLevel(0);
+        if (mapPreview) mapPreview->stop();
+        if (layoutPlanner) layoutPlanner->stop();
+        openParty(pendingMap);
+        openPartyMenu();
+        startMapLevel(pendingMap);
+        return screen == Screen::Playing ? "freeplay on " + pendingMap.name : "freeplay did not start";
+    }
+    // gamespeed <n>: the Information panel's Speed (1, 2, 4 or 8)
+    if (verb == "gamespeed") {
+        int n = 1;
+        words >> n;
+        play::session.speed = std::clamp(n, 1, 8);
+        play::session.paused = false;
+        return "game speed x" + std::to_string(play::session.speed);
+    }
+    // builds: each faction with an Altar: its claim, whether its Perimeter is whole (1) or open (2), and how many of each prop it owns
+    // (walls, gates, building pieces, the rest), to see how NPC factions build in a real game
+    if (verb == "builds") {
+        std::map<int, std::map<std::string, int>> owned;
+        for (ObjectId p : world.view<Prop, Owner>()) {
+            const int f = world.get<Owner>(p)->faction;
+            owned[f][propInfo(world.get<Prop>(p)->kind).key] += 1;
+        }
+        const double hours = gs.clockSeconds / SECONDS_PER_HOUR;
+        std::string out = "hour " + std::to_string((int)hours);
+        for (const Claim& c : cachedClaims(world)) {
+            if (c.camp) continue;
+            out += "\nfaction " + std::to_string(c.owner) + " radius " + std::to_string((int)c.radius) + " perimeter " +
+                   std::to_string(perimeterState(world, c.owner)) + ":";
+            std::vector<std::pair<int, std::string>> rows;
+            for (const auto& [key, n] : owned[c.owner]) rows.push_back({ n, key });
+            std::sort(rows.rbegin(), rows.rend());
+            for (size_t i = 0; i < rows.size() && i < 14; ++i) out += " " + rows[i].second + "=" + std::to_string(rows[i].first);
+        }
         return out;
     }
     // language <id>: the game's language, as the Settings menu sets it, by file id (language_en, language_zh-CN), for this run only: the settings file is

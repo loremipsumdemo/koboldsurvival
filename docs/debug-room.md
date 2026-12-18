@@ -236,6 +236,9 @@ has answered.
 | `wheel <x> <y> <n>` | n turns of the mouse wheel at that pixel (negative: down); for a panel that checks the pointer, `hover` there first |
 | `language <id>` | Switches the language for this run only, by its file id (`language_en`, `language_zh-CN`); the settings file is not written |
 | `infopanel` | The Information panel's tab, whether it is folded, whether the Diplomats window is open, its tabs' and buttons' centres (the Speed tab's too), the game speed, and the camera and the unit it follows |
+| `freeplay [n]` | Starts a Freeplay game on the n-th map of the list (0 first) with a random set-up, the Outpost and its party, as the menus would with nothing changed |
+| `gamespeed <n>` | The Information panel's Speed (1, 2, 4 or 8), unpaused |
+| `builds` | Each faction with an Altar: its claim's radius, its Perimeter (0 nothing said yet, 1 whole, 2 open) and the props it owns, most first: to see how NPC factions build in a real game |
 | `story <n> [demo\|play] [speed]` | Starts Story Mode mission n on its baked map; with `demo` the DEMO-NPC plays it (docs/story-mode-plan.md). `speed` runs it that many times real time (1 to 16), for tests only. Needs no Debug Room scene |
 | `storyreport` | The mission's state in one line (goal, time at x1, hour, WON or FAILED and why), then each of your units (where, what it is doing, what it carries) and each tagged unit or prop |
 | `save <name>` / `load <name>` | Saves the game to, or loads it from, `saves/<name>.sav`, as the Save and Load windows do |

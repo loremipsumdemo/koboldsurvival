@@ -1,0 +1,392 @@
+# Plan: NPC defences and buildings, Raid Mode, DEMO-play, emotes
+
+Six updates asked for on 18 December 2026. **Nothing here is built yet.** Each part says what exists today (with the files),
+what would change, which code is reused rather than rewritten, and how it is tested (every test 3 real minutes at most).
+Questions are at the end.
+
+| # | Part | What you get | Mostly reuses | Size |
+|---|---|---|---|---|
+| 1 | Freeplay perimeters and defences | Each faction's own guard and military share back; a premade defence kit at the Perimeter (gatehouse, corner Watchtowers, Guard Posts) | `perimeterHour`, `gates.cpp` duties, `npc_roles.cpp` | small |
+| 2 | 64 building types | 64 premade plans, 8 shapes x 8 purposes, 5x5 to 20x20, as ordinary `.blueprint` files you can open and edit | The raid town's building generator (`designCityBase`), `build_plan.cpp` files | medium (mostly moved code) |
+| 3 | Smart NPC building | Builds what the faction needs; fits its own custom buildings where no premade one fits; raid lessons as rules; repairs after raids | `npcBuilderSystem`, `roomsOf`, `keptBaseSystem`'s rules, `planBombsToCore` | large |
+| 4 | Raid Mode | A title-screen mode: the town, your raiders, a time limit, loot to the Raider Barrel, a score, high scores | The `raid.city` test's set-up, `raid.cpp`, the Raider Barrel prop, `valueOf` | large |
+| 5 | DEMO-play | A Faction setting: Off / Non-military / Whole faction, in Freeplay and Raid Mode | The NPC systems themselves, one switch instead of ~15 "not yours" checks; the Faction tab's rule rows | medium |
+| 6 | Emotes | All 43 repainted with ComfyUI, inside one fixed bubble (white fill, thick black outline) | `make_items_ai.py`'s ComfyUI client, `drawEmotes` | medium (GPU time) |
+
+---
+
+## 1. Freeplay NPC perimeters and defences
+
+### Was the old behaviour overwritten by the raid work?
+
+Not by the raid work. I compared the code of 17 November (commit 70e11ef) with today:
+
+- **`npc_builders.cpp`** (the Perimeter, `perimeterHour`, and the houses, `npcBuilderSystem`): the raid commits of 17 December only
+  added to it. Trees and stumps in a piece's way are now marked to fell instead of removed; while a ring is open it is looked at
+  every quarter hour instead of every hour; and a test-only switch (`NpcOwnPlansOnly`) lets the raid tests' factions skip it. The
+  Perimeter rules themselves are unchanged: a ring round the claim, the Gate first on a side that can be walked out of, what is in
+  the way cleared, four Slopes up to the walkway, a new ring when the claim grows, the old inner ring taken down.
+- **`building.cpp`**: the raid work changed what pieces can take (stone 1.5x wood became 2x, iron 2x became 2.5x), made floors
+  breakable and able to fall, and let Bombs hurt Perimeter pieces. Nothing about how NPCs build.
+- **One earlier change did flatten NPC defences.** On 17 November the Scenario Editor commit (0cc6107) took each faction's
+  `fortified=` and `military=` shares out of `data/factions.txt`. Since then every NPC faction has the same 23% Fortified and 10%
+  military. Before, they differed a lot:
+
+  | Faction | Fortified (guards on the Perimeter) | Military (roaming) |
+  |---|---|---|
+  | Thicket | 40% | 10% |
+  | Umber | 35% | 25% |
+  | Dawn, Glacier | 30% | 10%, 20% |
+  | Jade, Tidal, Cobalt | 25% | 20%, 25%, 40% |
+  | Amber, Verdant, Mystic | 20% | 20%, 15%, 30% |
+  | Solar, Veil, Blossom | 15% | 30%, 10%, 20% |
+  | Ember, Zephyr, Garnet | 10% | 50%, 40%, 60% |
+
+  That is the likeliest "it used to be better": the guard-heavy factions used to hold their walls with two or three times the
+  guards, and the warlike ones used to roam with five or six times the soldiers.
+- **What never existed:** NPC factions have never placed Watchtowers or Guard Posts (searched the whole history). Those are yours
+  only. The gates code already gives an NPC faction's Fortified a Guard Post to stand at if the faction owns one
+  (`gates.cpp`, posts of every faction with an Altar), so the only thing missing is NPCs placing them.
+
+### What Freeplay NPC factions build today (measured)
+
+A Freeplay game on the first map, the Outpost scenario, at x8 (`freeplay 0`, `gamespeed 8`, `builds`). Pieces each faction
+owns; Perimeter 1 means its ring is whole, built and has a Gate, 2 open:
+
+| Faction | Claim | Perimeter at hour 20 | Perimeter Walls h20 / h35 | Foundation tiles h20 / h35 | Walls (houses) h20 / h35 |
+|---|---|---|---|---|---|
+| 100 Ember | 27 | open | 78 / 78 | 90 / 90 | 40 / 40 |
+| 101 Solar | 27 | whole | 78 / 78 | 16 / 16 | 11 / 11 |
+| 102 Amber | 29 | whole | 78 / 78 | 25 / 25 | 18 / 18 |
+| 103 Dawn | 27 | whole | 78 / 78 | 16 / 16 | 11 / 11 |
+| 104 Umber | 33 | whole | 78 / 78 | 96 / 96 | 59 / 59 |
+| 105 Thicket | 27 | whole | 78 / 78 | 53 / 53 | 30 / 30 |
+| 106 Verdant | 27 | whole | 78 / 78 | 81 / 81 | 36 / 36 |
+| 107 Jade | 29 | open | 94 / 94 | 50 / 50 | 33 / 33 |
+| 108 Tidal | 27 | open | 86 / 86 | 90 / 90 | 40 / 40 |
+| 109 Glacier | 27 | whole | 86 / 86 | 16 / 16 | 11 / 11 |
+| 110 Zephyr | 27 | open | 86 / 86 | 53 / 53 | 30 / 30 |
+| 111 Cobalt | 27 | open | 35 / 73 | 65 / 65 | 25 / 25 |
+| 112 Mystic | 29 | open | 36 / 85 | 74 / 74 | 32 / 32 |
+| 114 Garnet | 31 to 35 | none yet (base first) | 0 / 0 | 59 / 100 | 40 / 66 |
+| 115 Blossom | 33 to 35 | none yet | 0 / 0 | 88 / 125 | 55 / 74 |
+
+**What this shows: NPC building stops after the first day.** Between game hour 20 and hour 35, 11 of the 15 factions (100 to
+110) built nothing at all: four of them with their Perimeter still open, seven with it whole and only one or two small houses.
+No faction placed a Watchtower or a Guard Post. Finding and fixing this stall is the first step below. Suspects: since 17
+December a ring piece with a tree in its spot waits for the citizens to fell the tree (`markToFell`) instead of the tree being
+removed, and if they never get to it the ring stays open, and under the Perimeter-first rule nothing else is begun; the stores
+running out of wood; or the builders' tasks not picking the blueprints up. The seven with whole rings point at more than the
+trees.
+
+### The plan
+
+0. **Find and fix the stall.** `builds` gains, for each faction, its blueprints waiting, trees marked to fell, wood and stone in
+   its stores, and its units by role. With those numbers the cause is fixed in the simulation (`npc_builders.cpp`, `felling.cpp`,
+   the citizens' tasks), so real games get it, never in test-only code. The measure: in the same 2.5-minute run, every faction
+   keeps building between hour 20 and hour 35, and every Perimeter is whole by hour 35.
+1. **Each faction's character back.** Restore the 17 November `fortified=`/`military=` values in `data/factions.txt`. The defaults
+   for a faction with none (and your own) stay 23 / 10, the Siege rounds' best.
+2. **A premade defence kit**, laid by `perimeterHour` once a ring is whole and has its Gate:
+   - **Gatehouse**: a small walled building on the inside of each Gate, an airlock: an outer door and an inner door at least 3
+     tiles apart (one Bomb blast never opens both, from the raid tests), a Trap one tile inside the outer door, a Guard Post
+     inside. It is a plan file (`MAP/BLUEPRINT/Gatehouse.blueprint`), so it is premade and editable in Building Blueprints, and it
+     is placed with the same code as the houses (`placePlanAll`, `PlanSite`), turned to face the Gate (`gateOutward`).
+   - **Watchtowers at the ring's corners** (the prop exists: one unit occupies it, out of melee reach, and shoots). New: a
+     `TowerDuty` for the Fortified, the way `GuardPostDuty` works, so NPC guards climb them.
+   - **Guard Posts**: one inside each Gate and one at each Watchtower's foot. `gates.cpp` already sends NPC Fortified to them.
+   - **Stone on the Gate first** (the raid tests' second-best stone plan was "the Gate").
+   - **A second ring for a faction that was raided or is at war**, 2 tiles outside the first (corridors at least 2 wide, so one
+     blast never reaches both rings). `perimeterHour` already makes a new ring when the claim grows; this adds a reason to.
+   - Each piece goes through `perimeterHour`'s own `place()`, which already clears what is in the way, marks trees to fell and
+     checks the spot, so the kit needs no placement code of its own.
+3. **Measuring**: the control commands added while looking into this (`freeplay N` starts a Freeplay game on map N, `gamespeed N`
+   sets the Speed tab, `builds` reports each faction's claim, Perimeter state and pieces) stay, for this and later checks.
+
+**Tests** (3 minutes each): a Freeplay game at x8 for 2.5 real minutes (about 35 game hours), `builds` before and after; the Debug
+Room Siege scene once, to see that the kit's towers are manned and the gatehouse holds the boss at the airlock.
+
+---
+
+## 2. 64 building types
+
+### What exists
+
+- `MAP/BLUEPRINT` has 6 hand-made plans (Armory, Barracks, Inn, Kitchen, Shed, Tower). NPC factions pick one at random.
+- **The raid town already makes 64 buildings**: `designCityBase` in `base_design.cpp` (the `raid.city` test). Its `building`
+  code makes 8 shapes (box, L, T, U, cross, circle, oval, two ovals run together), 5x5 to 20x20, inner walls with doors in the
+  bigger ones, 1 to 3 storeys with ladders, a Wall Torch in every room and by every outer door, seats turned to face a table, and
+  contents by kind (store, vault, armory, barracks, workshop, hall, pantry, decoy). But it is a lambda inside the town function,
+  random for each seed, and its kinds are for raiding, not for living in.
+- `rooms.h` (`roomsOf`) already names rooms by what stands in them: bedroom, barracks, kitchen, forge, bath, workshop, study,
+  training room, storeroom, great hall.
+
+### The catalog: 8 shapes x 8 purposes = 64
+
+Shapes: **Box, L, T, U, Cross, Round, Oval, Twin** (two ovals), the town generator's own eight.
+
+| Purpose | What is inside (so `roomsOf` names each room what it is for) | Sizes | Storeys |
+|---|---|---|---|
+| Cottage | 2 to 4 beds, a table and seats, a chest | 5x5 to 11x11 | 1 to 2 |
+| Barracks | 8 to 16 beds, end tables, a Weapon Rack | 9x9 to 16x16 | 1 to 2 |
+| Kitchen | a Stove, a Food Pantry, tables and seats | 7x7 to 13x13 | 1 |
+| Great Hall | long tables, benches, Standing Torches | 12x12 to 20x20 | 1 |
+| Storehouse | barrels, wood and stone stockpiles, cut into rooms | 7x7 to 16x16 | 1 to 3 |
+| Vault | loot in rooms behind their own doors, upstairs, Traps (the raid lessons, part 3) | 9x9 to 16x16 | 2 to 3 |
+| Workshop | a Forge, a Bomb Machine, crafting benches, a Research Table | 8x8 to 14x14 | 1 to 2 |
+| Guardhouse | beds for the Fortified, Weapon Racks, Armor Stands, a lookout floor | 6x6 to 12x12 | 2 |
+
+Each of the 64 gets a fixed size inside its purpose's range that its shape needs (the generator's own limits: a cross needs
+11x11, a U 13x8, a T 11x8, an L 8x8, round and oval 7x7, twin 12x8), so they also differ in footprint. Names read "L Cottage",
+"Cross Great Hall", "Twin Vault".
+
+### How, reusing the town's code
+
+1. **Move, don't rewrite.** The town's `building` lambda becomes its own function in a new sim file, `building_designs.cpp`:
+   `designBuilding(const BuildingGenes&)` returns a `BuildPlan`. Genes: shape, purpose, width, depth, storeys, seed, and the raid
+   lesson switches of part 3. `designCityBase` then calls it, its kinds mapped onto purposes (store to Storehouse, vault to Vault,
+   barracks to Barracks, ...), so the town keeps working and gets every later improvement too.
+2. The town's `switch (kind)` of contents becomes a table per purpose: what goes along the walls, what in the middle, what upstairs.
+3. **Ordinary plan files.** A control command (`catalog write`) writes the 64 as `.blueprint` files with `writePlanFile`
+   (`MAP/BLUEPRINT/Catalog L Cottage.blueprint`, ...). They are made once and shipped in the repo. They open in Building
+   Blueprints like any plan, so any of them can be changed by hand, and NPC factions read them as they read today's 6. The
+   blueprint rules hold: a foundation of at least 3x3, a door on the ground floor, at most 64x64 tiles and 8 floors; any prop key
+   is allowed, so furniture goes in the plan.
+4. **Seeing them**: the Debug Room's Buildings scene gets a Catalog view that sets all 64 out, built (`buildPlanNow`), in rows.
+
+**Tests**: a `catalog` case in the Tests scene: all 64 stand complete, `roomsOf` finds the rooms each purpose promises, and every
+room has a way out (`connectRooms` leaves none shut in). Then `KOBOLD_CAPTURE=buildings` for a few pictures.
+
+---
+
+## 3. Smart NPC building
+
+### What exists
+
+`npcBuilderSystem`: every 10 s an NPC faction with an Altar may start one building: 3 of wood, then 2 of stone and 1 of metal, 6
+at most. It picks **a plan at random** from `MAP/BLUEPRINT`, tries 48 spots and 4 turns in its claim, and lays the whole plan as
+auto-placed blueprints that go up stage by stage (`PlanSite`). A building stuck 10 game days is condemned and pulled down. It does
+not look at what the faction needs, and **nothing rebuilds what raiders break**: the raid bases' keeper (`keptBaseSystem`) does,
+but only for the Debug Room's test bases.
+
+### Needs first
+
+Every look, the first need that is not met decides the purpose:
+
+| Need | Measured by | Builds |
+|---|---|---|
+| Loot safety | raided in the last 3 game days (`RaidState` hauls, `BrokenTally`), or at war with a faction carrying Bombs, and loot stored outside a Vault | Vault |
+| Beds | more units than beds and bedrolls under a roof | Cottage (under 12 units) or Barracks |
+| Food | no kitchen room | Kitchen |
+| Storage | stores more than 80% full | Storehouse |
+| Guards | Fortified, and no Guardhouse within 12 tiles of a Gate | Guardhouse |
+| Crafting | ore, ingots or Sulfur in stock, and no forge or workshop room | Workshop |
+| Gathering | 20 or more units and no great hall | Great Hall |
+
+The limit grows with the faction: one building for each 4 units instead of always 6, while the claim has room. The claim still
+grows by 2 for each complete building.
+
+### Premade first, custom when nothing fits
+
+- **Premade**: of the plans of the needed purpose (the catalog's, and any hand-made plan given that purpose), the biggest that
+  fits a free spot in the claim, found the same way as now (48 spots, 4 turns, `planFoundationFits`).
+- **Custom**: when none fits, the faction makes its own: `designBuilding` for that purpose, sized to the largest free box it found,
+  in a shape that suits the box (a long narrow gap gets a box or an oval, a wide square one a cross or a U). It is checked before
+  it is laid: every room has a way out (`connectRooms`), no two doors in one blast, and a Vault must take at least as many Bombs to
+  reach its loot (`planBombsToCore`) as the premade Vault of its size, or it is not used. A custom plan is saved as its genes, one
+  short line in `PlanSite` (it is made again the same way on loading), so the save only gains a word.
+
+### What the raid tests taught, used as rules
+
+From docs/raid-defense.md and the tournament's lessons (`control/raid-lessons.txt`, 4 generations; items missed, fewer is better).
+Each number comes from only 2 to 4 designs, so these are good hints rather than proof.
+
+| Lesson | Evidence | Where it goes |
+|---|---|---|
+| Rooms, not halls: a base cut into rooms, each behind its own door | 1,297 to 3,559 items missed against about 4,400 | Vault and Storehouse: inner walls make rooms, loot one barrel to a room, the deepest first |
+| No two doors in one blast | a blast is 3x3; 4 Bombs open a wooden door | `designBuilding`: doors at least 3 tiles apart (the town's rule is 2) |
+| Corridors at least 2 tiles between walls | a blast reaches 1 tile | Vault layouts; the second Perimeter ring |
+| Stone first on the outer walls or the Gate | 1,696 to 3,112 against about 4,400 with no stone plan | Vault and Guardhouse outer walls, and the Perimeter Gate, get stone first |
+| A breach mended one material tougher, and a Trap put inside it | about 2,450 against 4,380 | repairs, below |
+| Walls before doors when mending | 3,020 against 4,139 | repairs |
+| Loot away from outer walls, and upstairs | a blast reaches one floor up | Vault: loot upstairs, the ladder inside |
+| Upper floors held by inner walls | a floor tile more than 4 tiles from what holds it falls | `designBuilding` checks `FLOOR_SPAN` |
+| A Perimeter did not pay for itself against bombers | 3,700 against 4,370 | kept anyway: in Freeplay it stops beasts and raiders on foot; only its Gate gets stone first |
+
+### Repairs
+
+The keeper's rules move out of `keptBaseSystem` into shared functions, used by the tests and by `npcBuilderSystem`: once a game
+hour, each NPC building's `PlanSite` is compared with its plan, and a piece that is gone (broken by Bombs or blows) is laid again
+as a blueprint: walls before doors, one material tougher while the stock lasts, and a Trap on the tile inside it, once.
+
+**Tests** (Tests scene, each under 3 minutes): `build.needs` (12 units and 2 beds: it builds sleeping room first), `build.custom`
+(a claim with only a long narrow gap gets a custom building that fits it), `build.repair` (a Bomb opens an NPC Vault's door: it
+comes back in stone with a Trap inside). Then a Freeplay run at x8 with `builds`.
+
+---
+
+## 4. Raid Mode
+
+### What exists: the town raid test
+
+`raid.city` in the Debug Room: `designCityBase(7)` lays the town (64 buildings, winding roads, Boulders and Trees) on ground of
+its own; 20 bombers (8 Bombs each, more at home) and 12 carriers with Wagons of a raider faction run on `raidSystem`'s best attack;
+a Raider Barrel (tests only) at their home, 30 tiles south of the town's way in, counts what reaches it; 10 game days; nobody home
+in the town.
+
+Everything a player needs to raid by hand is already in the game: Use a Bomb from the item menu (the unit plants it), take hold of
+a Wagon, drag items out of one store and into another in the storage window, and the Raider Barrel is an ordinary store.
+
+### The mode
+
+- **Title screen**: Raid Mode, under Story Mode.
+- **Raid Mode screen** (Back, Start):
+  - **Town**: its number (seed), a New town button, or type a number in. The same number always makes the same town, so scores
+    compare.
+  - **Defenders**: Empty (nobody home, as in the test), Watch (guards on the roads and at doors), Town awake (citizens too; the
+    village alarm calls everyone out once a Bomb goes off).
+  - **Time**: half a day, a day or two days of game time (12, 24 or 48 game hours: 6, 12 or 24 minutes at normal speed, where a
+    game day is 12 real minutes). It is counted on the game clock, so Pause and the Speed tab change nothing about what fits in it.
+    The raid starts at dusk.
+  - **DEMO-play**: Off, Haulers only, Whole raid (part 5).
+  - **High scores** for this town and these settings, the top 10.
+- **Your raiders**: your faction's colour and name; 4 bombers with 8 Bombs each and 4 haulers with Wagons, the same for everyone so
+  scores compare; a Bomb Crate at home to refill from.
+- **During the raid**: the time left and the score so far at the top; Pause and the Speed tab work; no saving (a raid is short).
+  Leaving asks "Give up the raid?".
+- **The score**: what is in the Raider Barrel when time runs out, by each item's value (`valueOf` in `commerce.cpp`, the price
+  traders use). The barrel counts what is put in and empties itself, so it never fills. Loot anywhere else at the end counts
+  nothing.
+- **The end**: the world stops; a panel shows the score, what was taken by kind, Bombs used, units downed and your place in the
+  table, with Again (same town), New town and Title.
+- **High scores**: `%APPDATA%\KoboldSurvival\raid_scores.txt`, a line for each finished raid (date, town, defenders, minutes,
+  DEMO or not, score, faction name). DEMO raids have their own table, so they never push players off it.
+
+### Reuse
+
+- **One set-up for both**: the town set-up moves out of `app_debug_tests.cpp` (`case RaidCity`) into one function: the ground with
+  its roads painted, the Boulders and Trees, `buildPlanNow` the town, the barrels filled, the Raider Barrel and the raiders placed.
+  The test calls it with its numbers (20 bombers, 12 carriers, raider AI), Raid Mode with yours.
+- **Defenders need no new AI**: the town gets an Altar and an NPC faction (a colour you are not), so the existing systems run it:
+  roles (`npc_roles.cpp`: Fortified and citizens), gates, the village alarm (`alarm.cpp`) and the trespass rule set to attack.
+- New: the mode's screen, the timer and score bar, the end panel, the high score file, and the Raider Barrel's tally.
+
+**Test**: a 3-minute play test with real input: start Raid Mode, blow a door, load a Wagon, pull it home, put loot in the
+barrel and watch the score rise; then a half-day raid at x8 (45 real seconds) runs out and shows the end panel and the new line
+in the score file.
+
+---
+
+## 5. DEMO-play
+
+### What exists
+
+- NPC factions run themselves through about 15 checks in the simulation of the form "this faction is not yours"
+  (`owner != FACTION_PLAYER`, `factionRunsItself`): house building, the Perimeter, roles, the gates' closed hours, tree felling,
+  the behaviour groups' NPC defaults (work priorities), schedules, raiding.
+- Your Faction tab's Settings is a list of rule rows (`app_faction_rules.cpp`, `RuleRow`), kept in the save.
+- Story Mode's DEMO-NPC is different: it plays a mission's scripted steps with player orders. It is not reused here, only its name.
+
+### The setting
+
+A new row in the Faction tab's Settings, in Freeplay and in Raid Mode:
+
+| Choice | Freeplay | Raid Mode |
+|---|---|---|
+| Off | as now | as now |
+| Non-military | your citizens and Fortified are run as an NPC faction's are: it builds by need from the catalog, keeps the Perimeter and its defence kit, keeps your Faction Rules' Fortified share, sets work priorities and gate hours, fells trees in the way. Your squads stay yours. | your haulers haul by themselves (go to an open store, fill the Wagon, pull it home, unload); you lead the bombers |
+| Whole faction | as above, and your military too (NPC roaming and defence) | the whole raid on the raid tests' best attack; you watch |
+
+Your own orders still win: a unit with an order from you is left alone until the order is done (`hasPlayerOrder`). Turning it off
+leaves what it laid as ordinary blueprints you can cancel. A DEMO tag shows on screen while it is on.
+
+### Code
+
+- One function in `factions.h`, `runsByItself(World&, faction, part)`: true for NPC factions, and for yours where DEMO-play covers
+  that part. The ~15 checks call it instead of comparing with `FACTION_PLAYER`. No NPC system is copied.
+- `FactionRules` gains `demo` (0, 1, 2), with a `RuleRow` and its choices; the save's `factionrules` line keeps it (`SAVE_VERSION`
+  bumped, with a step in `save_migrate.cpp`).
+- `npc_roles.cpp` for your faction in Non-military counts only citizens and Fortified, and never touches your squads.
+- Raid Mode: Haulers gives your carriers `RaidUnit{ carrier = true }`; Whole raid gives every raider a `RaidUnit` on the best
+  attack, as the test does.
+
+**Test**: Freeplay with DEMO-play on Non-military at x8 for 2.5 minutes: `builds` shows your faction's Perimeter and buildings
+growing like an NPC faction's, and your squad stays where you left it.
+
+---
+
+## 6. Emotes
+
+### What exists
+
+`tools/make_emotes.py` draws 43 emotes in code: a speech bubble in its type's colour (white status, yellow warning, red alarm, green
+cue), a symbol drawn on it, an outline, shrunk to 64x64. `data/emotes.txt` names each file. The game draws the whole picture about 28
+pixels wide, in three places (`renderer_overlays.cpp`: over units, over props, and the Fell X). `tools/make_items_ai.py` already
+paints the item sprites with the local ComfyUI: a prompt, 1024x1024, a birefnet cut-out, trimmed, fitted and outlined; it waits
+while the game is open, so the GPU runs one job at a time.
+
+Unclear now: Playing (a diamond and dots), Following (two ovals and an arrow), Carried (a blue and tan blob), Stall (a gold disc),
+Decaying (a cracked grey block), No Upkeep (crossed-out logs, though it means no bones in the Altar), and less so Encumbered,
+Carrying and Sharing.
+
+### The plan
+
+- **One bubble for all**, drawn once in code: white fill, a thick black outline (about 3 pixels at the size the game shows it),
+  and a tail, saved as `data/emote/bubble.png`. The renderer draws the bubble, then the emote's picture inside its window, through
+  one `drawEmote` helper used by all three places. Every emote then has exactly the same bubble, and a picture can be replaced
+  without touching it.
+- **The pictures**: a new `tools/make_emotes_ai.py` that imports `make_items_ai.py`'s ComfyUI functions (`run`, the cut-out,
+  `contact_sheet`, `wait_for_no_game`, `start_server`) instead of copying them, with a prompt for each emote that says what it
+  means (Playing: two dice and a playing card; Following: a trail of footprints; No Upkeep: an empty bowl beside a bone; Carried:
+  a figure slung over a shoulder; ...). Each is painted at 1024x1024, cut out and trimmed to its subject at full size (kept in
+  `out/art_preview/emotes_big/`), then shrunk, keeping its aspect ratio, to fit the bubble's window. `drawFitted` already keeps
+  the aspect ratio.
+- **Meaning colours**: the bubble no longer shows the type's colour, so warnings and alarms carry their red or yellow in the
+  picture itself (a red bell, a red X, a yellow sack).
+- **Picking**: 4 tries per emote on a contact sheet; the clearest is kept and its seed written down (as `make_items_ai.py`'s
+  SEEDS). You see the sheet before anything goes into `data/`.
+- **Time**: 43 emotes x 4 tries is about 170 pictures, roughly 30 to 45 minutes of GPU time with the game closed.
+
+**Test**: the Debug Room Characters scene with emotes showing, one screenshot at the game's real size.
+
+---
+
+## Order and commits
+
+1. Part 1 (defences), then commit and push.
+2. Part 2 (64 types), commit.
+3. Part 3 (smart building), commit.
+4. Part 4 (Raid Mode), commit.
+5. Part 5 (DEMO-play), commit.
+6. Emotes stand alone and can go at any point; they use the GPU, so not while the game is running.
+
+Each part is built, tested in the game as described, checked for garbled text and language-file order (every new string a key in
+both language files), and pushed to `main` before the next one starts.
+
+## Review of this plan
+
+Read through once more against the code and the measurements before starting; what it changed:
+
+1. **The stall comes first.** The measurement found NPC building stopping after the first day, so part 1 starts by finding and
+   fixing that (step 0). A defence kit on top of builders who stop would not show.
+2. **Raid Mode's time is in game hours.** A game day is 12 real minutes, so "10 minutes of game time" would have been 20 real
+   seconds. Fixed above: 12, 24 or 48 game hours.
+3. **The town must stay the same.** Moving the town's building code into `designBuilding` (part 2) must keep `designCityBase(7)`
+   identical: the same random draws in the same order, the town's own eight kinds kept as purposes of their own. Checked by the
+   plan's piece count and a hash of its pieces before and after the move, so the `raid.city` numbers stay comparable.
+4. **Emote files lose their bubble.** With the bubble drawn by the game, `make_emotes.py` draws only `bubble.png`; its code-drawn
+   symbols stay in it as a fallback for an emote ComfyUI gets wrong.
+5. **No new prop for Raid Mode's spare Bombs**: a barrel of yours at home, filled with Bombs, does it.
+6. **The DEMO-play save change may not need a version bump**: `factionrules` is saved as key=value words
+   (`factionRulesText`), so `demo=` can be an optional word that old saves simply lack. Checked when it is written; bumped only if
+   the reader refuses an unknown word.
+7. **Performance**: more buildings per faction (one per 4 units) means more placement searches. They stay one faction at a time
+   every 10 s, and are profiled (`PROFILED`) as the house searches are now.
+
+## Decisions taken for now (say if you want any changed)
+
+1. The per-faction guard and military shares come back as they were in November.
+2. Raid Mode Bombs are a fixed supply: 8 on each of the 4 bombers and 32 more in a barrel at home, 64 in all, shown on screen.
+3. Raid Mode's default defenders: Watch.
+4. The 64 types use the 8 purposes above.
+5. The emote bubble is identical for all, as asked; warnings and alarms carry their colour in the picture.
