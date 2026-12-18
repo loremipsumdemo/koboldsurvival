@@ -108,6 +108,7 @@ MISC_AUTOSAVED	已自动保存
 MISC_SCREENSHOT_FAILED	无法保存截图
 MISC_SCREENSHOT_SAVED	已保存 {0}
 MISC_LOAD_FAILED	无法加载 {0}：{1}
+MISC_LANGUAGE_FALLBACK	{0}。改用默认语言。
 MISC_LOADED	已加载 {0}
 MISC_DELETE_FAILED	无法删除"{0}"
 MISC_DELETED	已删除"{0}"
@@ -554,7 +555,7 @@ MISC_DISBANDED	{0}离开了你的小队，成为无派系者
 MISC_DISBANDED_MOB	{0}离开了你的小队，回归野外
 UILABEL_OPTIMIZE	最佳装备
 UILABEL_OPTIMIZE_ALL	全员最佳装备
-MISC_OPTIMIZE_ALL_ASK	为小队全部 {0} 名单位换上最佳装备？每名单位从自己穿戴和携带的物品中挑选。没有空位放卸下物品的单位保持不变。
+MISC_OPTIMIZE_ALL_ASK	为这个小队的 {0} 名单位换上最佳装备？每名单位从自己穿戴和携带的物品中挑选。没有空位放卸下物品的单位保持不变。
 UILABEL_OPTIMIZE_BALANCE	攻击 {0}% / 防御 {1}%
 UILABEL_OPTIMIZE_ACCESSORIES	更换饰品
 UILABEL_OPTIMIZE_TWO_HANDED	允许双手武器
@@ -755,6 +756,8 @@ MISC_MATERIAL_LEATHER	皮革
 MISC_MATERIAL_BONE	骨
 MISC_MATERIAL_WOOD	木
 MISC_USED	已使用 {0}
+MISC_UNIT_USES	{0}使用了{1}：{2} {3} -> {4}/{5}
+MISC_UNIT_USES_SHARED	{0}使用了{2}分享的{1}：{3} {4} -> {5}/{6}
 MISC_NOT_FIT_SLOT	{0} 放不进{1}栏位
 MISC_EMPTY_OFF_HAND	请先清空副手，再拿起{0}
 MISC_NO_ROOM_INV	物品栏没有空间放置{0}
@@ -771,6 +774,8 @@ UILABEL_TIP_STACKS	最多堆叠 {0}
 UILABEL_TIP_BUY	购买价：{0}
 UILABEL_TIP_SELL	出售价：{0}
 UILABEL_TIP_USE	用途：{0}
+UILABEL_TIP_USE_FOR	{0}，持续 {1} 秒
+UILABEL_TIP_USE_JOIN	，
 UILABEL_TOTAL_VALUE	总价值：{0}
 UILABEL_TIP_LEVEL	等级：{0}
 UILABEL_TIP_PROGRESS	进度：{0}%
@@ -868,9 +873,9 @@ UILABEL_WAIT_OUTSIDE_CLAIM	物体不在你阵营的领地内
 UILABEL_WAIT_LOCKED	物体已上锁
 UILABEL_WAIT_NOTHING_TO_HAUL	没有携带该物体接收的东西
 UILABEL_WAIT_PROP_FULL	物体没有空间存放所携带的东西
-UILABEL_BEHAVIOR_EAT_TIP	进食：饱食度低于 {0}% 时，吃掉最能充饥的食物。用 - 和 + 调整时机。
-UILABEL_BEHAVIOR_HEAL_TIP	治疗：生命低于 {0}% 时，使用恢复生命最多的治疗物品。用 - 和 + 调整时机。
-UILABEL_BEHAVIOR_REST_TIP	休息：休息度低于 {0}% 时，躺到最近的空床或铺盖卷上，完全休息好后起身。用 - 和 + 调整时机。
+UILABEL_BEHAVIOR_EAT_TIP	进食：饱食度低于 {0}% 时，吃掉最能充饥的食物。按 # 设置时机。
+UILABEL_BEHAVIOR_HEAL_TIP	治疗：生命低于 {0}% 时，使用恢复生命最多的治疗物品。按 # 设置时机。
+UILABEL_BEHAVIOR_REST_TIP	休息：休息度低于 {0}% 时，躺到最近的空床或铺盖卷上，完全休息好后起身。
 UILABEL_BEHAVIOR_LEAVE_BED_TIP	下床：生命全满且完全休息好 30 秒后，从床或铺盖卷上起身。
 UILABEL_BEHAVIOR_RESCUE_TIP	救援：把附近昏迷的己方阵营单位背到最近的空床或铺盖卷上。
 UILABEL_BEHAVIOR_SHARE_TIP	分享：当进食或治疗需要该单位没有的物品时，它会从交易距离内同样开启分享且更不需要该物品的单位那里拿一个；对方稍远时会先走过去。其他开启分享的单位也能以同样方式从它这里拿。
@@ -923,10 +928,10 @@ UILABEL_TASK_LOCKED_IN	被关住
 UILABEL_EVACUATE	疏散
 UILABEL_TASK_CLEARING	正在清理残骸
 MISC_CLEARS_DEBRIS	{0} 清理了残骸
-UILABEL_BEHAVIOR_PATROL	巡逻
+UILABEL_BEHAVIOR_PATROL	城镇巡逻
 UILABEL_BEHAVIOR_PATROL_SPAWN	出生点巡逻
 UILABEL_BEHAVIOR_ROAM	漫游
-UILABEL_BEHAVIOR_PATROL_TIP	巡逻：如果所在的领地属于其阵营，就在领地内四处走动，不时停下。
+UILABEL_BEHAVIOR_PATROL_TIP	城镇巡逻：如果所在的领地属于其阵营，就在领地内四处走动，不时停下。
 UILABEL_BEHAVIOR_PATROL_SPAWN_TIP	出生点巡逻：在最初出现的地方附近走动。被追得太远时会放弃，完全恢复生命并走回去，回到原地前不受伤害。
 UILABEL_BEHAVIOR_ROAM_TIP	漫游：在领地之外可行走的开阔地上四处游荡。
 UILABEL_WAIT_NOT_IN_CLAIM	不在其阵营的领地内
@@ -1020,8 +1025,8 @@ MISC_BUILD_NEAR_FOUNDATION	外围墙或外围门不能紧挨着地基
 MISC_BUILD_NEEDS_WALL	壁挂火把只能挂在已建成的墙上
 MISC_BUILD_WALL_BETWEEN	墙的这一侧与另一面墙相连：请挂在没有相连的一侧
 MISC_BUILD_UNWALKABLE	这块地面无法建造
-UILABEL_BUILD_DESTROY	拆除
-UILABEL_BUILD_DESTROY_HINT	左键点击任意物体将其拆除：里面的东西掉到地上，原地留下残骸。左键点击残骸将其清理。右键或 Esc 取消。
+UILABEL_BUILD_DESTROY	摧毁
+UILABEL_BUILD_DESTROY_HINT	左键点击任意物体将其摧毁：里面的东西掉到地上，原地留下残骸。左键点击残骸将其清理。右键或 Esc 取消。
 UILABEL_BUILD_GROUP_CLAIMS	领地
 UILABEL_BUILD_GROUP_CRAFTING	制作
 UILABEL_BUILD_GROUP_STORAGE	储存
@@ -1219,14 +1224,14 @@ UILABEL_LOCK	上锁
 MISC_BUILD_SEALED	那片土地属于另一势力
 MISC_BUILD_CLAIM_OVERLAP	该领地会与其他领地重叠
 MISC_BUILD_ALTAR_TAKEN	你的势力已有祭坛
-MISC_DESTROY_NOTHING	那里没有可拆除的东西
+MISC_DESTROY_NOTHING	那里没有可摧毁的东西
 UILABEL_CANCEL_BUILD	取消建造
 MISC_BUILD_CANCELLED	{0}蓝图已取消，运来的材料掉在地上
 UILABEL_BUILD_DECONSTRUCT	拆除
 UILABEL_BUILD_DECONSTRUCT_HINT	按住左键拖出一片区域，拆除其中你已建成的建筑和物件（所有楼层）。建筑部件会退还材料，物件里的东西会掉在地上。右键或Esc取消。
 UILABEL_BUILD_CANCEL_HINT	按住左键拖出一片区域，取消其中你尚未完工的蓝图（所有楼层）。运来的材料会掉在地上。右键或Esc取消。
 MISC_DECONSTRUCTED	已拆除{0}件
-MISC_NOTHING_TO_DECONSTRUCT	那里没有可拆除的东西
+MISC_NOTHING_TO_DECONSTRUCT	那里没有你可拆除的东西
 MISC_CONSTRUCTION_CANCELLED	已取消{0}个蓝图
 MISC_NOTHING_TO_CANCEL	那里没有你未完工的蓝图
 UILABEL_CANCEL_ALL_BUILD	取消全部施工
@@ -1258,7 +1263,7 @@ MISC_BUILD_OUTSIDE_CLAIM	它的中心必须在你的领地内，且任何部分�
 MISC_BUILD_NEEDS_FOUNDATION	这必须建在你的地基上
 MISC_BUILD_FOUNDATION_UNFINISHED	必须先建好地基
 MISC_BUILD_TILE_TAKEN	那一格上已经建了东西
-UILABEL_BREAK	拆除
+UILABEL_BREAK	打碎
 MISC_FLOORS_COLLAPSE	没有东西支撑，部分楼板塌了下来
 UILABEL_MATERIAL_TITLE	{0}的建造材料
 UILABEL_MATERIAL_WOOD	木（木头）
@@ -1559,7 +1564,7 @@ PROP_DEBRIS	残骸
 PROP_STUMP	树桩
 PROP_BOMB	炸弹
 PROP_TRAP	捕兽夹
-MISC_NO_UPKEEP	无维护：没有原木
+MISC_NO_UPKEEP	无维护：没有骨头
 MISC_UPKEEP_LEFT	维护：剩余 {0} 分钟
 PROP_FARM	农场
 PROP_TURBINE	风力涡轮机
@@ -1587,6 +1592,7 @@ MISC_PROP_SKILL	技能：{0}
 MISC_PROP_WORKERS	最多 {0} 名工人
 MISC_PROP_FUEL	燃料：剩余 {0} 小时
 MISC_PROP_INVENTORY	物品栏：{0}/{1} 格
+UILABEL_INVENTORY_SLOTS	{0} / {1} 格
 MISC_PROP_HOLDS_ONLY	只能存放{0}
 MISC_PROP_LOCKABLE	可上锁
 PROP_AIRSHIP	飞艇

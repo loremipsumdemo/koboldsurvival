@@ -1,4 +1,5 @@
 #include "factions.h"
+#include "useitem.h"
 #include "renderer_internal.h"
 
 using namespace render_detail;
@@ -95,7 +96,20 @@ std::vector<TipRow> itemRows(const ItemDef& d, int count, const GearSum* base, c
     if (d.maxStackSize > 1) rows.push_back(TipRow{ langf("UILABEL_TIP_STACKS", { std::to_string(d.maxStackSize) }), TIP_TEXT });
     if (d.buyValue > 0) rows.push_back(TipRow{ langf("UILABEL_TIP_BUY", { std::to_string(d.buyValue) }), TIP_TEXT });
     if (d.sellValue > 0) rows.push_back(TipRow{ langf("UILABEL_TIP_SELL", { std::to_string(d.sellValue) }), TIP_TEXT });
-    if (!d.onUse.empty()) rows.push_back(TipRow{ langf("UILABEL_TIP_USE", { d.onUse }), TIP_TEXT });
+    if (!d.onUse.empty()) {
+        // The use script read back as words of the player's language ("Hunger +30, Health +15"), not the script itself
+        std::vector<UseEffect> effects;
+        std::string err, said;
+        if (parseUseScript(d.onUse, effects, err)) {
+            for (const UseEffect& fx : effects) {
+                const char* stat = fx.stat == UseEffect::Stat::Health ? "UILABEL_HEALTH" : fx.stat == UseEffect::Stat::Hunger ? "UILABEL_HUNGER" : "UILABEL_ATTACK";
+                std::string one = langf("MISC_EFFECT_LABEL", { lang(stat), (fx.amount > 0 ? "+" : "") + std::to_string(fx.amount) });
+                if (fx.seconds > 0.0f) one = langf("UILABEL_TIP_USE_FOR", { one, std::to_string((int)std::lround(fx.seconds)) });
+                said += (said.empty() ? std::string() : lang("UILABEL_TIP_USE_JOIN")) + one;
+            }
+        }
+        if (!said.empty()) rows.push_back(TipRow{ langf("UILABEL_TIP_USE", { said }), TIP_TEXT });
+    }
     return rows;
 }
 

@@ -282,7 +282,7 @@ void Renderer::drawInventorySidebar(const SidebarLayout& L, World& w, ObjectId u
         const std::string na = lang("UILABEL_MOB_INVENTORY_HIDDEN");
         drawListText(na, L.gridPanel.x + (L.gridPanel.w - listTextWidth(na)) * 0.5f, L.gridPanel.y + (L.gridPanel.h - listH) * 0.5f, theme::TEXT_DIM);
     } else {
-        const std::string used = std::to_string(inv ? occupiedSlots(*inv) : 0) + " / " + std::to_string(INVENTORY_SLOTS) + " slots";
+        const std::string used = langf("UILABEL_INVENTORY_SLOTS", { std::to_string(inv ? occupiedSlots(*inv) : 0), std::to_string(INVENTORY_SLOTS) });
         drawListText(used, L.sortButton.x - 8.0f * s - listTextWidth(used), L.gridPanel.y + 6.0f * s, theme::TEXT_DIM);
         drawSmallButton(L.sortButton, lang("UILABEL_SORT"), editable, editable && L.sortButton.contains(mx, my));
     }

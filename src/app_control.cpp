@@ -219,6 +219,59 @@ std::string App::controlCommand(const std::string& line) {
                (followUnit != NO_OBJECT ? std::to_string(followUnit) : std::string("none"));
         return out;
     }
+    // language <id>: the game's language, as the Settings menu sets it, by file id (language_en, language_zh-CN), for this run only: the settings file is
+    // not written
+    if (verb == "language") {
+        std::string id;
+        words >> id;
+        if (id.empty()) return "language needs an id (language_en, language_zh-CN)";
+        settings.language = id;
+        SettingsChange change;
+        change.any = change.language = true;
+        settingsCommit(change, false);
+        return "language " + settings.language + ": " + lang("LANGUAGE_NAME");
+    }
+    // hover X Y: the game takes the pointer to be at that window pixel (the real one is not moved), to show the tooltip of
+    // what is under it; "hover off" gives the real pointer back
+    if (verb == "hover") {
+        std::string first;
+        words >> first;
+        if (first == "off") {
+            control.pointerX = control.pointerY = -1.0f;
+            return "hover off";
+        }
+        float y = -1.0f;
+        words >> y;
+        const float x = first.empty() ? -1.0f : (float)std::atof(first.c_str());
+        if (x < 0.0f || y < 0.0f) return "hover needs X Y in window pixels, or off";
+        control.pointerX = x;
+        control.pointerY = y;
+        SDL_Event ev{};
+        ev.motion.type = SDL_EVENT_MOUSE_MOTION;
+        ev.motion.windowID = SDL_GetWindowID(window);
+        ev.motion.x = x;
+        ev.motion.y = y;
+        SDL_PushEvent(&ev);
+        return "hovering " + std::to_string((int)x) + " " + std::to_string((int)y);
+    }
+    // wheel X Y N: N turns of the mouse wheel at that window pixel (negative: down, toward the end of a list)
+    if (verb == "wheel") {
+        float x = -1.0f, y = -1.0f;
+        int n = 0;
+        words >> x >> y >> n;
+        if (x < 0.0f || y < 0.0f || n == 0) return "wheel needs X Y and a number of turns (negative: down)";
+        for (int i = 0; i < std::abs(n); ++i) {
+            SDL_Event ev{};
+            ev.wheel.type = SDL_EVENT_MOUSE_WHEEL;
+            ev.wheel.windowID = SDL_GetWindowID(window);
+            ev.wheel.y = n > 0 ? 1.0f : -1.0f;
+            ev.wheel.integer_y = n > 0 ? 1 : -1;
+            ev.wheel.mouse_x = x;
+            ev.wheel.mouse_y = y;
+            SDL_PushEvent(&ev);
+        }
+        return "wheel " + std::to_string(n) + " at " + std::to_string((int)x) + " " + std::to_string((int)y);
+    }
     // click X Y: a left press and release at that window pixel, through SDL's event queue like a real mouse, to try buttons
     if (verb == "click") {
         float x = -1.0f, y = -1.0f;

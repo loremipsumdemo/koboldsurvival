@@ -44,11 +44,14 @@ void App::applyFontScale() {
 
 void App::applyLanguage() {
     std::string err;
-    if (loadLanguage(settings.language, err)) return;
-    showNotice(err + ". Using the default language.");
-    settings.language = LANGUAGE_DEFAULT_ID;
-    loadLanguage(settings.language, err);
-    saveSettingsFile();
+    if (!loadLanguage(settings.language, err)) {
+        showNotice(langf("MISC_LANGUAGE_FALLBACK", { err }));
+        settings.language = LANGUAGE_DEFAULT_ID;
+        loadLanguage(settings.language, err);
+        saveSettingsFile();
+    }
+    // What the world holds as words already said: each NPC's dialogue, made in the language of its day, is made again in this one
+    for (ObjectId u : world.view<Dialogue>()) *world.get<Dialogue>(u) = defaultDialogue();
 }
 
 void App::settingsCommit(const SettingsChange& c, bool save) {

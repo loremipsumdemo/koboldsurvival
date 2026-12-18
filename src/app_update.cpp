@@ -504,6 +504,10 @@ void App::updateHover() {
     hud.clear();
     mouseX = mouseY = 0.0f;
     SDL_GetMouseState(&mouseX, &mouseY);
+    if (control.on && control.pointerX >= 0.0f) {   // the control link's hover: a stand-in pointer, the real one left where it is
+        mouseX = control.pointerX;
+        mouseY = control.pointerY;
+    }
     renderer.setMouse(mouseX, mouseY);
     mouseOnPanels.reset();
     unitsUnderMouse.clear();

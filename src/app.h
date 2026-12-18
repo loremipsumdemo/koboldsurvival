@@ -938,6 +938,7 @@ struct App : AppSession {
         std::string partial;          // a line not yet ended
         std::string waiting;          // the command whose answer waits (run <seconds>, shot), or empty
         int waitFrames = 0;
+        float pointerX = -1.0f, pointerY = -1.0f;   // hover X Y: where the game takes the pointer to be (the real one is not moved); -1: the real one
     };
     Control control;
     void controlStart();

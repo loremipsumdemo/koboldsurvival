@@ -54,10 +54,10 @@ bool consume(World& w, ObjectId giver, ObjectId taker, int slot, bool food) {
     const Needs* after = w.get<Needs>(taker);
     const int now = after ? (food ? after->hunger : after->hp) : 0;
     const int max = after ? (food ? after->maxHunger : after->maxHp) : 0;
-    std::string line = nameOf(w, taker) + " uses " + itemName;
-    if (giver != taker) line += " shared by " + nameOf(w, giver);
-    line += food ? ": hunger " : ": HP ";
-    line += std::to_string(was) + " -> " + std::to_string(now) + " of " + std::to_string(max);
+    const std::string stat = lang(food ? "UILABEL_HUNGER" : "UILABEL_HEALTH");
+    const std::string line = giver != taker
+        ? langf("MISC_UNIT_USES_SHARED", { nameOf(w, taker), itemName, nameOf(w, giver), stat, std::to_string(was), std::to_string(now), std::to_string(max) })
+        : langf("MISC_UNIT_USES", { nameOf(w, taker), itemName, stat, std::to_string(was), std::to_string(now), std::to_string(max) });
     queueLog(w, line, LogKind::Other, npcOnly(w, giver, taker));
     return true;
 }

@@ -221,6 +221,10 @@ bool App::behaviorExtraClick(ObjectId unit, const SidebarLayout& sl, float x, fl
 bool App::unitPanelHovered(int W, int H) {
     float mx = 0.0f, my = 0.0f;
     SDL_GetMouseState(&mx, &my);
+    if (control.on && control.pointerX >= 0.0f) {   // the control link's stand-in pointer (hover X Y)
+        mx = control.pointerX;
+        my = control.pointerY;
+    }
     return squadPanelLayout(W, H).panel.contains(mx, my);
 }
 

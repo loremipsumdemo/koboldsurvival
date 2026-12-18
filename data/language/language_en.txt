@@ -108,6 +108,7 @@ MISC_AUTOSAVED	Autosaved
 MISC_SCREENSHOT_FAILED	Could not save the screenshot
 MISC_SCREENSHOT_SAVED	Saved {0}
 MISC_LOAD_FAILED	Could not load {0}: {1}
+MISC_LANGUAGE_FALLBACK	{0}. Using the default language.
 MISC_LOADED	Loaded {0}
 MISC_DELETE_FAILED	Could not delete "{0}"
 MISC_DELETED	Deleted "{0}"
@@ -755,6 +756,8 @@ MISC_MATERIAL_LEATHER	Leather
 MISC_MATERIAL_BONE	Bone
 MISC_MATERIAL_WOOD	Wood
 MISC_USED	Used {0}
+MISC_UNIT_USES	{0} uses {1}: {2} {3} -> {4} of {5}
+MISC_UNIT_USES_SHARED	{0} uses {1}, shared by {2}: {3} {4} -> {5} of {6}
 MISC_NOT_FIT_SLOT	{0} doesn't fit the {1} slot
 MISC_EMPTY_OFF_HAND	Empty the off hand before holding {0}
 MISC_NO_ROOM_INV	No room in the inventory for {0}
@@ -771,6 +774,8 @@ UILABEL_TIP_STACKS	Stacks to {0}
 UILABEL_TIP_BUY	Buy price: {0}
 UILABEL_TIP_SELL	Sell price: {0}
 UILABEL_TIP_USE	Use: {0}
+UILABEL_TIP_USE_FOR	{0} for {1} s
+UILABEL_TIP_USE_JOIN	, 
 UILABEL_TOTAL_VALUE	Total value: {0}
 UILABEL_TIP_LEVEL	Level: {0}
 UILABEL_TIP_PROGRESS	Progress: {0}%
@@ -1587,6 +1592,7 @@ MISC_PROP_SKILL	Skill: {0}
 MISC_PROP_WORKERS	Up to {0} workers
 MISC_PROP_FUEL	Fuel: {0} hours left
 MISC_PROP_INVENTORY	Inventory: {0}/{1} slots
+UILABEL_INVENTORY_SLOTS	{0} / {1} slots
 MISC_PROP_HOLDS_ONLY	Holds only {0}
 MISC_PROP_LOCKABLE	Lockable
 PROP_AIRSHIP	Airship
