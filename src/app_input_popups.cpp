@@ -398,6 +398,7 @@ bool App::pressOnLogFilter() {
 
 bool App::mouseDownOnPopups() {
     if (e.button.button == SDL_BUTTON_LEFT && pressOnStoryHud(e.button.x, e.button.y)) return true;   // a mission's end window, over all
+    if (e.button.button == SDL_BUTTON_LEFT && pressOnRaidHud(e.button.x, e.button.y)) return true;    // a raid's end window, the same
     if (pressOnLogFilter()) return true;
     if (pressOnPerimeter()) return true;
     if (pressOnNoUnits()) return true;

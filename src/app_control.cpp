@@ -9,6 +9,7 @@
 #include "items.h"
 #include "npc_builders.h"
 #include "play_state.h"
+#include "raid_mode.h"
 #include "squads.h"
 #include "app.h"
 #include "airship.h"
@@ -204,6 +205,19 @@ std::string App::controlCommand(const std::string& line) {
         return storyReport();
     }
     if (verb == "storyreport") return storyReport();
+    if (verb == "raid") {
+        // raid [town] [empty|watch|awake] [12|24|48]: starts Raid Mode on that town (the raid test's town, watched, half a day by default)
+        std::string townWord, who, hoursWord;
+        words >> townWord >> who >> hoursWord;
+        const unsigned town = townWord.empty() ? RAID_TOWN_TEST_SEED : (unsigned)std::strtoul(townWord.c_str(), nullptr, 10);
+        if (town == 0) return "raid needs a town number above 0";
+        const int defenders = who == "empty" ? 0 : who == "awake" ? 2 : 1;
+        const int hours = hoursWord == "48" ? 2 : hoursWord == "24" ? 1 : 0;
+        debugRoom = DebugRoom{};
+        if (!startRaidMode(town, defenders, hours)) return "the raid did not start";
+        return raidReport();
+    }
+    if (verb == "raidreport") return raidReport();
     // save <name> / load <name>: the game saved to, or loaded from, saves/<name>.sav, as the Save and Load windows do
     if (verb == "save" || verb == "load") {
         std::string name;
@@ -725,11 +739,12 @@ std::string App::controlCommand(const std::string& line) {
         }
         return "wheel " + std::to_string(n) + " at " + std::to_string((int)x) + " " + std::to_string((int)y);
     }
-    // click X Y: a left press and release at that window pixel, through SDL's event queue like a real mouse, to try buttons
-    if (verb == "click") {
+    // click X Y: a left press and release at that window pixel, through SDL's event queue like a real mouse, to try buttons.
+    // rclick X Y: the same with the right button (a thing's menu, an order to walk)
+    if (verb == "click" || verb == "rclick") {
         float x = -1.0f, y = -1.0f;
         words >> x >> y;
-        if (x < 0.0f || y < 0.0f) return "click needs X Y in window pixels";
+        if (x < 0.0f || y < 0.0f) return verb + " needs X Y in window pixels";
         const SDL_WindowID id = SDL_GetWindowID(window);
         SDL_Event ev{};
         ev.motion.type = SDL_EVENT_MOUSE_MOTION;
@@ -741,14 +756,14 @@ std::string App::controlCommand(const std::string& line) {
             ev = SDL_Event{};
             ev.button.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
             ev.button.windowID = id;
-            ev.button.button = SDL_BUTTON_LEFT;
+            ev.button.button = verb == "rclick" ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
             ev.button.down = down;
             ev.button.clicks = 1;
             ev.button.x = x;
             ev.button.y = y;
             SDL_PushEvent(&ev);
         }
-        return "clicked " + std::to_string((int)x) + " " + std::to_string((int)y);
+        return (verb == "rclick" ? "right-clicked " : "clicked ") + std::to_string((int)x) + " " + std::to_string((int)y);
     }
     // key <name>: a key pressed and let go in the game window, by its SDL name (M, Escape, F1, Space)
     if (verb == "key") {
@@ -768,6 +783,20 @@ std::string App::controlCommand(const std::string& line) {
             SDL_PushEvent(&ev);
         }
         return "pressed " + name;
+    }
+    // type <text>: the text typed into the game window, as a keyboard's text input comes (a field being typed in takes it)
+    if (verb == "type") {
+        static std::string typed;   // the event points at it until the game takes it, a frame later
+        std::getline(words, typed);
+        const size_t start = typed.find_first_not_of(' ');
+        typed = start == std::string::npos ? std::string() : typed.substr(start);
+        if (typed.empty()) return "type needs some text";
+        SDL_Event ev{};
+        ev.text.type = SDL_EVENT_TEXT_INPUT;
+        ev.text.windowID = SDL_GetWindowID(window);
+        ev.text.text = typed.c_str();
+        SDL_PushEvent(&ev);
+        return "typed " + typed;
     }
     if (verb == "shot") {
         std::string name;
@@ -815,17 +844,34 @@ std::string App::controlCommand(const std::string& line) {
         }
         return "looking at " + nameOf(world, found) + " #" + std::to_string((unsigned)found);
     }
-    if (!needRoom()) return "open a Debug Room scene first (room <scene>)";
     if (verb == "lookat") {
-        // lookat <x> <z> [distance]: the camera on a tile, as a spot V steps round (on a building, its floors over the one looked at are
-        // cut away, as in a game)
+        // lookat <x> <z> [distance]: the camera on a tile. In the Debug Room, as a spot V steps round (on a building, its floors over
+        // the one looked at are cut away, as in a game); in a game the camera just goes there, as look's does
         float x = 0.0f, z = 0.0f, distance = 20.0f;
         if (!(words >> x >> z)) return "usage: lookat <x> <z> [distance]";
         words >> distance;
-        debugRoom.spots.push_back({ "tile", x, z, std::clamp(distance, 4.0f, 200.0f) });
-        lookAtDebugSpot((int)debugRoom.spots.size() - 1);
+        distance = std::clamp(distance, 4.0f, 200.0f);
+        if (needRoom()) {
+            debugRoom.spots.push_back({ "tile", x, z, distance });
+            lookAtDebugSpot((int)debugRoom.spots.size() - 1);
+        } else if (screen == Screen::Playing) {
+            followUnit = NO_OBJECT;
+            cam.focusX = x;
+            cam.focusZ = z;
+            cam.focusY = terrain.heightAt(x, z);
+            cam.distance = distance;
+            cam.pitch = 0.75f;
+            cam.yaw = 0.8f;
+            cam.clampState();
+            cameraLeash.lookHeld = true;
+            cameraLeash.lookX = cam.focusX;
+            cameraLeash.lookZ = cam.focusZ;
+        } else {
+            return "no game open";
+        }
         return "looking at " + std::to_string((int)std::floor(x)) + "," + std::to_string((int)std::floor(z));
     }
+    if (!needRoom()) return "open a Debug Room scene first (room <scene>)";
     if (verb == "siege") {
         std::string what, value;
         words >> what >> value;

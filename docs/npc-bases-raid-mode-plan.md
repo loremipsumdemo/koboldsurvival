@@ -401,6 +401,29 @@ a Wagon, drag items out of one store and into another in the storage window, and
 barrel and watch the score rise; then a half-day raid at x8 (45 real seconds) runs out and shows the end panel and the new line
 in the score file.
 
+### Done so far
+
+- **Built** (Title > Raid Mode): the screen (town number, New town, Defenders, Time, how long the raid lasts and who is home, the
+  rules, the high scores for this town and these settings), the raid on ground of its own (`raid_mode.cpp`: `placeRaidTown` and
+  `stockRaidBase`, which `raid.city` uses too; `startRaid`; `raidModeSystem`), the box at the top left (time left, score, Bombs
+  left), the end window (score, place, Bombs used, units downed, what was brought home; Again, New town, Raid menu), "Give up the
+  raid?", and `raid_scores.txt` (a line for each finished raid that scored; a score of 0 is never listed).
+- **Decided on the way**: the town's doors can't be picked (Bombs only); only loot stolen from the town scores (the stolen mark is
+  in the item's id); the Raider Barrel is a real store now (`props.txt` use `storage`, 32 slots, buildable in Freeplay too), scores
+  and empties itself, and in Raid Mode takes everything, the town's logs and stone too; haulers start holding their Wagons; Town
+  awake raises the town's alarm at the first blast (`AlarmArea`); a raid is never saved.
+- **From the play test**: a wooden door took four rounds of right-click, Use, click. Now:
+  - **Plant 4 Together** in the Bomb's inventory menu plants a bundle (`BombCharges`) that blows as four Bombs, so one plant opens
+    a wooden door. NPC raiders still plant one at a time.
+  - **Deposit All** in the menu of a store that is yours or no one's (barrels, the Raider Barrel, stockpiles, Wagons): each selected
+    unit walks there and puts in everything the store takes from its pack and from the Wagon it pulls (one pulling that very Wagon
+    does it at once). It keeps its Bombs and the ammunition of the weapon in its hand (`keptOnHand`), as a hauler does.
+- **Checked** with real input events: the menus; a door blown with one Plant 4 Together (Bombs 64 to 60); 4 Iron Ingots taken from
+  the town's barrel, put in the hauler's Wagon with Deposit All, then Deposit All at the Raider Barrel: score 120 (4 x 30).
+  `raid.breach`, `perimeter.gaps` and the `bomb` group pass, and the town's hash is unchanged.
+- **Next**: Endless and Custom raids; 5 missions of about 3 minutes (5-minute limit); Mega and Omega Bombs; stone, iron and Dragon
+  Crystal buildings in the town.
+
 ---
 
 ## 5. DEMO-play

@@ -233,6 +233,17 @@ void App::performAction(Action action, int param) {
     case Action::StoryMode:
         openStoryMenu();
         return;
+    case Action::RaidMode:
+        openRaidMenu();
+        return;
+    case Action::RaidGiveUpYes:
+        playSfx(Sfx::UiBack);
+        leave(raidUi.leaveTo);
+        return;
+    case Action::RaidGiveUpNo:
+        playSfx(Sfx::UiResume);
+        screen = raidUi.askedFrom;
+        return;
     case Action::DefaultWorldYes:
         makeDefaultWorld();
         return;

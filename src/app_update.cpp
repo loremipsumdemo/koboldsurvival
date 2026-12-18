@@ -4,6 +4,7 @@
 #include "building.h"
 #include "camera_limit.h"
 #include "prop_info.h"
+#include "raid_mode.h"
 #include "recipes.h"
 #include "profile.h"
 
@@ -225,7 +226,7 @@ void App::playWorkSounds() {
 }
 
 void App::autosaveTick() {
-    if (debugRoom.active) return;   // a Debug Room is never saved
+    if (debugRoom.active || world.resource<RaidModeState>().on) return;   // a Debug Room or a raid is never saved
     const float limit = settings.autosaveMinutes * 60.0f;
     // A second ahead, so the autosave has a picture of the world to keep beside it
     if (settings.autosaveMinutes > 0 && autoTimer < limit - 1.0f && autoTimer + dt >= limit - 1.0f) renderer.requestSceneGrab();
@@ -271,6 +272,7 @@ void App::stepSimulation() {
     }
     if (world.resource<StoryState>().mission != 0 && storySpeed > 1) speed = storySpeed;   // set only by the control file's tests
     if (session.paused) return;
+    if (world.resource<RaidModeState>().over) return;   // a raid's time is up: the world stops under its end window
     if (bpEdit.active) {
         PROFILED("blueprintEditor", updateBlueprintEditor());
         return;
@@ -375,6 +377,7 @@ void App::showEvents() {
 void App::stepGame() {
     PROFILED("step: simStep", simStep(world, terrain, rng, gs, dt, runMode));
     storySystem(world, terrain, gs.clockSeconds, dt);   // a Story Mode mission's goals, fails, lines and demo player
+    raidModeSystem(world, gs.clockSeconds);             // a raid's score, defenders and end
     for (FloatingNumber& f : floatingNumbers) f.age += dt;
     floatingNumbers.erase(std::remove_if(floatingNumbers.begin(), floatingNumbers.end(),
                                          [](const FloatingNumber& f) { return f.age >= FLOAT_LIFE; }),
@@ -486,6 +489,7 @@ void App::update() {
     session.talkCooldown = std::max(0.0f, session.talkCooldown - dt);
     if (screen == Screen::MapSelect) updateMapPick();
     stepSimulation();
+    updateRaidMode();
     if (screen == Screen::Playing) updateDisbandHold();
     PROFILED("update: placeBetween", placeUnitsBetweenSteps());
     PROFILED("update: camera", updateCamera());

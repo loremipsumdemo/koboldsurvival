@@ -129,6 +129,11 @@ std::vector<PropArrival> propOrderSystem(World& w, Terrain& t);
 bool keptOnHand(World& w, ObjectId unit, int item);
 // Puts what the unit carries (that item only, if not 0) into the store; a haul task (automatic) leaves keptOnHand items
 int storeCarried(World& w, ObjectId unit, ObjectId prop, int item, bool automatic = false);
+// Deposit all (a store's menu): everything the unit carries but what it keeps on hand, and everything in the Wheelbarrow or Wagon
+// it holds, that the store takes, as far as there is room. Logs it for a unit of yours. The number of items moved.
+int depositAll(World& w, ObjectId unit, ObjectId prop);
+// How many items Deposit all would offer the store, room or not: 0 when the unit has nothing it takes
+int depositableCount(World& w, ObjectId unit, ObjectId prop);
 
 constexpr int AUTO_LOAD = 10;
 constexpr float AUTO_RESUME_SECONDS = 8.0f;

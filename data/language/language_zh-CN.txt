@@ -769,6 +769,8 @@ UILABEL_PICKUP	拾取
 UILABEL_DROP	丢弃
 UILABEL_LOOT	战利品
 UILABEL_USE	使用
+UILABEL_PLANT_BUNDLE	一起放置 {0} 颗
+UILABEL_DEPOSIT_ALL	全部存入
 UILABEL_CONSTRUCT	建造
 UILABEL_HARVEST	采集
 UILABEL_CRAFT	制作
@@ -917,6 +919,9 @@ UILABEL_BEHAVIOR_AUTO_HARVEST_TIP	自动采集：在你阵营领地内最近的{
 UILABEL_BEHAVIOR_AUTO_HAUL_TIP	自动搬运：把背包中（不含已穿戴装备）{0}接收的物品送过去，只要还有空间且单位在你阵营的领地内。你下达命令会暂停它；单位空闲几秒后重新开始。
 MISC_GATHERS	{0} 采集了 {1}
 MISC_AUTO_HAUL_STORES	{0} 将 {1} 个{2}存入{3}
+MISC_DEPOSITS	{0} 将 {1} 件物品存入{2}
+MISC_DEPOSIT_NO_ROOM	{1}没有空间存放{0}带来的物品
+MISC_DEPOSIT_NOTHING	所选单位携带的物品都不能存入那里
 MISC_GATHER_NO_ROOM	{0} 没有空间存放 {1}，停止作业
 UILABEL_TASK	任务：{0}
 UILABEL_TASK_IDLE	空闲
@@ -1041,6 +1046,7 @@ MISC_MAN_STALL_SET	{0}个单位将看守摊位
 # ----------------------------------------------------------------------
 UILABEL_UNLOCK	开锁
 MISC_LOCKPICK_NEEDS	需要 开锁 {0}
+MISC_NO_LOCKPICKING	突袭中不能撬锁：用炸弹炸开入口。
 MISC_UNLOCKED	开锁成功！
 MISC_LOCKPICK_FAILED	开锁失败
 MISC_UNLOCKS	{0} 打开了 {1} 的锁
@@ -1279,8 +1285,10 @@ UILABEL_CLIMB_DOWN	向下爬
 MISC_BUILT	{0}建好了
 MISC_DOOR_SMASHED	{0} 砸坏了{1}
 MISC_BOMB_PLANTED	{0} 放置了一颗炸弹
+MISC_BOMBS_PLANTED	{0} 一起放置了 {1} 颗炸弹
 MISC_BOMB_BLAST	一颗炸弹爆炸了
 MISC_BOMB_PLACE_HINT	点击放置炸弹的位置；右键取消
+MISC_BOMB_BUNDLE_HINT	点击一起放置 {0} 颗炸弹的位置；右键取消
 MISC_BOMB_NO_UNIT	只有你携带炸弹的单位才能放置它
 MISC_TRAP_SNAPS	{0} 被捕兽夹夹住了
 MISC_TRAP_RESET	{0} 重新张开了捕兽夹
@@ -2362,6 +2370,48 @@ DIPLOMAT_IDLE4_CALL_2	整整八小时没有一次交锋，{0}。斥候们一定�
 DIPLOMAT_IDLE4_RESPONSE_2	或者在密谋，{0}。永远别排除密谋。
 DIPLOMAT_IDLE5_CALL_2	{0}，这太平持续得太久，我都开始信任它了。
 DIPLOMAT_IDLE5_RESPONSE_2	别信，{0}。每一场好仗都是从信任开始的。
+
+# ----------------------------------------------------------------------
+# Raid Mode
+# ----------------------------------------------------------------------
+UILABEL_RAID_MODE	突袭模式
+UILABEL_RAID_TOWN	城镇
+UILABEL_RAID_NEW_TOWN	新城镇
+UILABEL_RAID_DEFENDERS	守军
+UILABEL_RAID_DEFENDERS_EMPTY	空城
+UILABEL_RAID_DEFENDERS_WATCH	守卫
+UILABEL_RAID_DEFENDERS_AWAKE	全城警戒
+UILABEL_RAID_EMPTY_TIP	城里没有人。
+UILABEL_RAID_WATCH_TIP	守卫沿着道路看守，攻击靠近他们的人。
+UILABEL_RAID_AWAKE_TIP	道路上有守卫，房屋里有居民。一旦有炸弹爆炸，所有守卫都会冲向你，居民会躲起来。
+UILABEL_RAID_TIME	时间
+UILABEL_RAID_TIME_HALF_DAY	半天
+UILABEL_RAID_TIME_DAY	一天
+UILABEL_RAID_TIME_TWO_DAYS	两天
+UILABEL_RAID_ABOUT	你的突袭者：{0} 名爆破手，每人带 {1} 枚炸弹；{2} 名搬运工，各拉着一辆货车；家里的桶中还有 {3} 枚炸弹。城里的门都锁着，而且撬不开：右键点击爆破手的炸弹，选择“一起放置 {4} 颗”，再点击门旁边的位置。拿走你找到的东西带回家，在时间用完之前对掠夺者木桶使用“全部存入”：每件物品按交易价值计分。只有从城里抢来的东西才计分。
+UILABEL_RAID_LASTS	突袭从黄昏开始，持续 {0} 个游戏小时：正常速度下为 {1} 分钟。
+UILABEL_RAID_SCORES	最高分：城镇 {0}
+UILABEL_RAID_NO_SCORES	这个城镇在这些设置下还没有突袭记录。
+UILABEL_RAID_START	开始
+UILABEL_RAID_TOWN_NAME	突袭模式城镇 {0}
+UILABEL_RAID_TIME_LEFT	剩余 {0} 小时 {1} 分
+UILABEL_RAID_SCORE	得分 {0}
+UILABEL_RAID_BOMBS_LEFT	炸弹 {0}
+UILABEL_RAID_OVER	突袭结束
+UILABEL_RAID_FINAL_SCORE	得分：{0}
+UILABEL_RAID_NO_PLACE	没有得分，所以不上排行榜。
+UILABEL_RAID_BEST	这个城镇的新纪录！
+UILABEL_RAID_PLACE	在这个城镇的排行榜上排第 {0} 名，共 {1} 名
+UILABEL_RAID_BOMBS_USED	用掉的炸弹：{0} / {1}
+UILABEL_RAID_RAIDERS_DOWNED	倒下的突袭者：{0}
+UILABEL_RAID_DEFENDERS_DOWNED	倒下的守军：{0}
+UILABEL_RAID_TAKEN	带回家的东西
+UILABEL_RAID_NOTHING_TAKEN	没有东西送进掠夺者木桶。
+UILABEL_RAID_TAKEN_ROW	{0} x{1}
+UILABEL_RAID_AGAIN	再来一次
+UILABEL_RAID_MENU	突袭菜单
+MISC_RAID_GIVE_UP_Q	放弃这次突袭吗？
+UILABEL_RAID_GIVE_UP_HINT	突袭会结束，不计分。
 
 # ----------------------------------------------------------------------
 # Story Mode

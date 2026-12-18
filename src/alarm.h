@@ -31,6 +31,15 @@ struct VillageAlarm {
     std::unordered_map<int, AlarmEntry> byFaction;
     float clock = 0.0f;
 };
+// A world resource: ground that counts as a faction's village for its alarm besides its Altars' claims, a box of tiles (Raid Mode's
+// town, which has no Altar, once a Bomb has gone off in it: raid_mode.h). A foe within ALARM_MARGIN of the box counts. Not saved.
+struct AlarmArea {
+    int faction = -1;
+    float x0 = 0.0f, z0 = 0.0f, x1 = 0.0f, z1 = 0.0f;
+};
+struct AlarmAreas {
+    std::vector<AlarmArea> areas;
+};
 
 // On a citizen hiding during an alarm: where. Not saved.
 struct Sheltering {

@@ -69,6 +69,7 @@ set(SIM_SOURCES
     src/felling.cpp
     src/bombs.cpp
     src/raid.cpp
+    src/raid_mode.cpp
     src/rooms.cpp
     src/trap.cpp
     src/base_design.cpp
@@ -192,6 +193,7 @@ add_executable(koboldsurvival
     src/app_faction_info.cpp
     src/app_diplomat.cpp
     src/app_story.cpp
+    src/app_raid_mode.cpp
     src/app_scenario.cpp
     src/app_map_editor.cpp
     src/app_faction_pick.cpp

@@ -1,4 +1,5 @@
 #include "app.h"
+#include "raid_mode.h"
 #include "story.h"
 
 using namespace play;
@@ -147,6 +148,17 @@ bool App::wouldLoseProgress() {
 
 // No leaves the save panel open, so the game can be saved before trying again
 void App::requestLeave(LeaveTo to) {
+    // A raid is never saved: leaving one under way asks only whether to give it up, and one that is over is left at once
+    if (gameActive && world.resource<RaidModeState>().on) {
+        if (!raidRunning()) {
+            leave(to);
+            return;
+        }
+        if (screen != Screen::RaidGiveUp) raidUi.askedFrom = screen == Screen::Playing ? Screen::Playing : Screen::Pause;
+        raidUi.leaveTo = to;
+        screen = Screen::RaidGiveUp;
+        return;
+    }
     // In the Map, Level or Blueprint editor there is no game to save: unsaved edits are warned about once, then dropped
     if (editing || bpEdit.active) {
         const bool dirty = bpEdit.active ? blueprintText() != bpEdit.savedText : mapEditing ? mapEdit.dirty : editorDirty();
@@ -182,6 +194,7 @@ void App::leave(LeaveTo to) {
 }
 
 bool App::writeSave(const std::string& path, const std::string& name, bool autosave) {
+    if (world.resource<RaidModeState>().on) return false;   // a raid is never saved, however asked
     SaveData d = captureWorld(world, gs, cam, rng, nowMs(), name, currentMap);
     d.autosave = autosave;
     const bool ok = writeSaveFile(path, d);

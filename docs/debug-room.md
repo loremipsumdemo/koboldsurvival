@@ -229,7 +229,7 @@ has answered.
 | `history [s]` | Each side's standing/active units and the frame rate every s game seconds, the lowest frame rate, and from when and at how many active units it was back at 60 |
 | `replay <seconds>` | The same fight again from the start, exactly, run to that time and paused |
 | `look <#id\|name>` | The camera on that unit, close up; in the Debug Room also a spot V steps round. Works in a game too (the `builds` report's work spots line names a worker to look at) |
-| `lookat <x> <z> [distance]` | The Debug Room camera on a tile (20 tiles away if not given), as a spot V steps round. On a building, the floors over the one looked at are cut away, as in a game, so its ground floor shows |
+| `lookat <x> <z> [distance]` | The Debug Room camera on a tile (20 tiles away if not given), as a spot V steps round. On a building, the floors over the one looked at are cut away, as in a game, so its ground floor shows. In a game it puts the camera there and holds it (`key Q` steps the floor view down to see inside a building) |
 | `siege [health x\|damage x\|boss k\|round n]` | The Siege's table; or its bosses' health or damage multiplier (kept across Reset), boss kind (Gorlicorn, Griffin, Manticore), or round |
 | `events [n]` | The Siege's last n events |
 | `assist on\|off` | `on` also sends idle NPC fighters at the nearest foe; off (the default) leaves them to the game's AI |
@@ -237,6 +237,8 @@ has answered.
 | `hour <h>`, `view <n>`, `menus on\|off` | The hour, the camera on spot n, the menus |
 | `shot <name>` | Save `screenshots/<name>.png`, and answer with its path |
 | `click <x> <y>` | A left click at that window pixel (as a real mouse would), to try buttons and tabs; read the pixel off a `shot` |
+| `rclick <x> <y>` | A right click at that window pixel, as `click`: a context menu, an item menu, a move |
+| `type <text>` | Types the text into the game window (an SDL text-input event), as into the Raid Mode town field |
 | `hover <x> <y>` / `hover off` | The game takes the pointer to be at that window pixel (the real one stays put), to show tooltips and aim the wheel; `off` gives the real pointer back |
 | `wheel <x> <y> <n>` | n turns of the mouse wheel at that pixel (negative: down); for a panel that checks the pointer, `hover` there first |
 | `language <id>` | Switches the language for this run only, by its file id (`language_en`, `language_zh-CN`); the settings file is not written |
@@ -250,6 +252,8 @@ has answered.
 | `near <x> <z> [r]` | The ground r tiles round a tile (3 if not given): a small map (`#` no one can stand there, `.` open, `U` a unit on an open tile, `!` one on a closed tile), then every prop there with its owner and whether it is a blueprint |
 | `key <name>` | Press and let go a key in the game window, by its SDL name (`M` opens the world map) |
 | `story <n> [demo\|play] [speed]` | Starts Story Mode mission n on its baked map; with `demo` the DEMO-NPC plays it (docs/story-mode-plan.md). `speed` runs it that many times real time (1 to 16), for tests only. Needs no Debug Room scene |
+| `raid [town] [empty\|watch\|awake] [12\|24\|48]` | Starts a Raid Mode raid as its screen would: on that town (7 if not given), with those defenders and that many game hours. Answers as `raidreport` |
+| `raidreport` | The raid in one line (town, defenders, hours, running or OVER, game hours left, score, Bombs left, raiders and defenders down); then the raiders and the Wagons they pull, the Raider Barrel's slots, home and the nearest locked door and barrel, what was brought home, and the end window's place |
 | `storyreport` | The mission's state in one line (goal, time at x1, hour, WON or FAILED and why), then each of your units (where, what it is doing, what it carries) and each tagged unit or prop |
 | `save <name>` / `load <name>` | Saves the game to, or loads it from, `saves/<name>.sav`, as the Save and Load windows do |
 | `quit` | Close the game |

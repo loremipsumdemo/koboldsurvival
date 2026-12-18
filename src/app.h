@@ -634,7 +634,10 @@ struct App : AppSession {
     bool behaviorExtraClick(ObjectId unit, const SidebarLayout& sl, float x, float y);
     bool unitPanelHovered(int W, int H);
     std::vector<std::string> menuLabels();
-    void useSlot(ObjectId unit, int slot);
+    // Uses the item in the slot; a Bomb is planted, bundle of them together (as many as the unit carries, up to BOMB_BUNDLE)
+    void useSlot(ObjectId unit, int slot, int bundle = 1);
+    // How many Bombs the unit would plant together (Plant 4 Together): what it carries, up to BOMB_BUNDLE
+    int bombBundleOf(ObjectId unit);
     // Whether a Bomb's spot is being picked (bombs.h): its carrier is still yours and up, and the Bomb is what is being placed
     bool bombPlacing();
     GameLogLayout gameLogPanel(int W, int H);
@@ -807,6 +810,36 @@ struct App : AppSession {
     bool pressOnStoryHud(float x, float y);
     int storyBest(int number) const;   // the best time (seconds) a mission was won in, 0 for not yet
     int storyUnlocked() const;         // the highest mission that may be played
+
+    // ---- Raid Mode (app_raid_mode.cpp; the rules in raid_mode.h): its screen (the town, defenders, time and the high scores), a
+    // raid's start, the bar at the top (time left, score), the give-up question, the end window, and the high score file
+    struct RaidUi {
+        unsigned seed = 1;            // the town picked
+        std::string seedText;         // the town's number being typed
+        bool editingSeed = false;
+        int defenders = 1;            // RaidDefenders: Watch
+        int hours = 0;                // which of RAID_MODE_HOURS
+        bool endShown = false;        // this raid's end window is up and its score written
+        int place = 0, of = 0;        // the score's place in its table, and how many are in it
+        int endScroll = 0;            // the first row shown of the end window's loot list
+        LeaveTo leaveTo = LeaveTo::Title;   // where a raid given up leaves to
+        Screen askedFrom = Screen::Pause;   // where No goes back to
+    };
+    RaidUi raidUi;
+    void openRaidMenu();
+    void drawRaidScreen();
+    void raidScreenClick(float x, float y);
+    bool raidScreenKey(SDL_Keycode k);       // the town's number being typed: Backspace, Enter, Escape
+    void raidScreenText(const char* text);
+    void stopSeedEdit();
+    bool startRaidMode(unsigned seed, int defenders, int hours);
+    bool raidRunning();           // a raid under way and not over: never saved, and leaving asks first
+    void updateRaidMode();        // at the raid's end: the score written once and the window put up
+    void drawRaidHud();           // the bar at the top, and the end window
+    bool pressOnRaidHud(float x, float y);
+    bool wheelOnRaidEnd(float x, float y, float wheel);
+    void drawRaidGiveUp();
+    std::string raidReport();     // the raid in one line, for the control file
     void drawDiplomatChat();
     int factionInfoFaction = 0;
     // The Research or Crafting Order window, and the prop it is for

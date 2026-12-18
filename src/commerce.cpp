@@ -22,11 +22,6 @@ struct CommerceClock {
     long long traderDay = -1;
 };
 
-int valueOf(int item) {
-    const ItemDef* d = findItem(item);
-    return d ? std::max(1, d->buyValue) : 1;
-}
-
 void goTo(World& w, Terrain& t, ObjectId u, ObjectId target) {
     const Transform* tt = w.get<Transform>(target);
     if (!tt) return;
@@ -649,6 +644,11 @@ void traderSystem(World& w, Terrain& t, Rng& rng, CommerceClock& clock, float dt
         w.destroy(u);
     }
 }
+}
+
+int valueOf(int item) {
+    const ItemDef* d = findItem(item);
+    return d ? std::max(1, d->buyValue) : 1;
 }
 
 ObjectId stallManned(World& w, ObjectId stall) {

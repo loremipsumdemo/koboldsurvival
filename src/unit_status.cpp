@@ -52,7 +52,9 @@ std::string taskNameOf(World& w, ObjectId u) {
     if (w.has<GroundSleep>(u)) return lang("UILABEL_TASK_SLEEPING_GROUND");
     if (w.has<Sheltering>(u)) return lang("UILABEL_TASK_HIDING");
     if (w.has<Carrying>(u) || w.has<CarryOrder>(u)) return lang("UILABEL_TASK_CARRYING");
-    if (const PropOrder* po = w.get<PropOrder>(u); po && po->action == PropAction::Store) return lang("UILABEL_TASK_STORING");
+    if (const PropOrder* po = w.get<PropOrder>(u); po && (po->action == PropAction::Store || po->action == PropAction::Deposit)) {
+        return lang("UILABEL_TASK_STORING");
+    }
     if (w.has<DefendOrder>(u)) return lang("UILABEL_TASK_DEFENDING");
     if (w.has<FollowOrder>(u)) return lang("UILABEL_TASK_FOLLOWING");
     if (const GateWork* gw = w.get<GateWork>(u)) return lang(gw->shut ? "UILABEL_TASK_SHUTTING_GATE" : "UILABEL_TASK_OPENING_GATE");
@@ -116,7 +118,9 @@ std::vector<EmoteId> emotesOf(World& w, ObjectId u) {
     if (const Behaviors* b = w.get<Behaviors>(u); b && b->seeking) out.push_back(EmoteId::Sharing);
     if (w.has<Carried>(u)) out.push_back(EmoteId::Carried);
     if (w.has<Carrying>(u) || w.has<CarryOrder>(u)) out.push_back(EmoteId::Carrying);
-    else if (const PropOrder* po = w.get<PropOrder>(u); po && po->action == PropAction::Store) out.push_back(EmoteId::Carrying);
+    else if (const PropOrder* po = w.get<PropOrder>(u); po && (po->action == PropAction::Store || po->action == PropAction::Deposit)) {
+        out.push_back(EmoteId::Carrying);
+    }
     if (w.has<StallJob>(u)) out.push_back(EmoteId::Stall);
     if (w.has<CraftJob>(u)) out.push_back(EmoteId::Crafting);
     if (w.has<DefendOrder>(u)) out.push_back(EmoteId::Defending);

@@ -769,6 +769,8 @@ UILABEL_PICKUP	Pickup
 UILABEL_DROP	Drop
 UILABEL_LOOT	Loot
 UILABEL_USE	Use
+UILABEL_PLANT_BUNDLE	Plant {0} Together
+UILABEL_DEPOSIT_ALL	Deposit All
 UILABEL_CONSTRUCT	Construct
 UILABEL_HARVEST	Harvest
 UILABEL_CRAFT	Craft
@@ -917,6 +919,9 @@ UILABEL_BEHAVIOR_AUTO_HARVEST_TIP	Auto-Harvest: works the nearest {0} inside you
 UILABEL_BEHAVIOR_AUTO_HAUL_TIP	Auto-Haul: takes the items in the inventory (not worn gear) that the {0} takes, while it has room and stands inside your faction's claim. An order of yours pauses it; it starts again once the unit has stood idle a few seconds.
 MISC_GATHERS	{0} gathers {1}
 MISC_AUTO_HAUL_STORES	{0} stores {1} {2} in the {3}
+MISC_DEPOSITS	{0} puts {1} items in the {2}
+MISC_DEPOSIT_NO_ROOM	The {1} has no room for what {0} brings
+MISC_DEPOSIT_NOTHING	Nothing the selected units carry goes in there
 MISC_GATHER_NO_ROOM	{0} has no room for {1} and stops working
 UILABEL_TASK	Task: {0}
 UILABEL_TASK_IDLE	Idle
@@ -1041,6 +1046,7 @@ MISC_MAN_STALL_SET	{0} units will man the Stall
 # ----------------------------------------------------------------------
 UILABEL_UNLOCK	Unlock
 MISC_LOCKPICK_NEEDS	Needs Lockpicking {0}
+MISC_NO_LOCKPICKING	No lock picking in a raid: blow the way in with a Bomb.
 MISC_UNLOCKED	Unlocked!
 MISC_LOCKPICK_FAILED	Lockpick failed
 MISC_UNLOCKS	{0} unlocks the {1}
@@ -1279,8 +1285,10 @@ UILABEL_CLIMB_DOWN	Climb Down
 MISC_BUILT	A {0} is finished
 MISC_DOOR_SMASHED	{0} smashes the {1}
 MISC_BOMB_PLANTED	{0} plants a Bomb
+MISC_BOMBS_PLANTED	{0} plants {1} Bombs together
 MISC_BOMB_BLAST	A Bomb blows up
 MISC_BOMB_PLACE_HINT	Click where to plant the Bomb; right-click to stop
+MISC_BOMB_BUNDLE_HINT	Click where to plant the {0} Bombs together; right-click to stop
 MISC_BOMB_NO_UNIT	Only a unit of yours carrying a Bomb can plant it
 MISC_TRAP_SNAPS	{0} is caught in a Trap
 MISC_TRAP_RESET	{0} resets a Trap
@@ -2362,6 +2370,48 @@ DIPLOMAT_IDLE4_CALL_2	Eight hours without a single clash, {0}. The scouts must b
 DIPLOMAT_IDLE4_RESPONSE_2	Or plotting, {0}. Never rule out plotting.
 DIPLOMAT_IDLE5_CALL_2	{0}, this peace has gone on so long I have started to trust it.
 DIPLOMAT_IDLE5_RESPONSE_2	Don't, {0}. Trust is how every good war begins.
+
+# ----------------------------------------------------------------------
+# Raid Mode
+# ----------------------------------------------------------------------
+UILABEL_RAID_MODE	Raid Mode
+UILABEL_RAID_TOWN	Town
+UILABEL_RAID_NEW_TOWN	New town
+UILABEL_RAID_DEFENDERS	Defenders
+UILABEL_RAID_DEFENDERS_EMPTY	Empty
+UILABEL_RAID_DEFENDERS_WATCH	Watch
+UILABEL_RAID_DEFENDERS_AWAKE	Town awake
+UILABEL_RAID_EMPTY_TIP	Nobody is home.
+UILABEL_RAID_WATCH_TIP	Guards keep watch along the roads and fight whoever comes near them.
+UILABEL_RAID_AWAKE_TIP	Guards on the roads and townsfolk in the houses. Once a Bomb goes off, every guard comes for you and the townsfolk hide.
+UILABEL_RAID_TIME	Time
+UILABEL_RAID_TIME_HALF_DAY	Half a day
+UILABEL_RAID_TIME_DAY	One day
+UILABEL_RAID_TIME_TWO_DAYS	Two days
+UILABEL_RAID_ABOUT	Your raiders: {0} bombers with {1} Bombs each, {2} haulers pulling Wagons, and {3} more Bombs in the barrel at home. The town's doors are locked and can't be picked: right-click a bomber's Bombs, pick Plant {4} Together, then click beside a door. Take what you find, bring it home, and use Deposit All on the Raider Barrel before time runs out: each item scores its trading value. Only what came from the town scores.
+UILABEL_RAID_LASTS	The raid lasts {0} game hours from dusk: {1} minutes at normal speed.
+UILABEL_RAID_SCORES	High scores: town {0}
+UILABEL_RAID_NO_SCORES	No raids on this town with these settings yet.
+UILABEL_RAID_START	Start
+UILABEL_RAID_TOWN_NAME	Raid Mode town {0}
+UILABEL_RAID_TIME_LEFT	Time left {0} h {1} m
+UILABEL_RAID_SCORE	Score {0}
+UILABEL_RAID_BOMBS_LEFT	Bombs {0}
+UILABEL_RAID_OVER	The raid is over
+UILABEL_RAID_FINAL_SCORE	Score: {0}
+UILABEL_RAID_NO_PLACE	Nothing scored, so nothing goes on the table.
+UILABEL_RAID_BEST	A new best for this town!
+UILABEL_RAID_PLACE	Place {0} of {1} on this town's table
+UILABEL_RAID_BOMBS_USED	Bombs used: {0} of {1}
+UILABEL_RAID_RAIDERS_DOWNED	Your raiders downed: {0}
+UILABEL_RAID_DEFENDERS_DOWNED	Defenders downed: {0}
+UILABEL_RAID_TAKEN	Brought home
+UILABEL_RAID_NOTHING_TAKEN	Nothing reached the Raider Barrel.
+UILABEL_RAID_TAKEN_ROW	{0} x{1}
+UILABEL_RAID_AGAIN	Again
+UILABEL_RAID_MENU	Raid menu
+MISC_RAID_GIVE_UP_Q	Give up the raid?
+UILABEL_RAID_GIVE_UP_HINT	It ends without a score.
 
 # ----------------------------------------------------------------------
 # Story Mode

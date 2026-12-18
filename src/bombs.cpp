@@ -115,6 +115,7 @@ int blastBomb(World& w, ObjectId bomb) {
     const Transform at = *tr;
     const int storey = storeyOf(w, bomb);
     const int owner = w.has<Owner>(bomb) ? w.get<Owner>(bomb)->faction : -1;
+    const int charges = w.has<BombCharges>(bomb) ? std::max(1, w.get<BombCharges>(bomb)->n) : 1;   // a bundle blows as that many
     // The explosion sounds of what the blast hits most: wood, stone, iron or Dragon Crystal (wood when it hits nothing built)
     const std::vector<ObjectId> hit = blastPieces(w, tileOf(at.x), tileOf(at.z), storey);
     int byMaterial[4] = { 0, 0, 0, 0 };   // wood, stone, metal, crystal
@@ -139,7 +140,7 @@ int blastBomb(World& w, ObjectId bomb) {
             sounded.push_back(s);
             queueSoundFrom(w, s, e);
         }
-        h->value -= BOMB_DAMAGE;
+        h->value -= BOMB_DAMAGE * charges;
         if (BombStruck* bs = w.get<BombStruck>(e)) bs->hours = BOMB_NO_MEND_HOURS;
         else w.add(e, BombStruck{});
         queueHitSmoke(w, e);
@@ -164,7 +165,7 @@ int blastBomb(World& w, ObjectId bomb) {
         if (std::abs(storeyOf(w, u) - storey) > 1 || w.has<Corpse>(u)) continue;
         Needs* n = w.get<Needs>(u);
         const int before = n->hp;
-        n->hp = std::max(0, before - BOMB_UNIT_DAMAGE);
+        n->hp = std::max(0, before - BOMB_UNIT_DAMAGE * charges);
         if (n->hp == before) continue;
         n->changed |= NEEDS_HP_CHANGED;
         queueFloatingNumber(w, FloatingNumber{ ut->x, ut->y, ut->z, before - n->hp, Tint::Red, 0.0f });
@@ -185,23 +186,28 @@ ObjectId placeBomb(World& w, const Terrain& t, int faction, float x, float z, in
     return e;
 }
 
-ObjectId plantBomb(World& w, const Terrain& t, ObjectId unit, float x, float z, int storey) {
+ObjectId plantBomb(World& w, const Terrain& t, ObjectId unit, float x, float z, int storey, int count) {
     Inventory* inv = w.get<Inventory>(unit);
-    if (!inv || countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem()) <= 0) return NO_OBJECT;
+    const int carried = inv ? countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem()) : 0;
+    if (carried <= 0) return NO_OBJECT;
+    const int n = std::clamp(count, 1, carried);
     const ObjectId e = placeBomb(w, t, factionOf(w, unit), x, z, storey);
     if (e == NO_OBJECT) return e;
-    takeFromSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem(), 1);
-    queueItemMove(w, unit, NO_OBJECT, bombItem(), 1);
-    queueLog(w, langf("MISC_BOMB_PLANTED", { nameOf(w, unit) }), LogKind::Seen, LogWho(!w.has<Commandable>(unit), unit));
+    if (n > 1) w.add(e, BombCharges{ n });
+    takeFromSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem(), n);
+    queueItemMove(w, unit, NO_OBJECT, bombItem(), n);
+    queueLog(w, n > 1 ? langf("MISC_BOMBS_PLANTED", { nameOf(w, unit), std::to_string(n) }) : langf("MISC_BOMB_PLANTED", { nameOf(w, unit) }),
+             LogKind::Seen, LogWho(!w.has<Commandable>(unit), unit));
     return e;
 }
 
-void orderPlantBomb(World& w, ObjectId unit, float x, float z, int storey) {
+void orderPlantBomb(World& w, ObjectId unit, float x, float z, int storey, int count) {
     clearOrders(w, unit);
     PlantBomb o;
     o.x = x;
     o.z = z;
     o.storey = storey;
+    o.count = std::max(1, count);
     w.add(unit, o);
 }
 
@@ -219,7 +225,7 @@ void bombSystem(World& w, Terrain& t, float dt) {
         const Transform* tr = w.get<Transform>(u);
         if (storeyOf(w, u) == o.storey && std::hypot(tr->x - o.x, tr->z - o.z) <= BOMB_PLANT_REACH) {
             w.remove<SoloMove>(u);
-            const bool ok = plantBomb(w, t, u, o.x, o.z, o.storey) != NO_OBJECT;
+            const bool ok = plantBomb(w, t, u, o.x, o.z, o.storey, o.count) != NO_OBJECT;
             ++w.resource<BombTally>().byUnit[u][ok ? 0 : 1];
             w.remove<PlantBomb>(u);
             continue;

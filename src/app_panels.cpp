@@ -235,23 +235,34 @@ std::vector<std::string> App::menuLabels() {
     const ItemDef* def = findItem(inv->slots[itemMenu.slot].item);
     if (!def) return labels;
     if ((def->typeId == "consumable" && !def->onUse.empty()) || def->id == bombItem()) labels.push_back(lang("UILABEL_USE"));
+    // Bombs planted together blow as one, a wooden door's worth (bombs.h)
+    if (const int bundle = bombBundleOf(itemMenu.unit); def->id == bombItem() && bundle > 1) {
+        labels.push_back(langf("UILABEL_PLANT_BUNDLE", { std::to_string(bundle) }));
+    }
     labels.push_back(lang("UILABEL_DROP"));
     return labels;
 }
 
-void App::useSlot(ObjectId unit, int slot) {
+int App::bombBundleOf(ObjectId unit) {
+    const Inventory* inv = world.get<Inventory>(unit);
+    return inv ? std::min(BOMB_BUNDLE, countInSlots(inv->slots.data(), INVENTORY_SLOTS, bombItem())) : 0;
+}
+
+void App::useSlot(ObjectId unit, int slot, int bundle) {
     const Inventory* inv = world.get<Inventory>(unit);
     if (!inv || slot < 0 || slot >= INVENTORY_SLOTS) return;
     const std::string itemName = itemNameOf(inv->slots[slot].item);
     if (inv->slots[slot].item == bombItem() && inv->slots[slot].count > 0) {
-        // A Bomb: the spot to plant it is picked as a prop's is, and the unit walks there and plants it (bombs.h)
+        // A Bomb: the spot to plant it is picked as a prop's is, and the unit walks there and plants it (bombs.h); a bundle of them
+        // as many as it carries, up to the number asked for
         if (!world.has<Commandable>(unit)) {
             refuse(lang("MISC_BOMB_NO_UNIT"));
             return;
         }
         session.buildPick = BuildPick::place(bombKind());
         session.bombUnit = unit;
-        showNotice(lang("MISC_BOMB_PLACE_HINT"));
+        session.bombCount = std::clamp(std::min(bundle, bombBundleOf(unit)), 1, BOMB_BUNDLE);
+        showNotice(session.bombCount > 1 ? langf("MISC_BOMB_BUNDLE_HINT", { std::to_string(session.bombCount) }) : lang("MISC_BOMB_PLACE_HINT"));
         return;
     }
     switch (useStackInSlot(world, unit, slot)) {

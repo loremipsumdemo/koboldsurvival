@@ -88,6 +88,7 @@ bool systems_detail::standsOffFor(World& w, ObjectId prop, PropAction action) {
     switch (action) {
     case PropAction::Use: return info.use == PropUse::Resource || info.use == PropUse::Crafting;
     case PropAction::Store:
+    case PropAction::Deposit:
     case PropAction::Inventory: return hasStorage(info);
     case PropAction::Unlock: return w.has<Lock>(prop);
     default: return false;
@@ -319,6 +320,10 @@ std::vector<PropArrival> propOrderSystem(World& w, Terrain& t) {
             }
             if (action == PropAction::Store) {
                 if (!lockShutFor(w, prop, u)) storeCarried(w, u, prop, 0, automatic);
+                continue;
+            }
+            if (action == PropAction::Deposit) {
+                if (!lockShutFor(w, prop, u)) depositAll(w, u, prop);
                 continue;
             }
             if (action == PropAction::Climb) {
@@ -816,6 +821,58 @@ int storeCarried(World& w, ObjectId unit, ObjectId prop, int item, bool automati
     return moved;
 }
 
+namespace {
+// The stacks Deposit all puts in the store: what the unit carries but keeps on hand, then what is in the Wheelbarrow or Wagon it
+// holds (not when that is the store itself), each only if the store takes it
+template <class F>
+void depositSources(World& w, ObjectId unit, ObjectId prop, F&& each) {
+    if (Inventory* inv = w.get<Inventory>(unit)) {
+        for (ItemStack& s : inv->slots) {
+            if (s.item > 0 && s.count > 0 && !keptOnHand(w, unit, s.item) && propTakesItem(w, prop, s.item)) each(s, unit);
+        }
+    }
+    const ObjectId barrow = barrowOf(w, unit);
+    Storage* bs = barrow != NO_OBJECT && barrow != prop ? w.get<Storage>(barrow) : nullptr;
+    if (!bs) return;
+    for (ItemStack& s : bs->slots) {
+        if (s.item > 0 && s.count > 0 && propTakesItem(w, prop, s.item)) each(s, barrow);
+    }
+}
+}
+
+int depositableCount(World& w, ObjectId unit, ObjectId prop) {
+    int n = 0;
+    depositSources(w, unit, prop, [&](ItemStack& s, ObjectId) { n += s.count; });
+    return n;
+}
+
+int depositAll(World& w, ObjectId unit, ObjectId prop) {
+    Storage* st = w.get<Storage>(prop);
+    if (!st || !w.has<Prop>(prop)) return 0;
+    int moved = 0;
+    ObjectId emptied = NO_OBJECT;   // the Wagon, when anything came out of it
+    depositSources(w, unit, prop, [&](ItemStack& s, ObjectId from) {
+        const int left = addToStore(*st, s.item, s.count);
+        if (left >= s.count) return;
+        queueItemMove(w, from, prop, s.item, s.count - left);
+        moved += s.count - left;
+        if (from != unit) emptied = from;
+        s.count = left;
+        if (left <= 0) s = ItemStack{};
+    });
+    if (emptied != NO_OBJECT) propStorageChanged(w, emptied);
+    if (moved > 0) {
+        propStorageChanged(w, prop);
+        queueSoundFrom(w, Sfx::PutDown, prop);
+    }
+    if (w.has<Commandable>(unit)) {
+        queueLog(w, moved > 0 ? langf("MISC_DEPOSITS", { nameOf(w, unit), std::to_string(moved), propDisplayName(w, prop) })
+                              : langf("MISC_DEPOSIT_NO_ROOM", { nameOf(w, unit), propDisplayName(w, prop) }),
+                 LogKind::Pickup, npcOnly(w, unit));
+    }
+    return moved;
+}
+
 WorkStart tryStartWork(World& w, ObjectId unit, ObjectId prop) {
     const Prop* p = w.get<Prop>(prop);
     if (!p || !isWorkProp(propInfo(p->kind).use) || !w.get<Transform>(unit)) return WorkStart::TooFar;
@@ -848,6 +905,7 @@ WorkStart tryStartUnlock(World& w, ObjectId unit, ObjectId prop) {
     if (flatGap(w, unit, prop) > STORAGE_CLOSE_RANGE) return WorkStart::TooFar;
     if (const Needs* n = w.get<Needs>(unit); n && n->hp <= 0) return WorkStart::TooFar;
     if (levelOf(statsOf(w, unit), StatId::Lockpicking) < lock->level) return WorkStart::SkillTooLow;
+    if (w.resource<NoLockpicking>().factions.count(factionOf(w, unit))) return WorkStart::SkillTooLow;   // Raid Mode: Bombs only
     if (workersAt(w, prop) >= 1) return WorkStart::Full;
     const bool inside = occupiedProp(w, unit) == prop;
     if (!inside && lockedIn(w, unit)) return WorkStart::Locked;

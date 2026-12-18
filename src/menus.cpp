@@ -186,7 +186,7 @@ std::vector<Button> layoutPanel(int W, int H, bool saveMode, Ask ask,
     return out;
 }
 
-std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector<SaveSummary>& saves) {
+std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector<SaveSummary>& saves, bool canSave) {
     const float s = uiScaleFor(H);
     const float bh = 56.0f * s, gap = 14.0f * s;
     const float bw = 380.0f * s;
@@ -202,7 +202,7 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
         const TitleLayout tl = layoutTitle(W, H);
         const float iw = titleClamp(240.0f * s, W * 0.25f, 380.0f * s);
         const float ih = 44.0f * s, langH = 60.0f * s, ig = titleClamp(5.0f * s, H * 0.008f, 10.0f * s);
-        const float total = 10.0f * (ih + ig) + langH;
+        const float total = 11.0f * (ih + ig) + langH;
         const float x = W - tl.side - iw;
         float y = (H - total) * 0.5f;
         auto item = [&](const std::string& label, Action action, float h, bool enabled = true) {
@@ -212,6 +212,7 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
         item(lang("UILABEL_CONTINUE"), Action::Continue, ih, hasSave);
         item(lang("UILABEL_NEW_GAME"), Action::NewGame, ih);
         item(lang("UILABEL_STORY_MODE"), Action::StoryMode, ih, !storyMissions().empty());
+        item(lang("UILABEL_RAID_MODE"), Action::RaidMode, ih);
         item(lang("UILABEL_LOAD_GAME"), Action::LoadGame, ih, hasSave);
         item(lang("UILABEL_WORLD_GENERATION"), Action::WorldGeneration, ih);
         item(lang("UILABEL_ADD_CUSTOM_SCENARIO"), Action::AddCustomScenario, ih);
@@ -225,7 +226,7 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
     case Screen::Pause: {
         float x = (W - bw) * 0.5f, y = H * 0.36f;
         add(lang("UILABEL_RESUME"), Action::Resume, x, y);                     y += bh + gap;
-        add(lang("UILABEL_SAVE_GAME"), Action::Save, x, y);                    y += bh + gap;
+        add(lang("UILABEL_SAVE_GAME"), Action::Save, x, y, canSave);           y += bh + gap;
         add(lang("UILABEL_LOAD_GAME"), Action::Load, x, y, hasSave);           y += bh + gap;
         add(lang("UILABEL_SETTINGS"), Action::Settings, x, y);                 y += bh + gap;
         add(lang("UILABEL_RETURN_TO_TITLE"), Action::ReturnToTitle, x, y);
@@ -238,6 +239,13 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
         out.push_back(Button{ lang("UILABEL_NO"), d.no, Action::DefaultWorldNo });
         break;
     }
+    case Screen::RaidGiveUp: {
+        // Leaving a raid under way: give it up (no score), or back to it
+        const DialogGeometry d = questionGeometry(W, H);
+        out.push_back(Button{ lang("UILABEL_YES"), d.yes, Action::RaidGiveUpYes });
+        out.push_back(Button{ lang("UILABEL_NO"), d.no, Action::RaidGiveUpNo });
+        break;
+    }
     case Screen::Playing:
     case Screen::Settings:
     case Screen::MapSelect:
@@ -246,6 +254,7 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
     case Screen::WorldGen:
     case Screen::ScenarioEdit:
     case Screen::StorySelect:
+    case Screen::RaidSelect:
         break;
     }
     return out;
@@ -284,7 +293,9 @@ Soundtrack soundtrackFor(Screen screen) {
     case Screen::Settings: return soundtrackNamed("Settings");
     case Screen::MapSelect:
     case Screen::StorySelect:
+    case Screen::RaidSelect:
     case Screen::ScenarioSelect: return soundtrackNamed("ScenarioSelect");
+    case Screen::RaidGiveUp: return soundtrackNamed("Pause");
     case Screen::PartySetup: return soundtrackNamed("PartySetup");
     case Screen::Pause: return soundtrackNamed("Pause");
     case Screen::Playing: return soundtrackNamed("Playing");

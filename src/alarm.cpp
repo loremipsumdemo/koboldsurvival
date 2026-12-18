@@ -109,16 +109,28 @@ void villageAlarmSystem(World& w, Terrain& t, float dt) {
     }
     for (auto& [faction, e] : alarm.byFaction) e.threats.clear();
     const std::vector<ObjectId> everyone = w.view<Entity, Transform>();
-    if (!villages.empty()) {
+    const std::vector<AlarmArea>& areas = w.resource<AlarmAreas>().areas;
+    if (!villages.empty() || !areas.empty()) {
         for (ObjectId u : everyone) {
             if (!counts(w, u)) continue;
             const Transform* tu = w.get<Transform>(u);
             const int f = factionOf(w, u);
+            auto threatTo = [&](int owner) {
+                std::vector<ObjectId>& th = alarm.byFaction[owner].threats;
+                if (std::find(th.begin(), th.end(), u) == th.end()) th.push_back(u);
+            };
             for (const Claim* c : villages) {
                 if (c->owner == f || std::hypot(tu->x - c->x, tu->z - c->z) > c->radius + ALARM_MARGIN) continue;
                 if (!factionsHostile(w, c->owner, f)) continue;
-                std::vector<ObjectId>& th = alarm.byFaction[c->owner].threats;
-                if (std::find(th.begin(), th.end(), u) == th.end()) th.push_back(u);
+                threatTo(c->owner);
+            }
+            for (const AlarmArea& a : areas) {
+                if (a.faction == f || tu->x < a.x0 - ALARM_MARGIN || tu->x > a.x1 + ALARM_MARGIN || tu->z < a.z0 - ALARM_MARGIN ||
+                    tu->z > a.z1 + ALARM_MARGIN) {
+                    continue;
+                }
+                if (!factionsHostile(w, a.faction, f)) continue;
+                threatTo(a.faction);
             }
         }
     }

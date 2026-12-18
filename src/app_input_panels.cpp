@@ -33,8 +33,9 @@ bool App::mouseDownOnPanels() {
                 const ObjectId unit = itemMenu.unit;
                 const int slot = itemMenu.slot;
                 itemMenu.open = false;
-                if (hit >= 0 && labels[hit] == lang("UILABEL_USE")) {
-                    useSlot(unit, slot);
+                const std::string bundle = langf("UILABEL_PLANT_BUNDLE", { std::to_string(bombBundleOf(unit)) });
+                if (hit >= 0 && (labels[hit] == lang("UILABEL_USE") || labels[hit] == bundle)) {
+                    useSlot(unit, slot, labels[hit] == bundle ? BOMB_BUNDLE : 1);
                     playSfx(Sfx::UiClick);
                 } else if (hit >= 0 && labels[hit] == lang("UILABEL_DROP")) {
                     if (!dropStack(world, unit, slot)) playSfx(Sfx::UiError);
@@ -285,9 +286,10 @@ bool App::mouseDownOnPanels() {
                     float bx = 0.0f, bz = 0.0f;
                     snapBuildSpot(bombKind(), hit->first, hit->second, bx, bz);
                     if (bombSpotOk(world, terrain, bx, bz, session.buildLevel)) {
-                        orderPlantBomb(world, session.bombUnit, bx, bz, session.buildLevel);
+                        orderPlantBomb(world, session.bombUnit, bx, bz, session.buildLevel, session.bombCount);
                         session.buildPick = {};
                         session.bombUnit = NO_OBJECT;
+                        session.bombCount = 1;
                         playSfx(Sfx::UiOrder);
                     } else {
                         refuse(lang(buildRefusalKey(BuildCheck::Blocked)));

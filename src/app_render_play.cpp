@@ -391,6 +391,7 @@ void App::drawPlayingScreen() {
     drawFactionInfo();
     drawDiplomatChat();
     drawStoryHud();
+    drawRaidHud();
     // The Information panel's Filter menu opens beside the panel, so it goes over the Diplomat chat and the mission's lines
     if (logFilterOpen) renderer.drawGameLogFilter(gameLogPanel(winW, winH), logFilter, mouseX, mouseY);
     drawDiplomats();

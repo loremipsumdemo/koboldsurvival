@@ -1,6 +1,7 @@
 #include "diplomats.h"
 #include "app.h"
 #include "profile.h"
+#include "raid_mode.h"
 
 using namespace play;
 
@@ -242,7 +243,7 @@ void App::drawPauseScreen() {
     dimScreen(0.55f);
     renderer.drawPauseBar(false);
     renderer.setMenuText(true);
-    drawMenuItems(Screen::Pause, layoutButtons(Screen::Pause, winW, winH, saves));
+    drawMenuItems(Screen::Pause, layoutButtons(Screen::Pause, winW, winH, saves, !world.resource<RaidModeState>().on));
     renderer.endUi();
 }
 
@@ -461,6 +462,8 @@ void App::render() {
     case Screen::ScenarioEdit: drawScenarioEditScreen(); break;
     case Screen::DefaultWorldAsk: drawDefaultWorldAsk(); break;
     case Screen::StorySelect: drawStoryScreen(); break;
+    case Screen::RaidSelect: drawRaidScreen(); break;
+    case Screen::RaidGiveUp: drawRaidGiveUp(); break;
     case Screen::Pause: drawPauseScreen(); break;
     }
     if (panelOpen) drawSavePanel();

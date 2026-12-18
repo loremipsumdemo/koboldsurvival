@@ -20,6 +20,7 @@
 #include "felling.h"
 #include "bombs.h"
 #include "raid.h"
+#include "raid_mode.h"
 #include "rooms.h"
 #include "recipes.h"
 #include "wheelbarrow.h"
@@ -777,45 +778,22 @@ void App::buildTestScene() {
     }
     case RaidTunnel:
     case RaidCity: {
-        // The base: one faction's, nobody home, no Altar (nothing mends); the raiders' home 30 tiles south of its way in. The town
-        // gets ground of its own with its roads painted on
+        // The base: one faction's, nobody home, no Altar (nothing mends); the raiders' home 30 tiles south of its way in. The town is
+        // Raid Mode's (raid_mode.h): the same set-up, on ground of its own with its roads painted on
         const bool city = (CaseId)id == RaidCity;
-        std::vector<std::pair<int, int>> roads, boulders, trees;
-        const BaseDesign design = city ? designCityBase(7, roads, boulders, trees) : designTunnelBase(7);
-        const int bx = city ? 256 - design.plan.w / 2 : 200, bz = city ? 40 : 120;
+        RaidTownLayout town;
         if (city) {
-            std::vector<uint8_t> open((size_t)RAID_WORLD * RAID_WORLD, 1);
-            for (const auto& [x, z] : roads) {
-                const int gx = bx + x, gz = bz + z;
-                if (gx >= 0 && gz >= 0 && gx < RAID_WORLD && gz < RAID_WORLD) open[(size_t)gz * RAID_WORLD + gx] = 2;
-            }
-            for (const auto& [x, z] : boulders) {   // boulders: rock ground nobody walks on, a Boulder standing on each tile
-                const int gx = bx + x, gz = bz + z;
-                if (gx >= 0 && gz >= 0 && gx < RAID_WORLD && gz < RAID_WORLD) open[(size_t)gz * RAID_WORLD + gx] = 3;
-            }
-            terrain.open(zonedFlatSource(RAID_WORLD, open));
+            town = raidTownLayout(RAID_TOWN_TEST_SEED);
+            terrain.open(zonedFlatSource(RAID_TOWN_WORLD, town.ground));
             renderer.uploadTerrain(terrain);
-            {
-                PropKind boulder{}, tree{};
-                propKindNamed("Boulder", boulder);
-                propKindNamed("Tree", tree);
-                unsigned spin = 12345u;
-                for (const auto& [x, z] : trees) {   // trees stand on ordinary ground (the prop is in the way, the ground is not)
-                    const float gx = (float)(bx + x) + 0.5f, gz = (float)(bz + z) + 0.5f;
-                    if (gx < 0.0f || gz < 0.0f || gx >= (float)RAID_WORLD || gz >= (float)RAID_WORLD) continue;
-                    spin = spin * 1103515245u + 12345u;
-                    makeProp(world, tree, Transform{ gx, terrain.heightAt(gx, gz), gz }, (float)(spin >> 16) / 65536.0f * 6.2831853f);
-                }
-                for (const auto& [x, z] : boulders) {
-                    const float gx = (float)(bx + x) + 0.5f, gz = (float)(bz + z) + 0.5f;
-                    if (gx < 0.0f || gz < 0.0f || gx >= (float)RAID_WORLD || gz >= (float)RAID_WORLD) continue;
-                    spin = spin * 1103515245u + 12345u;
-                    makeProp(world, boulder, Transform{ gx, terrain.heightAt(gx, gz), gz }, (float)(spin >> 16) / 65536.0f * 6.2831853f);
-                }
-                debuglog::line("test", "raid.city: %d Boulders, %d Trees", (int)boulders.size(), (int)trees.size());
-            }
             debugRoom.zoned = true;
+        } else {
+            town.design = designTunnelBase(7);
+            town.x = 200;
+            town.z = 120;
         }
+        const BaseDesign& design = town.design;
+        const int bx = town.x, bz = town.z;
         world.resource<EveryoneAtWar>().on = true;
         world.resource<RaidState>() = RaidState{};
         world.resource<BombTally>() = BombTally{};
@@ -831,40 +809,24 @@ void App::buildTestScene() {
             bg.schedule.hours.fill((unsigned char)Activity::Work);
             for (Schedule& gs : bg.groupSchedules) gs.hours.fill((unsigned char)Activity::Work);
         }
-        const int missed = buildPlanNow(world, terrain, design.plan, bx, bz, g, BuildMaterial::Wood);
-
-        // In the town a barrel holds a little: 4 iron ingots (a stockpile, a full load)
+        // In the town a barrel holds a little: 4 iron ingots; stockpiles get a full load of wood or stone
+        RaidTownStock stock;
         if (city) {
-            const int ingot = itemTagged(ITEM_TAG_IRON_INGOT);
-            for (ObjectId e : world.view<Prop, Owner, Storage>()) {
-                if (world.get<Owner>(e)->faction == g && world.get<Prop>(e)->kind == PropKind::Barrel) world.get<Storage>(e)->slots[0] = ItemStack{ ingot, 4 };
-            }
+            stock = placeRaidTown(world, terrain, town, g);
+            debuglog::line("test", "raid.city: %d Boulders, %d Trees", (int)town.boulders.size(), (int)town.trees.size());
+        } else {
+            const int missed = buildPlanNow(world, terrain, design.plan, bx, bz, g, BuildMaterial::Wood);
+            stock = stockRaidBase(world, g, 0);
+            stock.missed = missed;
         }
-        // The way in: the door (or road) furthest south. Stockpiles get a full load of wood or stone
-        float inX = (float)bx, inZ = (float)bz;
-        for (const auto& [x, z] : roads) {
-            if ((float)(bz + z) >= inZ) inX = (float)(bx + x) + 0.5f, inZ = (float)(bz + z) + 0.5f;
-        }
+        // The way in: the road (the town's) or door furthest south
+        float inX = city ? town.inX : (float)bx, inZ = city ? town.inZ : (float)bz;
         for (const PlanPiece& p : design.plan.pieces) {
             if (!city && p.kind == PropKind::WoodDoor && (float)bz + p.z >= inZ) inX = (float)bx + p.x + 0.5f, inZ = (float)bz + p.z + 0.5f;
         }
-        int barrels = 0, stock = 0, piles = 0;
-        for (ObjectId e : world.view<Prop, Owner>()) {
-            if (world.get<Owner>(e)->faction != g) continue;
-            const PropKind k = world.get<Prop>(e)->kind;
-            barrels += k == PropKind::Barrel ? 1 : 0;
-            if (k == PropKind::Barrel && city) stock += 4;
-            Storage* st = world.get<Storage>(e);
-            if (!st || (k != PropKind::WoodStockpile && k != PropKind::StoneStockpile)) continue;
-            ++piles;
-            const int item = k == PropKind::WoodStockpile ? itemTagged(ITEM_TAG_WOOD_LOG) : itemTagged(ITEM_TAG_STONE);
-            for (ItemStack& slot : st->slots) {
-                slot = ItemStack{ item, stackLimit(item) };
-                stock += stackLimit(item);
-            }
-        }
-        tests.state.at["stock"] = stock;
-        tests.state.at["piles"] = piles;
+        const int barrels = stock.barrels, missed = stock.missed;
+        tests.state.at["stock"] = stock.stock;
+        tests.state.at["piles"] = stock.piles;
         tests.state.at["pieces"] = (double)design.plan.pieces.size();
         tests.state.at["storeys"] = design.floors;
         tests.state.at["buildings"] = city ? std::stoi(design.plan.name.substr(10)) : 32;

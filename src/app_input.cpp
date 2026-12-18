@@ -1,7 +1,7 @@
 #include "app.h"
 #include <fstream>
 #include "building.h"
-#include <fstream>
+#include "raid_mode.h"
 
 using namespace play;
 
@@ -72,6 +72,10 @@ void App::onTextInput() {
         scenarioEditText(e.text.text);
         return;
     }
+    if (screen == Screen::RaidSelect) {
+        raidScreenText(e.text.text);
+        return;
+    }
     if (screen == Screen::WorldGen && worldGenUi.editingName) {
         appendUtf8Limited(worldGenUi.name, e.text.text, WORLD_GEN_NAME_CHARS);
         worldGenUi.nameEdited = true;
@@ -117,6 +121,8 @@ void App::onKeyDown() {
         }
         return;
     }
+    // Typing a town's number on the Raid Mode screen
+    if (screen == Screen::RaidSelect && raidScreenKey(e.key.key)) return;
     if (percentPrompt.open) {
         if (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER) {
             answerPercentPrompt(true);
@@ -247,7 +253,7 @@ void App::onKeyDown() {
         return;
     }
     if (screen == Screen::Title || screen == Screen::Pause) {
-        const std::vector<Button> items = layoutButtons(screen, winW, winH, saves);
+        const std::vector<Button> items = layoutButtons(screen, winW, winH, saves, !world.resource<RaidModeState>().on);
         const SDL_Keycode k = e.key.key;
         const bool up = k == SDLK_UP || k == SDLK_W, down = k == SDLK_DOWN || k == SDLK_S;
         if ((up || down) && !items.empty()) {
@@ -365,15 +371,18 @@ void App::onKeyDown() {
             performAction(Action::ReturnToTitle, 0);
         } else if (screen == Screen::DefaultWorldAsk) {
             performAction(Action::DefaultWorldNo, 0);
-        } else if (screen == Screen::StorySelect) {
+        } else if (screen == Screen::StorySelect || screen == Screen::RaidSelect) {
             playSfx(Sfx::UiBack);
             screen = Screen::Title;
+        } else if (screen == Screen::RaidGiveUp) {
+            performAction(Action::RaidGiveUpNo, 0);
         }
     }
 }
 
 void App::onMouseWheel() {
     if (wheelOnStoryList(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
+    if (wheelOnRaidEnd(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
     if (statsOnlyNow() && tests.showDesigns && raidDesignView().contains(e.wheel.mouse_x, e.wheel.mouse_y)) {
         const float before = tests.viewZoom;
         tests.viewZoom = std::clamp(tests.viewZoom * (e.wheel.y > 0.0f ? 1.1f : 1.0f / 1.1f), 0.3f, 10.0f);
@@ -628,6 +637,10 @@ void App::onMouseButtonDown() {
         if (e.button.button == SDL_BUTTON_LEFT) storyScreenClick(e.button.x, e.button.y);
         return;
     }
+    if (screen == Screen::RaidSelect) {
+        if (e.button.button == SDL_BUTTON_LEFT) raidScreenClick(e.button.x, e.button.y);
+        return;
+    }
     if (mapPickMouseDown()) return;
     if (screen == Screen::Playing && editing && editorMouseDown()) return;
 
@@ -711,7 +724,7 @@ void App::onMouseButtonDown() {
 
     if (screen != Screen::Playing) {
         if (e.button.button == SDL_BUTTON_LEFT) {
-            for (const Button& b : layoutButtons(screen, winW, winH, saves)) {
+            for (const Button& b : layoutButtons(screen, winW, winH, saves, !world.resource<RaidModeState>().on)) {
                 if (b.enabled && b.rect.contains(e.button.x, e.button.y)) {
                     performAction(b.action, b.param);
                     break;

@@ -234,6 +234,16 @@ std::vector<MenuAction> App::menuActionsFor(ObjectId target) {
         // Units that all occupy something already have nobody to send in
         allOccupying = allOccupying && !picked.empty();
         if (hasStorage(propInfo(p->kind)) && !world.has<Blueprint>(target)) out.push_back(MenuAction::Inventory);
+        // A store (or a Wheelbarrow or Wagon) that is not another faction's, when a selected unit has something it takes, in its
+        // pack or the Wagon it pulls: Deposit All
+        if ((use == PropUse::Storage || propInfo(p->kind).wheelbarrow) && !world.has<Blueprint>(target)) {
+            for (ObjectId u : picked) {
+                if (stolenFromBy(world, target, u) < 0 && depositableCount(world, u, target) > 0) {
+                    out.push_back(MenuAction::DepositAll);
+                    break;
+                }
+            }
+        }
         // An Advanced Crafting prop or a Research Table that is yours (or no one's): its order, or its research
         if ((propInfo(p->kind).advanced || p->kind == PropKind::ResearchTable) && !world.has<Blueprint>(target)) {
             const Owner* own = world.get<Owner>(target);
@@ -323,6 +333,7 @@ std::vector<std::string> App::contextLabels() {
         case MenuAction::Attack: labels.push_back(lang("UILABEL_ATTACK")); break;
         case MenuAction::AttackUnprovoked: labels.push_back(lang("UILABEL_ATTACK")); break;
         case MenuAction::Inventory: labels.push_back(lang("UILABEL_INVENTORY")); break;
+        case MenuAction::DepositAll: labels.push_back(lang("UILABEL_DEPOSIT_ALL")); break;
         case MenuAction::Use: {
             // Named for what it does: clear debris, harvest a resource, craft at a crafting prop
             const Prop* tp = world.get<Prop>(session.contextMenu.target);
@@ -762,6 +773,23 @@ void App::pickMenuAction(MenuAction a) {
     case MenuAction::PickUp:
         if (!issueCarryOrder(world, terrain, actors, target)) refuse(lang("MISC_ALREADY_CARRYING"));
         break;
+    case MenuAction::DepositAll: {
+        // Each selected unit with something the store takes goes there and puts it all in, with what is in the Wagon it pulls; one
+        // pulling this very Wagon puts its pack in at once
+        std::vector<ObjectId> walkers;
+        int now = 0;
+        for (ObjectId u : actors) {
+            if (stolenFromBy(world, target, u) >= 0 || depositableCount(world, u, target) <= 0) continue;
+            if (barrowOf(world, u) == target) now += depositAll(world, u, target) > 0 ? 1 : 0;
+            else walkers.push_back(u);
+        }
+        if (walkers.empty() && now == 0) {
+            refuse(lang("MISC_DEPOSIT_NOTHING"));
+            return;
+        }
+        issuePropOrder(world, terrain, walkers, target, PropAction::Deposit);
+        break;
+    }
     case MenuAction::DealWith: {
         std::string why;
         if (!issueDealOrder(world, terrain, actors, target, why)) refuse(why);
@@ -908,6 +936,10 @@ void App::pickMenuAction(MenuAction a) {
         if (keyholder != NO_OBJECT) {
             issuePropOrder(world, terrain, { keyholder }, target, PropAction::Unlock);
             break;
+        }
+        if (world.resource<NoLockpicking>().factions.count(FACTION_PLAYER)) {   // Raid Mode: the way in is blown open
+            refuse(lang("MISC_NO_LOCKPICKING"));
+            return;
         }
         ObjectId best = NO_OBJECT;
         int bestLevel = 0;

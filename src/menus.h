@@ -69,7 +69,8 @@ DialogGeometry questionGeometry(int W, int H);
 // canConfirm: whether the Load or Save button at the top of the right side can be pressed
 std::vector<Button> layoutPanel(int W, int H, bool saveMode, Ask ask,
                                 const std::vector<SaveSummary>& saves, size_t listOffset, bool fromTitle, bool canConfirm);
-std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector<SaveSummary>& saves);
+// canSave: the Pause menu's Save Game is on (off during a raid, which is never saved)
+std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector<SaveSummary>& saves, bool canSave = true);
 
 Soundtrack soundtrackFor(Screen screen);
 

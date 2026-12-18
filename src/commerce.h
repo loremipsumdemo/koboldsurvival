@@ -26,6 +26,9 @@ inline constexpr float TRADER_DAILY_CHANCE = 0.33f;
 inline constexpr int TRADER_MOST_ITEMS = 20;
 inline constexpr int REP_STOLEN_PENALTY = 10;
 
+// What an item is worth: the price traders pay for it (its buy value, at least 1). Raid Mode scores loot by it too.
+int valueOf(int item);
+
 // The unit manning this Stall, or NO_OBJECT
 ObjectId stallManned(World& w, ObjectId stall);
 // An order for the Stall: count of item from the store from, hauled once by a unit with Auto-Haul to Stalls
