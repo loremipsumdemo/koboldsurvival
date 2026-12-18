@@ -435,7 +435,16 @@ in the score file.
   two and a half, crystal three times), and the barrels in it hold that much more (4, 8, 10 and 12 Iron Ingots). NPC raiders
   plant the weakest kind that does the job (docs/bombs-and-raiding.md; test `raid.materials`). Metal is rust brown now, so it is
   never taken for stone, and Dragon Crystal walls and doors are flat on top (their points stood up into the floor above).
-- **Next**: Endless and Custom raids; 5 missions of about 3 minutes (5-minute limit).
+- **Endless, Custom and Missions** (built 2026-12-18): tabs on the Raid screen (`RaidKind`, `RaidSetup` in `raid_mode.h`).
+  - **Endless**: no clock; the box counts up and has End Raid; over when you end it or every raider is down. Its scores have their
+    own table (hours 0 in `raid_scores.txt`).
+  - **Custom**: bombers, haulers, Bombs and Mega/Omega Bombs each, and the hours (1 to 72), with spares at home of one more load
+    for each bomber. Practice: never on a table.
+  - **Missions**: five set raids (`RAID_MISSIONS`: First Door, Stone Walls, Night Watch, Iron Vault, The Town Wakes), each a town,
+    who is home, your raiders and a score to reach. Won the moment the score is reached; 10 game hours at most (5 real minutes at
+    x1), made for 6 (3 minutes). Their table is the quickest times at x1 (`mission` lines in `raid_scores.txt`); the end window
+    has Next mission. The scores to reach (360 to 1,200) are a first guess and want a play test each.
+  - Control: `raid mission <1-5>`, `raid <town> <who> 0` (Endless), `raid end`, `raidmenu <tab>`.
 
 ---
 

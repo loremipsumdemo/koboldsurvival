@@ -82,6 +82,7 @@
 #include "level_file.h"
 #include "world_gen.h"
 #include "timefmt.h"
+#include "raid_mode.h"
 
 constexpr size_t HOVER_NAME_LIMIT = 10;
 constexpr Uint64 DELETE_HOLD_MS = 3000;
@@ -820,6 +821,9 @@ struct App : AppSession {
         bool editingSeed = false;
         int defenders = 1;            // RaidDefenders: Watch
         int hours = 0;                // which of RAID_MODE_HOURS
+        int kind = 0;                 // RaidKind: the tab picked
+        int mission = 0;              // the mission picked (Missions tab)
+        int bombers = 4, haulers = 4, bombs = 8, bigBombs = 4, customHours = 12;   // the Custom tab's numbers
         bool endShown = false;        // this raid's end window is up and its score written
         int place = 0, of = 0;        // the score's place in its table, and how many are in it
         int endScroll = 0;            // the first row shown of the end window's loot list
@@ -835,7 +839,8 @@ struct App : AppSession {
     bool raidScreenKey(SDL_Keycode k);       // the town's number being typed: Backspace, Enter, Escape
     void raidScreenText(const char* text);
     void stopSeedEdit();
-    bool startRaidMode(unsigned seed, int defenders, int hours);
+    bool startRaidMode(const RaidSetup& setup);
+    RaidSetup raidSetupPicked();   // what the Raid screen's choices make
     bool raidRunning();           // a raid under way and not over: never saved, and leaving asks first
     void updateRaidMode();        // at the raid's end: the score written once and the window put up
     void drawRaidHud();           // the bar at the top, and the end window

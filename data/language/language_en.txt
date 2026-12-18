@@ -2433,6 +2433,41 @@ UILABEL_RAID_NOTHING_TAKEN	Nothing reached the Raider Barrel.
 UILABEL_RAID_TAKEN_ROW	{0} x{1}
 UILABEL_RAID_AGAIN	Again
 UILABEL_RAID_MENU	Raid menu
+UILABEL_RAID_KIND_TIMED	Timed
+UILABEL_RAID_KIND_ENDLESS	Endless
+UILABEL_RAID_KIND_CUSTOM	Custom
+UILABEL_RAID_KIND_MISSIONS	Missions
+UILABEL_RAID_ENDLESS_NOTE	No clock: the raid goes on until you press End Raid or every raider is down. Endless raids have their own high scores.
+UILABEL_RAID_CUSTOM_NOTE	Custom raids are practice: their scores go on no table.
+UILABEL_RAID_CUSTOM_HEADING	Your raid
+UILABEL_RAID_CUSTOM_BOMBERS	Bombers
+UILABEL_RAID_CUSTOM_HAULERS	Haulers
+UILABEL_RAID_CUSTOM_BOMBS	Bombs each
+UILABEL_RAID_CUSTOM_BIG_BOMBS	Mega/Omega each
+UILABEL_RAID_CUSTOM_HOURS	Game hours
+UILABEL_RAID_SCORES_ENDLESS	Endless high scores: town {0}
+UILABEL_RAID_MISSION_TIMES	Fastest: {0}
+UILABEL_RAID_NO_TIMES	Nobody has done this mission yet.
+UILABEL_RAID_MISSION_GOAL	Bring home {0} points of loot. Made to take {1} at normal speed; you have {2}. The quicker, the higher on the table.
+UILABEL_RAID_MISSION_1	First Door
+UILABEL_RAID_MISSION_1_BRIEF	Nobody is home. Two bombers, two haulers and only plain Bombs: blow a wooden door and bring its barrels home.
+UILABEL_RAID_MISSION_2	Stone Walls
+UILABEL_RAID_MISSION_2_BRIEF	Nobody is home, but the best stores are stone and iron. Save the Mega and Omega Bombs for the doors worth them.
+UILABEL_RAID_MISSION_3	Night Watch
+UILABEL_RAID_MISSION_3_BRIEF	Guards walk the roads. Get in, get the loot and get out before they catch your haulers.
+UILABEL_RAID_MISSION_4	Iron Vault
+UILABEL_RAID_MISSION_4_BRIEF	The Watch is out and the richest barrels sit behind iron and crystal doors. Four bombers, four Wagons.
+UILABEL_RAID_MISSION_5	The Town Wakes
+UILABEL_RAID_MISSION_5_BRIEF	Guards and townsfolk. Your first blast wakes the whole town and every guard comes for you: make it count.
+UILABEL_RAID_TIME_GONE	Time {0} h {1} m
+UILABEL_RAID_SCORE_OF	Score {0} of {1}
+UILABEL_RAID_END	End Raid
+UILABEL_RAID_MISSION_DONE	Mission done!
+UILABEL_RAID_MISSION_FAILED	Time ran out
+UILABEL_RAID_MISSION_TIME	Done in {0} at normal speed (made for {1})
+UILABEL_RAID_FASTEST	The fastest yet!
+UILABEL_RAID_CUSTOM_NO_TABLE	A custom raid: no table.
+UILABEL_RAID_NEXT_MISSION	Next mission
 MISC_RAID_GIVE_UP_Q	Give up the raid?
 UILABEL_RAID_GIVE_UP_HINT	It ends without a score.
 

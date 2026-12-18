@@ -72,6 +72,41 @@ const std::vector<RaidScore>& raidTable(unsigned seed, int defenders, int hours,
     return cachedTable;
 }
 
+// The missions' table: "mission <n> <seconds> <score> <date> <faction name>", seconds being how long it took at x1 (the game clock's
+// time, so pausing or speeding up changes nothing); quickest first
+struct MissionTime {
+    int seconds = 0;
+    long long score = 0;
+    std::string date, name;
+};
+std::vector<MissionTime> missionTable(int mission) {
+    std::vector<MissionTime> out;
+    std::ifstream in(std::filesystem::u8path(raidScoresPath()));
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        std::istringstream words(line);
+        std::string word;
+        int n = 0;
+        MissionTime m;
+        if (!(words >> word >> n >> m.seconds >> m.score >> m.date) || word != "mission" || n != mission + 1) continue;
+        std::getline(words, m.name);
+        const size_t start = m.name.find_first_not_of(' ');
+        m.name = start == std::string::npos ? std::string() : m.name.substr(start);
+        out.push_back(m);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const MissionTime& a, const MissionTime& b) { return a.seconds < b.seconds; });
+    return out;
+}
+
+// Game seconds as the real seconds they take at x1
+int realSecondsAtX1(double gameSeconds) { return (int)std::lround(gameSeconds / SECONDS_PER_HOUR * DAY_REAL_SECONDS / 24.0); }
+std::string minutesText(int seconds) {
+    char buf[24];
+    std::snprintf(buf, sizeof buf, "%d:%02d", seconds / 60, seconds % 60);
+    return buf;
+}
+
 std::string todayText() {
     const std::time_t now = std::time(nullptr);
     std::tm tm{};
@@ -96,11 +131,20 @@ const char* const DEFENDER_KEYS[3] = { "UILABEL_RAID_DEFENDERS_EMPTY", "UILABEL_
 const char* const DEFENDER_TIP_KEYS[3] = { "UILABEL_RAID_EMPTY_TIP", "UILABEL_RAID_WATCH_TIP", "UILABEL_RAID_AWAKE_TIP" };
 const char* const TIME_KEYS[3] = { "UILABEL_RAID_TIME_HALF_DAY", "UILABEL_RAID_TIME_DAY", "UILABEL_RAID_TIME_TWO_DAYS" };
 
+// The Custom tab's numbers: bombers, haulers, each bomber's Bombs, its Mega and Omega Bombs, and the hours
+constexpr int CUSTOM_ROWS = 5;
+const char* const CUSTOM_KEYS[CUSTOM_ROWS] = { "UILABEL_RAID_CUSTOM_BOMBERS", "UILABEL_RAID_CUSTOM_HAULERS", "UILABEL_RAID_CUSTOM_BOMBS",
+                                               "UILABEL_RAID_CUSTOM_BIG_BOMBS", "UILABEL_RAID_CUSTOM_HOURS" };
+const char* const KIND_KEYS[RAID_KINDS] = { "UILABEL_RAID_KIND_TIMED", "UILABEL_RAID_KIND_ENDLESS", "UILABEL_RAID_KIND_CUSTOM", "UILABEL_RAID_KIND_MISSIONS" };
+
 struct RaidScreenLayout {
     Rect box, heading;
+    Rect kind[RAID_KINDS];   // the tabs: Timed, Endless, Custom, Missions
     Rect townLabel, townField, newTown;
     Rect defLabel, def[3];
-    Rect timeLabel, time[3];
+    Rect timeLabel, time[3];             // Timed only
+    Rect mission[RAID_MISSION_COUNT];    // Missions only, in place of the town, defenders and time
+    Rect customLabel[CUSTOM_ROWS], customLess[CUSTOM_ROWS], customValue[CUSTOM_ROWS], customMore[CUSTOM_ROWS];   // Custom, on the right
     Rect note;               // how long the raid lasts and who is home: under the choices, so a choice shows what it does there
     Rect scoresHeading, scores;
     Rect about;              // what you have, and the rules: across the whole box
@@ -109,35 +153,59 @@ struct RaidScreenLayout {
 
 // noteH: the rows the note really wraps to (drawRaidScreen measures them); below 0 for its usual height, where only the choices
 // and buttons matter (they sit above it, or at the bottom)
-RaidScreenLayout layoutRaidScreen(int W, int H, float noteH = -1.0f) {
+RaidScreenLayout layoutRaidScreen(int W, int H, int kind, float noteH = -1.0f) {
     RaidScreenLayout L;
     const float s = uiScaleFor((float)H);
-    const float bw = std::min((float)W - 40.0f * s, 940.0f * s), bh = std::min((float)H - 40.0f * s, 650.0f * s);
+    const float bw = std::min((float)W - 40.0f * s, 940.0f * s), bh = std::min((float)H - 40.0f * s, 690.0f * s);
     L.box = Rect{ ((float)W - bw) * 0.5f, ((float)H - bh) * 0.5f, bw, bh };
     const float pad = 18.0f * s, rowH = 36.0f * s, labelH = 26.0f * s, gap = 8.0f * s, btnH = 40.0f * s, skip = 12.0f * s;
     L.heading = Rect{ L.box.x + pad, L.box.y + pad, bw - 2.0f * pad, 28.0f * s };
-    const float leftW = (bw - 3.0f * pad) * 0.56f, x = L.box.x + pad;
-    const float top = L.heading.y + L.heading.h + 14.0f * s, bottom = L.box.y + bh - pad - btnH - 12.0f * s;
+    const float x = L.box.x + pad;
+    const float tabW = (bw - 2.0f * pad - (float)(RAID_KINDS - 1) * gap) / (float)RAID_KINDS;
+    const float tabY = L.heading.y + L.heading.h + 8.0f * s;
+    for (int i = 0; i < RAID_KINDS; ++i) L.kind[i] = Rect{ x + (float)i * (tabW + gap), tabY, tabW, rowH };
+    const float leftW = (bw - 3.0f * pad) * 0.56f;
+    const float top = tabY + rowH + 14.0f * s, bottom = L.box.y + bh - pad - btnH - 12.0f * s;
     float y = top;
-    const float labelW = leftW * 0.26f, fieldW = (leftW - labelW - gap) * 0.45f;
-    L.townLabel = Rect{ x, y, labelW, rowH };
-    L.townField = Rect{ x + labelW, y, fieldW, rowH };
-    L.newTown = Rect{ L.townField.x + fieldW + gap, y, leftW - labelW - fieldW - gap, rowH };
-    y += rowH + skip;
-    const float third = (leftW - 2.0f * gap) / 3.0f;
-    L.defLabel = Rect{ x, y, leftW, labelH };
-    y += labelH;
-    for (int i = 0; i < 3; ++i) L.def[i] = Rect{ x + (float)i * (third + gap), y, third, rowH };
-    y += rowH + skip;
-    L.timeLabel = Rect{ x, y, leftW, labelH };
-    y += labelH;
-    for (int i = 0; i < 3; ++i) L.time[i] = Rect{ x + (float)i * (third + gap), y, third, rowH };
-    y += rowH + skip;
+    if (kind == (int)RaidKind::Mission) {
+        for (int i = 0; i < RAID_MISSION_COUNT; ++i) {
+            L.mission[i] = Rect{ x, y, leftW, rowH };
+            y += rowH + gap;
+        }
+        y += skip - gap;
+    } else {
+        const float labelW = leftW * 0.26f, fieldW = (leftW - labelW - gap) * 0.45f;
+        L.townLabel = Rect{ x, y, labelW, rowH };
+        L.townField = Rect{ x + labelW, y, fieldW, rowH };
+        L.newTown = Rect{ L.townField.x + fieldW + gap, y, leftW - labelW - fieldW - gap, rowH };
+        y += rowH + skip;
+        const float third = (leftW - 2.0f * gap) / 3.0f;
+        L.defLabel = Rect{ x, y, leftW, labelH };
+        y += labelH;
+        for (int i = 0; i < 3; ++i) L.def[i] = Rect{ x + (float)i * (third + gap), y, third, rowH };
+        y += rowH + skip;
+        if (kind == (int)RaidKind::Timed) {
+            L.timeLabel = Rect{ x, y, leftW, labelH };
+            y += labelH;
+            for (int i = 0; i < 3; ++i) L.time[i] = Rect{ x + (float)i * (third + gap), y, third, rowH };
+            y += rowH + skip;
+        }
+    }
     L.note = Rect{ x, y, leftW, noteH >= 0.0f ? noteH : 120.0f * s };
     y += L.note.h + skip;
     const float rightX = x + leftW + pad, rightW = bw - 3.0f * pad - leftW;
     L.scoresHeading = Rect{ rightX, top, rightW, labelH };
     L.scores = Rect{ rightX, top + labelH + 4.0f * s, rightW, std::max(0.0f, L.note.y + L.note.h - top - labelH - 4.0f * s) };
+    // Custom: a row for each number, its name, then less, the number and more
+    const float btn = rowH, valW = 56.0f * s;
+    for (int i = 0; i < CUSTOM_ROWS; ++i) {
+        const float ry = L.scores.y + (float)i * (rowH + gap);
+        const float rx = rightX + rightW - btn - valW - btn - 2.0f * gap;
+        L.customLabel[i] = Rect{ rightX, ry, std::max(0.0f, rx - rightX - gap), rowH };
+        L.customLess[i] = Rect{ rx, ry, btn, rowH };
+        L.customValue[i] = Rect{ rx + btn + gap, ry, valW, rowH };
+        L.customMore[i] = Rect{ rx + btn + gap + valW + gap, ry, btn, rowH };
+    }
     L.about = Rect{ x, y, bw - 2.0f * pad, std::max(0.0f, bottom - y) };
     const float bwid = 170.0f * s, by = L.box.y + bh - pad - btnH;
     L.back = Rect{ L.box.x + pad, by, bwid, btnH };
@@ -146,7 +214,8 @@ RaidScreenLayout layoutRaidScreen(int W, int H, float noteH = -1.0f) {
 }
 
 struct RaidHudLayout {
-    Rect box;   // the raid's box: the town, the time left, the score and the Bombs left
+    Rect box;      // the raid's box: the town, the time left, the score and the Bombs left
+    Rect endRaid;  // Endless: End Raid, under the box
     Rect end, list, again, newTown, title;
     int listRows = 0;
 };
@@ -156,6 +225,7 @@ RaidHudLayout layoutRaidHud(int W, int H, float pauseBar) {
     RaidHudLayout L;
     const float s = uiScaleFor((float)H);
     L.box = Rect{ 10.0f * s, std::max(70.0f * s, pauseBar > 0.0f ? pauseBar + 8.0f * s : 0.0f), 330.0f * s, 60.0f * s };
+    L.endRaid = Rect{ L.box.x, L.box.y + L.box.h + 6.0f * s, 140.0f * s, 32.0f * s };
     const float ew = std::min((float)W - 40.0f * s, 540.0f * s), eh = std::min((float)H - 60.0f * s, 540.0f * s);
     L.end = Rect{ ((float)W - ew) * 0.5f, ((float)H - eh) * 0.5f, ew, eh };
     const float pad = 20.0f * s, bh = 38.0f * s, gap = 10.0f * s, rowH = 22.0f * s;
@@ -235,18 +305,30 @@ void App::drawRaidScreen() {
     const float lh = renderer.listTextHeight("Ag");
     // How long it lasts and who is home go under the choices, given every row they wrap to; what you have and the rules go across
     // the box below them, and scroll (the wheel) when they need more rows than are left
-    const int hours = RAID_MODE_HOURS[std::clamp(raidUi.hours, 0, 2)];
-    const std::vector<std::string> notes = {
-        langf("UILABEL_RAID_LASTS", { std::to_string(hours), std::to_string((int)std::lround(hours * DAY_REAL_SECONDS / 24.0 / 60.0)) }),
-        lang(DEFENDER_TIP_KEYS[std::clamp(raidUi.defenders, 0, 2)]) };
-    const float noteW = layoutRaidScreen(winW, winH).note.w;
+    const RaidSetup setup = raidSetupPicked();
+    const int kind = (int)setup.kind;
+    const int hours = setup.hours;
+    std::vector<std::string> notes;
+    if (setup.kind == RaidKind::Mission) {
+        const RaidMission& m = RAID_MISSIONS[setup.mission];
+        notes.push_back(lang(m.briefKey));
+        notes.push_back(langf("UILABEL_RAID_MISSION_GOAL", { groupedNumber(m.target), minutesText(realSecondsAtX1(RAID_MISSION_PAR_HOURS * SECONDS_PER_HOUR)),
+                                                             minutesText(realSecondsAtX1(RAID_MISSION_LIMIT_HOURS * SECONDS_PER_HOUR)) }));
+    } else if (setup.kind == RaidKind::Endless) {
+        notes.push_back(lang("UILABEL_RAID_ENDLESS_NOTE"));
+    } else {
+        notes.push_back(langf("UILABEL_RAID_LASTS", { std::to_string(hours), std::to_string((int)std::lround(hours * DAY_REAL_SECONDS / 24.0 / 60.0)) }));
+        if (setup.kind == RaidKind::Custom) notes.push_back(lang("UILABEL_RAID_CUSTOM_NOTE"));
+    }
+    notes.push_back(lang(DEFENDER_TIP_KEYS[std::clamp((int)setup.defenders, 0, 2)]));
+    const float noteW = layoutRaidScreen(winW, winH, kind).note.w;
     std::vector<std::vector<std::string>> noteLines;
     float noteH = 0.0f;
     for (const std::string& p : notes) {
         noteLines.push_back(renderer.wrapListText(p, noteW));
         noteH += (float)noteLines.back().size() * lh + (noteH > 0.0f ? lh * 0.4f : 0.0f);
     }
-    const RaidScreenLayout L = layoutRaidScreen(winW, winH, noteH);
+    const RaidScreenLayout L = layoutRaidScreen(winW, winH, kind, noteH);
     renderer.beginUi(winW, winH);
     drawMenuBackdrop();
     renderer.drawThemedPanel(L.box);
@@ -258,13 +340,25 @@ void App::drawRaidScreen() {
         renderer.drawButton(r, renderer.fitListText(text, r.w - 16.0f * s), true, r.contains(mouseX, mouseY));
         if (picked) framePicked(renderer, r, s, accent);
     };
-    label(lang("UILABEL_RAID_TOWN"), L.townLabel, gray);
-    button(L.townField, raidUi.editingSeed ? raidUi.seedText + "_" : std::to_string(raidUi.seed), raidUi.editingSeed);
-    button(L.newTown, lang("UILABEL_RAID_NEW_TOWN"), false);
-    label(lang("UILABEL_RAID_DEFENDERS"), L.defLabel, gray);
-    for (int i = 0; i < 3; ++i) button(L.def[i], lang(DEFENDER_KEYS[i]), raidUi.defenders == i);
-    label(lang("UILABEL_RAID_TIME"), L.timeLabel, gray);
-    for (int i = 0; i < 3; ++i) button(L.time[i], lang(TIME_KEYS[i]), raidUi.hours == i);
+    for (int i = 0; i < RAID_KINDS; ++i) button(L.kind[i], lang(KIND_KEYS[i]), kind == i);
+    if (setup.kind == RaidKind::Mission) {
+        for (int i = 0; i < RAID_MISSION_COUNT; ++i) {
+            const std::vector<MissionTime> best = missionTable(i);
+            const std::string text = std::to_string(i + 1) + ". " + lang(RAID_MISSIONS[i].nameKey) +
+                                     (best.empty() ? std::string() : "  (" + minutesText(best.front().seconds) + ")");
+            button(L.mission[i], text, raidUi.mission == i);
+        }
+    } else {
+        label(lang("UILABEL_RAID_TOWN"), L.townLabel, gray);
+        button(L.townField, raidUi.editingSeed ? raidUi.seedText + "_" : std::to_string(raidUi.seed), raidUi.editingSeed);
+        button(L.newTown, lang("UILABEL_RAID_NEW_TOWN"), false);
+        label(lang("UILABEL_RAID_DEFENDERS"), L.defLabel, gray);
+        for (int i = 0; i < 3; ++i) button(L.def[i], lang(DEFENDER_KEYS[i]), raidUi.defenders == i);
+        if (setup.kind == RaidKind::Timed) {
+            label(lang("UILABEL_RAID_TIME"), L.timeLabel, gray);
+            for (int i = 0; i < 3; ++i) button(L.time[i], lang(TIME_KEYS[i]), raidUi.hours == i);
+        }
+    }
     float ty = L.note.y;
     for (const std::vector<std::string>& lines : noteLines) {
         for (const std::string& ln : lines) {
@@ -273,10 +367,12 @@ void App::drawRaidScreen() {
         }
         ty += lh * 0.4f;
     }
+    // What you have: the usual spares at home for Timed and Endless, one more load for each bomber otherwise (startRaid)
+    const bool usual = setup.kind == RaidKind::Timed || setup.kind == RaidKind::Endless;
     const std::vector<std::string> about = renderer.wrapListText(
-        langf("UILABEL_RAID_ABOUT", { std::to_string(RAID_MODE_BOMBERS), std::to_string(RAID_MODE_BOMBS), std::to_string(RAID_MODE_HAULERS),
-                                      std::to_string(RAID_MODE_SPARE_BOMBS), std::to_string(RAID_MODE_BIG_BOMBS),
-                                      std::to_string(RAID_MODE_SPARE_BIG_BOMBS) }),
+        langf("UILABEL_RAID_ABOUT", { std::to_string(setup.bombers), std::to_string(setup.bombs), std::to_string(setup.haulers),
+                                      std::to_string(usual ? RAID_MODE_SPARE_BOMBS : setup.bombs * setup.bombers), std::to_string(setup.bigBombs),
+                                      std::to_string(usual ? RAID_MODE_SPARE_BIG_BOMBS : setup.bigBombs * setup.bombers) }),
         L.about.w);
     const int aboutRows = std::max(0, (int)(L.about.h / lh));
     raidUi.aboutScroll = std::clamp(raidUi.aboutScroll, 0, std::max(0, (int)about.size() - aboutRows));
@@ -289,10 +385,53 @@ void App::drawRaidScreen() {
         const float barH = (float)aboutRows * lh;
         renderer.drawRect(Rect{ L.about.x + L.about.w + 6.0f * s, L.about.y + barH * along, 3.0f * s, barH * share }, gray);
     }
-    // The high scores for this town and these settings
-    label(langf("UILABEL_RAID_SCORES", { std::to_string(raidUi.seed) }), L.scoresHeading, accent);
-    const std::vector<RaidScore>& table = raidTable(raidUi.seed, raidUi.defenders, hours, 0);
     const float rowH = lh * 1.35f;
+    if (setup.kind == RaidKind::Custom) {
+        // Your own numbers, with less and more
+        label(lang("UILABEL_RAID_CUSTOM_HEADING"), L.scoresHeading, accent);
+        const int values[CUSTOM_ROWS] = { raidUi.bombers, raidUi.haulers, raidUi.bombs, raidUi.bigBombs, raidUi.customHours };
+        for (int i = 0; i < CUSTOM_ROWS; ++i) {
+            label(lang(CUSTOM_KEYS[i]), L.customLabel[i], white);
+            button(L.customLess[i], "-", false);
+            const std::string v = std::to_string(values[i]);
+            renderer.drawListText(v, L.customValue[i].x + (L.customValue[i].w - renderer.listTextWidth(v)) * 0.5f,
+                                  L.customValue[i].y + (L.customValue[i].h - lh) * 0.5f, accent);
+            button(L.customMore[i], "+", false);
+        }
+        renderer.drawButton(L.back, lang("UILABEL_BACK"), true, L.back.contains(mouseX, mouseY));
+        renderer.drawButton(L.start, lang("UILABEL_RAID_START"), true, L.start.contains(mouseX, mouseY));
+        renderer.endUi();
+        return;
+    }
+    if (setup.kind == RaidKind::Mission) {
+        // The quickest times for this mission
+        label(langf("UILABEL_RAID_MISSION_TIMES", { lang(RAID_MISSIONS[setup.mission].nameKey) }), L.scoresHeading, accent);
+        const std::vector<MissionTime> times = missionTable(setup.mission);
+        if (times.empty()) {
+            float y = L.scores.y;
+            for (const std::string& ln : renderer.wrapListText(lang("UILABEL_RAID_NO_TIMES"), L.scores.w)) {
+                renderer.drawListText(ln, L.scores.x, y, gray);
+                y += lh;
+            }
+        }
+        const int rows = std::min<int>({ 10, (int)times.size(), std::max(0, (int)(L.scores.h / rowH)) });
+        for (int i = 0; i < rows; ++i) {
+            const MissionTime& r = times[(size_t)i];
+            const float y = L.scores.y + (float)i * rowH;
+            const float dateW = renderer.listTextWidth(r.date);
+            renderer.drawListText(std::to_string(i + 1) + ".  " + minutesText(r.seconds), L.scores.x, y, i == 0 ? accent : white);
+            const float nameX = L.scores.x + L.scores.w * 0.36f;
+            renderer.drawListText(renderer.fitListText(r.name, std::max(0.0f, L.scores.x + L.scores.w - dateW - 12.0f * s - nameX)), nameX, y, gray);
+            renderer.drawListText(r.date, L.scores.x + L.scores.w - dateW, y, gray);
+        }
+        renderer.drawButton(L.back, lang("UILABEL_BACK"), true, L.back.contains(mouseX, mouseY));
+        renderer.drawButton(L.start, lang("UILABEL_RAID_START"), true, L.start.contains(mouseX, mouseY));
+        renderer.endUi();
+        return;
+    }
+    // The high scores for this town and these settings (Endless: their own table, hours 0)
+    label(langf(setup.kind == RaidKind::Endless ? "UILABEL_RAID_SCORES_ENDLESS" : "UILABEL_RAID_SCORES", { std::to_string(raidUi.seed) }), L.scoresHeading, accent);
+    const std::vector<RaidScore>& table = raidTable(raidUi.seed, raidUi.defenders, hours, 0);
     const int rows = std::min<int>({ 10, (int)table.size(), std::max(0, (int)(L.scores.h / rowH)) });
     if (table.empty()) {
         float y = L.scores.y;
@@ -316,9 +455,57 @@ void App::drawRaidScreen() {
     renderer.endUi();
 }
 
+RaidSetup App::raidSetupPicked() {
+    if (raidUi.kind == (int)RaidKind::Mission) return missionSetup(raidUi.mission);
+    RaidSetup s;
+    s.kind = (RaidKind)std::clamp(raidUi.kind, 0, RAID_KINDS - 1);
+    s.seed = raidUi.seed;
+    s.defenders = (RaidDefenders)std::clamp(raidUi.defenders, 0, 2);
+    s.hours = s.kind == RaidKind::Endless ? 0 : s.kind == RaidKind::Custom ? raidUi.customHours : RAID_MODE_HOURS[std::clamp(raidUi.hours, 0, 2)];
+    if (s.kind == RaidKind::Custom) s.bombers = raidUi.bombers, s.haulers = raidUi.haulers, s.bombs = raidUi.bombs, s.bigBombs = raidUi.bigBombs;
+    else s.bombers = RAID_MODE_BOMBERS, s.haulers = RAID_MODE_HAULERS, s.bombs = RAID_MODE_BOMBS, s.bigBombs = RAID_MODE_BIG_BOMBS;
+    return s;
+}
+
 void App::raidScreenClick(float x, float y) {
-    const RaidScreenLayout L = layoutRaidScreen(winW, winH);
-    if (L.townField.contains(x, y)) {
+    const RaidScreenLayout L = layoutRaidScreen(winW, winH, raidUi.kind);
+    for (int i = 0; i < RAID_KINDS; ++i) {
+        if (L.kind[i].contains(x, y)) {
+            stopSeedEdit();
+            raidUi.kind = i;
+            raidUi.aboutScroll = 0;
+            playSfx(Sfx::UiClick);
+            return;
+        }
+    }
+    if (raidUi.kind == (int)RaidKind::Mission) {
+        for (int i = 0; i < RAID_MISSION_COUNT; ++i) {
+            if (L.mission[i].contains(x, y)) {
+                raidUi.mission = i;
+                playSfx(Sfx::UiClick);
+                return;
+            }
+        }
+    }
+    if (raidUi.kind == (int)RaidKind::Custom) {
+        int* values[CUSTOM_ROWS] = { &raidUi.bombers, &raidUi.haulers, &raidUi.bombs, &raidUi.bigBombs, &raidUi.customHours };
+        const int least[CUSTOM_ROWS] = { 0, 0, 0, 0, 1 };
+        const int most[CUSTOM_ROWS] = { RAID_CUSTOM_MOST_RAIDERS, RAID_CUSTOM_MOST_RAIDERS, RAID_CUSTOM_MOST_BOMBS, RAID_CUSTOM_MOST_BOMBS, RAID_CUSTOM_MOST_HOURS };
+        for (int i = 0; i < CUSTOM_ROWS; ++i) {
+            const int step = i == 4 && *values[i] >= 12 ? 6 : 1;   // hours go by 6 past half a day
+            if (L.customLess[i].contains(x, y)) {
+                *values[i] = std::clamp(*values[i] - step, least[i], most[i]);
+                playSfx(Sfx::UiClick);
+                return;
+            }
+            if (L.customMore[i].contains(x, y)) {
+                *values[i] = std::clamp(*values[i] + step, least[i], most[i]);
+                playSfx(Sfx::UiClick);
+                return;
+            }
+        }
+    }
+    if (raidUi.kind != (int)RaidKind::Mission && L.townField.contains(x, y)) {
         if (!raidUi.editingSeed) {
             raidUi.editingSeed = true;
             raidUi.seedText.clear();
@@ -328,18 +515,19 @@ void App::raidScreenClick(float x, float y) {
         return;
     }
     stopSeedEdit();   // a click anywhere else ends the typing, keeping the number typed
-    if (L.newTown.contains(x, y)) {
+    const bool mission = raidUi.kind == (int)RaidKind::Mission;
+    if (!mission && L.newTown.contains(x, y)) {
         raidUi.seed = newTownNumber();
         playSfx(Sfx::UiClick);
         return;
     }
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 3 && !mission; ++i) {
         if (L.def[i].contains(x, y)) {
             raidUi.defenders = i;
             playSfx(Sfx::UiClick);
             return;
         }
-        if (L.time[i].contains(x, y)) {
+        if (raidUi.kind == (int)RaidKind::Timed && L.time[i].contains(x, y)) {
             raidUi.hours = i;
             playSfx(Sfx::UiClick);
             return;
@@ -350,13 +538,13 @@ void App::raidScreenClick(float x, float y) {
         screen = Screen::Title;
     } else if (L.start.contains(x, y)) {
         playSfx(Sfx::UiClick);
-        const unsigned seed = raidUi.seed;
-        const int defenders = raidUi.defenders, hours = raidUi.hours;
-        fadeOutThen([this, seed, defenders, hours] { startRaidMode(seed, defenders, hours); });
+        const RaidSetup setup = raidSetupPicked();
+        fadeOutThen([this, setup] { startRaidMode(setup); });
     }
 }
 
-bool App::startRaidMode(unsigned seed, int defenders, int hours) {
+bool App::startRaidMode(const RaidSetup& setup) {
+    const unsigned seed = setup.seed;
     renderer.pickLoadingArt();
     LoadingScreen loading(window, renderer);
     loading.show(0.2f, lang("LOADING_MAP"));
@@ -373,8 +561,7 @@ bool App::startRaidMode(unsigned seed, int defenders, int hours) {
     placeRaidTown(world, terrain, town, townFaction);
     gs = GameState{};
     gs.clockSeconds = RAID_START_HOUR * SECONDS_PER_HOUR;
-    startRaid(world, terrain, rng, town, townFaction, (RaidDefenders)std::clamp(defenders, 0, 2), RAID_MODE_HOURS[std::clamp(hours, 0, 2)],
-              gs.clockSeconds);
+    startRaid(world, terrain, rng, town, townFaction, setup, gs.clockSeconds);
     terrain.prepareNav();
     refreshBuildingTiles(world, terrain);
     rebuildBlocking(world, terrain);
@@ -407,6 +594,20 @@ void App::updateRaidMode() {
     raidUi.endScroll = 0;
     raidUi.place = raidUi.of = 0;
     playSfx(Sfx::UiLoaded);
+    if (rm.setup.kind == RaidKind::Custom) return;   // practice: never on a table
+    if (rm.setup.kind == RaidKind::Mission) {
+        if (rm.wonClock <= 0.0) return;   // time ran out: no time to list
+        const int seconds = realSecondsAtX1(rm.wonClock - rm.startClock);
+        {
+            std::ofstream out(std::filesystem::u8path(raidScoresPath()), std::ios::app);
+            out << "mission " << rm.setup.mission + 1 << ' ' << seconds << ' ' << rm.score << ' ' << todayText() << ' ' << factionName(FACTION_PLAYER) << '\n';
+        }
+        const std::vector<MissionTime> times = missionTable(rm.setup.mission);
+        raidUi.of = (int)times.size();
+        raidUi.place = 1;
+        for (const MissionTime& t : times) raidUi.place += t.seconds < seconds ? 1 : 0;
+        return;
+    }
     if (rm.score <= 0) return;   // nothing scored: nothing goes on the table
     // Into the file, then its place in the table of this town and these settings
     {
@@ -434,26 +635,42 @@ void App::drawRaidHud() {
     const int bombsLeft = raidBombsLeft(world);
     renderer.drawRect(L.box, RGBA{ 0.05f, 0.04f, 0.06f, 0.78f });
     const float pad = 8.0f * s;
-    const std::string timeText = langf("UILABEL_RAID_TIME_LEFT", { std::to_string(minutes / 60), std::to_string(minutes % 60) });
+    // Endless counts up (the time it has gone on); the others count down
+    const int upMinutes = (int)std::floor(std::max(0.0, gs.clockSeconds - rm.startClock) / 60.0);
+    const std::string timeText = rm.hours == 0 ? langf("UILABEL_RAID_TIME_GONE", { std::to_string(upMinutes / 60), std::to_string(upMinutes % 60) })
+                                               : langf("UILABEL_RAID_TIME_LEFT", { std::to_string(minutes / 60), std::to_string(minutes % 60) });
     const std::string bombsText = langf("UILABEL_RAID_BOMBS_LEFT", { std::to_string(bombsLeft) });
     const float timeW = renderer.listTextWidth(timeText), bombsW = renderer.listTextWidth(bombsText);
     renderer.drawListText(renderer.fitListText(langf("UILABEL_RAID_TOWN_NAME", { std::to_string(rm.seed) }), L.box.w - timeW - 3.0f * pad),
                           L.box.x + pad, L.box.y + pad, accent);
-    renderer.drawListText(timeText, L.box.x + L.box.w - pad - timeW, L.box.y + pad, left < SECONDS_PER_HOUR ? RGBA{ 1.0f, 0.45f, 0.40f, 1.0f } : white);
-    renderer.drawListText(renderer.fitListText(langf("UILABEL_RAID_SCORE", { groupedNumber(rm.score) }), L.box.w - bombsW - 3.0f * pad),
-                          L.box.x + pad, L.box.y + 30.0f * s, white);
+    renderer.drawListText(timeText, L.box.x + L.box.w - pad - timeW, L.box.y + pad,
+                          rm.hours > 0 && left < SECONDS_PER_HOUR ? RGBA{ 1.0f, 0.45f, 0.40f, 1.0f } : white);
+    const std::string scoreText = rm.setup.kind == RaidKind::Mission
+                                      ? langf("UILABEL_RAID_SCORE_OF", { groupedNumber(rm.score), groupedNumber(rm.setup.target) })
+                                      : langf("UILABEL_RAID_SCORE", { groupedNumber(rm.score) });
+    renderer.drawListText(renderer.fitListText(scoreText, L.box.w - bombsW - 3.0f * pad), L.box.x + pad, L.box.y + 30.0f * s, white);
     renderer.drawListText(bombsText, L.box.x + L.box.w - pad - bombsW, L.box.y + 30.0f * s, bombsLeft > 0 ? gray : RGBA{ 1.0f, 0.45f, 0.40f, 1.0f });
+    if (rm.hours == 0 && !rm.over) {
+        renderer.drawButton(L.endRaid, lang("UILABEL_RAID_END"), true, L.endRaid.contains(mouseX, mouseY));
+        return;
+    }
     if (!rm.over) return;
     // The end
     renderer.drawThemedPanel(L.end);
     const float cx = L.end.x + L.end.w * 0.5f, lineW = L.end.w - 40.0f * s;
     float y = L.end.y + 22.0f * s;
-    renderer.drawUiTextCentered(lang("UILABEL_RAID_OVER"), cx, y, accent);
+    const bool mission = rm.setup.kind == RaidKind::Mission, won = rm.wonClock > 0.0;
+    renderer.drawUiTextCentered(lang(mission ? (won ? "UILABEL_RAID_MISSION_DONE" : "UILABEL_RAID_MISSION_FAILED") : "UILABEL_RAID_OVER"), cx, y,
+                                mission && !won ? RGBA{ 1.0f, 0.45f, 0.40f, 1.0f } : accent);
     y += 46.0f * s;
-    renderer.drawUiTextCentered(langf("UILABEL_RAID_FINAL_SCORE", { groupedNumber(rm.score) }), cx, y, white);
+    const std::string headline = mission && won ? langf("UILABEL_RAID_MISSION_TIME", { minutesText(realSecondsAtX1(rm.wonClock - rm.startClock)),
+                                                                                       minutesText(realSecondsAtX1(RAID_MISSION_PAR_HOURS * SECONDS_PER_HOUR)) })
+                                                : langf("UILABEL_RAID_FINAL_SCORE", { groupedNumber(rm.score) });
+    renderer.drawUiTextCentered(renderer.fitListText(headline, lineW), cx, y, white);
     y += 34.0f * s;
-    const std::string place = raidUi.place == 0 ? lang("UILABEL_RAID_NO_PLACE")
-                              : raidUi.place == 1 ? lang("UILABEL_RAID_BEST")
+    const std::string place = rm.setup.kind == RaidKind::Custom ? lang("UILABEL_RAID_CUSTOM_NO_TABLE")
+                              : raidUi.place == 0 ? lang("UILABEL_RAID_NO_PLACE")
+                              : raidUi.place == 1 ? lang(mission ? "UILABEL_RAID_FASTEST" : "UILABEL_RAID_BEST")
                                                   : langf("UILABEL_RAID_PLACE", { std::to_string(raidUi.place), std::to_string(raidUi.of) });
     renderer.drawUiTextCentered(renderer.fitListText(place, lineW), cx, y, raidUi.place == 1 ? accent : gray);
     y += 34.0f * s;
@@ -490,26 +707,39 @@ void App::drawRaidHud() {
         }
     }
     renderer.drawButton(L.again, lang("UILABEL_RAID_AGAIN"), true, L.again.contains(mouseX, mouseY));
-    renderer.drawButton(L.newTown, lang("UILABEL_RAID_NEW_TOWN"), true, L.newTown.contains(mouseX, mouseY));
+    renderer.drawButton(L.newTown, lang(mission ? "UILABEL_RAID_NEXT_MISSION" : "UILABEL_RAID_NEW_TOWN"), true, L.newTown.contains(mouseX, mouseY));
     renderer.drawButton(L.title, lang("UILABEL_RAID_MENU"), true, L.title.contains(mouseX, mouseY));
 }
 
 bool App::pressOnRaidHud(float x, float y) {
-    const RaidModeState& rm = world.resource<RaidModeState>();
-    if (!rm.on || !rm.over || screen != Screen::Playing) return false;
+    RaidModeState& rm = world.resource<RaidModeState>();
+    if (!rm.on || screen != Screen::Playing) return false;
+    if (!rm.over) {
+        // Endless: End Raid makes the score final
+        if (rm.hours != 0) return false;
+        const RaidHudLayout L = layoutRaidHud(winW, winH, session.paused ? renderer.pauseBarHeight(true) : 0.0f);
+        if (!L.endRaid.contains(x, y)) return false;
+        playSfx(Sfx::UiClick);
+        rm.ended = true;
+        rm.over = true;
+        return true;
+    }
     const RaidHudLayout L = layoutRaidHud(winW, winH, 0.0f);
-    const unsigned seed = rm.seed;
-    const int defenders = (int)rm.defenders;
-    int hours = 0;
-    for (int i = 0; i < 3; ++i) hours = RAID_MODE_HOURS[i] == rm.hours ? i : hours;
+    const RaidSetup again = rm.setup;
     if (L.again.contains(x, y)) {
         playSfx(Sfx::UiClick);
-        fadeOutThen([this, seed, defenders, hours] { startRaidMode(seed, defenders, hours); });
+        fadeOutThen([this, again] { startRaidMode(again); });
     } else if (L.newTown.contains(x, y)) {
         playSfx(Sfx::UiClick);
-        raidUi.seed = newTownNumber();
-        const unsigned next = raidUi.seed;
-        fadeOutThen([this, next, defenders, hours] { startRaidMode(next, defenders, hours); });
+        RaidSetup next = again;
+        if (again.kind == RaidKind::Mission) {
+            raidUi.mission = (again.mission + 1) % RAID_MISSION_COUNT;
+            next = missionSetup(raidUi.mission);
+        } else {
+            raidUi.seed = newTownNumber();
+            next.seed = raidUi.seed;
+        }
+        fadeOutThen([this, next] { startRaidMode(next); });
     } else if (L.title.contains(x, y)) {
         playSfx(Sfx::UiBack);
         fadeOutThen([this] {
@@ -550,11 +780,17 @@ void App::drawRaidGiveUp() {
 std::string App::raidReport() {
     const RaidModeState& rm = world.resource<RaidModeState>();
     if (!rm.on) return "no raid";
-    char head[200];
-    std::snprintf(head, sizeof head, "raid town %u defenders %d hours %d %s; %.2f game hours left; score %lld; bombs left %d of %d; raiders down %d, defenders down %d",
-                  rm.seed, (int)rm.defenders, rm.hours, rm.over ? "OVER" : "running", std::max(0.0, rm.endClock - gs.clockSeconds) / SECONDS_PER_HOUR,
-                  rm.score, raidBombsLeft(world), rm.bombsStart, (int)rm.raidersDowned.size(), (int)rm.defendersDowned.size());
+    char head[320];
+    static const char* const KIND_NAMES[RAID_KINDS] = { "timed", "endless", "custom", "mission" };
+    std::snprintf(head, sizeof head, "raid %s town %u defenders %d hours %d %s; %.2f game hours %s; score %lld; bombs left %d of %d; raiders down %d, defenders down %d",
+                  KIND_NAMES[(int)rm.setup.kind], rm.seed, (int)rm.defenders, rm.hours, rm.over ? "OVER" : "running",
+                  rm.hours == 0 ? (gs.clockSeconds - rm.startClock) / SECONDS_PER_HOUR : std::max(0.0, rm.endClock - gs.clockSeconds) / SECONDS_PER_HOUR,
+                  rm.hours == 0 ? "gone" : "left", rm.score, raidBombsLeft(world), rm.bombsStart, (int)rm.raidersDowned.size(), (int)rm.defendersDowned.size());
     std::string out = head;
+    if (rm.setup.kind == RaidKind::Mission) {
+        out += "\n  mission " + std::to_string(rm.setup.mission + 1) + ": target " + std::to_string(rm.setup.target) +
+               (rm.wonClock > 0.0 ? ", WON in " + minutesText(realSecondsAtX1(rm.wonClock - rm.startClock)) + " at x1" : std::string());
+    }
     int pulling = 0, raiders = 0;
     for (ObjectId u : world.view<Entity, Faction>()) {
         if (world.get<Faction>(u)->id != FACTION_PLAYER) continue;

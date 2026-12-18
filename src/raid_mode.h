@@ -45,6 +45,39 @@ inline constexpr double RAID_START_HOUR = 17.0;       // an hour before dark (ca
 
 enum class RaidDefenders { Empty, Watch, Awake };
 
+// The kinds of raid: Timed (a town, its defenders and 12, 24 or 48 hours), Endless (no clock: over when you end it or every raider
+// is down), Custom (your own numbers of raiders, Bombs and hours; practice, never on the score tables) and the Missions (set raids
+// with a score to reach: RAID_MISSION_LIMIT_HOURS game hours at most, 5 real minutes at x1, made to be done in RAID_MISSION_PAR_HOURS,
+// 3 real minutes; their table is the quickest times)
+enum class RaidKind { Timed, Endless, Custom, Mission };
+inline constexpr int RAID_KINDS = 4;
+inline constexpr int RAID_MISSION_LIMIT_HOURS = 10, RAID_MISSION_PAR_HOURS = 6;
+inline constexpr int RAID_CUSTOM_MOST_RAIDERS = 16, RAID_CUSTOM_MOST_BOMBS = 40, RAID_CUSTOM_MOST_HOURS = 72;
+
+// What a raid is: its kind, town, defenders, hours (0: no clock) and your raiders
+struct RaidSetup {
+    RaidKind kind = RaidKind::Timed;
+    unsigned seed = 1;
+    RaidDefenders defenders = RaidDefenders::Watch;
+    int hours = 12;
+    int bombers = 4, haulers = 4;   // RAID_MODE_BOMBERS, RAID_MODE_HAULERS
+    int bombs = 8, bigBombs = 4;    // each bomber's Bombs, and Mega and Omega Bombs (RAID_MODE_BOMBS, RAID_MODE_BIG_BOMBS)
+    int mission = -1;               // of RAID_MISSIONS
+    long long target = 0;           // the score that wins a mission
+};
+// The five missions: lang keys for the name and the brief, the town, who is home, raiders, and the score to reach
+struct RaidMission {
+    const char* nameKey;
+    const char* briefKey;
+    unsigned seed;
+    RaidDefenders defenders;
+    int bombers, haulers, bombs, bigBombs;
+    long long target;
+};
+inline constexpr int RAID_MISSION_COUNT = 5;
+extern const RaidMission RAID_MISSIONS[RAID_MISSION_COUNT];
+RaidSetup missionSetup(int mission);
+
 // Where the town goes and what its ground is, for a seed
 struct RaidTownLayout {
     unsigned seed = 0;
@@ -71,10 +104,14 @@ RaidTownStock placeRaidTown(World& w, Terrain& t, const RaidTownLayout& layout, 
 // A world resource: the raid under way, if any. Not saved (a raid is never saved).
 struct RaidModeState {
     bool on = false;
-    bool over = false;                // time is up: the score is final
+    bool over = false;                // time is up (or the raid was ended, or the mission won): the score is final
+    RaidSetup setup;
     unsigned seed = 0;
     RaidDefenders defenders = RaidDefenders::Watch;
-    int hours = 12;
+    int hours = 12;                   // 0: no clock (Endless)
+    double startClock = 0.0;          // the game clock at the start
+    double wonClock = 0.0;            // a mission: the game clock when its score was reached (0: not reached)
+    bool ended = false;               // Endless: ended by you
     int town = -1;                    // the town's faction
     double endClock = 0.0;            // the game clock (WorldClock seconds) at which it is over
     ObjectId barrel = NO_OBJECT;      // the Raider Barrel
@@ -88,9 +125,9 @@ struct RaidModeState {
 
 // Sets a raid out on a town already put down (placeRaidTown) for the faction `town`: everyone at war, your raiders, their Wagons and
 // the two barrels at home, the defenders, and the clock (now is the game clock, the raid's start)
-void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& layout, int town, RaidDefenders defenders, int hours, double now);
+void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& layout, int town, const RaidSetup& setup, double now);
 // Each step of a raid: the Raider Barrel's loot scored and taken out, who is down counted, the town's units kept awake and fed, the town
-// alarmed by a Bomb (Town awake), and the end
+// alarmed by a Bomb (Town awake), and the end: the clock run out, a mission's score reached, or (Endless) every raider down
 void raidModeSystem(World& w, double clock);
 // The Bombs yours still have: carried, and in your stores (the barrel at home, a Wagon)
 int raidBombsLeft(World& w);

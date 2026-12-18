@@ -160,7 +160,32 @@ RaidTownStock placeRaidTown(World& w, Terrain& t, const RaidTownLayout& L, int f
     return out;
 }
 
-void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town, RaidDefenders defenders, int hours, double now) {
+// Each a town of its own, harder as they go: the first two empty (wood, then stone and iron behind the doors), then the Watch, then
+// the town awake. The scores to reach are a few wooden barrels' worth of Iron Ingots (30 each) up to a Vault's
+const RaidMission RAID_MISSIONS[RAID_MISSION_COUNT] = {
+    { "UILABEL_RAID_MISSION_1", "UILABEL_RAID_MISSION_1_BRIEF", 11, RaidDefenders::Empty, 2, 2, 8, 0, 360 },
+    { "UILABEL_RAID_MISSION_2", "UILABEL_RAID_MISSION_2_BRIEF", 23, RaidDefenders::Empty, 2, 2, 4, 4, 720 },
+    { "UILABEL_RAID_MISSION_3", "UILABEL_RAID_MISSION_3_BRIEF", 37, RaidDefenders::Watch, 4, 2, 8, 2, 600 },
+    { "UILABEL_RAID_MISSION_4", "UILABEL_RAID_MISSION_4_BRIEF", 51, RaidDefenders::Watch, 4, 4, 8, 4, 1200 },
+    { "UILABEL_RAID_MISSION_5", "UILABEL_RAID_MISSION_5_BRIEF", 64, RaidDefenders::Awake, 4, 4, 8, 4, 1000 },
+};
+
+RaidSetup missionSetup(int mission) {
+    const RaidMission& m = RAID_MISSIONS[std::clamp(mission, 0, RAID_MISSION_COUNT - 1)];
+    RaidSetup s;
+    s.kind = RaidKind::Mission;
+    s.mission = std::clamp(mission, 0, RAID_MISSION_COUNT - 1);
+    s.seed = m.seed;
+    s.defenders = m.defenders;
+    s.hours = RAID_MISSION_LIMIT_HOURS;
+    s.bombers = m.bombers, s.haulers = m.haulers, s.bombs = m.bombs, s.bigBombs = m.bigBombs;
+    s.target = m.target;
+    return s;
+}
+
+void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town, const RaidSetup& setup, double now) {
+    const RaidDefenders defenders = setup.defenders;
+    const int hours = setup.kind == RaidKind::Endless ? 0 : std::max(1, setup.hours);
     w.resource<EveryoneAtWar>().on = true;   // before anyone is made: the town's units are made hostile to you
     w.resource<RaidState>() = RaidState{};
     w.resource<BombTally>() = BombTally{};
@@ -170,11 +195,13 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town
     RaidModeState& rm = w.resource<RaidModeState>();
     rm = RaidModeState{};
     rm.on = true;
+    rm.setup = setup;
     rm.seed = L.seed;
     rm.defenders = defenders;
     rm.hours = hours;
     rm.town = town;
-    rm.endClock = now + (double)hours * SECONDS_PER_HOUR;
+    rm.startClock = now;
+    rm.endClock = hours > 0 ? now + (double)hours * SECONDS_PER_HOUR : 1e300;
     rm.x0 = (float)L.x;
     rm.z0 = (float)L.z;
     rm.x1 = (float)(L.x + L.design.plan.w);
@@ -193,17 +220,28 @@ void startRaid(World& w, Terrain& t, Rng& rng, const RaidTownLayout& L, int town
     // Every kind of bomb: the Bombs, then the Mega and Omega Bombs (bombItems(), weakest first)
     const std::vector<int>& kinds = bombItems();
     if (Storage* st = w.get<Storage>(rm.bombBarrel)) {
-        for (int b : kinds) fillWith(*st, b, b == bombItem() ? RAID_MODE_SPARE_BOMBS : RAID_MODE_SPARE_BIG_BOMBS);
+        // The spares go with the raid's own load: the usual barrel for the usual load, none beside a mission's or a custom load of none
+        const bool usual = setup.kind == RaidKind::Timed || setup.kind == RaidKind::Endless;
+        for (int b : kinds) {
+            const int each = b == bombItem() ? setup.bombs : setup.bigBombs;
+            const int spare = usual ? (b == bombItem() ? RAID_MODE_SPARE_BOMBS : RAID_MODE_SPARE_BIG_BOMBS) : each * setup.bombers;
+            if (spare > 0) fillWith(*st, b, spare);
+        }
     }
-    for (int k = 0; k < RAID_MODE_BOMBERS + RAID_MODE_HAULERS; ++k) {
-        const bool hauler = k >= RAID_MODE_BOMBERS;
-        const int col = hauler ? k - RAID_MODE_BOMBERS : k;
-        const float x = hx - 3.0f + (float)col * 2.0f, z = hz + (hauler ? 3.0f : 1.0f);
+    const int bombers = std::clamp(setup.bombers, 0, RAID_CUSTOM_MOST_RAIDERS), haulers = std::clamp(setup.haulers, 0, RAID_CUSTOM_MOST_RAIDERS);
+    for (int k = 0; k < bombers + haulers; ++k) {
+        const bool hauler = k >= bombers;
+        const int col = hauler ? k - bombers : k;
+        // Rows of up to 8, bombers before, haulers behind with their Wagons
+        const float x = hx - 7.0f + (float)(col % 8) * 2.0f, z = hz + (hauler ? 4.0f + (float)(col / 8) * 4.0f : 1.0f - (float)(col / 8) * 1.5f);
         const ObjectId u = spawnUnit(w, t, rng, FACTION_PLAYER, x, z);
         if (u == NO_OBJECT) continue;
         if (!hauler) {
             if (Inventory* inv = w.get<Inventory>(u)) {
-                for (int b : kinds) addToInventory(*inv, b, b == bombItem() ? RAID_MODE_BOMBS : RAID_MODE_BIG_BOMBS);
+                for (int b : kinds) {
+                    const int n = b == bombItem() ? setup.bombs : setup.bigBombs;
+                    if (n > 0) addToInventory(*inv, b, n);
+                }
             }
         } else if (const ObjectId wagon = homeProp(w, t, PropKind::Wagon, x, z + 2.0f); wagon != NO_OBJECT) {
             startPushing(w, u, wagon);   // already holding it
@@ -277,4 +315,20 @@ void raidModeSystem(World& w, double clock) {
         if (aa.areas.empty()) aa.areas.push_back(AlarmArea{ rm.town, rm.x0, rm.z0, rm.x1, rm.z1 });
     }
     if (clock >= rm.endClock) rm.over = true;
+    // A mission is won the moment its score is reached
+    if (rm.setup.kind == RaidKind::Mission && rm.setup.target > 0 && rm.score >= rm.setup.target) {
+        rm.wonClock = clock;
+        rm.over = true;
+    }
+    // Endless: over once every raider is down (out cold or dead)
+    if (rm.hours == 0) {
+        bool anyUp = false, any = false;
+        for (ObjectId u : w.view<Entity, Faction>()) {
+            if (w.get<Faction>(u)->id != FACTION_PLAYER) continue;
+            any = true;
+            anyUp = anyUp || !outCold(w, u);
+        }
+        if (any && !anyUp) rm.over = true;
+    }
+    if (rm.ended) rm.over = true;
 }

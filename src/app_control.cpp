@@ -237,18 +237,43 @@ std::string App::controlCommand(const std::string& line) {
     }
     if (verb == "storyreport") return storyReport();
     if (verb == "raid") {
-        // raid [town] [empty|watch|awake] [12|24|48]: starts Raid Mode on that town (the raid test's town, watched, half a day by default)
+        // raid [town] [empty|watch|awake] [hours]: starts Raid Mode on that town (the raid test's town, watched, half a day by default);
+        // hours 0 is Endless. raid mission <1-5>: that mission. raid end: ends a raid (as its End Raid button)
         std::string townWord, who, hoursWord;
         words >> townWord >> who >> hoursWord;
+        if (townWord == "end") {
+            RaidModeState& rm = world.resource<RaidModeState>();
+            if (!rm.on) return "no raid";
+            rm.ended = true;
+            return "ending the raid";
+        }
+        debugRoom = DebugRoom{};
+        if (townWord == "mission") {
+            const int n = std::atoi(who.c_str());
+            if (n < 1 || n > RAID_MISSION_COUNT) return "raid mission needs 1 to " + std::to_string(RAID_MISSION_COUNT);
+            if (!startRaidMode(missionSetup(n - 1))) return "the raid did not start";
+            return raidReport();
+        }
         const unsigned town = townWord.empty() ? RAID_TOWN_TEST_SEED : (unsigned)std::strtoul(townWord.c_str(), nullptr, 10);
         if (town == 0) return "raid needs a town number above 0";
-        const int defenders = who == "empty" ? 0 : who == "awake" ? 2 : 1;
-        const int hours = hoursWord == "48" ? 2 : hoursWord == "24" ? 1 : 0;
-        debugRoom = DebugRoom{};
-        if (!startRaidMode(town, defenders, hours)) return "the raid did not start";
+        RaidSetup setup;
+        setup.seed = town;
+        setup.defenders = who == "empty" ? RaidDefenders::Empty : who == "awake" ? RaidDefenders::Awake : RaidDefenders::Watch;
+        setup.hours = hoursWord.empty() ? 12 : std::atoi(hoursWord.c_str());
+        if (setup.hours <= 0) setup.kind = RaidKind::Endless, setup.hours = 0;
+        if (!startRaidMode(setup)) return "the raid did not start";
         return raidReport();
     }
     if (verb == "raidreport") return raidReport();
+    // raidmenu [timed|endless|custom|missions]: the Raid screen, on that tab (for pictures of it)
+    if (verb == "raidmenu") {
+        std::string tab;
+        words >> tab;
+        if (gameActive) return "leave the game first";
+        openRaidMenu();
+        raidUi.kind = tab == "endless" ? 1 : tab == "custom" ? 2 : tab == "missions" ? 3 : 0;
+        return "raid menu, tab " + std::to_string(raidUi.kind);
+    }
     // save <name> / load <name>: the game saved to, or loaded from, saves/<name>.sav, as the Save and Load windows do
     if (verb == "save" || verb == "load") {
         std::string name;
