@@ -48,3 +48,11 @@ struct DiplomatTalk {
 void diplomatEvent(World& w, DiplomatEvent event, int caller, int responder);
 // The language keys of an event's two lines (DIPLOMAT_<EVENT>_CALL, _RESPONSE)
 const char* diplomatEventKey(DiplomatEvent event);
+
+// A diplomat's line with its names marked: CHAT_MARK_ON starts a name (a person, place, faction or item), CHAT_MARK_OFF ends it, so the
+// banner shows them in a color of their own. Made from a language key whose {0} is the faction spoken to (name). Marked are {0}, whatever
+// the text marks with <h>...</h> (places, items), and every faction's name, its short name (COLORNAME_<color>) and every diplomat's name,
+// in whatever language. diplomatPlain is the line with the marks taken out, for the Diplomats tab's log.
+inline constexpr char CHAT_MARK_ON = '\x01', CHAT_MARK_OFF = '\x02';
+std::string diplomatLine(const std::string& key, const std::string& name);
+std::string diplomatPlain(const std::string& text);

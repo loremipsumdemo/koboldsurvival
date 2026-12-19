@@ -2193,7 +2193,8 @@ bool startBuildStep(World& w, Terrain& t, ObjectId u, Behaviors& b, BehaviorRule
     // Corners first: a wall or door with walls or doors (planned or built) beside it both across and along. Finished
     // before the walls either side of it, it never shuts a unit into its tile, as only a unit on a piece's own tile holds
     // it up. Nearest first among the corners, then among the rest.
-    const BuildingMap pieces = buildingMap(w);
+    const BuildingMap& pieces = cachedBuildingMap(w);   // read only in the loop below, before anything is changed (a fresh copy here
+                                                        // for every unit looking for work was a third of a big map's step at x8)
     auto corner = [&](ObjectId e) {
         const PropInfo* info = infoOf(w, e);
         if (!info || !(info->wallRule || info->door)) return false;

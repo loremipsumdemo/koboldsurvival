@@ -449,8 +449,8 @@ void App::updateStoryLines() {
         dm.responder = say.responder;
         dm.callerDiplomat = a;
         dm.responderDiplomat = b;
-        dm.call = langf(say.call, { factionName(say.responder) });
-        dm.response = langf(say.response, { factionName(say.caller) });
+        dm.call = diplomatLine(say.call, factionName(say.responder));
+        dm.response = diplomatLine(say.response, factionName(say.caller));
         diplomatMemory.push_back(dm);
         const int index = (int)diplomatMemory.size() - 1;
         auto addLine = [&](const std::string& text, Tint tint) {
@@ -461,8 +461,8 @@ void App::updateStoryLines() {
             gameLog.diplomats.push_back(ln);
         };
         addLine(langf("UILABEL_STORY_LINE", { m ? lang(m->titleKey) : std::string() }), Tint::Green);
-        addLine(nameOf(a) + ": " + dm.call, Tint::Gray);
-        addLine(nameOf(b) + ": " + dm.response, Tint::Gray);
+        addLine(nameOf(a) + ": " + diplomatPlain(dm.call), Tint::Gray);
+        addLine(nameOf(b) + ": " + diplomatPlain(dm.response), Tint::Gray);
         // A story line is always shown, whatever the setting for the diplomats' other talk
         const bool callerRight = dm.caller == FACTION_PLAYER;
         diplomatChat.queue.push_back({ dm.callerDiplomat, dm.caller, callerRight, dm.call, false });

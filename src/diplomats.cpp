@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <sstream>
 #include "factions.h"
+#include "language.h"
 #include "mobs.h"
 
 namespace {
@@ -118,7 +119,56 @@ const char* diplomatEventKey(DiplomatEvent event) {
     case DiplomatEvent::Trespass: return "DIPLOMAT_TRESPASS";
     case DiplomatEvent::Damage: return "DIPLOMAT_DAMAGE";
     case DiplomatEvent::Caged: return "DIPLOMAT_CAGED";
-    case DiplomatEvent::Idle: return "DIPLOMAT_IDLE1";
     default: return "DIPLOMAT_RAID";
     }
+}
+
+namespace {
+void replaceAll(std::string& s, const std::string& from, const std::string& to) {
+    for (size_t at = s.find(from); at != std::string::npos; at = s.find(from, at + to.size())) s.replace(at, from.size(), to);
+}
+bool asciiLetter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+}
+
+std::string diplomatLine(const std::string& key, const std::string& name) {
+    std::string t = langf(key, { std::string(1, CHAT_MARK_ON) + name + CHAT_MARK_OFF });
+    replaceAll(t, "<h>", std::string(1, CHAT_MARK_ON));
+    replaceAll(t, "</h>", std::string(1, CHAT_MARK_OFF));
+    // The names the game knows, the longest first so "Jade Faction" is marked whole before "Jade"
+    std::vector<std::string> names;
+    for (const FactionDef& f : factions()) {
+        if (f.nameKey.empty() || f.number > 0) continue;
+        names.push_back(lang(f.nameKey));
+        if (f.nameKey.rfind("FACTION_", 0) == 0) {
+            const std::string shortKey = "COLORNAME_" + f.nameKey.substr(8);
+            const std::string shortName = lang(shortKey);
+            if (shortName != shortKey) names.push_back(shortName);
+        }
+    }
+    for (const DiplomatInfo& d : diplomats()) names.push_back(lang(d.nameKey));
+    std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) { return a.size() > b.size(); });
+    for (const std::string& n : names) {
+        if (n.size() < 2) continue;
+        for (size_t at = t.find(n); at != std::string::npos; at = t.find(n, at + 1)) {
+            // Not inside a name already marked, and in English not part of a longer word
+            int depth = 0;
+            for (size_t i = 0; i < at; ++i) depth += t[i] == CHAT_MARK_ON ? 1 : t[i] == CHAT_MARK_OFF ? -1 : 0;
+            if (depth > 0) continue;
+            const size_t end = at + n.size();
+            if ((at > 0 && asciiLetter(t[at - 1]) && asciiLetter(n.front())) || (end < t.size() && asciiLetter(t[end]) && asciiLetter(n.back()))) continue;
+            t.insert(end, 1, CHAT_MARK_OFF);
+            t.insert(at, 1, CHAT_MARK_ON);
+            at = end + 1;
+        }
+    }
+    return t;
+}
+
+std::string diplomatPlain(const std::string& text) {
+    std::string out;
+    out.reserve(text.size());
+    for (char c : text) {
+        if (c != CHAT_MARK_ON && c != CHAT_MARK_OFF) out += c;
+    }
+    return out;
 }

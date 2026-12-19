@@ -784,8 +784,6 @@ struct App : AppSession {
     void queueDiplomatChat(const DiplomatMemory& m, bool replay);
     // Remembers and queues one call and response, given the language key they begin with (DIPLOMAT_RAID: _CALL, _RESPONSE, _TRIGGER)
     void diplomatSpeak(DiplomatEvent event, int caller, int responder, const std::string& base);
-    double diplomatQuietSince = -1.0;   // the game clock when something last happened between factions (-1: not yet)
-    int diplomatQuietStage = 0;          // how many times it has been quiet long enough for the diplomats to talk of it
     void replayDiplomatEvent(int index);
     struct DiplomatChat {
         std::deque<ChatLine> queue, history;   // waiting to be shown; the last ten shown

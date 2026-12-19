@@ -2510,16 +2510,16 @@ UILABEL_DIPLOMAT_OF	Diplomat of {0}
 UILABEL_SEE_DIPLOMAT	See Diplomat
 UILABEL_DIPLOMAT_DIALOGUE	Diplomat Dialogue
 UILABEL_ALL_DIPLOMATS	All Diplomats
-DIPLOMAT_RAID_CALL	We raid {0} tonight. Evacuate or don't, it changes nothing.
-DIPLOMAT_RAID_RESPONSE	Bring it on, {0}. We've been waiting for you to muster the courage.
-DIPLOMAT_HOSTILE_CALL	{0}, you have crossed us for the last time. We will not ask politely again.
-DIPLOMAT_HOSTILE_RESPONSE	Then meet us in the field, {0}. We will not be the ones to flinch.
-DIPLOMAT_ALLIED_CALL	{0}, our banners stand beside yours from this day.
-DIPLOMAT_ALLIED_RESPONSE	And ours beside yours, {0}. May this alliance outlast every war.
-DIPLOMAT_TRADE_CALL	{0}, a fair trade fills both our granaries.
-DIPLOMAT_TRADE_RESPONSE	Fair dealing is the root of peace, {0}. Come again.
-DIPLOMAT_RESCUE_CALL	Your wounded rest safe in our beds, {0}. Consider it a courtesy.
-DIPLOMAT_RESCUE_RESPONSE	We will remember this kindness, {0}.
+DIPLOMAT_RAID_CALL	We come for your stores tonight, {0}. Bar your doors.
+DIPLOMAT_RAID_RESPONSE	Come and try, {0}. Our gates are ready.
+DIPLOMAT_HOSTILE_CALL	{0}, you have crossed us once too often. This means war.
+DIPLOMAT_HOSTILE_RESPONSE	So be it, {0}. We will not be the first to break.
+DIPLOMAT_ALLIED_CALL	{0}, from today our banners fly together.
+DIPLOMAT_ALLIED_RESPONSE	Together, {0}. May this friendship outlast every war.
+DIPLOMAT_TRADE_CALL	A fair trade, {0}. Both our stores are fuller for it.
+DIPLOMAT_TRADE_RESPONSE	Fair dealing keeps the peace, {0}. Come back soon.
+DIPLOMAT_RESCUE_CALL	Your wounded rest safe in our <h>Beds</h>, {0}.
+DIPLOMAT_RESCUE_RESPONSE	We won't forget this kindness, {0}.
 UILABEL_DIPLOMAT_REPLAY	(Replay)
 UILABEL_DIPLOMAT_REPLAY_TIP	Play this dialogue again
 DIPLOMAT_RAID_TRIGGER	Raid: {0} is raiding {1}
@@ -2527,66 +2527,41 @@ DIPLOMAT_HOSTILE_TRIGGER	Hostile: {0} has turned against {1}
 DIPLOMAT_ALLIED_TRIGGER	Allied: {0} has allied with {1}
 DIPLOMAT_TRADE_TRIGGER	Trade: {0} traded with {1}
 DIPLOMAT_RESCUE_TRIGGER	Rescue: {0} took in a unit of {1}
-DIPLOMAT_ATTACK_CALL	{0}, you struck first. Remember that when the dust settles.
-DIPLOMAT_ATTACK_RESPONSE	We strike only what threatens us, {0}. Look to your own.
+DIPLOMAT_ATTACK_CALL	{0}, you struck first. Remember that.
+DIPLOMAT_ATTACK_RESPONSE	We only strike at threats, {0}. Look to yourselves.
 DIPLOMAT_ATTACK_TRIGGER	Attack: {0} attacked {1}
-DIPLOMAT_KILL_CALL	One of yours has fallen, {0}. Let it be a lesson.
-DIPLOMAT_KILL_RESPONSE	You will answer for that, {0}. Blood for blood.
+DIPLOMAT_KILL_CALL	One of yours has fallen, {0}. Learn from it.
+DIPLOMAT_KILL_RESPONSE	You will pay for that, {0}.
 DIPLOMAT_KILL_TRIGGER	Kill: {0} killed a unit of {1}
-DIPLOMAT_TRESPASS_CALL	Your people wander our land, {0}. Turn them back, or we will.
-DIPLOMAT_TRESPASS_RESPONSE	We go where we please, {0}. Your borders do not bind us.
+DIPLOMAT_TRESPASS_CALL	Your people are on our land, {0}. Call them back, or we will.
+DIPLOMAT_TRESPASS_RESPONSE	We walk where we like, {0}. Your borders don't stop us.
 DIPLOMAT_TRESPASS_TRIGGER	Trespass: {1} is on {0}'s land
-DIPLOMAT_DAMAGE_CALL	Your walls will not hold, {0}. Every door has a breaking point.
-DIPLOMAT_DAMAGE_RESPONSE	Break all you like, {0}. We will rebuild them stronger.
+DIPLOMAT_DAMAGE_CALL	Your walls won't hold, {0}. Every door breaks in the end.
+DIPLOMAT_DAMAGE_RESPONSE	Break what you like, {0}. We'll build it back stronger.
 DIPLOMAT_DAMAGE_TRIGGER	Damage: {0} is breaking {1}'s buildings
-DIPLOMAT_CAGED_CALL	Your fighter sits in our cage, {0}. Decide what they are worth.
-DIPLOMAT_CAGED_RESPONSE	Harm them and we will burn every cage you own, {0}. Name your price.
+DIPLOMAT_CAGED_CALL	Your fighter sits in our <h>Prisoner Cage</h>, {0}. What are they worth to you?
+DIPLOMAT_CAGED_RESPONSE	Hurt them and you will answer for it, {0}. Name your price.
 DIPLOMAT_CAGED_TRIGGER	Caged: {0} caged a unit of {1}
-DIPLOMAT_IDLE1_CALL	It's quiet, {0}. Too quiet for my taste.
-DIPLOMAT_IDLE1_RESPONSE	Enjoy it while it lasts, {0}. Quiet never keeps.
-DIPLOMAT_IDLE1_TRIGGER	Quiet for 1 hour: {0} and {1} pass the time
-DIPLOMAT_IDLE2_CALL	{0}, a lull like this gives me time to wonder what you're plotting.
-DIPLOMAT_IDLE2_RESPONSE	Only the harvest, {0}. And perhaps a little mischief.
-DIPLOMAT_IDLE2_TRIGGER	Quiet for 2 hours: {0} and {1} pass the time
-DIPLOMAT_IDLE3_CALL	Do you suppose the war has forgotten us, {0}?
-DIPLOMAT_IDLE3_RESPONSE	War forgets no one, {0}. It only takes its time.
-DIPLOMAT_IDLE3_TRIGGER	Quiet for 4 hours: {0} and {1} pass the time
-DIPLOMAT_IDLE4_CALL	{0}, the longer the silence, the sharper the knives.
-DIPLOMAT_IDLE4_RESPONSE	Then let the whetstones sing, {0}. We are ready.
-DIPLOMAT_IDLE4_TRIGGER	Quiet for 8 hours: {0} and {1} pass the time
-DIPLOMAT_IDLE5_CALL	Sixteen hours of peace, {0}. Whatever shall we do with it?
-DIPLOMAT_IDLE5_RESPONSE	Rest, {0}, and keep one eye open.
-DIPLOMAT_IDLE5_TRIGGER	Quiet for 16 hours or more: {0} and {1} pass the time
-DIPLOMAT_RAID_CALL_2	{0}, we have come for your stores. Hand over what you can and run.
-DIPLOMAT_RAID_RESPONSE_2	You will find the cupboards bare and the dogs hungry, {0}. Come closer.
-DIPLOMAT_HOSTILE_CALL_2	Our patience with you is spent, {0}. Consider this the end of courtesy.
-DIPLOMAT_HOSTILE_RESPONSE_2	Courtesy was always optional, {0}. We prefer steel.
-DIPLOMAT_ALLIED_CALL_2	A friend's banner is worth ten armies, {0}. Let us fly them together.
+DIPLOMAT_RAID_CALL_2	We've come for your stores, {0}. Hand them over and nobody gets hurt.
+DIPLOMAT_RAID_RESPONSE_2	Our stores are empty and our spears are sharp, {0}. Come closer.
+DIPLOMAT_HOSTILE_CALL_2	Our patience has run out, {0}. No more courtesy.
+DIPLOMAT_HOSTILE_RESPONSE_2	We never needed it, {0}. Steel speaks plainer.
+DIPLOMAT_ALLIED_CALL_2	A true friend is worth ten armies, {0}. Let us stand as one.
 DIPLOMAT_ALLIED_RESPONSE_2	Gladly, {0}. May our fires never go out.
-DIPLOMAT_TRADE_CALL_2	Coin and goods change hands, {0}, and neither of us bleeds for it.
-DIPLOMAT_TRADE_RESPONSE_2	The best bargain of the season, {0}. Don't be a stranger.
-DIPLOMAT_RESCUE_CALL_2	We found your fallen one and gave them a bed, {0}. No strings attached.
-DIPLOMAT_RESCUE_RESPONSE_2	Then we owe you, {0}. We keep our debts.
-DIPLOMAT_ATTACK_CALL_2	Your blade has spoken, {0}. Ours will answer.
-DIPLOMAT_ATTACK_RESPONSE_2	Let it speak, {0}. It will say nothing you like.
-DIPLOMAT_KILL_CALL_2	Another of yours is gone, {0}. The field takes what it will.
-DIPLOMAT_KILL_RESPONSE_2	The field will take more from you before this is done, {0}.
-DIPLOMAT_TRESPASS_CALL_2	This is our ground, {0}. Your people are not welcome on it.
-DIPLOMAT_TRESPASS_RESPONSE_2	Ground belongs to whoever stands on it, {0}.
-DIPLOMAT_DAMAGE_CALL_2	Doors and walls are only wood and stone, {0}, and we are fond of breaking both.
-DIPLOMAT_DAMAGE_RESPONSE_2	Then we will build with iron next time, {0}.
-DIPLOMAT_CAGED_CALL_2	Your soldier is safe in our care, {0}, for as long as you behave.
-DIPLOMAT_CAGED_RESPONSE_2	Safe is a strong word for a cage, {0}. Let them go.
-DIPLOMAT_IDLE1_CALL_2	Not a sound out there, {0}. I almost miss the shouting.
-DIPLOMAT_IDLE1_RESPONSE_2	Give it time, {0}. The shouting always returns.
-DIPLOMAT_IDLE2_CALL_2	Two hours of calm, {0}. I counted.
-DIPLOMAT_IDLE2_RESPONSE_2	Of course you did, {0}. You count everything.
-DIPLOMAT_IDLE3_CALL_2	{0}, do you ever wonder who we would be without the quarrel?
-DIPLOMAT_IDLE3_RESPONSE_2	Quieter, {0}. And a good deal poorer for it.
-DIPLOMAT_IDLE4_CALL_2	Eight hours without a single clash, {0}. The scouts must be asleep.
-DIPLOMAT_IDLE4_RESPONSE_2	Or plotting, {0}. Never rule out plotting.
-DIPLOMAT_IDLE5_CALL_2	{0}, this peace has gone on so long I have started to trust it.
-DIPLOMAT_IDLE5_RESPONSE_2	Don't, {0}. Trust is how every good war begins.
+DIPLOMAT_TRADE_CALL_2	Goods change hands, {0}, and nobody bleeds for it.
+DIPLOMAT_TRADE_RESPONSE_2	A good bargain, {0}. Don't be a stranger.
+DIPLOMAT_RESCUE_CALL_2	We found your fallen fighter and gave them a <h>Bed</h>, {0}. No charge.
+DIPLOMAT_RESCUE_RESPONSE_2	Then we owe you, {0}. We always pay our debts.
+DIPLOMAT_ATTACK_CALL_2	Your blades have spoken, {0}. Ours will answer.
+DIPLOMAT_ATTACK_RESPONSE_2	Let them, {0}. You won't like what they say.
+DIPLOMAT_KILL_CALL_2	Another of yours is gone, {0}.
+DIPLOMAT_KILL_RESPONSE_2	You will lose more before this ends, {0}.
+DIPLOMAT_TRESPASS_CALL_2	This is our ground, {0}. Your people are not welcome here.
+DIPLOMAT_TRESPASS_RESPONSE_2	Ground belongs to whoever holds it, {0}.
+DIPLOMAT_DAMAGE_CALL_2	<h>Wood</h> and <h>Stone</h> break easily, {0}. We'll break them all.
+DIPLOMAT_DAMAGE_RESPONSE_2	Then next time we build with <h>Iron</h>, {0}.
+DIPLOMAT_CAGED_CALL_2	Your fighter is safe with us, {0}, as long as you behave.
+DIPLOMAT_CAGED_RESPONSE_2	Nobody is safe in a <h>Prisoner Cage</h>, {0}. Let them go.
 
 # ----------------------------------------------------------------------
 # Raid Mode

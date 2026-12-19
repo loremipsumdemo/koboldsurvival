@@ -13,6 +13,7 @@ RGBA diplomatTintOf(const FactionColor& c, float k, float a) {
 }
 
 namespace {
+constexpr Uint64 CHAT_TYPE_MS = 1500;     // a line types out, first letter to last, over this long however long it is and in any language
 constexpr Uint64 CHAT_STEP_MS = 4000;     // a line has been up this long before the next comes, and the banner fades this long after the last
 constexpr double CHAT_SAME_SECONDS = 3600.0;   // game time: the same event between the same two factions (either way round) is spoken of once an hour
 constexpr size_t CHAT_KEEP = 10;          // the lines waiting to be shown (more than that and the oldest are let go)
@@ -139,8 +140,8 @@ void App::diplomatSpeak(DiplomatEvent event, int caller, int responder, const st
     // One of two versions of the pair (_CALL and _RESPONSE, or _CALL_2 and _RESPONSE_2), kept as said so that a replay says the same
     static Rng pick{ std::mt19937(0x7a7c0de5u) };
     const std::string v = pick.range(0, 1) == 0 ? "" : "_2";
-    m.call = langf(base + "_CALL" + v, { factionName(responder) });
-    m.response = langf(base + "_RESPONSE" + v, { factionName(caller) });
+    m.call = diplomatLine(base + "_CALL" + v, factionName(responder));
+    m.response = diplomatLine(base + "_RESPONSE" + v, factionName(caller));
     diplomatMemory.push_back(m);
     const int index = (int)diplomatMemory.size() - 1;
     // The Diplomats tab: what happened, then what each said
@@ -155,8 +156,8 @@ void App::diplomatSpeak(DiplomatEvent event, int caller, int responder, const st
     };
     const bool good = event == DiplomatEvent::Allied || event == DiplomatEvent::Trade || event == DiplomatEvent::Rescue;
     addLine(langf(base + "_TRIGGER", { factionName(caller), factionName(responder) }), event == DiplomatEvent::Idle ? Tint::Gray : good ? Tint::Green : Tint::Red);
-    addLine(nameOf(a) + ": " + m.call, Tint::Gray);
-    addLine(nameOf(b) + ": " + m.response, Tint::Gray);
+    addLine(nameOf(a) + ": " + diplomatPlain(m.call), Tint::Gray);
+    addLine(nameOf(b) + ": " + diplomatPlain(m.response), Tint::Gray);
     // The last 500 messages are kept (each event is its trigger and two messages: three lines)
     while (gameLog.diplomats.size() > DIPLOMAT_KEEP_MESSAGES / 2 * 3) gameLog.diplomats.erase(gameLog.diplomats.begin(), gameLog.diplomats.begin() + 3);
     if (settings.diplomatDialogue) queueDiplomatChat(m, false);
@@ -179,32 +180,10 @@ void App::updateDiplomatChat() {
         if (seen != diplomatChat.last.end() && gs.clockSeconds >= seen->second && gs.clockSeconds - seen->second < CHAT_SAME_SECONDS) continue;
         diplomatChat.last[key] = gs.clockSeconds;
         diplomatSpeak(c.event, c.caller, c.responder, diplomatEventKey(c.event));
-        diplomatQuietSince = gs.clockSeconds;
-        diplomatQuietStage = 0;
     }
     // A Story Mode mission's own lines, as the mission says them
     updateStoryLines();
-    // Nothing between factions for 1, 2, 4, 8, then 16 hours (and every 16 after): two diplomats, picked at random, pass the time.
-    // Not in a Story Mode mission, where the diplomats speak only of the story.
-    if (world.resource<StoryState>().mission == 0) {
-        if (diplomatQuietSince < 0.0 || gs.clockSeconds < diplomatQuietSince) {
-            diplomatQuietSince = gs.clockSeconds;
-            diplomatQuietStage = 0;
-        }
-        static const double QUIET_HOURS[5] = { 1.0, 2.0, 4.0, 8.0, 16.0 };
-        const double need = diplomatQuietStage < 5 ? QUIET_HOURS[diplomatQuietStage] : 16.0 * (diplomatQuietStage - 3);
-        if ((gs.clockSeconds - diplomatQuietSince) / 3600.0 >= need) {
-            std::vector<int> talkers;
-            for (const auto& [faction, diplomat] : world.resource<Diplomats>().byFaction) talkers.push_back(faction);
-            if (talkers.size() >= 2) {
-                const int i = rng.range(0, (int)talkers.size() - 1);
-                int j = rng.range(0, (int)talkers.size() - 2);
-                if (j >= i) ++j;
-                diplomatSpeak(DiplomatEvent::Idle, talkers[(size_t)i], talkers[(size_t)j], "DIPLOMAT_IDLE" + std::to_string(std::min(diplomatQuietStage, 4) + 1));
-            }
-            ++diplomatQuietStage;
-        }
-    }
+    // No chatter when nothing happens between factions (the owner took out the "It's quiet" lines): diplomats speak only of events
     cues.clear();
     while (diplomatChat.queue.size() > CHAT_KEEP) diplomatChat.queue.pop_front();
     if (!settings.diplomatDialogue) {
@@ -318,9 +297,53 @@ void App::drawDiplomatChat() {
         float ty = y + 7.0f * s;
         say(renderer.fitListText(ln.replay ? name + " " + lang("UILABEL_DIPLOMAT_REPLAY") : name, textW), tx, ty, gold);
         ty += textH;
-        for (const std::string& t : renderer.wrapListText(ln.text, textW)) {
+        // The marks taken out (diplomats.h): which bytes are a name, shown in a color of their own
+        std::string plain;
+        std::vector<char> named;
+        {
+            bool on = false;
+            for (char c : ln.text) {
+                if (c == CHAT_MARK_ON || c == CHAT_MARK_OFF) {
+                    on = c == CHAT_MARK_ON;
+                    continue;
+                }
+                plain += c;
+                named.push_back(on ? 1 : 0);
+            }
+        }
+        // Typed out: the share of the letters (not bytes, so Chinese types at the pace of English) the time since it came up allows
+        size_t letters = 0;
+        for (char c : plain) letters += ((unsigned char)c & 0xC0) != 0x80 ? 1 : 0;
+        const Uint64 since = diplomatChat.clock >= ln.shownAt ? diplomatChat.clock - ln.shownAt : 0;
+        const size_t typedLetters = ln.exiting || since >= CHAT_TYPE_MS ? letters : (size_t)((double)letters * (double)since / (double)CHAT_TYPE_MS);
+        size_t typedBytes = plain.size();
+        for (size_t i = 0, n = 0; i < plain.size(); ++i) {
+            if (((unsigned char)plain[i] & 0xC0) == 0x80) continue;
+            if (n++ == typedLetters) {
+                typedBytes = i;
+                break;
+            }
+        }
+        const RGBA nameTint{ 0.55f * k, 0.9f * k, 1.0f * k, a };
+        size_t cursor = 0;   // where in plain the next wrapped row starts (rows are pieces of it in order; the spaces between are dropped)
+        for (const std::string& t : renderer.wrapListText(plain, textW)) {
             if (ty + textH > y + rowH) break;
-            say(t, tx, ty, white);
+            size_t at = plain.find(t, cursor);
+            if (at == std::string::npos) at = cursor;
+            cursor = at + t.size();
+            if (at >= typedBytes) break;
+            const size_t shownEnd = std::min(at + t.size(), typedBytes);
+            // In runs of plain words and names
+            float x = tx;
+            for (size_t i = at; i < shownEnd;) {
+                const char kind = i < named.size() ? named[i] : 0;
+                size_t j = i;
+                while (j < shownEnd && (j < named.size() ? named[j] : 0) == kind) ++j;
+                const std::string run = plain.substr(i, j - i);
+                say(run, x, ty, kind ? nameTint : white);
+                x += renderer.listTextWidth(run);
+                i = j;
+            }
             ty += textH;
         }
     }
