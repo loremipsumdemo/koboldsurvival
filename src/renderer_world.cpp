@@ -303,6 +303,43 @@ void Renderer::drawActionCrystal(const Camera& cam, const Terrain& t, float x, f
     drawColorTris(crystal, cam.viewProj((float)winW / (float)winH));
 }
 
+void Renderer::drawLightPillar(const Camera& cam, const Terrain& t, float x, float z, float alpha, int winW, int winH) {
+    if (alpha <= 0.0f) return;
+    const float gy = t.heightAt(x, z) - 0.5f;
+    constexpr int SIDES = 16, BANDS = 8;
+    constexpr float HEIGHT = 140.0f;
+    Batch beam;
+    // Three shells, wide and faint to narrow and white; each brightest at the ground and gone at the top. Added light, so they glow
+    struct Shell { float r0, r1; RGBA c; };
+    const Shell shells[3] = { { 3.2f, 4.2f, RGBA{ 1.0f, 0.80f, 0.35f, 0.22f } }, { 1.8f, 2.2f, RGBA{ 1.0f, 0.90f, 0.55f, 0.40f } },
+                              { 0.7f, 0.8f, RGBA{ 1.0f, 1.0f, 0.90f, 0.75f } } };
+    for (const Shell& sh : shells) {
+        for (int b = 0; b < BANDS; ++b) {
+            const float f0 = (float)b / BANDS, f1 = (float)(b + 1) / BANDS;
+            const float y0 = gy + HEIGHT * f0 * f0, y1 = gy + HEIGHT * f1 * f1;   // short bands low down, where it is brightest
+            const float r0 = sh.r0 + (sh.r1 - sh.r0) * f0, r1 = sh.r0 + (sh.r1 - sh.r0) * f1;
+            RGBA c0 = sh.c, c1 = sh.c;
+            c0.a *= alpha * (1.0f - f0);
+            c1.a *= alpha * (1.0f - f1);
+            for (int i = 0; i < SIDES; ++i) {
+                const float a0 = 6.2831853f * (float)i / SIDES, a1 = 6.2831853f * (float)(i + 1) / SIDES;
+                const V3 p00{ x + std::cos(a0) * r0, y0, z + std::sin(a0) * r0 }, p10{ x + std::cos(a1) * r0, y0, z + std::sin(a1) * r0 };
+                const V3 p01{ x + std::cos(a0) * r1, y1, z + std::sin(a0) * r1 }, p11{ x + std::cos(a1) * r1, y1, z + std::sin(a1) * r1 };
+                beam.tri(p00, p10, p11, c0);
+                beam.tri(p00, p11, p01, c1);
+            }
+        }
+    }
+    const GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    glDepthMask(GL_FALSE);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+    glDisable(GL_CULL_FACE);
+    drawColorTris(beam, cam.viewProj((float)winW / (float)winH));
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_TRUE);
+    if (cull) glEnable(GL_CULL_FACE);
+}
+
 void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Selection& sel,
                          const std::vector<HudEntry>& hud, int winW, int winH) {
     PROFILE_LAPS(lap);

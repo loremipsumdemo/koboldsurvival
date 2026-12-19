@@ -463,6 +463,14 @@ def hit():
     return mix((0.0, thud(145.0, 0.19, 65.0, 0.05)), (0.0, filt(fall(noise(0.09), 0.016), 2300.0, 0.7, 'bp'), 0.95), (0.0, wood(480.0, 0.06, 0.012), 0.25))
 
 
+def fuse():
+    # A lit Bomb's fuse burning (played each second until it goes off): a fluttering hiss with little sparks spitting from it
+    hiss = filt(noise(0.95), (5200.0, 4300.0), 1.4, 'bp')
+    flutter = 0.75 + 0.25 * np.sin(np.linspace(0.0, 2.0 * np.pi * 11.0, len(hiss)))
+    hiss = swell(hiss * flutter, 0.1, 0.5)
+    return mix((0.0, hiss), (0.0, crackle(0.9, 38.0, 3800.0), 0.7))
+
+
 def hit_wood():
     # A wooden building piece struck: a heavy hollow knock and a splinter
     return mix((0.0, wood(260.0, 0.22, 0.05)), (0.0, thud(110.0, 0.18, 60.0, 0.05), 0.6), (0.02, crackle(0.14, 90.0, 3400.0), 0.4))
@@ -621,6 +629,7 @@ SOUNDS = {
     'HitStone': (hit_stone, -10),
     'HitMetal': (hit_metal, -11),
     'HitCrystal': (hit_crystal, -13),
+    'Fuse': (fuse, -16),
 }
 
 # Keys in data/sfx.txt whose files are recordings, made outside this script (a Bomb's explosions: a base and a material layer mixed)

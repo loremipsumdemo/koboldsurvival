@@ -196,6 +196,7 @@ std::vector<RowSpec> graphicsRows(const GameSettings& s, const DisplayInfo& d) {
     rows.push_back(makeToggle(RowId::Clouds, lang("UILABEL_CLOUDS"), s.clouds));
     rows.push_back(makeToggle(RowId::CloudShadows, lang("UILABEL_CLOUD_SHADOWS"), s.cloudShadows));
     rows.push_back(makeToggle(RowId::VariedSurfaces, lang("UILABEL_VARIED_SURFACES"), s.variedSurfaces));
+    rows.push_back(makeToggle(RowId::ScreenShake, lang("UILABEL_SCREEN_SHAKE"), s.screenShake));
     rows.push_back(makeToggle(RowId::ShowFps, lang("UILABEL_SHOW_FPS"), s.showFps));
     rows.push_back(makeToggle(RowId::DebugLogging, lang("UILABEL_DEBUG_LOGGING"), s.debugLogging));
     return rows;
@@ -532,6 +533,9 @@ SettingsChange setRowOn(RowId id, bool on, GameSettings& s) {
         break;
     case RowId::EdgeScroll:
         s.edgeScroll = on;
+        break;
+    case RowId::ScreenShake:
+        s.screenShake = on;
         break;
     case RowId::ConversationPause:
         s.conversationPause = on;

@@ -28,7 +28,7 @@ enum class RowId : int {
     Language, Font,
     EdgeScroll, Reference, ConversationPause,
     GlobalLevel, MusicLevel, AmbientLevel, EffectsLevel, InterfaceLevel, CraftGatherSounds,
-    Clouds, CloudShadows, VariedSurfaces, DebugLogging, RenderScale
+    Clouds, CloudShadows, VariedSurfaces, DebugLogging, RenderScale, ScreenShake
 };
 
 enum class RowKind { Dropdown, Toggle, Level, Scale, Text, Action };

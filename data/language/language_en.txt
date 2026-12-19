@@ -211,6 +211,7 @@ UILABEL_DEBUG_LOGGING	Debug logging
 UILABEL_CLOUDS	Clouds
 UILABEL_CLOUD_SHADOWS	Cloud shadows
 UILABEL_VARIED_SURFACES	Varied ground and water
+UILABEL_SCREEN_SHAKE	Screen shake
 UILABEL_CONVERSATION_PAUSE	Automatic Conversation Pause
 UILABEL_FPS	{0} FPS
 UILABEL_AUTOSAVE	Autosave
@@ -1416,6 +1417,7 @@ MISC_RAID_STOLEN	{0} carries off a barrel of loot
 MISC_ALTAR_DESTROYED	{0} destroys the Altar of {1}
 MISC_TITAN_ARRIVES	A Titan comes down on the town: {0}!
 MISC_TITAN_SMASHES_STORE	{0} smashed a {1}, and everything in it was lost.
+MISC_TITAN_NOTICE	A new boss has come down on the town: {0}
 MISC_VILLAGE_ALARM	{0} raise the alarm: foes inside the village
 MISC_VILLAGE_CALM	{0}: the village is safe again
 MISC_BOSS_OFFERED	{0} burns {1} in the Altar of {2}: it is {3}x as strong

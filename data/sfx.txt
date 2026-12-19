@@ -75,3 +75,4 @@ HitWood	hit_wood.mp3	effects	Building: a wooden piece takes damage (a Bomb, a bo
 HitStone	hit_stone.mp3	effects	Building: a stone piece takes damage
 HitMetal	hit_metal.mp3	effects	Building: an iron piece takes damage
 HitCrystal	hit_crystal.mp3	effects	Building: a Dragon Crystal piece takes damage
+Fuse	fuse.mp3	effects	Bombs: a lit Bomb's fuse burning (each second until it goes off)

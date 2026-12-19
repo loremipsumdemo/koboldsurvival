@@ -80,6 +80,7 @@ struct GameSettings {
     std::string language = LANGUAGE_DEFAULT_ID;
 
     bool edgeScroll = false;
+    bool screenShake = true;   // the view trembles when a Bomb goes off near where the camera looks
     bool conversationPause = false;
 
     int optimizeAttackShare = 50;
@@ -161,6 +162,7 @@ inline GameSettings loadSettings(const std::string& path) {
         else if (key == "fontPath")        s.fontPath = val;
         else if (key == "language")        s.language = val;
         else if (key == "edgeScroll")      s.edgeScroll = (val == "1");
+        else if (key == "screenShake")     s.screenShake = (val == "1");
         else if (key == "conversationPause") s.conversationPause = (val == "1");
         else if (key == "optimizeAttackShare") s.optimizeAttackShare = parseInt(val, s.optimizeAttackShare);
         else if (key == panelSettingKey(0) || key == panelSettingKey(1) || key == panelSettingKey(2)) {
@@ -246,6 +248,7 @@ inline bool saveSettings(const GameSettings& s, const std::string& path) {
     out << "fontPath=" << s.fontPath << "\n";
     out << "language=" << s.language << "\n";
     out << "edgeScroll=" << (s.edgeScroll ? 1 : 0) << "\n";
+    out << "screenShake=" << (s.screenShake ? 1 : 0) << "\n";
     out << "conversationPause=" << (s.conversationPause ? 1 : 0) << "\n";
     out << "optimizeAttackShare=" << s.optimizeAttackShare << "\n";
     out << "optimizeAccessories=" << (s.optimizeAccessories ? 1 : 0) << "\n";

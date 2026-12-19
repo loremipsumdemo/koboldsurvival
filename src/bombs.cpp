@@ -487,7 +487,9 @@ void bombSystem(World& w, Terrain& t, float dt) {
             continue;
         }
         Fuse& f = *w.get<Fuse>(e);
+        const float before = f.left;
         f.left -= dt;
+        if (std::ceil(f.left) < std::ceil(before) && f.left > 0.0f) queueSoundFrom(w, Sfx::Fuse, e);   // it sizzles each second it burns
         if (f.left <= 0.0f) blow.push_back(e);
     }
     for (ObjectId e : blow) blastBomb(w, e);

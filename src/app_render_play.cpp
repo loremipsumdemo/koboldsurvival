@@ -3,6 +3,7 @@
 #include "prop_info.h"
 #include "motivation.h"
 #include "profile.h"
+#include "raid_mode.h"
 
 using namespace play;
 
@@ -322,6 +323,18 @@ void App::drawTalkOrTrade() {
 
 void App::drawPlayingScreen() {
     updateWorldMapView();
+    // Screen shake: the view turned a little this way and that while it lasts, put back once the frame is drawn
+    struct PutBack {
+        Camera& c;
+        Camera was;
+        ~PutBack() { c = was; }
+    } putBack{ cam, cam };
+    if (settings.screenShake && SDL_GetTicks() < shakeUntil) {
+        const float left = (float)(shakeUntil - SDL_GetTicks()) / SHAKE_MS, a = shakeStrength * left * left;
+        const float t = (float)SDL_GetTicks() * 0.001f;
+        cam.yaw += a * 0.014f * (std::sin(t * 53.0f) + 0.5f * std::sin(t * 97.0f));
+        cam.pitch += a * 0.010f * (std::cos(t * 61.0f) + 0.5f * std::sin(t * 83.0f));
+    }
     if (menusHidden()) {
         // Only the world: no names over heads, no panels, no pause bar, no text of any kind
         renderer.drawFrame(world, terrain, cam, sel, {}, winW, winH);
@@ -338,6 +351,15 @@ void App::drawPlayingScreen() {
         renderer.drawFormationPreview(cam, terrain, previewFormation(world, terrain, units, point, spec), winW, winH);
     }
     renderer.drawActionCrystal(cam, terrain, actionX, actionZ, actionAlpha, actionStorey, winW, winH);
+    // Titan Invasion: a pillar of light over each titan as it lands (TITAN_BEAM_MS, fading out the last third), and a notice
+    for (ObjectId e : world.view<Titan, Transform>()) {
+        auto [it, fresh] = titanBeams.try_emplace(e, SDL_GetTicks());
+        if (fresh) showNotice(langf("MISC_TITAN_NOTICE", { nameOf(world, e) }), 5.0f);
+        const Uint64 age = SDL_GetTicks() - it->second;
+        if (age >= TITAN_BEAM_MS) continue;
+        const Transform* tr = world.get<Transform>(e);
+        renderer.drawLightPillar(cam, terrain, tr->x, tr->z, std::min(1.0f, 3.0f * (float)(TITAN_BEAM_MS - age) / (float)TITAN_BEAM_MS), winW, winH);
+    }
     renderer.beginUi(winW, winH);
     PROFILED("draw: overlays", drawWorldOverlays());
     if (!(editing && editor.useOwnUi)) PROFILED("draw: panels", drawGamePanels());

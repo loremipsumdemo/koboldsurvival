@@ -98,6 +98,7 @@ constexpr float WORK_SOUND_RANGE = 30.0f;
 // What lasts as long as one game: replaced whole whenever a level starts (enterLevel)
 struct AppSession {
     Selection sel;
+    std::map<ObjectId, Uint64> titanBeams;   // Titan Invasion: each titan seen, and when (SDL_GetTicks) its pillar of light began
     int unitPanelRow = 0;
     float unitPanelWheel = 0.0f;
     bool runMode = false;
@@ -1236,6 +1237,11 @@ struct App : AppSession {
 
     std::string notice;
     float noticeSec = 0.0f;
+    // Screen shake (a Bomb going off near the camera): how hard (0 to 1) and until when (SDL_GetTicks); fades over SHAKE_MS
+    static constexpr float SHAKE_REACH = 30.0f;
+    static constexpr Uint64 SHAKE_MS = 500;
+    float shakeStrength = 0.0f;
+    Uint64 shakeUntil = 0;
     bool noticeIsShot = false;   // the notice says where an F12 picture went (shown with the menus hidden too, never in the next one)
 
     Uint64 lastTicks = 0;

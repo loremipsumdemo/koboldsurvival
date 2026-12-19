@@ -432,6 +432,15 @@ void App::playQueuedSounds() {
             if (SDL_GetTicks() % 2 == 1) q.sfx = (Sfx)((int)q.sfx + 1);
         }
         if (!settings.craftGatherSounds && isCraftGatherSfx(q.sfx)) continue;
+        // A Bomb going off near where the camera looks shakes the view (the Screen shake setting): harder the nearer, gone by 30 tiles
+        if (q.placed && isExplosionSfx(q.sfx) && settings.screenShake) {
+            const float d = std::hypot(q.x - cam.focusX, q.z - cam.focusZ);
+            const float k = std::clamp(1.0f - d / SHAKE_REACH, 0.0f, 1.0f);
+            if (k > 0.0f) {
+                shakeStrength = std::max(k, SDL_GetTicks() < shakeUntil ? shakeStrength * (float)(shakeUntil - SDL_GetTicks()) / SHAKE_MS : 0.0f);
+                shakeUntil = SDL_GetTicks() + SHAKE_MS;
+            }
+        }
         float v = 1.0f, p = 0.0f;
         if (q.placed) {
             v = soundGain(std::sqrt((q.x - ex) * (q.x - ex) + (q.y - ey) * (q.y - ey) + (q.z - ez) * (q.z - ez)), isExplosionSfx(q.sfx));

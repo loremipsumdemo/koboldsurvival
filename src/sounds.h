@@ -73,6 +73,7 @@ enum class Sfx : int {
     HitStone,
     HitMetal,
     HitCrystal,
+    Fuse,   // a lit Bomb's fuse burning, each second until it goes off
     Count
 };
 
