@@ -167,7 +167,7 @@ over 1.5 s of banner time). Switch the language in Settings, then Reset, to chec
 
 In any game and in the Debug Room, F4 opens a scrolled list of switches at the right for what the game keeps behind the scenes:
 the tile grid, chunk borders (64 tiles), the navigation regions, claim borders in each faction's color, #ids over units and beasts,
-props, and items on the ground, walking paths (the waypoints a unit has left), fight lines (red: whom it fights; orange: whom it was
+props, and items on the ground, walking paths (blue: the waypoints a unit has left; green: a squad's), fight lines (red: whom it fights; orange: whom it was
 sent at), what each unit is doing, health numbers, a box at the top left describing what is under the cursor, and the frame rate with
 the draw times. All off turns them all off. F4 or Esc closes the list; the switches stay on while it is shut. They all go off again on
 leaving the game: a new, loaded or restarted game, the Debug Room opened, or the title screen and its menus (pausing and Settings keep

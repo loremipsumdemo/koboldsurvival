@@ -1359,7 +1359,7 @@ UILABEL_DEBUGVIEW_CLAIMS	Claim borders
 UILABEL_DEBUGVIEW_IDS_UNITS	Ids: units and beasts
 UILABEL_DEBUGVIEW_IDS_PROPS	Ids: props
 UILABEL_DEBUGVIEW_IDS_ITEMS	Ids: items on the ground
-UILABEL_DEBUGVIEW_PATHS	Walking paths
+UILABEL_DEBUGVIEW_PATHS	Walking paths (blue: one unit, green: a squad)
 UILABEL_DEBUGVIEW_FIGHTS	Fight lines
 UILABEL_DEBUGVIEW_TASKS	What each unit is doing
 UILABEL_DEBUGVIEW_HEALTH	Health numbers

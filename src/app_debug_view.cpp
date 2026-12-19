@@ -176,6 +176,19 @@ void App::drawDebugOverlays() {
             }
         }
     }
+    // A squad on the move (your group walks): from its middle through its waypoints left, in green
+    if (debugFlag(DebugViewFlag::Paths)) {
+        for (ObjectId q : world.view<ActiveSquad>()) {
+            const ActiveSquad* sq = world.get<ActiveSquad>(q);
+            if (sq->arrived || std::hypot(sq->cx - cam.focusX, sq->cz - cam.focusZ) > reach) continue;
+            float px = sq->cx, pz = sq->cz;
+            for (size_t k = sq->next; k < sq->waypoints.size(); ++k) {
+                groundLine(px, pz, sq->waypoints[k].x, sq->waypoints[k].z, 3.0f * s, RGBA{ 0.5f, 1.0f, 0.3f, 0.9f }, 0.2f);
+                px = sq->waypoints[k].x;
+                pz = sq->waypoints[k].z;
+            }
+        }
+    }
     // Fight lines: red to whom it is fighting, orange to whom it was sent at
     if (debugFlag(DebugViewFlag::Fights)) {
         for (ObjectId u : world.view<Entity, Transform>()) {

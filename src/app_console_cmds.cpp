@@ -221,6 +221,18 @@ std::string App::describeThing(ObjectId e, bool full) {
         if (const Carrying* c = world.get<Carrying>(e); c && world.has<Transform>(c->unit)) out += "; carrying " + nameOf(world, c->unit) + " #" + std::to_string((unsigned)c->unit);
         if (const Carried* c = world.get<Carried>(e); c && world.has<Transform>(c->by)) out += "; carried by " + nameOf(world, c->by);
         if (const Occupying* o = world.get<Occupying>(e); o && world.has<Prop>(o->prop)) out += "; in " + propNameOf(world, o->prop) + " #" + std::to_string((unsigned)o->prop);
+        if (const SoloMove* m = world.get<SoloMove>(e); m && m->next < m->waypoints.size()) {
+            const Vec2 end = m->waypoints.back();
+            std::snprintf(buf, sizeof buf, "; walking to %.1f %.1f (%d waypoints left)", end.x, end.z, (int)(m->waypoints.size() - m->next));
+            out += buf;
+        } else if (const ActiveSquadMember* sm = world.get<ActiveSquadMember>(e); sm && world.has<ActiveSquad>(sm->squad) && !world.get<ActiveSquad>(sm->squad)->arrived) {
+            const ActiveSquad* sq = world.get<ActiveSquad>(sm->squad);
+            std::snprintf(buf, sizeof buf, "; walking with its squad #%u to %.1f %.1f", (unsigned)sm->squad, sq->end.x, sq->end.z);
+            out += buf;
+        } else if (const PathGoal* g = world.get<PathGoal>(e); g && !dead && !down) {
+            std::snprintf(buf, sizeof buf, "; last set out for %.1f %.1f", g->goal.x, g->goal.z);
+            out += buf;
+        }
         if (world.has<Selected>(e)) out += "; selected";
         if (world.has<Unhurt>(e)) out += "; god";
     } else if (const Prop* p = world.get<Prop>(e)) {
