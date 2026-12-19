@@ -518,7 +518,7 @@ void App::update() {
 }
 
 void App::updateHover() {
-    std::string title = gameTitle() + "   " + formatDate(gs.clockSeconds);
+    const std::string title = gameTitle();   // the game's name only (the date is in the game's own clock)
     if (title != lastTitle) {
         SDL_SetWindowTitle(window, title.c_str());
         lastTitle = title;
