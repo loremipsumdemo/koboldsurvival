@@ -1,7 +1,7 @@
 """
 Packages a release build into one zip on the Desktop, ready to send to players.
 
-What goes in (inside a KoboldSurvival/ folder in the zip):
+What goes in (at the top of KoboldSurvival.zip, so Windows' Extract All makes one KoboldSurvival folder):
   - koboldsurvival.exe, data.pak and every *.dll beside the exe (SDL3, glew, freetype ...)
   - BGM/, SFX/ and LANGUAGE/ from the build folder
   - MAP/ from the repo (the shipped maps, levels, scenarios and building blueprints). Not the build folder's MAP/:
@@ -18,7 +18,7 @@ Usage (from anywhere):
   python tools/package_release.py --out <dir>      the zip somewhere else
   python tools/package_release.py --no-runtime     leave out the Visual C++ runtime DLLs
   python tools/package_release.py --stale-ok       pack even if a source is newer than the build
-The zip is named KoboldSurvival-<date>-<commit>.zip; one of the same name is replaced.
+The zip is KoboldSurvival.zip; an older one there is replaced. The commit it was built from is printed.
 """
 
 import argparse
@@ -160,12 +160,12 @@ def main() -> int:
             count += len(RUNTIME_DLLS)
 
         out_dir.mkdir(parents=True, exist_ok=True)
-        zip_path = out_dir / f"KoboldSurvival-{time.strftime('%Y-%m-%d')}-{short_commit()}.zip"
+        zip_path = out_dir / f"{TOP}.zip"
         part = zip_path.with_suffix(".zip.part")
         with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
             for p in sorted(stage.rglob("*")):
                 if p.is_file():
-                    zf.write(p, p.relative_to(stage.parent))
+                    zf.write(p, p.relative_to(stage))
         # The zip is checked by reading it back before it takes the name
         with zipfile.ZipFile(part) as zf:
             bad = zf.testzip()
@@ -177,7 +177,7 @@ def main() -> int:
         part.replace(zip_path)
 
     print(f"\nDone: {count} files in {zip_path} ({zip_path.stat().st_size / (1024 * 1024):.1f} MB)")
-    print(f"Unzip it and run {TOP}\\{EXE}.")
+    print(f"Built from commit {short_commit()}. Extract it and run {TOP}\\{EXE}.")
     return 0
 
 
