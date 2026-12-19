@@ -353,6 +353,8 @@ struct Carried {
     ObjectId by = NO_OBJECT;
 };
 struct PlayingDead {};
+// Can't be hurt (the console's god): a blow does nothing, its health is kept full, and it never stays down (downed.cpp). Not saved.
+struct Unhurt {};
 struct BonesPile {
     double hours = 0.0;
     std::vector<ItemStack> items;

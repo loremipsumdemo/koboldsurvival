@@ -170,25 +170,39 @@ faction's to the east, each with an Altar, beds, stores holding plenty and 4 uni
 boulders between; **Blank** is flat ground with nothing on it. Every faction has its diplomat in both. Start runs the game as it is: nobody
 is sent at anyone and nothing is decided.
 
-Put things on it with these commands, on the control channel or in the **console** (`~`, in the Debug Room; in a game too while Debug
+Put things on it, and change anything in it, with these commands, on the control channel or in the **console** (`~`, in the Debug Room; in a game too while Debug
 logging is on). In the console, `here` stands for the ground under the pointer.
+
+**Who** a command acts on: `#id` names anything in the world (a unit, a beast, a prop, a pile on the ground; `ids` lists them), a
+unit's or beast's name, `sel` (your selected units), `mine` (all of yours), `npc` (the camp next door's) or `all` (every living thing).
+`help` lists every command by group; `help <command>` or `help <group>` (spawn, objects, world, room, look) gives the syntax.
 
 | Command | What it does |
 | --- | --- |
-| `put unit <mine\|npc\|faction id> <x z\|here> [count]` | Units of that faction (npc: the camp next door); answers with their ids and names |
-| `put prop <key> <x z\|here> [mine\|npc\|none\|faction id]` | A finished prop by its key in `data/props.txt` (`Bed`, `Wheelbarrow`, `Boulder` ...), owned by yours unless said |
-| `put mob <key> <x z\|here>` | A beast by its key in `data/mobs.txt` |
-| `put item <number\|tag> <count> <x z\|here>` | Items on the ground (number in `itemdb.txt`, or a tag such as `bow_long`) |
+| `put unit <mine\|npc\|faction id> <x z\|here> [count] [hp=N%] [name=X] [item=id:n,id:n] [gear=id,id] [attack=who] [god]` | Units of that faction in rows, with health, a name (numbered when many), things in the pack, gear worn, someone to go for, unhurtable |
+| `put mob <key> <x z\|here> [count] [hp=N%] [attack=who] [god]` | Beasts by their key in `data/mobs.txt` |
+| `put prop <key> <x z\|here> [mine\|npc\|none\|faction id] [count=n] [rot=degrees] [spacing=tiles] [item=id:n,...]` | Finished props by their key in `data/props.txt` (`Bed`, `Barrel`, `Wagon` ...), in a square, turned; `item=` fills a store |
+| `put item <number\|tag> <count> <x z\|here> [piles=n]` | Items on the ground, in one pile or several |
 | `put plan <name> <x z\|here>` | A catalog building or a saved Building Blueprint, built finished (`_` for spaces) |
-| `give <#id\|name> <item> [count]` | Into a unit's pack |
-| `label <#id\|name> [red] <text>` | A floating label over a unit, as the game shows for what it gathers or loses |
+| `ids [x z\|here] [r]` | What is within r tiles (8 if not given) of a spot, nearest first, or in the whole world: its #id, what it is, where |
+| `inv <who>` | A unit's pack, gear and needs; a store's or crafting prop's slots; a pile's count |
+| `give <who> <item> [count] [output]`, `take <who> <item\|all> [count] [output]` | Into or out of a pack or a store (`output`: a crafting prop's output); `take` also shrinks a pile on the ground |
+| `equip <who> <item> [head\|torso\|main\|off\|legs\|feet\|acc1\|acc2]`, `unequip <who> <slot\|all> [delete]` | Gear put on (what it pushes off goes to the pack) or taken off to the pack, or deleted |
+| `tp <who> <x z\|here>` | Moved there at once: units, beasts, props and piles |
+| `kill <who>`, `down <who>`, `heal <who>`, `remove <who>` | Dead (a corpse, as a fight leaves), knocked out, healed and fed (the knocked out get up), or gone |
+| `select <who>`, `needs <who> <hp\|hunger\|rested\|comfort> <value\|N%>`, `god <who> [off]` | Selected (then `walkto`); one need set; can't be hurt (a blow does nothing, it never stays down) |
+| `finish [x z\|here] [r]` | Every unfinished building done at once, or those within r (12 if not given) of a spot |
+| `war\|peace\|ally <faction id\|npc>`, `war all`, `peace all`, `war off`, `rep <faction> [-100..100]` | Your standing with a faction, or every faction at war or peace with every other, and back |
+| `time <hour> [day n]` | The hour, in any game |
+| `label <who> [red] <text>` | A floating label over a unit, as the game shows for what it gathers or loses |
 | `say <event> [caller] [responder]` | A diplomat event (raid, hostile, allied, trade, rescue, attack, kill, trespass, damage, caged) through the banner |
-| `custom lines`, `custom clear` | What has been put (done again on Reset), or forget it and set the scene out again |
+| `custom lines`, `custom clear` | What has been done (done again on Reset), or forget it and set the scene out again |
 | `custom save <name>`, `custom load <name>` | Keep the set-up as `control/custom/<name>.txt` beside the game, and open it again in a later run |
 
-`put`, `give` and `label` are remembered, so Reset sets out the same scene; `say` is not. The console also runs the rest of the
-control channel's commands (`room`, `hour`, `lookat`, `look`, `units`, `report`, `near` ...), except those that wait or end the game (`run`,
-`test`, `shot`, `quit`, `replay`). `help` lists them; Up and Down bring back earlier commands; Page Up and Page Down scroll; Esc or `~` close it.
+`put`, `label` and every command that changed something (give, take, equip, tp, kill, war ...) are remembered, so Reset sets out the
+same scene (the same steps give the same #ids); `say`, `select`, `time` and the looking commands are not. The console also runs the rest of
+the control channel's commands (`room`, `hour`, `lookat`, `look`, `units`, `report`, `near` ...), except those that wait or end the game
+(`run`, `test`, `shot`, `quit`, `replay`). Up and Down bring back earlier commands; Page Up and Page Down scroll; Esc or `~` close it.
 
 ### Siege
 

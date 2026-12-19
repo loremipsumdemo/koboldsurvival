@@ -9,6 +9,7 @@
 #include "claims.h"
 #include "combat.h"
 #include "diplomats.h"
+#include "equip.h"
 #include "factions.h"
 #include "felling.h"
 #include "game_tables.h"
@@ -23,6 +24,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 
 namespace {
@@ -86,6 +88,8 @@ std::string customFolder(const std::string& controlDir) { return controlDir + "/
 }
 
 int debugCustomScene();   // app_debug_room.cpp
+std::string consoleHelp(const std::string& topic);   // app_console_cmds.cpp
+bool isWorldVerb(const std::string& verb);
 
 void App::buildCustomScene(int variant) {
     ensureDiplomats(world);
@@ -181,52 +185,142 @@ std::string App::customCommand(const std::string& line, bool remember) {
         return "custom save|load <name>, custom lines, custom clear";
     }
     if (verb == "put") {
+        // put <what> <key> <x> <z> [count] [owner] [name=value ...]: the words in order, then options in any order
         std::string what, a;
         words >> what >> a;
-        float x = PLAY_X, z = PLAY_Z;
+        std::vector<std::string> plain;
+        std::map<std::string, std::string> opt;
+        bool god = false;
+        for (std::string w; words >> w;) {
+            const size_t eq = w.find('=');
+            if (eq != std::string::npos) opt[w.substr(0, eq)] = w.substr(eq + 1);
+            else if (w == "god") god = true;
+            else plain.push_back(w);
+        }
+        auto num = [&](size_t i, float d) { return i < plain.size() ? (float)std::atof(plain[i].c_str()) : d; };
+        auto optInt = [&](const char* k, int d) { return opt.count(k) ? std::atoi(opt[k].c_str()) : d; };
+        const float x = num(0, PLAY_X), z = num(1, PLAY_Z);
+        // id:n,id:n -> stacks; id,id -> one each
+        auto stacks = [&](const char* k) {
+            std::vector<std::pair<int, int>> out;
+            if (!opt.count(k)) return out;
+            std::istringstream in(opt[k]);
+            for (std::string piece; std::getline(in, piece, ',');) {
+                const size_t c = piece.find(':');
+                const int item = itemWord(piece.substr(0, c));
+                if (item > 0) out.push_back({ item, c == std::string::npos ? 1 : std::max(1, std::atoi(piece.c_str() + c + 1)) });
+            }
+            return out;
+        };
+        // Health as a share (hp=50%) or a number; whom to go for (attack=#id, a name, mine, npc ...: the nearest of them)
+        auto finishBody = [&](ObjectId e) {
+            if (opt.count("hp")) {
+                if (Needs* n = world.get<Needs>(e)) {
+                    const std::string& v = opt["hp"];
+                    const int most = n->maxHp;
+                    n->hp = std::clamp(!v.empty() && v.back() == '%' ? (int)std::lround(most * std::atof(v.c_str()) / 100.0) : std::atoi(v.c_str()), 1, most);
+                    n->changed |= NEEDS_HP_CHANGED;
+                }
+            }
+            if (god) world.add(e, Unhurt{});
+            if (opt.count("attack")) {
+                const Transform* et = world.get<Transform>(e);
+                ObjectId best = NO_OBJECT;
+                float bestD = 1e9f;
+                for (ObjectId t : objectsNamed(opt["attack"])) {
+                    const Transform* tt = world.get<Transform>(t);
+                    if (t == e || !tt || outCold(world, t)) continue;
+                    const float d = std::hypot(tt->x - et->x, tt->z - et->z);
+                    if (d < bestD) {
+                        bestD = d;
+                        best = t;
+                    }
+                }
+                if (best != NO_OBJECT) world.add(e, AttackOrder{ best });
+            }
+        };
         if (what == "unit") {
-            int faction = FACTION_PLAYER, n = 1;
-            if (!factionWord(a, faction)) return "put unit <mine|npc|faction id> <x> <z> [count]";
-            words >> x >> z >> n;
+            int faction = FACTION_PLAYER;
+            if (!factionWord(a, faction)) return "use: " + consoleHelp("put unit");
+            const int n = std::clamp((int)num(2, 1.0f), 1, 200);
             std::string ids;
-            for (int i = 0; i < std::max(1, n); ++i) {
-                const ObjectId u = spawnUnit(world, terrain, rng, faction, x + 1.5f * (float)(i % 4), z + 1.5f * (float)(i / 4));
-                if (u != NO_OBJECT) ids += " #" + std::to_string((unsigned)u) + " " + nameOf(world, u);
+            for (int i = 0; i < n; ++i) {
+                const ObjectId u = spawnUnit(world, terrain, rng, faction, x + 1.5f * (float)(i % 8), z + 1.5f * (float)(i / 8));
+                if (u == NO_OBJECT) continue;
+                if (opt.count("name")) {
+                    if (Name* nm = world.get<Name>(u)) nm->text = n > 1 ? opt["name"] + std::to_string(i + 1) : opt["name"];
+                }
+                if (Inventory* inv = world.get<Inventory>(u)) {
+                    for (const auto& [item, count] : stacks("item")) addToInventory(*inv, item, count);
+                }
+                if (Equipment* q = world.get<Equipment>(u)) {
+                    for (const auto& [item, count] : stacks("gear")) {
+                        std::string why;
+                        const int slot = gearSlotFor(*q, item);
+                        if (slot >= 0 && canEquip(*q, item, slot, why)) q->items[slot] = item;
+                    }
+                }
+                finishBody(u);
+                if (ids.size() < 1500) ids += " #" + std::to_string((unsigned)u) + " " + nameOf(world, u);
             }
             return ids.empty() ? "no unit could stand there" : keep("units:" + ids);
         }
         if (what == "prop") {
             PropKind kind;
             if (!propWord(a, kind)) return "no prop called '" + a + "' (its key in data/props.txt: Bed, Wheelbarrow, Boulder ...)";
-            std::string owner = "mine";
-            words >> x >> z >> owner;
+            const std::string owner = plain.size() > 2 ? plain[2] : "mine";
             int faction = FACTION_PLAYER;
-            if (owner != "none" && !factionWord(owner, faction)) return "put prop <key> <x> <z> [mine|npc|none|faction id]";
-            const ObjectId p = owner == "none" ? makeProp(world, kind, Transform{ x, terrain.standHeight(x, z), z })
-                                               : placeBuiltProp(world, terrain, kind, x, z, 0.0f, faction);
-            return p == NO_OBJECT ? "it could not be put there" : keep("prop #" + std::to_string((unsigned)p));
+            if (owner != "none" && !factionWord(owner, faction)) return "use: " + consoleHelp("put prop");
+            const int n = std::clamp(optInt("count", 1), 1, 200);
+            const float spacing = opt.count("spacing") ? (float)std::atof(opt["spacing"].c_str()) : 3.0f;
+            const float yaw = (float)optInt("rot", 0) * 3.14159265f / 180.0f;
+            const int across = std::max(1, (int)std::ceil(std::sqrt((float)n)));
+            std::string ids;
+            for (int i = 0; i < n; ++i) {
+                const float px = x + spacing * (float)(i % across), pz = z + spacing * (float)(i / across);
+                const ObjectId p = owner == "none" ? makeProp(world, kind, Transform{ px, terrain.standHeight(px, pz), pz }, yaw)
+                                                   : placeBuiltProp(world, terrain, kind, px, pz, yaw, faction);
+                if (p == NO_OBJECT) continue;
+                if (Storage* st = world.get<Storage>(p)) {
+                    for (const auto& [item, count] : stacks("item")) addToStore(*st, item, count);
+                }
+                if (ids.size() < 1500) ids += " #" + std::to_string((unsigned)p);
+            }
+            return ids.empty() ? "it could not be put there" : keep("prop" + ids);
         }
         if (what == "mob") {
             MobKind kind;
             if (!mobWord(a, kind)) return "no beast called '" + a + "' (its key in data/mobs.txt)";
-            words >> x >> z;
-            const ObjectId m = spawnMob(world, terrain, rng, kind, mobFaction(kind), x, z);
-            return m == NO_OBJECT ? "it could not stand there" : keep("beast #" + std::to_string((unsigned)m));
+            const int n = std::clamp((int)num(2, 1.0f), 1, 200);
+            std::string ids;
+            for (int i = 0; i < n; ++i) {
+                const ObjectId m = spawnMob(world, terrain, rng, kind, mobFaction(kind), x + 1.5f * (float)(i % 8), z + 1.5f * (float)(i / 8));
+                if (m == NO_OBJECT) continue;
+                finishBody(m);
+                if (ids.size() < 1500) ids += " #" + std::to_string((unsigned)m);
+            }
+            return ids.empty() ? "it could not stand there" : keep("beast" + ids);
         }
         if (what == "item") {
+            // put item <id> <count> <x> <z> [piles=n]
             const int item = itemWord(a);
-            int n = 1;
             if (item <= 0) return "no item '" + a + "' (its number in itemdb.txt or its tag)";
-            words >> n >> x >> z;
-            spawnGroundItem(world, Transform{ x, terrain.standHeight(x, z), z }, item, std::max(1, n));
-            return keep("item put down");
+            const int count = std::max(1, (int)num(0, 1.0f));
+            const float ix = num(1, PLAY_X), iz = num(2, PLAY_Z);
+            const int piles = std::clamp(optInt("piles", 1), 1, 100);
+            int left = count;
+            for (int i = 0; i < piles && left > 0; ++i) {
+                const int here = i == piles - 1 ? left : count / piles;
+                if (here <= 0) continue;
+                const float px = ix + (float)(i % 5), pz = iz + (float)(i / 5);
+                spawnGroundItem(world, Transform{ px, terrain.standHeight(px, pz), pz }, item, here);
+                left -= here;
+            }
+            return keep(std::to_string(count) + " " + itemNameOf(item) + " put down in " + std::to_string(piles) + (piles == 1 ? " pile" : " piles"));
         }
         if (what == "plan") {
             BuildPlan plan;
-            std::string name = a, rest;
-            std::getline(words, rest);
-            std::istringstream r(rest);
-            r >> x >> z;
+            const std::string name = a;
             if (!catalogPlanNamed(name, plan)) {
                 bool found = false;
                 for (const BuildPlan& p : planLibrary()) {
@@ -240,20 +334,8 @@ std::string App::customCommand(const std::string& line, bool remember) {
             placePlanInstant(world, terrain, plan, (int)std::floor(x) - plan.w / 2, (int)std::floor(z) - plan.d / 2, FACTION_PLAYER);
             return keep("plan " + name + " built");
         }
-        return "put unit|prop|mob|item|plan ...";
-    }
-    if (verb == "give") {
-        std::string who, itemName;
-        int n = 1;
-        words >> who >> itemName >> n;
-        const ObjectId u = unitWord(who);
-        const int item = itemWord(itemName);
-        Inventory* inv = u == NO_OBJECT ? nullptr : world.get<Inventory>(u);
-        if (!inv || item <= 0) return "give <#id|name> <item number|tag> [count]";
-        const int left = addToInventory(*inv, item, std::max(1, n));
-        return keep("given " + std::to_string(std::max(1, n) - left) + (left > 0 ? " (" + std::to_string(left) + " did not fit)" : ""));
-    }
-    if (verb == "say") {
+        return "use: put unit|mob|prop|item|plan ... (help put)";
+    }    if (verb == "say") {
         // A diplomat event between two factions, through the real banner (diplomat lines are not kept for Reset: say it again)
         std::string ev, a, b;
         words >> ev >> a >> b;
@@ -278,6 +360,11 @@ std::string App::customCommand(const std::string& line, bool remember) {
         if (u == NO_OBJECT || text.empty()) return "label <#id|name> [red] <text>";
         queueUnitLabel(world, u, text, isRed);
         return "label shown";
+    }
+    if (isWorldVerb(verb)) {
+        bool changed = false;
+        const std::string answer = worldCommand(line, changed);
+        return changed ? keep(answer) : answer;
     }
     return "not a Custom command";
 }

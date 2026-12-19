@@ -988,6 +988,9 @@ struct App : AppSession {
     void buildCustomScene(int variant);
     void replayCustomLines();
     std::string customCommand(const std::string& line, bool remember = true);
+    // The world commands (app_console_cmds.cpp): ids, inv, give, take, equip, tp, kill, heal, remove, war, time ...; changed: the world was
+    std::string worldCommand(const std::string& line, bool& changed);
+    std::vector<ObjectId> objectsNamed(const std::string& who);
     std::vector<std::string> customLines;
     // The console (~, app_console.cpp): the control channel's commands typed in the game, "here" the ground under the pointer
     struct DevConsole {

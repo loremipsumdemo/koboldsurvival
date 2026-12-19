@@ -260,7 +260,7 @@ void strike(World& w, Rng& rng, ObjectId a, ObjectId d) {
         queueLog(w, langf("MISC_LOG_SHRUGS", { defender, attacker }), LogKind::Hit, npcOnly(w, a, d), tint);
         return;
     }
-    Needs* nd = w.get<Needs>(d);
+    Needs* nd = w.has<Unhurt>(d) ? nullptr : w.get<Needs>(d);   // the console's god takes no harm
     const int before = nd ? nd->hp : 0;
     if (nd) {
         nd->hp = std::max(0, before - r.damage);

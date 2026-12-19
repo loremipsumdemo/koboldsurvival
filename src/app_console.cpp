@@ -14,15 +14,9 @@ constexpr int CONSOLE_ROWS = 12;          // shown at a time
 constexpr size_t CONSOLE_CHARS = 300;     // the most a command may be
 constexpr size_t CONSOLE_HISTORY = 50;    // commands remembered for Up and Down
 
-const char* const CONSOLE_HELP =
-    "put unit <mine|npc|faction id> <x z|here> [count]\n"
-    "put prop <key> <x z|here> [mine|npc|none]      (keys in data/props.txt: Bed, Wheelbarrow, Boulder ...)\n"
-    "put mob <key> <x z|here>    put item <number|tag> <count> <x z|here>    put plan <name> <x z|here>\n"
-    "give <#id|name> <item> [count]    label <#id|name> [red] <text>    say <event> [caller] [responder]\n"
-    "room custom [playground|blank]   reset   start   pause   speed <n>   hour <h>   lookat <x z|here>   look <#id|name>\n"
-    "units   report   near <x z|here> [r]   custom lines|clear|save <name>|load <name>\n"
-    "Not here (use the control channel): run, test, shot, quit";
 }
+
+std::string consoleHelp(const std::string& topic);   // app_console_cmds.cpp
 
 bool App::consoleAllowed() const { return screen == Screen::Playing && (debugRoom.active || settings.debugLogging); }
 
@@ -110,7 +104,9 @@ void App::runConsole(std::string line) {
     std::string verb;
     words >> verb;
     if (verb == "help" || verb == "?") {
-        say(CONSOLE_HELP);
+        std::string topic;
+        words >> topic;
+        say(consoleHelp(topic));
         return;
     }
     if (verb == "clear") {

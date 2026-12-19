@@ -45,6 +45,15 @@ void knockOut(World& w, ObjectId u) {
 }
 
 void downedSystem(World& w) {
+    for (ObjectId u : w.view<Unhurt, Needs>()) {   // the console's god: kept whole, and up again at once (components.h)
+        Needs* n = w.get<Needs>(u);
+        if (w.has<Corpse>(u)) continue;
+        if (n->hp < n->maxHp) {
+            n->hp = n->maxHp;
+            n->changed |= NEEDS_HP_CHANGED;
+        }
+        w.remove<Unconscious>(u);
+    }
     for (ObjectId u : w.view<Entity, Needs>()) {
         if (w.get<Needs>(u)->hp <= 0 && !outCold(w, u)) knockOut(w, u);
     }

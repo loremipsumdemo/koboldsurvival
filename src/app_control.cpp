@@ -80,6 +80,9 @@
 #define NOMINMAX
 #include <windows.h>
 #include <dbghelp.h>
+
+std::string consoleHelp(const std::string& topic);   // app_console_cmds.cpp
+bool isWorldVerb(const std::string& verb);
 #pragma comment(lib, "dbghelp.lib")
 namespace {
 // Under the control channel, a crash leaves control/crash.dmp (a minidump for the debugger) and a "crashed" line in
@@ -1591,7 +1594,12 @@ std::string App::controlCommand(const std::string& line) {
         return "looking at " + std::to_string((int)std::floor(x)) + "," + std::to_string((int)std::floor(z));
     }
     // The Custom scene's commands (app_debug_custom.cpp): put, give, say and label work in a game too
-    if (verb == "put" || verb == "give" || verb == "say" || verb == "label" || verb == "custom") return customCommand(line);
+    if (verb == "put" || verb == "say" || verb == "label" || verb == "custom" || isWorldVerb(verb)) return customCommand(line);
+    if (verb == "help") {   // help [command|group]: every command by group, or one's syntax (app_console_cmds.cpp)
+        std::string topic;
+        words >> topic;
+        return consoleHelp(topic);
+    }
     if (!needRoom()) return "open a Debug Room scene first (room <scene>)";
     if (verb == "siege") {
         std::string what, value;
