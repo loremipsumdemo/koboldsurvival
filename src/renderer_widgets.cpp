@@ -628,10 +628,10 @@ void Renderer::drawCollapseButton(const Rect& r, bool collapsed) {
     drawListText(sign, r.x + (r.w - tw) * 0.5f, r.y + (r.h - th) * 0.5f, WHITE);
 }
 
-void Renderer::drawNotice(const std::string& text, int winW, int winH) {
+void Renderer::drawNotice(const std::string& text, int winW, int winH, float topAt) {
     if (text.empty()) return;
     const float s = uiScaleFor(winH);
-    const float pad = 12.0f * s, top = 14.0f * s;
+    const float pad = 12.0f * s, top = topAt >= 0.0f ? topAt : 14.0f * s;
     const float w = uiTextWidth(text) + 2.0f * pad;
     const float h = uiTextHeight("Ag") + pad;
     const Rect box{ (winW - w) * 0.5f, top, w, h };

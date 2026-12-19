@@ -286,17 +286,21 @@ void App::updateDiplomatChat() {
 }
 
 void App::drawDiplomatChat() {
+    chatBottom = 0.0f;
     if (screen != Screen::Playing || !settings.diplomatDialogue || diplomatChat.shown.empty()) return;
     const float s = uiScaleFor((float)winH), textH = renderer.listTextHeight("Ag");
     const float w = std::min((float)winW - 20.0f * s, 560.0f * s), pic = 64.0f * s, rowH = pic + 10.0f * s, gap = 6.0f * s;
     const float x0 = std::floor(((float)winW - w) * 0.5f);
-    const float top = 10.0f * s;
+    // Under PAUSED and the DEMO play tag, never over them
+    float top = session.paused ? renderer.pauseBarHeight(true) + 8.0f * s : 10.0f * s;
+    if (demoTagBottom > 0.0f) top = std::max(top, demoTagBottom + 6.0f * s);
     const std::vector<DiplomatInfo>& list = diplomats();
     for (const ChatLine& ln : diplomatChat.shown) {
         const float a = ln.alpha * diplomatChat.fade;
         if (a < 0.01f) continue;
         const float k = 1.0f - 0.6f * ln.dim;   // the older line is darkened
         const float y = top + ln.slot * (rowH + gap);
+        chatBottom = std::max(chatBottom, y + rowH);
         const RGBA gold{ 1.0f * k, 0.78f * k, 0.30f * k, a }, white{ k, k, k, a }, shade{ 0.0f, 0.0f, 0.0f, 0.85f * a };
         auto say = [&](const std::string& t, float x, float ty, RGBA tint) {
             renderer.drawListText(t, x + 1.0f, ty + 1.0f, shade);

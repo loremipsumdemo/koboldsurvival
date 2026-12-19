@@ -1,6 +1,7 @@
 #include "profile.h"
 #include "prop_index.h"
 #include "raid.h"
+#include "raid_mode.h"
 #include <cstring>
 #include <cstdlib>
 #include <algorithm>
@@ -589,6 +590,10 @@ void raidSystem(World& w, Terrain& t, float dt) {
     // The raiders: NPC units carrying Bombs, and those sent raiding (RaidUnit), by band
     std::map<int, std::vector<ObjectId>> bands;
     const bool demo = w.resource<RaidDemoPlay>().on;
+    // In a Raid Mode raid the town only defends: its folk never go raiding (one holding Bombs went for your home barrel, a fight
+    // broke out at home, the haulers let go of their Wagons and your spare Bombs were carried off)
+    const RaidModeState& mode = w.resource<RaidModeState>();
+    const int defendingTown = mode.on && !mode.over ? mode.town : -1;
     for (ObjectId u : w.view<Entity, Inventory, Transform>()) {
         // Yours only in a DEMO play, and only those given RaidUnit
         const bool demoRaider = demo && w.has<RaidUnit>(u);
@@ -596,6 +601,7 @@ void raidSystem(World& w, Terrain& t, float dt) {
         if (bombsOn(w, u) <= 0 && !w.has<RaidUnit>(u)) continue;
         const int f = factionOf(w, u);
         if ((f == FACTION_PLAYER || !factionRunsItself(f)) && !demoRaider) continue;
+        if (f == defendingTown) continue;
         bands[bandOf(w, u)].push_back(u);
     }
     rs.last.clear();

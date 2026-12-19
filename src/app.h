@@ -1239,6 +1239,8 @@ struct App : AppSession {
 
     std::string notice;
     float noticeSec = 0.0f;
+    float chatBottom = 0.0f;
+    float demoTagBottom = 0.0f;   // the bottom of the DEMO play tag as last drawn (0: not shown), so the chatter goes under it   // the bottom of the diplomat chatter cards drawn this frame (0: none), so a notice goes under them
     // Screen shake (a Bomb going off near the camera): how hard (0 to 1) and until when (SDL_GetTicks); fades over SHAKE_MS
     static constexpr float SHAKE_REACH = 30.0f;
     static constexpr Uint64 SHAKE_MS = 500;

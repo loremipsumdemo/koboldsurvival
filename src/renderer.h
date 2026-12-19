@@ -247,7 +247,7 @@ public:
     void drawOptimizeAll(const OptimizeAllLayout& L, int unitCount, int attackShare, const std::array<bool, 3>& toggles);
     void drawQuantityPrompt(const QuantityLayout& L, const std::string& itemName, int chosen, int available);
     void drawDisband(World& w, const DisbandLayout& L, ObjectId unit, float held);
-    void drawNotice(const std::string& text, int winW, int winH);
+    void drawNotice(const std::string& text, int winW, int winH, float top = -1.0f);   // top: below 0 for its usual place
     // With the labels, the menu is as wide as the longest needs
     ItemMenuLayout itemMenuLayout(float x, float y, int buttonCount, int winW, int winH, const std::vector<std::string>& labels = {});
     void drawItemMenu(const ItemMenuLayout& L, const std::vector<std::string>& labels, float mx, float my);
