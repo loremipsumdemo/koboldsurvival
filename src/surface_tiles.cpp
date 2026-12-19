@@ -89,6 +89,57 @@ unsigned char encode(float v) {
 }
 }
 
+// Grass: soft soil, then thousands of short tapered blades laid over it, thicker in clumps and thin in the gaps between them. Each
+// blade is a stroke from its root to its tip, lying any way round (it is seen from above), a little bent, highest along its middle
+// line and at its root. Everything wraps round the tile's edges, so the tile still repeats without a seam.
+std::vector<float> grassHeights(const SurfaceTileSpec& spec) {
+    const std::size_t count = static_cast<std::size_t>(TILE) * TILE;
+    std::vector<float> h(count);
+    for (int y = 0; y < TILE; ++y) {
+        for (int x = 0; x < TILE; ++x) {
+            const float u = static_cast<float>(x) / TILE, v = static_cast<float>(y) / TILE;
+            h[static_cast<std::size_t>(y) * TILE + x] = 0.18f * periodicNoise(u, v, 24, spec.seed + 7u) + 0.08f * periodicNoise(u, v, 64, spec.seed + 8u);
+        }
+    }
+    uint32_t state = mixSeed(spec.seed ^ 0xA5A5u);
+    auto next = [&]() {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<float>((state >> 8) & 0xFFFFu) / 65536.0f;
+    };
+    constexpr int BLADES = 7600;
+    for (int b = 0; b < BLADES; ++b) {
+        const float rx = next() * TILE, ry = next() * TILE;
+        // Clumps: a blade is kept more often where the clump noise is high
+        const float clump = periodicNoise(rx / TILE, ry / TILE, 6, spec.seed + 3u) * 0.75f + periodicNoise(rx / TILE, ry / TILE, 14, spec.seed + 4u) * 0.25f;
+        if (next() > 0.4f + 0.8f * clump) continue;
+        const float angle = next() * 6.2831853f;
+        const float length = 6.0f + next() * 9.0f;          // pixels: 0.2 to 0.45 of a tile
+        const float width = 0.9f + next() * 0.8f;
+        const float bend = (next() - 0.5f) * 0.9f;
+        const float tall = 0.55f + 0.45f * next();
+        const float ca = std::cos(angle), sa = std::sin(angle);
+        const int reach = static_cast<int>(length + width + 2.0f);
+        for (int oy = -reach; oy <= reach; ++oy) {
+            for (int ox = -reach; ox <= reach; ++ox) {
+                // Along the blade (0 at its root, 1 at its tip) and across it, bent sideways the further along it is
+                const float px = static_cast<float>(ox), py = static_cast<float>(oy);
+                const float along = (px * ca + py * sa) / length;
+                if (along < 0.0f || along > 1.0f) continue;
+                const float across = (-px * sa + py * ca) - bend * along * along * length * 0.5f;
+                const float half = width * (1.0f - 0.85f * along);   // tapers to its tip
+                const float d = std::fabs(across) / half;
+                if (d >= 1.0f) continue;
+                const float value = tall * (1.0f - 0.35f * along) * (1.0f - d * d);
+                const int xx = ((static_cast<int>(std::floor(rx)) + ox) % TILE + TILE) % TILE;
+                const int yy = ((static_cast<int>(std::floor(ry)) + oy) % TILE + TILE) % TILE;
+                float& cell = h[static_cast<std::size_t>(yy) * TILE + xx];
+                cell = std::max(cell, 0.2f + value);
+            }
+        }
+    }
+    return h;
+}
+
 std::vector<uint8_t> surfaceTilePixels(const SurfaceTileSpec& spec) {
     const std::size_t count = static_cast<std::size_t>(TILE) * TILE;
 
@@ -101,7 +152,14 @@ std::vector<uint8_t> surfaceTilePixels(const SurfaceTileSpec& spec) {
     std::vector<float> height(count);
     float lo = 1e9f;
     float hi = -1e9f;
-    for (int y = 0; y < TILE; ++y) {
+    if (spec.grass) {
+        height = grassHeights(spec);
+        for (const float s : height) {
+            lo = std::min(lo, s);
+            hi = std::max(hi, s);
+        }
+    }
+    for (int y = 0; y < TILE && !spec.grass; ++y) {
         for (int x = 0; x < TILE; ++x) {
             const float u = static_cast<float>(x) / TILE;
             const float v = static_cast<float>(y) / TILE;
@@ -126,8 +184,10 @@ std::vector<uint8_t> surfaceTilePixels(const SurfaceTileSpec& spec) {
     std::vector<uint8_t> pixels(count * 4);
     for (int y = 0; y < TILE; ++y) {
         for (int x = 0; x < TILE; ++x) {
-            const float dx = (at(x + 1, y) - at(x - 1, y)) * SLOPE_SCALE;
-            const float dy = (at(x, y + 1) - at(x, y - 1)) * SLOPE_SCALE;
+            // Blades have steep sides a pixel or two wide: their slopes are taken more gently than the soft noise's
+            const float slope = spec.grass ? SLOPE_SCALE * 0.22f : SLOPE_SCALE;
+            const float dx = (at(x + 1, y) - at(x - 1, y)) * slope;
+            const float dy = (at(x, y + 1) - at(x, y - 1)) * slope;
             const float len = std::sqrt(dx * dx + dy * dy + 1.0f);
 
             uint8_t* p = &pixels[(static_cast<std::size_t>(y) * TILE + x) * 4];

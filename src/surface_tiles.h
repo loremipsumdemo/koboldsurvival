@@ -10,9 +10,10 @@ struct SurfaceTileSpec {
     uint32_t seed;
     int basePeriod;
     bool ridged;
+    bool grass = false;   // short blades of grass in clumps over a soft soil, instead of noise (the ground's tile)
 };
 
-constexpr SurfaceTileSpec GROUND_TILE_SPEC{ 1234u, 12, true };
+constexpr SurfaceTileSpec GROUND_TILE_SPEC{ 1234u, 12, false, true };
 constexpr SurfaceTileSpec WATER_TILE_SPEC{ 777u, 6, false };
 
 std::vector<uint8_t> surfaceTilePixels(const SurfaceTileSpec& spec);
