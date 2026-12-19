@@ -1,9 +1,15 @@
 #include "terrain_mesh.h"
 #include <algorithm>
 #include <cmath>
+#include "chunk_source.h"
+#include "terrain.h"
 
 namespace {
 constexpr float SKIRT_BASE = 8.0f;
+// A walled-in map (a dungeon, the Dungeon Lobby: ChunkSource::walledIn) hangs a black curtain this deep from its border, so the
+// ground's underside never shows past the edge
+constexpr float WALLED_SKIRT_DEPTH = 400.0f;
+static bool walledInMap(const Terrain& t) { return t.source() && t.source()->walledIn(); }
 
 constexpr float kCanopyR = 0.20f, kCanopyG = 0.34f, kCanopyB = 0.13f;
 constexpr float kCanopyShare = 0.45f;
@@ -96,7 +102,7 @@ ChunkBounds chunkBounds(const Terrain& t, const ChunkData& c) {
     }
     const float margin = SKIRT_BASE + 2.0f * 4.0f;
     const float x0 = (float)(c.cx * CHUNK_TILES), z0 = (float)(c.cz * CHUNK_TILES);
-    const float low = std::min(lo - margin, t.floorY());
+    const float low = std::min(lo - margin, walledInMap(t) ? t.floorY() - WALLED_SKIRT_DEPTH : t.floorY());
     return { x0, z0, x0 + a, z0 + b, low, hi + 1.0f };
 }
 
@@ -171,8 +177,31 @@ void buildChunkMesh(const Terrain& t, const ChunkData& c, int step, ChunkMesh& o
 
     const float drop = SKIRT_BASE + 2.0f * (float)step;
     const float floorY = t.floorY();
+    const bool walled = walledInMap(t);
     auto skirt = [&](const std::vector<uint32_t>& edge, bool border) {
         std::vector<uint32_t> low(edge.size());
+        // The map's own border on a walled-in map: black, from the edge itself all the way down
+        const bool curtain = border && walled;
+        if (curtain) {
+            std::vector<uint32_t> top(edge.size());
+            for (size_t k = 0; k < edge.size(); ++k) {
+                TerrainVertex v = out.verts[edge[k]];
+                v.r = v.g = v.b = 0.0f;
+                top[k] = (uint32_t)out.verts.size();
+                out.verts.push_back(v);
+            }
+            for (size_t k = 0; k < edge.size(); ++k) {
+                TerrainVertex v = out.verts[top[k]];
+                v.y = floorY - WALLED_SKIRT_DEPTH;
+                low[k] = (uint32_t)out.verts.size();
+                out.verts.push_back(v);
+            }
+            for (size_t k = 0; k + 1 < edge.size(); ++k) {
+                const uint32_t t0 = top[k], t1 = top[k + 1], b0 = low[k], b1 = low[k + 1];
+                out.idx.insert(out.idx.end(), { t0, t1, b1, t0, b1, b0, t0, b1, t1, t0, b0, b1 });   // both faces
+            }
+            return;
+        }
         for (size_t k = 0; k < edge.size(); ++k) {
             TerrainVertex v = out.verts[edge[k]];
             v.y = border ? floorY : v.y - drop;
