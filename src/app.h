@@ -1219,6 +1219,7 @@ struct App : AppSession {
     bool menusHidden() const {
         if (screen != Screen::Playing) return false;
         if (capture.on) return !capture.menus;   // a picture run hides them, but for its one view that tests them
+        if (bench.on && bench.grass) return true;
         return debugRoom.active && debugRoom.hideMenus;
     }
     std::string blueprintText();
@@ -1371,11 +1372,17 @@ struct App : AppSession {
         Uint64 since = 0, measureSince = 0;
         bool clouds = true, shadows = true, varied = true;
         int renderScale = 100;
+        bool grass = false;        // KOBOLD_BENCH=grass: the empty grass map at set distances, a picture of each (see app_bench.cpp)
+        bool wasLogging = false;   // Debug logging as it was before, put back when a grass run ends
+        double worst = 0.0;        // the slowest frame of the view being measured, in milliseconds
+        Uint64 lastFrame = 0;
         Camera saved;
         double ground = 0.0, water = 0.0, cloudMs = 0.0, models = 0.0, fires = 0.0, ui = 0.0;
     };
     Bench bench;
     void benchStart();
+    void benchOpenGrass();
+    void benchGrassFrame();
     void benchFrame();
     // A picture run (see app_capture.cpp)
     struct Capture {

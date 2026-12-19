@@ -473,14 +473,14 @@ public:
         theme_.shadows = 50;
         theme_.modelLight = 25;
         theme_.fog = 0;
-    // A starry galaxy overhead, and nothing at all below the horizon
-    theme_.skyKind = (int)SkyKind::Galaxy;
-    theme_.skyBlackBelow = 1;
-    theme_.stars = 100;
-    theme_.sunShown = false;
-    theme_.moonShown = false;
-    theme_.cloudsShown = 0;
-    theme_.treeDay = 170;   // midsummer: the trees are always in full leaf   // no clouds under a clear galaxy, and no cloud shadows sliding over the meadow
+        // A starry galaxy overhead, and nothing at all below the horizon
+        theme_.skyKind = (int)SkyKind::Galaxy;
+        theme_.skyBlackBelow = 1;
+        theme_.stars = 100;
+        theme_.sunShown = false;
+        theme_.moonShown = false;
+        theme_.cloudsShown = 0;   // no clouds under a clear galaxy, and no cloud shadows sliding over the meadow
+        theme_.treeDay = 170;     // midsummer: the trees are always in full leaf
         theme_.waterShown = 1;
         theme_.waterColor = 0x2E9FB0;
         theme_.waterDeepColor = 0x0E4A5A;
