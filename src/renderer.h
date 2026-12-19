@@ -897,6 +897,7 @@ private:
         float fromT = 0.0f;
         float fade = 1.0f;          // 0 just changed clip, 1 all the new one
         unsigned seen = 0;
+        unsigned idleLoops = 0;     // idle loops finished: picks the next idle when the model has others (idle_...)
     };
     std::unordered_map<ObjectId, UnitAnim> unitAnims_;
     unsigned animFrame_ = 0;

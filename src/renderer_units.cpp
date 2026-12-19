@@ -10,6 +10,7 @@
 #include "schedule.h"
 #include "useitem.h"
 #include "airship.h"
+#include "dungeon.h"
 #include <cstddef>
 
 using namespace render_detail;
@@ -429,6 +430,27 @@ void Renderer::unitPoseJoints(World& w, ObjectId e, const Model& m, float x, flo
             if (moving && fleeing && runClip >= 0) want = runClip;
             else if (dancing && danceClip >= 0) want = danceClip;   // dancers go round the fire, and keep dancing as they go
             else if (!moving && w.has<Consuming>(e) && consumeClip >= 0) want = consumeClip;
+            // A model may have other idles (clips named idle_...: looking round, stamping a foot): standing still, when one loop of an
+            // idle ends, the next is one of them about half the time, and a variant plays once through before the plain idle comes back
+            if (want == idle && idle >= 0) {
+                std::vector<int> variants;
+                for (size_t c = 0; c < sk.clips.size(); ++c) {
+                    if ((int)c != idle && sk.clips[c].name.rfind("idle_", 0) == 0) variants.push_back((int)c);
+                }
+                const bool inVariant = std::find(variants.begin(), variants.end(), a.clip) != variants.end();
+                const bool loopDone = (a.clip == idle || inVariant) && duration > 0.0f && a.t >= duration;
+                if (inVariant && !loopDone) want = a.clip;
+                else if (loopDone && !variants.empty()) {
+                    a.idleLoops += 1;
+                    const uint32_t roll = (uint32_t)e * 2654435761u ^ (uint32_t)a.idleLoops * 40503u;
+                    if (!inVariant && (roll >> 7) % 2 == 0) want = variants[(roll >> 11) % variants.size()];
+                    if (want == a.clip) a.t = std::fmod(a.t, duration);   // the plain idle again: carry on round its loop
+                    else {
+                        change(want);
+                        want = a.clip;
+                    }
+                }
+            }
             if (want != a.clip) change(want);
         }
         float rate = 1.0f;
@@ -989,6 +1011,8 @@ float Renderer::unitHue(World& w, ObjectId e) const {
 RGBA Renderer::unitFactionTint(World& w, ObjectId e) const {
     const Faction* f = w.get<Faction>(e);
     if (!f || w.has<Mob>(e)) return RGBA{ 0.0f, 0.0f, 0.0f, 0.0f };
+    // A character with colors of its own (the Frayed Merchant) is drawn as painted
+    if (w.has<FrayedMerchant>(e)) return RGBA{ 0.0f, 0.0f, 0.0f, 0.0f };
     const FactionColor c = factionColor(f->id);
     return RGBA{ c.r, c.g, c.b, FACTION_TINT };
 }

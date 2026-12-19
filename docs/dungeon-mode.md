@@ -26,7 +26,9 @@ Chosen from the title screen. You play one character, between a home that keeps 
   `DUNGEON_HOUSE_MOST` (256); one unit always stays out. Kept units are saved with the Lobby (`housed` on their unit line,
   `DungeonHouseRoll`).
 - **The Frayed Bazaar** by the way to the Portal, and **the Frayed Merchant** beside it (made again on every visit, never saved): talk
-  to him to trade Escape Feathers, Bombs of every kind, Dungeon Keys and herbs for gold.
+  to him to trade Escape Feathers, Bombs of every kind, Dungeon Keys and herbs for gold. His model (`data/model/unit/merchant.glb`,
+  unit model 3) was made from his picture with the image-to-3D studio (a T-pose drawing, TRELLIS.2, a SkinTokens rig); besides
+  idle, walk, run, attack and consume it has idle_look, idle_jingle and idle_stomp, which he plays now and then while standing.
 
 ## A dungeon
 

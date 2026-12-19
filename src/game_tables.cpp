@@ -66,7 +66,7 @@ const char* const PROP_KEYS[] = {
 static_assert(std::size(PROP_KEYS) == PROP_NAMED_KIND_COUNT);
 
 // In save order: a save keeps a unit's model as its place here plus one, so models are only ever added on the end.
-const char* const UNIT_KEYS[] = { "f1", "m1" };
+const char* const UNIT_KEYS[] = { "f1", "m1", "merchant" };
 static_assert(std::size(UNIT_KEYS) == UNIT_SPRITE_COUNT);
 
 const char* const SCREEN_KEYS[] = { "Title", "Settings", "ScenarioSelect", "PartySetup", "Pause", "Playing" };
