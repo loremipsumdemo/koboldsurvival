@@ -82,7 +82,9 @@ PROMPTS = {
 PICKS = {1: 3, 2: 3, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 9: 0, 15: 0, 16: 0, 17: 2, 20: 2, 21: 2, 23: 3, 25: 1, 26: 2, 28: 0,
          29: 0, 31: 0, 34: 0, 35: 1, 36: 0, 38: 1, 39: 1, 42: 0, 44: 1,
          # the second round (--first 4), with the prompts made plainer; the rest keep make_emotes.py's symbols
-         19: 5, 22: 5, 24: 6, 37: 5, 40: 7, 41: 5, 43: 7}
+         19: 5, 22: 5, 24: 6, 37: 5, 40: 7, 41: 5, 43: 7,
+         # the third round (--first 8), each a single plain object; the hover cues (13, 14) and Following (32) keep symbols
+         10: 11, 12: 8, 18: 9, 27: 9, 30: 9, 33: 10}
 
 
 def seed_of(n, t):

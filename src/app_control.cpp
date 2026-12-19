@@ -294,7 +294,7 @@ std::string App::controlCommand(const std::string& line) {
             if (factionOf(world, e) != FACTION_PLAYER) continue;
             const Transform* at = world.get<Transform>(e);
             return "where: unit " + std::to_string((unsigned)e) + " at " + std::to_string((int)at->x) + "," + std::to_string((int)at->z) +
-                   " walkable " + (terrain.walkable((int)at->x, (int)at->z) ? "yes" : "no");
+                   " storey " + std::to_string(storeyOf(world, e)) + (world.has<Climbing>(e) ? " climbing" : "") + " walkable " + (terrain.walkable((int)at->x, (int)at->z) ? "yes" : "no");
         }
         return "no unit";
     }
@@ -589,6 +589,12 @@ std::string App::controlCommand(const std::string& line) {
             // A second ladder on the roof, under nothing, and one with a wall over it refused
             for (ObjectId e : world.view<Selected>()) world.remove<Selected>(e);
             world.add(u, Selected{});
+            // climb: the unit sent onto the roof beside the hole, the way a unit is sent to an upper floor (up the ladder)
+            std::string climb;
+            if (words >> climb && climb == "climb") {
+                walkSoloTo(world, terrain, u, Vec2{ lx + 1.5f, lz + 0.5f }, 1);
+                out << ", sent up to " << lx + 1 << "," << lz << " storey 1";
+            }
             return out.str() + " | house at " + std::to_string(hx) + "," + std::to_string(hz) + " ladder at " + std::to_string(lx) + "," + std::to_string(lz);
         }
         if (sub == "steward") {
