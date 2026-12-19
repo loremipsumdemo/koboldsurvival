@@ -227,7 +227,7 @@ void App::playWorkSounds() {
 }
 
 void App::autosaveTick() {
-    if (debugRoom.active || world.resource<RaidModeState>().on) return;   // a Debug Room or a raid is never saved
+    if (debugRoom.active || world.resource<RaidModeState>().on || dungeonRunning()) return;   // a Debug Room, a raid or a dungeon is never saved
     const float limit = settings.autosaveMinutes * 60.0f;
     // A second ahead, so the autosave has a picture of the world to keep beside it
     if (settings.autosaveMinutes > 0 && autoTimer < limit - 1.0f && autoTimer + dt >= limit - 1.0f) renderer.requestSceneGrab();
@@ -509,6 +509,7 @@ void App::update() {
     if (screen == Screen::MapSelect) updateMapPick();
     stepSimulation();
     updateRaidMode();
+    updateDungeonMode(dt);
     if (screen == Screen::Playing) updateDisbandHold();
     PROFILED("update: placeBetween", placeUnitsBetweenSteps());
     PROFILED("update: camera", updateCamera());

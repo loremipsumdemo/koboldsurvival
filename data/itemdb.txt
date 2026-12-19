@@ -3156,3 +3156,21 @@ tier = 0
 equip_slot =
 sets_down = Airship
 tags = vehicle_kit
+
+[180]
+type = item
+max_stack_size = 20
+name = Dungeon Key
+picture = dungeon_key.png
+description = Found in Dungeon Mode's dungeons. Walk up to a locked wooden door with one and it opens; the key is used up. Any key opens any door.
+weight = 0.1
+buy_value = 0
+sell_value = 0
+required_level = 1
+attack_value = 0
+defense_value = 0
+on_use =
+material =
+tier = 0
+equip_slot =
+tags = dungeon_key

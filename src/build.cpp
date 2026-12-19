@@ -243,6 +243,7 @@ ObjectId makeProp(World& w, PropKind kind, const Transform& at, float yaw) {
         Storage st;
         st.slots.assign((size_t)std::max(1, info.slots), ItemStack{});
         st.capacity = info.capacity;
+        st.stackMost = info.stackMost;
         w.add(e, std::move(st));
     }
     if (info.stall) w.add(e, StallStock{});

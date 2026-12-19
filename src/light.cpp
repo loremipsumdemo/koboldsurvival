@@ -59,20 +59,23 @@ void lightSystem(World& w, const Terrain& t, double clockSeconds, float dt) {
     std::vector<ObjectId> orphans;
     for (int k = 0; k < propKindCount(); ++k) {
         const PropInfo& info = propInfo((PropKind)k);
-        if (!info.fire && !info.wallDecor) continue;
+        if (!info.fire && !info.wallDecor && !info.glow) continue;
         for (ObjectId e : propsOfKind(w, (PropKind)k)) {
             if (w.has<Blueprint>(e)) continue;
             const Transform* tr = w.get<Transform>(e);
             if (!tr) continue;
             if (info.wallDecor) {
-                // A wall-hung prop whose wall is gone falls with it
+                // A wall-hung prop whose wall is gone falls with it. One hung on bare rock (a dungeon's walls are the ground itself,
+                // dungeon.h) has no wall prop, and stays as long as the rock does
                 const ObjectId wall = wallTileAt(w, tileOf(tr->x), tileOf(tr->z), storeyOf(w, e));
-                if (wall == NO_OBJECT || w.has<Blueprint>(wall)) {
+                const bool onRock = wall == NO_OBJECT && !t.walkable(tileOf(tr->x), tileOf(tr->z));
+                if (!onRock && (wall == NO_OBJECT || w.has<Blueprint>(wall))) {
                     orphans.push_back(e);
                     continue;
                 }
             }
             if (info.fire) light(g, tr->x, tr->z, fireLightRadius(info.fireSize));
+            if (info.glow) light(g, tr->x, tr->z, std::clamp(2.0f + 5.0f * info.glowSize, 2.0f, 7.0f));
         }
     }
     for (ObjectId u : w.view<Equipment, Transform>()) {

@@ -245,6 +245,12 @@ struct PropInfo {
     bool needsCamp = false;      // placed only by a Campfire or in an Altar's claim of its faction; it falls to Debris outside one
     bool fire = false;           // a fire burns on it: drawn as flames and a glow, at this spot from its base, this big
     float fireX = 0.0f, fireY = 0.0f, fireZ = 0.0f, fireSize = 0.4f;
+    bool glow = false;           // a light of its own color shines from it, with no flames (props.txt's glow flag): a soft halo, a light
+    float glowRgb[3] = { 1.0f, 1.0f, 1.0f };   // on what is round it, and with sparkles, motes rising and fizzling out
+    float glowX = 0.0f, glowY = 0.0f, glowZ = 0.0f, glowSize = 0.4f;
+    bool sparkles = false;
+    bool stoneSurface = false;   // drawn with the stone building texture (props.txt's stone_surface flag)
+    int stackMost = 0;           // a hoard (props.txt's hoard:N flag): each slot holds up to N of an item, past the item's own stack size
     bool wallDecor = false;      // hangs on the side of a finished wall (props.txt's wall_mount:height:depth flag): one prop to a side of a wall tile,
                                  // on a side that no other wall touches. It is put there by pointing at the wall's side, not at a tile.
     float mountY = 0.0f;         // how high above the floor its model's base hangs (wall_mount's height)

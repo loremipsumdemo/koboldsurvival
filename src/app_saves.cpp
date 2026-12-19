@@ -195,6 +195,7 @@ void App::leave(LeaveTo to) {
 
 bool App::writeSave(const std::string& path, const std::string& name, bool autosave) {
     if (world.resource<RaidModeState>().on) return false;   // a raid is never saved, however asked
+    if (world.resource<DungeonState>().inRun) return false;   // nor a dungeon: only its Lobby
     SaveData d = captureWorld(world, gs, cam, rng, nowMs(), name, currentMap);
     d.autosave = autosave;
     const bool ok = writeSaveFile(path, d);
@@ -228,6 +229,7 @@ void App::loadSave(std::string path) {
     }
     // A Story Mode mission's map is in the game's data, not the MAP folder
     const std::optional<MapChoice> found = d.mapSource == MAP_SOURCE_STORY ? std::optional<MapChoice>(MapChoice{ MAP_SOURCE_STORY, d.mapStem, d.name, d.mapStem })
+                                           : d.mapSource == MAP_SOURCE_DUNGEON ? std::optional<MapChoice>(MapChoice{ MAP_SOURCE_DUNGEON, d.mapStem, lang("UILABEL_DUNGEON_LOBBY"), d.mapStem })
                                                                            : findMap(listMaps(), d.mapSource, d.mapStem);
     if (!found) {
         refuse(langf("MISC_MAP_MISSING", { d.name }));

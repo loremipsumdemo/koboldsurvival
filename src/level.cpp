@@ -8,6 +8,7 @@
 #include "loading.h"
 #include "renderer.h"
 #include "story.h"
+#include "dungeon.h"
 
 using namespace play;
 
@@ -23,6 +24,9 @@ bool loadLevelGround(const MapChoice& c, Terrain& terrain, Renderer& renderer, s
         if (have || editsOut) terrain.open(editedSource(generatedChunkSource(settings), made));
         else terrain.open(generatedChunkSource(settings));
         if (editsOut) *editsOut = made;
+    } else if (c.source == MAP_SOURCE_DUNGEON) {
+        terrain.open(dungeonLobbySource());
+        terrain.prepareNav();
     } else if (c.source == MAP_SOURCE_STORY) {
         const std::shared_ptr<const ChunkSource> source = storyMapSource(c.stem, err);
         if (!source) return false;

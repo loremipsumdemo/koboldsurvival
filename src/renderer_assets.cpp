@@ -238,6 +238,9 @@ void Renderer::loadPropModels(LoadStages& stages) {
             for (Model& shaped : materialModels_[(size_t)k][(size_t)m]) shaped.surface = tex;
         }
     }
+    for (int k = 0; k < propKindCount(); ++k) {
+        if (propInfo((PropKind)k).stoneSurface) propModels_[(size_t)k].surface = surfaces_[(size_t)BuildMaterial::Stone].tex;
+    }
     for (size_t m = 0; m < stairSteps_.size(); ++m) stairSteps_[m].surface = surfaces_[m].tex;
     for (size_t m = 0; m < perimeterWalls_.size(); ++m) {
         for (Model& model : perimeterWalls_[m]) model.surface = surfaces_[m].tex;

@@ -83,6 +83,7 @@
 #include "world_gen.h"
 #include "timefmt.h"
 #include "raid_mode.h"
+#include "dungeon.h"
 
 constexpr size_t HOVER_NAME_LIMIT = 10;
 constexpr Uint64 DELETE_HOLD_MS = 3000;
@@ -864,6 +865,35 @@ struct App : AppSession {
     bool wheelOnRaidEnd(float x, float y, float wheel);
     void drawRaidGiveUp();
     std::string raidReport();     // the raid in one line, for the control file
+    // Dungeon Mode (dungeon.h, app_dungeon.cpp)
+    struct DungeonUi {
+        std::shared_ptr<const DungeonPlan> plan;   // the dungeon being run
+        float portalHeld = 0.0f;   // real seconds stood at the Portal
+        int endScroll = 0;         // the first row shown of the end window's loot list
+        bool endShown = false;
+        // DEMO play: the game plays Dungeon Mode by itself (app_dungeon.cpp's dungeonDemo), the camera on your character
+        bool demo = false;
+        float demoWait = 0.0f;     // real seconds to the next look
+        float endWait = 0.0f;      // real seconds the end window has been up
+        Vec2 demoGoal{ -1.0f, -1.0f };
+        float demoStill = 0.0f;    // real seconds it has made no headway
+        Vec2 demoLast{ 0.0f, 0.0f };
+        std::map<long long, ObjectId> doorAt;   // the run's doors, by tile
+    };
+    DungeonUi dungeonUi;
+    std::string dungeonLobbyPath();
+    void startDungeonMode();      // from the title: the saved Dungeon Lobby, or a new one
+    void makeDungeonLobby();
+    void startDungeonRun();       // through the Portal: the Lobby saved, a new dungeon, the character in it
+    void returnToDungeonLobby();  // after the treasure: the Lobby again, the loot in its Hoard
+    ObjectId dungeonHero();       // your character
+    bool dungeonRunning();        // in a dungeon, its treasure not reached: never saved
+    void updateDungeonMode(float realDt);
+    void dungeonDemo(float realDt);   // DEMO play's one step
+    void drawDungeonHud(bool endWindow);   // false: the bar at the top and the Portal's count (under the windows); true: the end window
+    bool pressOnDungeonHud(float x, float y);
+    bool wheelOnDungeonEnd(float x, float y, float wheel);
+    std::string dungeonReport();  // for the control file
     void drawDiplomatChat();
     int factionInfoFaction = 0;
     // The Research or Crafting Order window, and the prop it is for

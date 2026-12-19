@@ -316,7 +316,7 @@ void App::textCheckRead(const std::string& stepName) {
         if (!inside(ink, window, 1.0f)) note(t.text, "runs off the window at " + rectText(t.r));
         for (const Renderer::TextAuditBox& b : a.boxes) {
             const Rect o = overlap(ink, b.r);
-            if (o.w < 2.0f || o.h < 2.0f || inside(ink, b.r, 1.5f)) continue;
+            if (o.w < 2.0f || o.h < 2.0f || inside(ink, b.r, 1.5f) || t.order > b.coveredAt) continue;
             if (b.order < t.order) note(t.text, std::string("runs out of the ") + (b.button ? "button " : "box ") + rectText(b.r));
             else if (b.button) note(t.text, "is under the button " + rectText(b.r));
         }

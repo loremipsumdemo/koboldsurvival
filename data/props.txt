@@ -182,3 +182,9 @@ SpentSulfur	PROP_SPENT_SULFUR	spent_sulfur.glb	1.0	none	none	0	0	1	0	any	1	0	0	1
 Mound	PROP_MOUND	mound.glb	1.0	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw,mound	0	0	12	0	nature
 SpentCrystal	PROP_SPENT_CRYSTAL	spent_crystal.glb	1.2	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw,movable,regrows:DragonCrystal:96:5	0	0	12	0	nature
 RoadMark	PROP_ROAD_MARK	road_mark.glb	1.0	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere,exterior,road_mark	0	0	12	0	settlement
+GlowMushroom	PROP_GLOW_MUSHROOM	glow_mushroom.glb	0.6	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw,glow:5EE6F0:0:0.5:0:0.3	0	0	12	0	nature
+DungeonPortal	PROP_DUNGEON_PORTAL	dungeon_portal.glb	2.6	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	glow:5EF2FF:0:1.4:0.15:1.1:sparkles	0	0	12	0	nature
+DungeonHoard	PROP_DUNGEON_HOARD	dungeon_hoard.glb	1.6	storage	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	hoard:1000000000	0	0	1000	0	nature
+DungeonTreasure	PROP_DUNGEON_TREASURE	dungeon_treasure.glb	2.4	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	glow:FFD25A:0:0.9:0:0.9:sparkles	0	0	12	0	nature
+DungeonStoneWall	PROP_DUNGEON_STONE_WALL	dungeon_stone_wall.glb	2.4	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	stone_surface	0	0	12	0	nature
+DungeonStoneBlock	PROP_DUNGEON_STONE_BLOCK	dungeon_stone_block.glb	2.4	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	stone_surface	0	0	12	0	nature

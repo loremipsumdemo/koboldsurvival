@@ -380,6 +380,64 @@ std::string App::controlCommand(const std::string& line) {
         return storyReport();
     }
     if (verb == "storyreport") return storyReport();
+    if (verb == "dungeon") {
+        // dungeon: Dungeon Mode from the title (its saved Lobby, or a new one). dungeon new: a new Lobby. dungeon portal: through the
+        // Portal at once. dungeon near <what>: your character put beside the treasure, a door or a key (to test them). dungeon back: the
+        // end window's Back button. dungeon report: where things stand
+        std::string what, arg;
+        words >> what >> arg;
+        if (what.empty()) {
+            startDungeonMode();
+            return dungeonReport();
+        }
+        if (what == "new") {
+            makeDungeonLobby();
+            return dungeonReport();
+        }
+        if (what == "report") return dungeonReport();
+        if (what == "demo") {
+            // dungeon demo [on|off]: DEMO play, as the bar's Demo button
+            dungeonUi.demo = arg.empty() ? !dungeonUi.demo : arg == "on";
+            dungeonUi.demoGoal = Vec2{ -1.0f, -1.0f };
+            followUnit = dungeonUi.demo ? dungeonHero() : NO_OBJECT;
+            return std::string("demo ") + (dungeonUi.demo ? "on" : "off") + " | " + dungeonReport();
+        }
+        if (what == "portal") {
+            startDungeonRun();
+            return dungeonReport();
+        }
+        if (what == "back") {
+            returnToDungeonLobby();
+            return dungeonReport();
+        }
+        if (what == "near") {
+            const ObjectId hero = dungeonHero();
+            Transform* ht = hero != NO_OBJECT ? world.get<Transform>(hero) : nullptr;
+            if (!ht || !dungeonUi.plan) return "not in a dungeon";
+            const DungeonPlan& p = *dungeonUi.plan;
+            float x = ht->x, z = ht->z;
+            if (arg == "treasure") {
+                x = p.treasureX + 6.0f;
+                z = p.treasureZ;
+            } else if (arg == "door" && !p.doors.empty()) {
+                const DungeonDoor& d = p.doors.front();
+                x = d.x + 0.5f + (d.alongX ? -3.0f : 0.0f);
+                z = d.z + 0.5f + (d.alongX ? 0.0f : -3.0f);
+            } else if (arg == "portal") {
+                return "the Portal is in the Lobby";
+            } else {
+                return "near treasure|door";
+            }
+            ht->x = x;
+            ht->z = z;
+            ht->y = terrain.heightAt(x, z);
+            for (auto& [u, place] : simTrue) if (u == hero) place = *ht;   // or the end of the frame puts it back where it was
+            systems_detail::clearOrders(world, hero);
+            focusCameraOnUnit(world, cam, hero);
+            return "put at " + std::to_string((int)x) + " " + std::to_string((int)z) + " | " + dungeonReport();
+        }
+        return "dungeon [new|portal|near treasure|near door|back|report]";
+    }
     if (verb == "raid") {
         // raid [town] [empty|watch|awake] [hours]: starts Raid Mode on that town (the raid test's town, watched, half a day by default);
         // hours 0 is Endless. raid mission <1-5> [demo]: that mission (demo: the game plays it). raid end: ends a raid (as its End Raid button)

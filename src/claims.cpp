@@ -15,6 +15,7 @@
 #include "game_log.h"
 #include "prop_index.h"
 #include "land_work.h"
+#include "dungeon.h"
 
 namespace {
 bool makesClaims(PropKind kind) { return propInfo(kind).claimsLand || kind == PropKind::Campfire; }
@@ -551,6 +552,7 @@ bool deconstructBuilding(World& w, ObjectId e) {
 }
 
 void claimDecaySystem(World& w, double gameSeconds) {
+    if (w.resource<DungeonState>().on) return;   // the Dungeon Lobby's claim never fades (dungeon.h)
     const double hours = gameSeconds / 3600.0;
     if (hours <= 0.0) return;
     for (const Claim& c : claimsOf(w)) {

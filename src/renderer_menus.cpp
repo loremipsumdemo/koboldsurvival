@@ -426,6 +426,7 @@ void Renderer::drawTitleFooter(const Rect& f, const std::string& left, const std
     const float th = listTextHeight("Ag");
     const float y = f.y + (f.h - th) * 0.5f;
     drawListText(uiUpper(left), f.x, y, ink);
+    if (right.empty()) return;   // the build stamp alone
     const std::string words = uiUpper(right);
     const float ww = listTextWidth(words);
     const float h = 4.0f * s, w = 4.5f * s, gap = 4.0f * s;

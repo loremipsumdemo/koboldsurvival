@@ -259,7 +259,7 @@ void App::onKeyDown() {
         return;
     }
     if (screen == Screen::Title || screen == Screen::Pause) {
-        const std::vector<Button> items = layoutButtons(screen, winW, winH, saves, !world.resource<RaidModeState>().on);
+        const std::vector<Button> items = layoutButtons(screen, winW, winH, saves, !world.resource<RaidModeState>().on && !world.resource<DungeonState>().inRun);
         const SDL_Keycode k = e.key.key;
         const bool up = k == SDLK_UP || k == SDLK_W, down = k == SDLK_DOWN || k == SDLK_S;
         if ((up || down) && !items.empty()) {
@@ -390,7 +390,8 @@ void App::onMouseWheel() {
     if (wheelOnDebugView(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
     if (wheelOnStoryList(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
     if (wheelOnRaidScreen(e.wheel.y)) return;
-    if (wheelOnRaidEnd(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
+        if (wheelOnRaidEnd(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
+    if (wheelOnDungeonEnd(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
     if (statsOnlyNow() && tests.showDesigns && raidDesignView().contains(e.wheel.mouse_x, e.wheel.mouse_y)) {
         const float before = tests.viewZoom;
         tests.viewZoom = std::clamp(tests.viewZoom * (e.wheel.y > 0.0f ? 1.1f : 1.0f / 1.1f), 0.3f, 10.0f);
@@ -732,7 +733,7 @@ void App::onMouseButtonDown() {
 
     if (screen != Screen::Playing) {
         if (e.button.button == SDL_BUTTON_LEFT) {
-            for (const Button& b : layoutButtons(screen, winW, winH, saves, !world.resource<RaidModeState>().on)) {
+            for (const Button& b : layoutButtons(screen, winW, winH, saves, !world.resource<RaidModeState>().on && !world.resource<DungeonState>().inRun)) {
                 if (b.enabled && b.rect.contains(e.button.x, e.button.y)) {
                     performAction(b.action, b.param);
                     break;

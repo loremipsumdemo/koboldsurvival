@@ -242,6 +242,10 @@ void App::performAction(Action action, int param) {
     case Action::RaidMode:
         openRaidMenu();
         return;
+    case Action::DungeonMode:
+        playSfx(Sfx::UiClick);
+        fadeOutThen([this] { startDungeonMode(); });
+        return;
     case Action::RaidGiveUpYes:
         playSfx(Sfx::UiBack);
         leave(raidUi.leaveTo);

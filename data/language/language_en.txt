@@ -1733,6 +1733,12 @@ PROP_ORE	Ore
 PROP_TREE	Tree
 PROP_BOULDER	Boulder
 PROP_MUSHROOM	Mushroom
+PROP_GLOW_MUSHROOM	Glowing Mushroom
+PROP_DUNGEON_PORTAL	Portal
+PROP_DUNGEON_HOARD	Hoard
+PROP_DUNGEON_TREASURE	Treasure
+PROP_DUNGEON_STONE_WALL	Stone Wall
+PROP_DUNGEON_STONE_BLOCK	Stone Block
 PROP_BONEHEAP	Boneheap
 PROP_STALL	Stall
 MISC_PROP_TAKEN	Already in use
@@ -2235,6 +2241,8 @@ ITEM_178_NAME	Packed Wagon
 ITEM_178_DESC	A Wagon in pieces, made at a Tool Workbench once researched. Right-click it and pick Set Down where it should stand.
 ITEM_179_NAME	Packed Airship
 ITEM_179_DESC	An Airship folded into crates, made at the Armor Workbench once researched. Right-click it and pick Set Down on open ground.
+ITEM_180_NAME	Dungeon Key
+ITEM_180_DESC	Found in Dungeon Mode's dungeons. Walk up to any locked door with one and it opens; the key is used up.
 UILABEL_EDITOR_KOBOLD	Kobold
 UILABEL_SPAWN_FACTION	Faction
 UILABEL_SPAWN_FACTION_TIP	What a unit, mob or built prop placed belongs to. A Factionless mob is a wild one.
@@ -2595,6 +2603,27 @@ DIPLOMAT_CAGED_RESPONSE_2	Nobody is safe in a <h>Prisoner Cage</h>, {0}. Let the
 # Raid Mode
 # ----------------------------------------------------------------------
 UILABEL_RAID_MODE	Raid Mode
+UILABEL_DUNGEON_MODE	Dungeon Mode
+UILABEL_DUNGEON_LOBBY	Dungeon Lobby
+UILABEL_DUNGEON_LOBBY_HINT	Your Dungeon Lobby: build what you like on its meadow. Stand at the Portal to go down into the next dungeon. All you bring back goes into the Hoard.
+UILABEL_DUNGEON_NEXT	next: Dungeon {0}
+UILABEL_DUNGEON_BEST	Best score {0}  -  {1} cleared
+UILABEL_DUNGEON_PORTAL_COUNT	Into Dungeon {0} in {1}...
+UILABEL_DUNGEON_NAME	Dungeon {0}
+UILABEL_DUNGEON_START_HINT	Find the treasure at the dungeon's middle. Keys open locked doors; your {0} Bombs blow them open (four to a door).
+UILABEL_DUNGEON_RUN_COUNTS	Loot {0}   Keys {1}   Bombs {2}
+UILABEL_DUNGEON_DOOR_OPENED	A key opened the door.
+UILABEL_DUNGEON_TREASURE_FOUND	Treasure found!
+UILABEL_DUNGEON_SCORE	Score {0}
+UILABEL_DUNGEON_SCORE_LOOT	Loot carried: {0}
+UILABEL_DUNGEON_SCORE_TREASURE	The treasure: {0}
+UILABEL_DUNGEON_SCORE_QUICK	Quick bonus: {0} (in {1})
+UILABEL_DUNGEON_FOUND	Found
+UILABEL_DUNGEON_NOTHING_FOUND	Nothing picked up on the way.
+UILABEL_DUNGEON_TO_LOBBY	Back to the Lobby
+UILABEL_DUNGEON_BACK	Back in the Lobby: {0} items went into the Hoard.
+UILABEL_DUNGEON_DEMO_OFF	Demo: Off
+UILABEL_DUNGEON_DEMO_ON	Demo: On
 UILABEL_RAID_TOWN	Town
 UILABEL_RAID_NEW_TOWN	New town
 UILABEL_RAID_DEFENDERS	Defenders

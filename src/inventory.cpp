@@ -1,5 +1,6 @@
 #include "inventory.h"
 #include <algorithm>
+#include <climits>
 #include <string>
 #include <tuple>
 #include "items.h"
@@ -9,9 +10,9 @@ int stackLimit(int item) {
     return d ? std::max(1, d->maxStackSize) : 1;
 }
 
-int addToSlots(ItemStack* slots, int slotCount, int item, int count) {
+int addToSlots(ItemStack* slots, int slotCount, int item, int count, int most) {
     if (item <= 0 || count <= 0) return std::max(0, count);
-    const int limit = stackLimit(item);
+    const int limit = most > 0 ? most : stackLimit(item);
     int left = count;
 
     for (int i = 0; i < slotCount && left > 0; ++i) {
@@ -38,23 +39,23 @@ int addToInventory(Inventory& inv, int item, int count) {
     return addToSlots(inv.slots.data(), INVENTORY_SLOTS, item, count);
 }
 
-int slotsRoomFor(const ItemStack* slots, int slotCount, int item) {
+int slotsRoomFor(const ItemStack* slots, int slotCount, int item, int most) {
     if (item <= 0) return 0;
-    const int limit = stackLimit(item);
-    int room = 0;
-    for (int i = 0; i < slotCount; ++i) {
-        if (slots[i].item == item) room += std::max(0, limit - slots[i].count);
+    const long long limit = most > 0 ? most : stackLimit(item);
+    long long room = 0;   // a hoard's room runs past what an int holds
+    for (int i = 0; i < slotCount && room < INT_MAX; ++i) {
+        if (slots[i].item == item) room += std::max(0LL, limit - slots[i].count);
         else if (slots[i].item == 0) room += limit;
     }
-    return room;
+    return (int)std::min<long long>(room, INT_MAX);
 }
 
-bool slotsCanTake(const ItemStack* slots, int slotCount, int item, int count) {
+bool slotsCanTake(const ItemStack* slots, int slotCount, int item, int count, int most) {
     if (item <= 0 || count <= 0) return true;
-    const int limit = stackLimit(item);
-    int room = 0;
+    const long long limit = most > 0 ? most : stackLimit(item);
+    long long room = 0;
     for (int i = 0; i < slotCount; ++i) {
-        if (slots[i].item == item) room += std::max(0, limit - slots[i].count);
+        if (slots[i].item == item) room += std::max(0LL, limit - slots[i].count);
         else if (slots[i].item == 0) room += limit;
         if (room >= count) return true;
     }
@@ -68,7 +69,7 @@ int storedCount(const Storage& st) {
 }
 
 int storeRoomFor(const Storage& st, int item) {
-    int room = slotsRoomFor(st.slots.data(), (int)st.slots.size(), item);
+    int room = slotsRoomFor(st.slots.data(), (int)st.slots.size(), item, st.stackMost);
     if (st.capacity > 0) room = std::min(room, std::max(0, st.capacity - storedCount(st)));
     return room;
 }
@@ -76,13 +77,13 @@ int storeRoomFor(const Storage& st, int item) {
 bool storeCanTake(const Storage& st, int item, int count) {
     if (count <= 0) return true;
     if (st.capacity > 0 && storedCount(st) + count > st.capacity) return false;
-    return slotsCanTake(st.slots.data(), (int)st.slots.size(), item, count);
+    return slotsCanTake(st.slots.data(), (int)st.slots.size(), item, count, st.stackMost);
 }
 
 int addToStore(Storage& st, int item, int count) {
     if (count <= 0) return 0;
     const int fits = st.capacity > 0 ? std::min(count, std::max(0, st.capacity - storedCount(st))) : count;
-    const int left = addToSlots(st.slots.data(), (int)st.slots.size(), item, fits);
+    const int left = addToSlots(st.slots.data(), (int)st.slots.size(), item, fits, st.stackMost);
     return left + (count - fits);
 }
 

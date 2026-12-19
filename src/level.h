@@ -27,6 +27,8 @@ struct MapChoice {
 constexpr const char* MAP_SOURCE_FILE = "file";
 // A Story Mode mission's map, baked into the game's data (data/story/<stem>.txt, story.h)
 constexpr const char* MAP_SOURCE_STORY = "story";
+// Dungeon Mode's ground (dungeon.h), made by code: the stem "lobby" is the Dungeon Lobby, the only one saved
+constexpr const char* MAP_SOURCE_DUNGEON = "dungeon";
 
 std::vector<MapChoice> listMaps();
 // A map's nickname: a name of the player's own, shown before the map's own ("nickname (map)") to tell maps apart. It is only a label: the
@@ -67,3 +69,7 @@ void restoreWorld(World& world, Terrain& terrain, Rng& rng, const SaveData& d, c
 SaveData captureWorld(World& w, const GameState& gs, const Camera& cam, const Rng& rng,
                       long long ts, const std::string& name, const MapChoice& map);
 void applySaveCamera(const SaveCamera& c, Camera& cam);
+// One unit taken out of a world and put into another (Dungeon Mode's character): what it is, wears, carries and knows, but no
+// orders or links to props
+SaveUnit captureLoneUnit(World& w, ObjectId u);
+ObjectId restoreLoneUnit(World& w, const SaveUnit& su);

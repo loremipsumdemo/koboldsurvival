@@ -4,9 +4,10 @@
 int stackLimit(int item);
 
 int addToInventory(Inventory& inv, int item, int count);
-int addToSlots(ItemStack* slots, int slotCount, int item, int count);
-bool slotsCanTake(const ItemStack* slots, int slotCount, int item, int count);
-int slotsRoomFor(const ItemStack* slots, int slotCount, int item);
+// most: each slot's limit, or 0 for the item's own stack size (a hoard's slots hold more: Storage::stackMost)
+int addToSlots(ItemStack* slots, int slotCount, int item, int count, int most = 0);
+bool slotsCanTake(const ItemStack* slots, int slotCount, int item, int count, int most = 0);
+int slotsRoomFor(const ItemStack* slots, int slotCount, int item, int most = 0);
 
 // A prop's store: room for the item within its slots and its capacity, and adding to it (what didn't fit is returned)
 int storedCount(const Storage& st);

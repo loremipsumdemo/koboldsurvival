@@ -73,6 +73,7 @@ set(SIM_SOURCES
     src/bombs.cpp
     src/raid.cpp
     src/raid_mode.cpp
+    src/dungeon.cpp
     src/rooms.cpp
     src/trap.cpp
     src/base_design.cpp
@@ -203,6 +204,7 @@ add_executable(koboldsurvival
     src/app_diplomat.cpp
     src/app_story.cpp
     src/app_raid_mode.cpp
+    src/app_dungeon.cpp
     src/app_scenario.cpp
     src/app_map_editor.cpp
     src/app_faction_pick.cpp

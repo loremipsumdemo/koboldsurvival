@@ -293,6 +293,23 @@ void Renderer::gatherPointLights() {
     std::partial_sort(near.begin(), near.begin() + (std::ptrdiff_t)keep, near.end());
     for (size_t k = 0; k < keep; ++k) {
         const FireSpot& f = fires_[near[k].second];
+        if (f.kind != 0) {
+            // A glow: a steady light of its color, gentler than a fire's
+            const float breathe = 0.85f + 0.15f * std::sin(now * 1.3f + f.seed * 3.0f);
+            const float strength = (0.25f + 0.9f * std::min(f.size, 1.2f)) * breathe;
+            float* p = &pointLightPos_[(size_t)pointLightCount_ * 4];
+            p[0] = f.x;
+            p[1] = f.y;
+            p[2] = f.z;
+            p[3] = std::clamp(2.5f + 6.0f * f.size, 2.5f, 9.0f);
+            float* c = &pointLightCol_[(size_t)pointLightCount_ * 4];
+            c[0] = f.rgb[0] * strength;
+            c[1] = f.rgb[1] * strength;
+            c[2] = f.rgb[2] * strength;
+            c[3] = 0.0f;
+            ++pointLightCount_;
+            continue;
+        }
         const float flicker = 0.85f + 0.09f * std::sin(now * 9.0f + f.seed * 5.0f) + 0.06f * std::sin(now * 23.0f + f.seed * 11.0f);
         const float reach = std::clamp(3.0f + 7.0f * f.size, 3.0f, 8.0f) * (1.3f + 0.5f * f.energy);
         // At most about 1.6 times white right beside the biggest fire, so what stands next to it is bright but keeps its color

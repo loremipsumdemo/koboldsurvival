@@ -1,0 +1,41 @@
+# Dungeon Mode
+
+Chosen from the title screen. You play one character, between a home that keeps and a dungeon that never does.
+
+## The Dungeon Lobby
+
+- A round meadow of radius `DUNGEON_LOBBY_RADIUS` (32 tiles) in pitch black, lit from above: grass, a small pool with trees round it,
+  a campfire, the Hoard, some storage for show, and the Portal (`dungeonLobbySource`, `App::makeDungeonLobby`).
+- The whole meadow is your claim: an Altar at its middle, which never fades there (`claimDecaySystem` skips Dungeon Mode). Build what
+  you like on it.
+- It is an ordinary save, `saves/dungeon_lobby.sav` (map source `dungeon`, stem `lobby`), with a `dungeon` line for `DungeonState`
+  (mission, best score, total score, dungeons cleared). Written when you go through the Portal and when you come back.
+- **The Hoard** holds what you bring back: each of its 1,000 slots takes up to 1,000,000,000 of an item (props.txt's `hoard:N` flag,
+  `Storage::stackMost`). The other storage there is only for show.
+- **The Portal**: a floating silver mirror of cyan light with sparkles rising off it. Stand at it for `DUNGEON_PORTAL_SECONDS` and it
+  takes you to the next dungeon.
+
+## A dungeon
+
+- `makeDungeon(mission, seed)` (`dungeon.cpp`), a new random seed every run: `DUNGEON_SIZE` (256) tiles each way, a 16 by 16 grid of
+  cells of 16 with a room of varied shape (a base and up to three wings) in most of them, joined by 3-wide corridors (a walk through
+  the grid, the pieces it left stitched on, and a few extra loops), a round treasure hall at the middle, and the way in dug from an
+  edge.
+- The walls are the ground itself: rock rising to `DUNGEON_WALL_HEIGHT` (a door's height) on unwalkable tiles, under the abyss sky
+  (no sun, moon or stars). Wall torches hang on the rock; glowing mushrooms grow along the corridors, each a faint cyan light.
+- Some corridors are closed by a wall line across them: a locked Wood Door between two stone wall pieces, and a stone block on the
+  rock at each end so no gap shows (props `DungeonStoneWall`, `DungeonStoneBlock`, drawn with the stone building texture through
+  the `stone_surface` flag). Dungeon Keys lie about: any key opens any door (walk up to it). Each run brings `DUNGEON_BOMBS` (10)
+  Bombs; four break a door.
+- Loot lies everywhere, rooms and corridors: gold most often, more each mission. Walking over it picks it up.
+- **The treasure** at the middle ends the mission. The score is the loot's worth, plus the treasure's (`dungeonTreasureWorth`: more
+  each mission), plus a quick bonus (`dungeonQuickBonus`: all of the treasure's worth within a minute, none after ten). The end
+  window lists what you found; Back to the Lobby puts everything you carry, and the treasure's gold, into the Hoard.
+- A dungeon is never saved: leaving one loses it, and your Lobby is as you left it.
+
+## DEMO play
+
+The Demo button under the bar (or the control command `dungeon demo`) lets the game play: in the Lobby it walks to the Portal; in a
+dungeon it goes for loot close by, else the treasure, on the shortest way through the dungeon's tiles, opening a locked door on the
+way with a key or blowing it with Bombs from the tile before it; after the treasure it goes back to the Lobby by itself. The camera
+follows your character (`App::dungeonDemo`).

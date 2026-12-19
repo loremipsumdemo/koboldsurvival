@@ -431,6 +431,7 @@ struct Health {
 struct Storage {
     std::vector<ItemStack> slots = std::vector<ItemStack>(STORAGE_SLOTS);
     int capacity = 0;
+    int stackMost = 0;   // a hoard's (props.txt's hoard flag): each slot holds up to this many of an item; 0 for the item's own stack size
 };
 
 struct Output {

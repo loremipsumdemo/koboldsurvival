@@ -240,6 +240,76 @@ def mushroom():
     return mushroom_parts(-0.04, 0, 0.6, 0.42) + mushroom_parts(0.2, 0.15, 0.34, 0.2) + mushroom_parts(0.17, -0.16, 0.4, 0.22, (146, 68, 168))
 
 
+def glow_mushroom():
+    """Dungeon Mode's glowing mushrooms: a cluster of pale stems under cyan caps, each with a lighter crown. The game adds their glow and
+    light (props.txt's glow flag at the cluster's middle, about the big cap's height)."""
+    CYAN, PALE = (70, 214, 226), (176, 246, 250)
+    parts = []
+    for x, z, h, w in ((-0.05, 0.0, 0.55, 0.4), (0.22, 0.14, 0.32, 0.2), (0.18, -0.18, 0.38, 0.22), (-0.24, -0.16, 0.26, 0.16)):
+        parts += mushroom_parts(x, z, h, w, CYAN)
+        parts.append(ball(x, h * 0.55 + h * 0.3, z, w * 0.55, h * 0.18, w * 0.55, PALE))
+    return parts
+
+
+def dungeon_portal():
+    """The Portal of the Dungeon Lobby: a tall silver mirror, oval, floating above the ground, its glass a cyan pool of light. It faces +z;
+    the game adds its glow, its light and the sparkles rising from it (props.txt's glow flag, at the glass's middle)."""
+    SILVER, BRIGHT, POOL, DEEP = (196, 204, 214), (236, 240, 246), (96, 236, 248), (40, 170, 196)
+    lift = 0.35
+    return [ball(0, lift, 0, 1.12, 1.9, 0.14, SILVER),                       # the frame
+            ball(0, lift + 0.09, 0, 0.94, 1.72, 0.18, DEEP),                 # the glass, standing a little proud of both faces
+            ball(0, lift + 0.22, 0, 0.72, 1.46, 0.2, POOL),                  # its bright middle
+            ball(0, lift + 1.84, 0, 0.2, 0.2, 0.2, BRIGHT),                  # the finial on top
+            cone(0, lift - 0.24, 0, 0.18, 0.3, 0.18, SILVER, 0, 180),        # and the point under it
+            ball(-0.6, lift + 0.85, 0, 0.12, 0.2, 0.12, BRIGHT), ball(0.6, lift + 0.85, 0, 0.12, 0.2, 0.12, BRIGHT)]
+
+
+def dungeon_hoard():
+    """The Hoard of the Dungeon Lobby: a great iron-bound chest, its lid heaped with gold. Its front faces +z."""
+    BODY, IRON_BAND, GOLD, GOLD_LIGHT = (92, 56, 36), (70, 72, 84), (232, 170, 60), (252, 210, 96)
+    parts = [box(0, 0, 0, 1.46, 0.07, 0.96, IRON_BAND),
+             box(0, 0.06, 0, 1.36, 0.6, 0.86, BODY),
+             box(0, 0.6, 0, 1.44, 0.1, 0.94, IRON_BAND)]
+    for x in (-0.5, 0.0, 0.5):
+        parts.append(box(x, 0.05, 0, 0.1, 0.62, 0.9, IRON_BAND))
+    parts += [box(0, 0.3, 0.44, 0.2, 0.24, 0.04, GOLD), box(0, 0.36, 0.47, 0.06, 0.1, 0.02, (40, 28, 16))]
+    for x, z, s in ((-0.4, -0.1, 0.5), (0.1, 0.05, 0.62), (0.42, -0.12, 0.44), (-0.08, -0.25, 0.4)):
+        parts.append(ball(x, 0.66, z, s, s * 0.45, s * 0.8, GOLD))
+    parts += [ball(0.1, 0.88, 0.05, 0.22, 0.12, 0.18, GOLD_LIGHT), ball(-0.38, 0.84, -0.12, 0.16, 0.1, 0.14, GOLD_LIGHT)]
+    return parts
+
+
+def dungeon_treasure():
+    """The treasure at a dungeon's middle: a chest thrown open, gold spilling from it and round it, a few cut gems on top. Its front
+    faces +z; the game adds its golden glow and sparkles."""
+    BODY, GOLD, GOLD_LIGHT, BAND = (130, 60, 40), (232, 170, 60), (252, 214, 110), (206, 150, 52)
+    RUBY, SAPPHIRE, EMERALD = (214, 40, 60), (60, 110, 230), (40, 190, 110)
+    parts = [box(0, 0, 0, 1.2, 0.08, 0.8, BAND),
+             box(0, 0.06, 0, 1.1, 0.52, 0.7, BODY),
+             box(0, 0.54, 0, 1.18, 0.08, 0.78, BAND),
+             box(0, 0.6, -0.43, 1.12, 0.62, 0.1, BODY),                  # the lid, standing open at the back
+             box(0, 1.18, -0.43, 1.18, 0.06, 0.14, BAND)]
+    for x, z, s in ((-0.3, 0.0, 0.5), (0.2, 0.05, 0.56), (0.0, -0.1, 0.46)):
+        parts.append(ball(x, 0.5, z, s, s * 0.5, s * 0.8, GOLD))
+    for x, z, s in ((0.75, 0.3, 0.42), (-0.7, 0.36, 0.36), (0.3, 0.6, 0.3), (-0.2, 0.64, 0.26)):
+        parts.append(ball(x, -0.02, z, s, s * 0.32, s, GOLD))
+    parts += [ball(0.05, 0.72, 0.0, 0.2, 0.12, 0.16, GOLD_LIGHT),
+              pyramid(-0.22, 0.7, 0.08, 0.14, 0.16, 0.14, RUBY), pyramid(0.3, 0.68, -0.02, 0.12, 0.14, 0.12, SAPPHIRE),
+              pyramid(0.75, 0.1, 0.3, 0.12, 0.14, 0.12, EMERALD)]
+    return parts
+
+
+def dungeon_stone_wall():
+    """A stone wall piece beside a dungeon's door: one tile wide (along x), a door's height, as thick as the door. The game draws it
+    with the stone building texture (props.txt's stone_surface flag), so it is one plain block of light gray."""
+    return [box(0, 0, 0, 1.0, 2.4, 0.42, (168, 166, 162))]
+
+
+def dungeon_stone_block():
+    """A whole tile of stone a door's height: the end of a dungeon door's wall line, standing on the rock (stone_surface too)."""
+    return [box(0, 0, 0, 1.0, 2.4, 1.0, (168, 166, 162))]
+
+
 def bone(a, b, shaft, color):
     """One chunky bone from a to b: a shaft with a pair of knobs at each end, side by side as on a real one."""
     dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
@@ -1457,7 +1527,7 @@ def road_mark():
 
 BUILDERS = {
     'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump, 'Bomb': bomb, 'MegaBomb': mega_bomb, 'OmegaBomb': omega_bomb, 'Trap': trap,
-    'Boulder': boulder, 'Mushroom': mushroom, 'Boneheap': bones, 'Stall': stall, 'LockedChest': locked_chest,
+    'Boulder': boulder, 'Mushroom': mushroom, 'GlowMushroom': glow_mushroom, 'DungeonStoneWall': dungeon_stone_wall, 'DungeonStoneBlock': dungeon_stone_block, 'DungeonPortal': dungeon_portal, 'DungeonHoard': dungeon_hoard, 'DungeonTreasure': dungeon_treasure, 'Boneheap': bones, 'Stall': stall, 'LockedChest': locked_chest,
     'PrisonerCage': prisoner_cage, 'Chair': chair, 'Bench': bench, 'Stool': stool, 'Table': table, 'GameTable': game_table, 'EndTable': end_table,
     'RoundTable': round_table, 'ResearchTable': research_table, 'StandingTorch': standing_torch, 'WallTorch': wall_torch, 'Painting': wall_painting, 'WallBanner': wall_banner, 'AntlerMount': wall_antlers, 'CrossedSwords': wall_swords, 'SupportBeam': support_beam, 'GuardPost': guard_post,
     'TrainingDummy': training_dummy, 'RawFoodStorage': raw_food_storage, 'FoodStorage': food_storage, 'WeaponRack': weapon_rack,

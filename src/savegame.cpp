@@ -203,6 +203,7 @@ void writeSaveLines(std::ostream& out, const SaveData& d) {
     for (const SaveGround& g : d.ground) w.line("ground", g.at.x, g.at.y, g.at.z, g.item.item, g.item.count, g.item.hours);
     for (size_t i = 0; i < d.units.size(); ++i) writeUnit(w, i, d.units[i]);
     if (!d.story.empty()) w.line("story", d.story);
+    if (!d.dungeon.empty()) w.line("dungeon", d.dungeon);
     for (const auto& [i, tag] : d.storyPropTags) w.line("storytag", "p", i, tag);
     for (const auto& [i, tag] : d.storyUnitTags) w.line("storytag", "u", i, tag);
     w.line("end", d.props.size(), d.units.size());
@@ -516,6 +517,7 @@ const std::unordered_map<std::string, Handler>& handlers() {
             return true;
         } },
         { "story", [](Line& l) { return l.rest(l.d.story); } },
+        { "dungeon", [](Line& l) { return l.rest(l.d.dungeon); } },
         { "storytag", [](Line& l) {
             std::string kind, tag;
             int i = -1;

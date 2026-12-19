@@ -141,6 +141,7 @@ void Renderer::drawTip() {
     float x = mouseX_ + 14.0f * s, y = mouseY_ + 18.0f * s;
     if (x + w > uiW_) x = std::max(0.0f, uiW_ - w);
     if (y + h > uiH_) y = std::max(0.0f, mouseY_ - h - 4.0f * s);
+    auditCover(Rect{ x, y, w, h });   // the tip is drawn over everything: what it covers is behind it
     drawRect(Rect{ x, y, w, h }, theme::alpha(theme::PANEL_FILL, 0.96f));
     float ty = y + pad;
     for (const std::string& ln : lines) {
@@ -532,6 +533,11 @@ void Renderer::auditCover(const Rect& r) {
     t.erase(std::remove_if(t.begin(), t.end(), [&](const TextAuditText& x) { return touches(x.r); }), t.end());
     auto& b = textAudit.boxes;
     b.erase(std::remove_if(b.begin(), b.end(), [&](const TextAuditBox& x) { return mostlyIn(x.r); }), b.end());
+    // A bigger box it only covers part of stays, but text drawn from now on belongs to the window on top, not to it
+    const int now = ++textAudit.order;
+    for (TextAuditBox& x : b) {
+        if (touches(x.r)) x.coveredAt = std::min(x.coveredAt, now);
+    }
 }
 
 void Renderer::drawThemedPanel(const Rect& r) {

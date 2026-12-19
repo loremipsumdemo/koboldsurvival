@@ -202,7 +202,7 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
         const TitleLayout tl = layoutTitle(W, H);
         const float iw = titleClamp(240.0f * s, W * 0.25f, 380.0f * s);
         const float ih = 44.0f * s, langH = 60.0f * s, ig = titleClamp(5.0f * s, H * 0.008f, 10.0f * s);
-        const float total = 11.0f * (ih + ig) + langH;
+        const float total = 12.0f * (ih + ig) + langH;
         const float x = W - tl.side - iw;
         float y = (H - total) * 0.5f;
         auto item = [&](const std::string& label, Action action, float h, bool enabled = true) {
@@ -210,10 +210,11 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
             y += h + ig;
         };
         item(lang("UILABEL_CONTINUE"), Action::Continue, ih, hasSave);
+        item(lang("UILABEL_LOAD_GAME"), Action::LoadGame, ih, hasSave);
         item(lang("UILABEL_NEW_GAME"), Action::NewGame, ih);
         item(lang("UILABEL_STORY_MODE"), Action::StoryMode, ih, !storyMissions().empty());
         item(lang("UILABEL_RAID_MODE"), Action::RaidMode, ih);
-        item(lang("UILABEL_LOAD_GAME"), Action::LoadGame, ih, hasSave);
+        item(lang("UILABEL_DUNGEON_MODE"), Action::DungeonMode, ih);
         item(lang("UILABEL_WORLD_GENERATION"), Action::WorldGeneration, ih);
         item(lang("UILABEL_ADD_CUSTOM_SCENARIO"), Action::AddCustomScenario, ih);
         item(lang("UILABEL_BUILDING_BLUEPRINTS"), Action::BuildingBlueprints, ih);

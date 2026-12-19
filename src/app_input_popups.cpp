@@ -398,7 +398,8 @@ bool App::pressOnLogFilter() {
 
 bool App::mouseDownOnPopups() {
     if (e.button.button == SDL_BUTTON_LEFT && pressOnStoryHud(e.button.x, e.button.y)) return true;   // a mission's end window, over all
-    if (e.button.button == SDL_BUTTON_LEFT && pressOnRaidHud(e.button.x, e.button.y)) return true;    // a raid's end window, the same
+    if (e.button.button == SDL_BUTTON_LEFT && pressOnRaidHud(e.button.x, e.button.y)) return true;
+    if (e.button.button == SDL_BUTTON_LEFT && pressOnDungeonHud(e.button.x, e.button.y)) return true;   // a dungeon's end window    // a raid's end window, the same
     if (pressOnDebugView()) return true;   // the Debug View menu (F4) is drawn over the other windows
     if (pressOnLogFilter()) return true;
     if (pressOnPerimeter()) return true;

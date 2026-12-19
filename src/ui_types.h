@@ -51,6 +51,7 @@ enum class Action {
     DebugRoom,
     StoryMode,
     RaidMode,
+    DungeonMode,
     RaidGiveUpYes, RaidGiveUpNo
 };
 

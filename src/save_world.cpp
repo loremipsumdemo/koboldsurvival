@@ -14,6 +14,7 @@
 #include "schedule.h"
 #include "loading.h"
 #include "story.h"
+#include "dungeon.h"
 #include <map>
 #include <sstream>
 #include <unordered_map>
@@ -543,6 +544,14 @@ void restoreOrders(World& world, Terrain& terrain, const SaveData& d, const std:
 }
 }
 
+SaveUnit captureLoneUnit(World& w, ObjectId u) {
+    SaveUnit su;
+    captureUnit(w, u, su, IdMap{}, IdMap{});
+    return su;
+}
+
+ObjectId restoreLoneUnit(World& w, const SaveUnit& su) { return restoreUnit(w, su, {}); }
+
 void restoreWorld(World& world, Terrain& terrain, Rng& rng, const SaveData& d, const LoadProgress& progress) {
     // Named under the loading bar for what a save holds: its props, the items lying about, its units, then their orders
     LoadStages stages(progress);
@@ -603,6 +612,8 @@ void restoreWorld(World& world, Terrain& terrain, Rng& rng, const SaveData& d, c
     }
     restoreOrders(world, terrain, d, units, props);
     // A Story Mode mission: where it stood, and what it names
+    world.resource<DungeonState>() = DungeonState{};
+    if (!d.dungeon.empty()) dungeonStateFromText(d.dungeon, world.resource<DungeonState>());
     world.resource<StoryState>() = StoryState{};
     if (!d.story.empty()) {
         readStoryState(d.story, world.resource<StoryState>());
@@ -665,6 +676,7 @@ SaveData captureWorld(World& w, const GameState& gs, const Camera& cam, const Rn
     d.units.resize(units.size());
     for (size_t i = 0; i < units.size(); ++i) captureUnit(w, units[i], d.units[i], propIds, unitIds);
     // A Story Mode mission: where it stands, and the props and units it names
+    if (w.resource<DungeonState>().on && !w.resource<DungeonState>().inRun) d.dungeon = dungeonStateText(w.resource<DungeonState>());
     if (w.resource<StoryState>().mission != 0) {
         d.story = storyStateText(w.resource<StoryState>());
         for (ObjectId e : w.view<StoryTag>()) {

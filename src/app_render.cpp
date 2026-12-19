@@ -187,7 +187,7 @@ void App::drawTitleScreen() {
         renderer.drawTitleHeader(tl, lang("GAME_TITLE_FIRST"), lang("GAME_TITLE_SECOND"),
                                  messageOfTheDay());
         drawMenuItems(Screen::Title, layoutButtons(Screen::Title, winW, winH, saves));
-        renderer.drawTitleFooter(tl.footer, BUILD_STAMP, lang("MISC_TITLE_KEYS"));
+        renderer.drawTitleFooter(tl.footer, BUILD_STAMP, std::string());
     }
     renderer.endUi();
 }
@@ -270,7 +270,7 @@ void App::drawPauseScreen() {
     dimScreen(0.55f);
     renderer.drawPauseBar(false);
     renderer.setMenuText(true);
-    drawMenuItems(Screen::Pause, layoutButtons(Screen::Pause, winW, winH, saves, !world.resource<RaidModeState>().on));
+    drawMenuItems(Screen::Pause, layoutButtons(Screen::Pause, winW, winH, saves, !world.resource<RaidModeState>().on && !world.resource<DungeonState>().inRun));
     renderer.endUi();
 }
 

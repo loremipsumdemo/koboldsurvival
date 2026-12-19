@@ -406,6 +406,7 @@ void App::drawPlayingScreen() {
                                  { settings.optimizeAccessories, settings.optimizeTwoHanded, settings.optimizeValueTies });
     }
     if (mapOpen) drawWorldMapPopup();
+    drawDungeonHud(false);
     drawDemoBanner();   // a status tag at the top: under the windows, so a window at the top middle covers it rather than it the window
     drawPropAdjust();
     drawAltar();
@@ -417,6 +418,7 @@ void App::drawPlayingScreen() {
     drawDiplomatChat();
     drawStoryHud();
     drawRaidHud();
+    drawDungeonHud(true);
     // The Information panel's Filter menu opens beside the panel, so it goes over the Diplomat chat and the mission's lines
     if (logFilterOpen) renderer.drawGameLogFilter(gameLogPanel(winW, winH), logFilter, mouseX, mouseY);
     drawDiplomats();

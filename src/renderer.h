@@ -208,7 +208,8 @@ public:
     // plate is noted with where it went and in what order, to find text that runs out of its box, under a button or off the screen.
     // A scrim starts over: what lies under it was checked on its own screen.
     struct TextAuditText { std::string text; Rect r; Rect clip; bool clipped = false; int order = 0; std::string full; };   // full: what a cut-short text was
-    struct TextAuditBox { Rect r; int order = 0; bool button = false; };
+    // coveredAt: when a window drawn later first covered part of it; text drawn after that is the window's, not this box's
+    struct TextAuditBox { Rect r; int order = 0; bool button = false; int coveredAt = 0x7fffffff; };
     struct TextAudit {
         bool on = false;
         bool world = false;   // drawing labels that belong to the world (names over heads, floating numbers): not menu text, not noted
@@ -354,6 +355,9 @@ public:
         float energy = 0.0f;   // 0 to 1: a motivated faction's Altar burns bigger, brighter and quicker
         float floorY = -1e9f;  // the ground its glow lies on when that is not at the flames' own height (a torch hung high on a wall, or carried)
         bool lit = false;      // over the Motivation threshold: its flames rise much higher
+        int kind = 0;          // 0 a fire; 1 a glow (props.txt's glow flag: its own color, no flames); 2 a glow with sparkles rising;
+                               // 3 an item's glint on the ground (drawn after the lights are gathered: it lights nothing)
+        float rgb[3] = { 1.0f, 0.56f, 0.24f };   // a glow's color
     };
     std::vector<FireSpot> fires_;
     std::vector<ObjectId> nearProps_;   // the props near the camera, looked at by the frame's drawing

@@ -802,6 +802,16 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
             }
             fires_.push_back(f);
         }
+        if (info.glow) {
+            // A light of its own color, at its spot as the prop is turned
+            const float c = std::cos(yaw), sn = std::sin(yaw);
+            FireSpot f{ px + c * info.glowX + sn * info.glowZ, py + info.glowY, pz - sn * info.glowX + c * info.glowZ, info.glowSize,
+                        (float)(e % 97u) * 0.37f };
+            f.kind = info.sparkles ? 2 : 1;
+            f.floorY = baseY;
+            for (int i = 0; i < 3; ++i) f.rgb[i] = info.glowRgb[i];
+            fires_.push_back(f);
+        }
         if (info.perimeter && !info.solid && !w.has<Blueprint>(e)) {
             // A Gate stands open (as built) until it is shut
             if (!gateShut(w, e)) {
@@ -1412,6 +1422,11 @@ void Renderer::drawGroundItems(World& w, const Terrain& t, const Camera& cam) {
         const Transform at = pileDrawn(*tr, spots.at(e), ticks, ex, ey, ez);
         glUniform1f(uShine_, itemShineShare(e, ticks));
         drawGlyph(square, at.x, at.y, at.z, ITEM_GLYPH_H, WHITE);
+        // A glint for drawFires: a soft pulse round the item, and now and then a star that flashes on it, so it shows in the dark
+        FireSpot glint{ at.x, at.y + ITEM_GLYPH_H * 0.5f, at.z, ITEM_GLYPH_H, (float)(e % 97u) * 0.37f };
+        glint.kind = 3;
+        glint.floorY = tr->y;
+        fires_.push_back(glint);
     }
     glUniform1f(uShine_, 0.0f);
 }
@@ -1566,6 +1581,57 @@ void Renderer::drawFires(const Camera& cam) {
         quad(q, c);
     };
     for (const FireSpot& f : fires_) {
+        if (f.kind == 3) {
+            // An item's glint: a warm white pulse behind it, and once every few seconds a quick bright flash with a white core
+            const float pulse = 0.5f + 0.5f * std::sin(now * 3.1f + f.seed * 5.0f);
+            glyph(f.x, f.y - f.size * 0.9f, f.z, f.size * 1.8f, RGBA{ 1.0f, 0.93f, 0.7f, 0.10f + 0.16f * pulse * dark });
+            const float cycle = std::fmod(now * 0.45f + f.seed * 1.7f, 1.0f);
+            if (cycle < 0.12f) {
+                const float flash = std::sin(cycle / 0.12f * 3.14159265f);
+                const float star = f.size * (0.5f + 0.9f * flash);
+                const float sx = f.x + std::sin(f.seed * 13.0f) * f.size * 0.25f, sy = f.y + std::cos(f.seed * 7.0f) * f.size * 0.2f;
+                glyph(sx, sy - star * 0.5f, f.z, star, RGBA{ 1.0f, 1.0f, 0.92f, 0.85f * flash });
+                glyph(sx, sy - star * 0.12f, f.z, star * 0.24f, RGBA{ 1.0f, 1.0f, 1.0f, 0.9f * flash });
+            }
+            continue;
+        }
+        if (f.kind != 0) {
+            // A glow: a soft pool of its color on the ground, a halo round its spot that breathes slowly, and with sparkles, motes
+            // that drift up from it and fizzle out, and a shimmer of light rippling over it
+            const float breathe = 0.85f + 0.15f * std::sin(now * 1.3f + f.seed * 3.0f);
+            const RGBA col{ f.rgb[0], f.rgb[1], f.rgb[2], 1.0f };
+            const float reach = (1.5f + f.size * 4.0f) * breathe;
+            const float gy = f.floorY > -1e8f ? f.floorY : f.y;
+            const float ground[4 * 5] = {
+                f.x - reach, gy + 0.03f, f.z - reach, 0.0f, 0.0f,
+                f.x + reach, gy + 0.03f, f.z - reach, 1.0f, 0.0f,
+                f.x + reach, gy + 0.03f, f.z + reach, 1.0f, 1.0f,
+                f.x - reach, gy + 0.03f, f.z + reach, 0.0f, 1.0f
+            };
+            quad(ground, RGBA{ col.r, col.g, col.b, (0.05f + 0.10f * dark) * breathe });
+            const float halo = f.size * 3.6f * breathe;
+            glyph(f.x, f.y - halo * 0.5f, f.z, halo, RGBA{ col.r, col.g, col.b, (0.08f + 0.14f * dark) * breathe });
+            if (f.kind == 2) {
+                for (int i = 0; i < 6; ++i) {
+                    // The shimmer: soft spots wandering over the glass in waves
+                    const float a = now * (0.7f + 0.13f * (float)i) + f.seed * 7.0f + (float)i * 1.7f;
+                    const float sx = std::sin(a) * f.size * 0.35f, sy = std::sin(a * 1.6f + (float)i) * f.size * 0.6f;
+                    const float spot = f.size * (0.55f + 0.25f * std::sin(a * 2.1f));
+                    glyph(f.x + sx, f.y + sy - spot * 0.5f, f.z, spot, RGBA{ col.r * 0.8f + 0.2f, col.g * 0.8f + 0.2f, col.b * 0.8f + 0.2f, 0.10f });
+                }
+                for (int i = 0; i < 16; ++i) {
+                    // The sparkles: each rises from somewhere on it, wavering, and shrinks to nothing
+                    const float seed = f.seed + (float)i * 0.618f;
+                    const float life = std::fmod(now * (0.35f + 0.05f * (float)(i % 4)) + seed, 1.0f);
+                    const float ox = std::sin(seed * 31.0f) * f.size * 0.55f + std::sin(now * 2.7f + seed * 9.0f) * 0.08f;
+                    const float oz = std::cos(seed * 17.0f) * f.size * 0.2f;
+                    const float rise = -f.size * 0.6f + life * f.size * 2.6f;
+                    const float spark = f.size * 0.16f * (1.0f - life) * (0.6f + 0.4f * std::sin(now * 19.0f + seed * 13.0f));
+                    glyph(f.x + ox, f.y + rise - spark * 0.5f, f.z + oz, spark, RGBA{ 0.75f + 0.25f * col.r, 0.75f + 0.25f * col.g, 0.75f + 0.25f * col.b, (1.0f - life) * 0.9f });
+                }
+            }
+            continue;
+        }
         const float flicker = 0.88f + 0.12f * std::sin(now * 3.0f + f.seed * 5.0f) * std::sin(now * 2.0f + f.seed);
         // The glow on the ground under it
         const float e = f.energy;

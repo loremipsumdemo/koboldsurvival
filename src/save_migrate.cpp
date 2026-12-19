@@ -203,6 +203,9 @@ bool upgrade21to22(Lines& lines) {
 // into a road). An older save has none of them: its Ore has given nothing yet.
 bool upgrade22to23(Lines&) { return true; }
 
+// Version 24 adds "dungeon" (Dungeon Mode, in the Dungeon Lobby's saves: dungeon.h). An older save has none: it is not the Lobby.
+bool upgrade23to24(Lines&) { return true; }
+
 struct Step {
     int from;
     bool (*upgrade)(Lines&);
@@ -225,6 +228,7 @@ constexpr Step STEPS[] = {
     { 20, upgrade20to21 },
     { 21, upgrade21to22 },
     { 22, upgrade22to23 },
+    { 23, upgrade23to24 },
 };
 }
 

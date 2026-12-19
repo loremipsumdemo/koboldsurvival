@@ -434,6 +434,29 @@ bool readPropFlags(const std::string& text, PropInfo& p, std::string& why) {
                 return false;
             }
         }
+        else if (flag == "stone_surface") p.stoneSurface = true;
+        else if (flag.rfind("glow:", 0) == 0) {
+            // glow:RRGGBB:x:y:z:size, or with :sparkles on the end
+            unsigned rgb = 0;
+            char tail[16] = {};
+            const int got = std::sscanf(flag.c_str(), "glow:%6x:%f:%f:%f:%f:%15s", &rgb, &p.glowX, &p.glowY, &p.glowZ, &p.glowSize, tail);
+            if (got < 5 || (got == 6 && std::string(tail) != "sparkles")) {
+                why = "a glow flag that is not glow:RRGGBB:x:y:z:size or glow:RRGGBB:x:y:z:size:sparkles";
+                return false;
+            }
+            p.glow = true;
+            p.sparkles = got == 6;
+            p.glowRgb[0] = (float)((rgb >> 16) & 255) / 255.0f;
+            p.glowRgb[1] = (float)((rgb >> 8) & 255) / 255.0f;
+            p.glowRgb[2] = (float)(rgb & 255) / 255.0f;
+        }
+        else if (flag.rfind("hoard:", 0) == 0) {
+            // hoard:N, each of its slots holding up to N of an item
+            if (std::sscanf(flag.c_str(), "hoard:%d", &p.stackMost) != 1 || p.stackMost < 1) {
+                why = "a hoard flag that is not hoard:N with N at least 1";
+                return false;
+            }
+        }
         else if (flag.rfind("wall_mount:", 0) == 0) {
             // wall_mount:height or wall_mount:height:depth, hung on the side of a wall this high above the floor, its model reaching this far
             // out from it (0.3 if left out). It is a small thing: its footprint is a hand's width.
