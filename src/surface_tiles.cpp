@@ -203,9 +203,110 @@ std::vector<uint8_t> tilePixels(const std::vector<float>& height, float slope) {
 // Blades have steep sides a pixel or two wide: their slopes are taken more gently than the soft noise's
 constexpr float GRASS_SLOPE = SLOPE_SCALE * 0.22f;
 
+// Fine grit: a little random height on every pixel
+void addGrit(std::vector<float>& h, uint32_t seed, float amount) {
+    for (int y = 0; y < TILE; ++y) {
+        for (int x = 0; x < TILE; ++x) {
+            h[static_cast<std::size_t>(y) * TILE + x] += amount * lattice(x, y, seed);
+        }
+    }
+}
+
+// Round pebbles laid in, the taller winning
+void addPebbles(std::vector<float>& h, uint32_t seed, int count, float rMin, float rRange, float tall) {
+    uint32_t state = mixSeed(seed ^ 0x9E3Bu);
+    auto next = [&]() {
+        state = state * 1664525u + 1013904223u;
+        return static_cast<float>((state >> 8) & 0xFFFFu) / 65536.0f;
+    };
+    for (int p = 0; p < count; ++p) {
+        const float rx = next() * TILE, ry = next() * TILE;
+        const float radius = rMin + next() * rRange;
+        const float top = tall * (0.6f + 0.4f * next());
+        const int reach = static_cast<int>(radius) + 1;
+        for (int oy = -reach; oy <= reach; ++oy) {
+            for (int ox = -reach; ox <= reach; ++ox) {
+                const float d2 = static_cast<float>(ox * ox + oy * oy) / (radius * radius);
+                if (d2 >= 1.0f) continue;
+                const int xx = ((static_cast<int>(std::floor(rx)) + ox) % TILE + TILE) % TILE;
+                const int yy = ((static_cast<int>(std::floor(ry)) + oy) % TILE + TILE) % TILE;
+                float& cell = h[static_cast<std::size_t>(yy) * TILE + xx];
+                cell = std::max(cell, top * std::sqrt(1.0f - d2));
+            }
+        }
+    }
+}
+
+// Ripples the wind leaves in sand (or ridges in packed snow): waves along a direction that fits the tile a whole number of times
+// (kx, ky), bent by noise so they wander, with a gentle back and a steeper face
+std::vector<float> rippleHeights(uint32_t seed, int kx, int ky, float bendBy, float sharp) {
+    std::vector<float> h(static_cast<std::size_t>(TILE) * TILE);
+    for (int y = 0; y < TILE; ++y) {
+        for (int x = 0; x < TILE; ++x) {
+            const float u = static_cast<float>(x) / TILE, v = static_cast<float>(y) / TILE;
+            const float bend = bendBy * (periodicNoise(u, v, 4, seed + 1u) - 0.5f) + 0.4f * bendBy * (periodicNoise(u, v, 9, seed + 2u) - 0.5f);
+            const float phase = static_cast<float>(kx) * u + static_cast<float>(ky) * v + bend;
+            const float f = phase - std::floor(phase);
+            const float wave = f < sharp ? f / sharp : (1.0f - f) / (1.0f - sharp);   // up slowly, down fast
+            const float strength = 0.6f + 0.4f * periodicNoise(u, v, 6, seed + 3u);
+            h[static_cast<std::size_t>(y) * TILE + x] = wave * wave * (3.0f - 2.0f * wave) * strength;
+        }
+    }
+    return h;
+}
+
+// Soft lumps at a few sizes (drifts of snow)
+std::vector<float> lumpHeights(uint32_t seed) {
+    std::vector<float> h(static_cast<std::size_t>(TILE) * TILE);
+    for (int y = 0; y < TILE; ++y) {
+        for (int x = 0; x < TILE; ++x) {
+            const float u = static_cast<float>(x) / TILE, v = static_cast<float>(y) / TILE;
+            h[static_cast<std::size_t>(y) * TILE + x] = 0.55f * periodicNoise(u, v, 5, seed) + 0.3f * periodicNoise(u, v, 12, seed + 1u) +
+                                                       0.15f * periodicNoise(u, v, 32, seed + 2u);
+        }
+    }
+    return h;
+}
+
 std::vector<uint8_t> groundLayerPixels(GroundLayer layer, uint32_t seed) {
-    const GrassLook& look = layer == GroundLush ? LUSH_LOOK : layer == GroundDry ? DRY_LOOK : layer == GroundDirt ? DIRT_LOOK : GRASS_LOOK;
-    return tilePixels(grassHeights(mixSeed(seed ^ (0x51ED27u * static_cast<uint32_t>(layer + 1))), look), GRASS_SLOPE);
+    const uint32_t s = mixSeed(seed ^ (0x51ED27u * static_cast<uint32_t>(layer + 1)));
+    switch (layer) {
+        case GroundSand: {
+            std::vector<float> h = rippleHeights(s, 9, 4, 2.2f, 0.7f);
+            addGrit(h, s + 5u, 0.12f);
+            addPebbles(h, s + 6u, 14, 0.8f, 1.2f, 0.9f);
+            return tilePixels(h, SLOPE_SCALE * 0.22f);
+        }
+        case GroundSandCoarse: {
+            std::vector<float> h(static_cast<std::size_t>(TILE) * TILE);
+            for (int y = 0; y < TILE; ++y) {
+                for (int x = 0; x < TILE; ++x) {
+                    const float u = static_cast<float>(x) / TILE, v = static_cast<float>(y) / TILE;
+                    h[static_cast<std::size_t>(y) * TILE + x] = 0.25f * periodicNoise(u, v, 10, s) + 0.1f * periodicNoise(u, v, 40, s + 1u);
+                }
+            }
+            addGrit(h, s + 5u, 0.18f);
+            addPebbles(h, s + 6u, 420, 0.7f, 1.6f, 0.8f);
+            addPebbles(h, s + 7u, 26, 2.0f, 2.5f, 1.0f);
+            return tilePixels(h, SLOPE_SCALE * 0.3f);
+        }
+        case GroundSnow: {
+            std::vector<float> h = lumpHeights(s);
+            addGrit(h, s + 5u, 0.035f);   // the sparkle: tiny facets that catch the sun
+            return tilePixels(h, SLOPE_SCALE * 0.45f);
+        }
+        case GroundSnowCrust: {
+            std::vector<float> h = rippleHeights(s, 3, 7, 3.0f, 0.82f);
+            const std::vector<float> lumps = lumpHeights(s + 9u);
+            for (std::size_t i = 0; i < h.size(); ++i) h[i] = 0.6f * h[i] + 0.4f * lumps[i];
+            addGrit(h, s + 5u, 0.05f);
+            return tilePixels(h, SLOPE_SCALE * 0.4f);
+        }
+        default: {
+            const GrassLook& look = layer == GroundLush ? LUSH_LOOK : layer == GroundDry ? DRY_LOOK : layer == GroundDirt ? DIRT_LOOK : GRASS_LOOK;
+            return tilePixels(grassHeights(s, look), GRASS_SLOPE);
+        }
+    }
 }
 
 std::vector<uint8_t> surfaceTilePixels(const SurfaceTileSpec& spec) {

@@ -99,6 +99,8 @@ uniform vec2 uTileShift;      // tiles in a plain grid: where the grid falls
 uniform float uTileSize;      // world units one tile covers
 uniform vec3 uPatch;          // the patches of each kind of ground: xy shift, z 1 / the size their noise repeats at
 uniform vec3 uRegion;         // the same for the wide regions: some lusher, some drier, some with few patches, some with many
+uniform vec4 uKindRamp;       // a test map's strip (x0, z0, x1, z1 in world tiles) where the kinds run evenly from first to last
+                              // along x instead of by noise; x1 <= x0: none
 uniform float uSeaY;
 uniform float uDepthScale;
 uniform vec3 uRockRgb;
@@ -121,9 +123,44 @@ in vec2 vXZ;
 in vec3 vPos;
 out vec4 fragColor;
 
-// The kinds of ground from lushest to barest, as layers of uTile, and how each tints the grass color
-const float KIND_LAYER[4] = float[4](1.0, 0.0, 2.0, 3.0);
-const vec3 KIND_TINT[4] = vec3[4](vec3(0.88, 1.04, 0.88), vec3(1.0), vec3(1.09, 1.01, 0.80), vec3(0.95, 0.77, 0.86));
+// Families of ground (by the tile's color): grass, sand, snow, and everything else. Each has its kinds, as layers of uTile
+// (GroundLayer in surface_tiles.h), lushest or softest first, four slots a family: the layer, how it tints the ground's color,
+// and how its relief tints it (raised parts lighter by this much, hollows darker)
+const float FAM_KINDS[4] = float[4](4.0, 2.0, 2.0, 1.0);
+const float KIND_LAYER[16] = float[16](1.0, 0.0, 2.0, 3.0,   4.0, 5.0, 5.0, 5.0,   6.0, 7.0, 7.0, 7.0,   3.0, 3.0, 3.0, 3.0);
+const vec3 KIND_TINT[16] = vec3[16](
+    vec3(0.88, 1.04, 0.88), vec3(1.0), vec3(1.09, 1.01, 0.80), vec3(0.95, 0.77, 0.86),
+    vec3(0.88, 0.87, 0.86), vec3(0.83, 0.81, 0.80), vec3(0.83, 0.81, 0.80), vec3(0.83, 0.81, 0.80),
+    vec3(0.84, 0.86, 0.89), vec3(0.81, 0.84, 0.89), vec3(0.81, 0.84, 0.89), vec3(0.81, 0.84, 0.89),
+    vec3(1.0), vec3(1.0), vec3(1.0), vec3(1.0));
+const vec3 KIND_RELIEF[16] = vec3[16](
+    vec3(0.45, 0.62, 0.38), vec3(0.45, 0.62, 0.38), vec3(0.45, 0.6, 0.4), vec3(0.4, 0.36, 0.3),
+    vec3(0.17, 0.16, 0.14), vec3(0.3, 0.28, 0.25), vec3(0.3, 0.28, 0.25), vec3(0.3, 0.28, 0.25),
+    vec3(0.2, 0.2, 0.17), vec3(0.24, 0.23, 0.2), vec3(0.24, 0.23, 0.2), vec3(0.24, 0.23, 0.2),
+    vec3(0.3, 0.3, 0.28), vec3(0.3, 0.3, 0.28), vec3(0.3, 0.3, 0.28), vec3(0.3, 0.3, 0.28));
+const vec4 FLAT_TEXEL = vec4(0.5, 0.5, 1.0, 0.5);
+
+// One family's look at this spot: the tile texel (read only if asked), and the slot of each of the two kinds it is between and
+// how far it is to the second. Each spot is one kind, read once; only near an edge between kinds are both read, the taller
+// blade, ripple or pebble of either winning, so the edge is ragged rather than a smooth fade.
+vec4 familyTexel(int fam, float kinds, vec2 uv, vec2 gx, vec2 gy, bool readTile, out int slotA, out int slotB, out float toB) {
+    float n = FAM_KINDS[fam];
+    float c = clamp(kinds * n / 4.0 - 0.5, 0.0, n - 0.501);
+    int k = int(c);
+    float edge = fract(c) - 0.5;
+    slotA = fam * 4 + k;
+    slotB = fam * 4 + min(k + 1, int(n) - 1);
+    toB = smoothstep(-0.04, 0.04, edge);
+    if (!readTile) return FLAT_TEXEL;
+    vec4 ta = textureGrad(uTile, vec3(uv, KIND_LAYER[slotA]), gx, gy);
+    if (slotB == slotA || abs(edge) >= 0.15) {
+        toB = edge > 0.0 && slotB != slotA ? 1.0 : 0.0;
+        return toB > 0.5 ? textureGrad(uTile, vec3(uv, KIND_LAYER[slotB]), gx, gy) : ta;
+    }
+    vec4 tb = textureGrad(uTile, vec3(uv, KIND_LAYER[slotB]), gx, gy);
+    toB = clamp((edge + (tb.a - ta.a) * 0.3) / 0.03 + 0.5, 0.0, 1.0);
+    return mix(ta, tb, toB);
+}
 
 void main() {
     // Over a void, ground far below sea level isn't there. Where it stops wanders up and down smoothly, like a broken-off
@@ -170,44 +207,64 @@ void main() {
     // How much this is grass, by its color: grass is about as green as it is red and much less blue; sand is redder, snow bluer.
     // The tile's blades are grass: on other ground they are only a light grain.
     float grassy = smoothstep(-0.03, 0.0, vCol.g - vCol.r) * (1.0 - smoothstep(0.7, 0.85, vCol.b / max(vCol.g, 1e-3)));
-    bumpBy *= mix(0.5, 1.0, grassy);
+    // Snow is bright and as blue as it is green; sand bright, yellow and not green. The rest (rock, clay, gravel, dark soil) is
+    // the fourth family.
+    float lum = dot(vCol, vec3(0.3, 0.5, 0.2));
+    float blueness = vCol.b / max(vCol.g, 1e-3);
+    float snowy = smoothstep(0.92, 0.99, blueness) * smoothstep(0.62, 0.75, lum);
+    float sandy = (1.0 - grassy) * (1.0 - snowy) * smoothstep(0.50, 0.58, lum) * smoothstep(0.58, 0.64, blueness) *
+                  (1.0 - smoothstep(0.84, 0.90, blueness));
+    vec4 famW = vec4(grassy, sandy, snowy, max(1.0 - grassy - sandy - snowy, 0.0));
+    int famA = 0;
+    for (int i = 1; i < 4; ++i) if (famW[i] > famW[famA]) famA = i;
+    int famB = famA == 0 ? 1 : 0;
+    for (int i = 0; i < 4; ++i) if (i != famA && famW[i] > famW[famB]) famB = i;
+    bumpBy *= mix(0.6, 1.0, max(grassy, max(sandy, snowy)));
+
     // Patches of different ground, as a map made of several kinds of tile: slow noise (two sizes, so they don't repeat, and a fine
-    // one for ragged edges) runs from lush grass through grass and dry grass to bare dirt. Wide regions much bigger than a patch
-    // lean the whole stretch lusher or drier and make its patches fewer and bigger or more and smaller, so far off the ground
-    // isn't an even scatter of the same blobs. Each spot is one kind, so the tile is
-    // read once; only near an edge between two kinds are both read, and the taller blades of either win, so the edge is grassy and
-    // ragged rather than a smooth fade. Ground that isn't grass stays plain grass's tile.
+    // one for ragged edges) runs each family from its lushest or softest kind to its barest (lush grass, grass, dry grass, dirt;
+    // rippled sand, coarse sand; soft snow, crust). Wide regions much bigger than a patch lean the whole stretch one way and make
+    // its patches fewer and bigger or more and smaller, so far off the ground isn't an even scatter of the same blobs.
     float kinds = 1.5;
+    float fine = 0.5;
     if (uVaried == 1) {
         vec4 region = texture(uNoise, vXZ * uRegion.z + uRegion.xy);
         float patchNoise = texture(uNoise, vXZ * uPatch.z + uPatch.xy).r;
-        float fine = texture(uNoise, vXZ / 16.0 + vec2(0.13, 0.71)).a;
+        fine = texture(uNoise, vXZ / 16.0 + vec2(0.13, 0.71)).a;
         // Where patches are many, the small noise counts for more; where few, the big one
         float many = smoothstep(0.3, 0.7, region.a);
         float mixed = mix(0.7 * m.b + 0.2 * patchNoise, 0.3 * m.b + 0.6 * patchNoise, many) + 0.1 * fine;
         float lean = (smoothstep(0.25, 0.75, region.g) - 0.5) * 2.6;
         kinds = clamp((mixed - 0.5) * mix(7.0, 13.0, many) + 1.5 + lean, 0.0, 4.0);
     }
-    kinds = mix(1.5, kinds, grassy);
-    float between = clamp(kinds - 0.5, 0.0, 2.999);
-    int kindA = int(between);
-    float edge = fract(between) - 0.5;
-    float toB = smoothstep(-0.04, 0.04, edge);
-    if (aw.y > 0.02 && detailed) {
-        vec2 uv = (vXZ + warp) / uTileSize + uTileShift;
-        vec2 gx = dx / uTileSize, gy = dy / uTileSize;
-        vec4 ta = textureGrad(uTile, vec3(uv, KIND_LAYER[kindA]), gx, gy);
-        vec4 raw = ta;
-        if (abs(edge) < 0.15) {
-            vec4 tb = textureGrad(uTile, vec3(uv, KIND_LAYER[kindA + 1]), gx, gy);
-            toB = clamp((edge + (tb.a - ta.a) * 0.3) / 0.03 + 0.5, 0.0, 1.0);
-            raw = mix(ta, tb, toB);
-        }
+    if (uKindRamp.z > uKindRamp.x && all(greaterThanEqual(vPos.xz, uKindRamp.xy)) && all(lessThan(vPos.xz, uKindRamp.zw))) {
+        kinds = clamp(4.0 * (vPos.x - uKindRamp.x) / (uKindRamp.z - uKindRamp.x) + (fine - 0.5) * 0.25, 0.0, 4.0);
+    }
+    // Between two families (where the tile colors change) the line is made ragged by the fine noise, and the taller of the two
+    // tiles wins near it, as between kinds
+    float famEdge = famW[famB] - famW[famA] + (fine - 0.5) * 0.5;
+    bool readTile = aw.y > 0.02 && detailed;
+    vec2 uv = (vXZ + warp) / uTileSize + uTileShift;
+    vec2 gx = dx / uTileSize, gy = dy / uTileSize;
+    int slotA, slotB, slotC, slotD;
+    float toB, toD;
+    vec4 raw = familyTexel(famA, kinds, uv, gx, gy, readTile, slotA, slotB, toB);
+    vec3 kindTint = mix(KIND_TINT[slotA], KIND_TINT[slotB], toB);
+    vec3 relief = mix(KIND_RELIEF[slotA], KIND_RELIEF[slotB], toB);
+    float toFamB = smoothstep(-0.04, 0.04, famEdge);
+    float snowAmount = famA == 2 ? 1.0 : 0.0;
+    if (famEdge > -0.15) {
+        vec4 rawB = familyTexel(famB, kinds, uv, gx, gy, readTile, slotC, slotD, toD);
+        if (readTile) toFamB = clamp((famEdge + (rawB.a - raw.a) * 0.3) / 0.04 + 0.5, 0.0, 1.0);
+        raw = mix(raw, rawB, toFamB);
+        kindTint = mix(kindTint, mix(KIND_TINT[slotC], KIND_TINT[slotD], toD), toFamB);
+        relief = mix(relief, mix(KIND_RELIEF[slotC], KIND_RELIEF[slotD], toD), toFamB);
+        snowAmount = mix(snowAmount, famB == 2 ? 1.0 : 0.0, toFamB);
+    }
+    if (readTile) {
         t = decodeTile(raw, mat2(1.0));
         t.xyw *= aw.y;
     }
-    vec3 kindTint = mix(KIND_TINT[kindA], KIND_TINT[kindA + 1], toB);
-    float dirt = kindA == 2 ? toB : 0.0;
     vec3 bump = vec3(t.x, 0.0, t.y);
     if (side > 0.02 && detailed) {
         // Facing along z: the tile laid on x and y. Facing along x: on z and y. Its tilt goes along the wall and up it.
@@ -240,15 +297,22 @@ void main() {
     vec3 base = mix(vCol, uRockRgb, rock);
     float grey = dot(vCol, vec3(0.333));
     base = mix(base, mix(grey * uGroundTint * 2.0, uRockRgb, rock), uTintAmount);
-    base *= mix(vec3(1.0), kindTint, grassy * (1.0 - rock));
+    base *= mix(vec3(1.0), kindTint, 1.0 - rock);
     if (max(vCol.r, max(vCol.g, vCol.b)) <= 0.0) base = vec3(0.0);   // no ground (the void, a walled-in map's curtain): black, steep or not
-    // Grass: the blades lighter and a little fresher green, the soil between them a little darker. Centred on the tile's middle height, so
-    // the ground keeps the same brightness overall as the detail fades out with distance.
-    base *= 1.0 + grassy * grain * (1.0 - rock) * (t.w - 0.4) * mix(vec3(0.45, 0.62, 0.38), vec3(0.4, 0.36, 0.3), dirt);
+    // The tile's relief: raised parts (blades, ripple crests, pebbles) lighter, hollows darker, by each kind's own amount and
+    // color. Centred on the tile's middle height, so the ground keeps the same brightness overall as the detail fades out with
+    // distance.
+    base *= 1.0 + grain * (1.0 - rock) * (t.w - 0.4) * relief;
     // Steep faces take more of the sky's light, so they read as rock rather than black. The moon lights what faces it, more
     // softly than the sun, and the fires near the camera light the ground round them.
     vec3 lit = base * shadeBy * mix(1.0, 0.85 + 0.3 * t.w, grain) *
                (uAmbient * (1.0 + 0.8 * steep) + uSunLight * diff + moonLight(n) * cloudShade(vXZ, vPos.y) + pointLights(vPos, n));
+    // Snow glints: its tiny facets catch the sun towards the eye
+    if (snowAmount > 0.0 && diff > 0.0) {
+        vec3 toEye = normalize(uEye - vPos);
+        float glint = pow(max(dot(n, normalize(uSunDir + toEye)), 0.0), 90.0);
+        lit += uSunLight * glint * snowAmount * grain * (1.0 - rock) * 0.8;
+    }
 
     // Under the sea, the water between the eye and the ground absorbs light and tints
     // it. The deeper the ground, the more of the water it has been seen through.
@@ -725,6 +789,7 @@ bool Renderer::initTerrainGl() {
     groundShader_.tileSize = glGetUniformLocation(g, "uTileSize");
     groundShader_.patch = glGetUniformLocation(g, "uPatch");
     groundShader_.region = glGetUniformLocation(g, "uRegion");
+    groundShader_.kindRamp = glGetUniformLocation(g, "uKindRamp");
     groundShader_.viewProj = glGetUniformLocation(g, "uViewProj");
     groundShader_.eye = glGetUniformLocation(g, "uEye");
     groundShader_.seaY = glGetUniformLocation(g, "uSeaY");
@@ -1110,6 +1175,7 @@ void Renderer::drawTerrain(const Terrain& t, const Camera& cam) {
     glUniform1f(groundShader_.tileSize, (float)GROUND_TILE);
     glUniform3fv(groundShader_.patch, 1, surfaceFrame_.patch);
     glUniform3fv(groundShader_.region, 1, surfaceFrame_.region);
+    glUniform4fv(groundShader_.kindRamp, 1, kindRamp_);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D_ARRAY, groundTex_);
     glUniform1i(groundShader_.tile, 0);

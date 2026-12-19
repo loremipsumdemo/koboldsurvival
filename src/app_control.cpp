@@ -554,6 +554,33 @@ std::string App::controlCommand(const std::string& line) {
     }
     // freeplay [n]: a Freeplay game on the n-th map of the list (0 first), with a random set-up, the Outpost and its party, as the
     // menus would start it with nothing changed
+    if (verb == "groundview") {
+        // groundview <map file name>: that map's ground alone, as an empty level (no units, buildings or trees) at noon with the
+        // menus hidden, to look at how the ground is drawn with lookat, hour and shot. Any other game or room ends it.
+        std::string name;
+        words >> name;
+        WorldGenSettings settings;
+        std::string err;
+        if (!readMapFile(mapFilePath(name), settings, err)) return "groundview: " + err;
+        openEmptyGround(generatedChunkSource(settings), MapChoice{ MAP_SOURCE_FILE, name, name, mapFilePath(name) });
+        return "groundview on " + name + ", " + std::to_string(settings.size) + " tiles a side";
+    }
+    if (verb == "groundtest") {
+        // groundtest: the ground test map (app_bench.cpp), empty, at noon, with the menus hidden: every pair of ground types side by
+        // side in 24-tile squares from (16, 16) (row's type left, column's right: grass, forest, sand, desert, beach, snow, rock,
+        // gravel, clay, arid soil), strips at x 280 to 500 where grass, sand and snow run through their kinds in order (z 16, 83,
+        // 150), and grass, then beach going down into the sea, from z 250
+        openGroundTest();
+        return "groundtest: pairs at x,z 16..256 (24-tile squares), kind strips x 280..500 z 16..216, shore x 280..500 from z 250";
+    }
+    if (verb == "hour") {
+        // hour <h>: the time of day, in a game or a Debug Room scene
+        double h = 12.0;
+        words >> h;
+        const double day = std::floor(gs.clockSeconds / SECONDS_PER_DAY);
+        gs.clockSeconds = day * SECONDS_PER_DAY + std::fmod(std::fmod(h, 24.0) + 24.0, 24.0) * SECONDS_PER_HOUR;
+        return "hour " + std::to_string(h);
+    }
     if (verb == "freeplay") {
         // freeplay <n> or freeplay <map file name>: by its place in the list or by its file name (genmake's maps)
         std::string which;
@@ -1794,13 +1821,6 @@ std::string App::controlCommand(const std::string& line) {
         }
         if (!out.empty()) out.pop_back();
         return out;
-    }
-    if (verb == "hour") {
-        double h = 12.0;
-        words >> h;
-        const double day = std::floor(gs.clockSeconds / SECONDS_PER_DAY);
-        gs.clockSeconds = day * SECONDS_PER_DAY + std::fmod(std::fmod(h, 24.0) + 24.0, 24.0) * SECONDS_PER_HOUR;
-        return "hour " + std::to_string(h);
     }
     if (verb == "view") {
         int n = 1;

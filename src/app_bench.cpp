@@ -83,6 +83,109 @@ private:
 };
 }
 
+// The ground test map (the control command groundtest): every pair of ground types side by side, strips where each family's
+// kinds run in order, and a beach going down into the sea, all flat or nearly, with nothing on it. See docs/debug-room.md.
+constexpr int GROUND_TEST_MAP = 512;
+constexpr int GROUND_TEST_CELL = 24;   // each pair's square, at (16 + column * CELL, 16 + row * CELL): its row's type on the left
+const Biome GROUND_TEST_TYPES[] = { Biome::Grass, Biome::Forest, Biome::Sand, Biome::Desert, Biome::Beach,
+                                    Biome::Snow,  Biome::Rock,   Biome::Gravel, Biome::Clay, Biome::AridSoil };
+constexpr int GROUND_TEST_TYPE_COUNT = (int)(sizeof GROUND_TEST_TYPES / sizeof GROUND_TEST_TYPES[0]);
+// The kind strips: grass, sand and snow, one above the other, the kinds running along x (Renderer::setKindRamp)
+constexpr float GROUND_TEST_RAMP[4] = { 280.0f, 16.0f, 500.0f, 216.0f };
+constexpr int GROUND_TEST_SHORE_Z = 250;   // grass down to here, then beach going into the sea
+// Below the pairs (x 16 to 256 from z 270): a two-tile cliff at z 300 and a steep ten-tile slope at z 340, each 4 high, with grass
+// (x 16 to 96), grass below and snow above (96 to 176) and sand (176 to 256), to see steep ground turn to rock
+constexpr int GROUND_TEST_STEP_Z = 270;
+
+class GroundTestSource : public ChunkSource {
+public:
+    GroundTestSource() {
+        surface_.ground = surfaceTilePixels(GROUND_TILE_SPEC);
+        surface_.water = surfaceTilePixels(WATER_TILE_SPEC);
+        theme_.cloudsShown = 0;
+    }
+    int size() const override { return GROUND_TEST_MAP; }
+    float floorY() const override { return -6.0f; }
+    const WorldSurface& surface() const override { return surface_; }
+    bool streamed() const override { return false; }
+    const MapTheme* theme() const override { return &theme_; }
+    static Biome typeAt(int x, int z) {
+        const int span = GROUND_TEST_CELL * GROUND_TEST_TYPE_COUNT;
+        if (x >= 16 && z >= 16 && x < 16 + span && z < 16 + span) {
+            const int col = (x - 16) / GROUND_TEST_CELL, row = (z - 16) / GROUND_TEST_CELL;
+            const int lx = (x - 16) % GROUND_TEST_CELL, lz = (z - 16) % GROUND_TEST_CELL;
+            const float wave = 3.0f * std::sin((float)lz * 0.45f + (float)row);
+            return (float)lx + wave < GROUND_TEST_CELL * 0.5f ? GROUND_TEST_TYPES[row] : GROUND_TEST_TYPES[col];
+        }
+        if (x >= (int)GROUND_TEST_RAMP[0] && x < (int)GROUND_TEST_RAMP[2] && z >= (int)GROUND_TEST_RAMP[1] && z < (int)GROUND_TEST_RAMP[3]) {
+            const int strip = (z - (int)GROUND_TEST_RAMP[1]) * 3 / (int)(GROUND_TEST_RAMP[3] - GROUND_TEST_RAMP[1]);
+            return strip == 0 ? Biome::Grass : strip == 1 ? Biome::Desert : Biome::Snow;
+        }
+        if (x >= 280 && x < 500 && z >= GROUND_TEST_SHORE_Z) return Biome::Beach;
+        if (x >= 16 && x < 256 && z >= GROUND_TEST_STEP_Z) {
+            if (x >= 176) return Biome::Sand;
+            if (x >= 96 && z >= 301) return Biome::Snow;
+        }
+        return Biome::Grass;
+    }
+    static float heightAt(int x, int z) {
+        float h = 1.2f + 0.15f * std::sin((float)x * 0.11f) * std::sin((float)z * 0.13f);
+        if (x >= 276 && x < 504 && z >= GROUND_TEST_SHORE_Z) h = 1.2f - 4.5f * std::min(1.0f, (float)(z - GROUND_TEST_SHORE_Z) / 60.0f);
+        if (x >= 12 && x < 260 && z >= GROUND_TEST_STEP_Z) {
+            h = 1.2f + 4.0f * std::clamp((float)(z - 300) / 2.0f, 0.0f, 1.0f) + 4.0f * std::clamp((float)(z - 340) / 10.0f, 0.0f, 1.0f);
+        }
+        return h;
+    }
+    bool fill(int cx, int cz, ChunkData& out) const override {
+        out = emptyChunk(cx, cz);
+        for (int j = 0; j < CHUNK_TILES; ++j) {
+            for (int i = 0; i < CHUNK_TILES; ++i) {
+                const int x = cx * CHUNK_TILES + i, z = cz * CHUNK_TILES + j;
+                const size_t o = (size_t)j * CHUNK_TILES + i;
+                const Biome b = typeAt(x, z);
+                out.biome[o] = (uint8_t)b;
+                out.veg[o] = b == Biome::Grass ? 225 : b == Biome::Forest ? 250 : 0;
+                out.walk[o] = 1;
+            }
+        }
+        for (int j = 0; j < CHUNK_CORNERS; ++j) {
+            for (int i = 0; i < CHUNK_CORNERS; ++i) {
+                out.heights[(size_t)j * CHUNK_CORNERS + i] = heightAt(cx * CHUNK_TILES + i, cz * CHUNK_TILES + j);
+            }
+        }
+        return true;
+    }
+
+private:
+    WorldSurface surface_;
+    MapTheme theme_;
+};
+
+void App::openEmptyGround(std::shared_ptr<const ChunkSource> source, const MapChoice& choice) {
+    play::resetPlayState();
+    world = World{};
+    const float half = (float)source->size() * 0.5f + 0.5f;
+    terrain.open(std::move(source));
+    renderer.uploadTerrain(terrain);
+    gs = GameState{};
+    gs.clockSeconds = 12.0 * SECONDS_PER_HOUR;
+    currentMap = choice;
+    terrain.prepareNav();
+    refreshBuildingTiles(world, terrain);
+    rebuildBlocking(world, terrain);
+    enterLevel();
+    groundView = true;
+    cam.focusX = cam.focusZ = half;
+    cam.focusY = terrain.heightAt(cam.focusX, cam.focusZ);
+    primeStreaming(world, terrain, cam);
+    screen = Screen::Playing;
+}
+
+void App::openGroundTest() {
+    openEmptyGround(std::make_shared<GroundTestSource>(), MapChoice{ MAP_SOURCE_DUNGEON, "groundtest", "ground test", "groundtest" });
+    renderer.setKindRamp(GROUND_TEST_RAMP[0], GROUND_TEST_RAMP[1], GROUND_TEST_RAMP[2], GROUND_TEST_RAMP[3]);
+}
+
 void App::benchOpenGrass() {
     play::resetPlayState();
     world = World{};

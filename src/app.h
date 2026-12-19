@@ -99,6 +99,7 @@ constexpr float WORK_SOUND_RANGE = 30.0f;
 // What lasts as long as one game: replaced whole whenever a level starts (enterLevel)
 struct AppSession {
     Selection sel;
+    bool groundView = false;   // the control command groundview's empty level: only the ground, with no menus
     std::map<ObjectId, Uint64> titanBeams;   // Titan Invasion: each titan seen, and when (SDL_GetTicks) its pillar of light began
     int unitPanelRow = 0;
     float unitPanelWheel = 0.0f;
@@ -1223,6 +1224,7 @@ struct App : AppSession {
         if (screen != Screen::Playing) return false;
         if (capture.on) return !capture.menus;   // a picture run hides them, but for its one view that tests them
         if ((bench.on || bench.quit) && bench.grass) return true;   // its last view's picture is taken as it ends
+        if (groundView) return true;
         return debugRoom.active && debugRoom.hideMenus;
     }
     std::string blueprintText();
@@ -1385,6 +1387,9 @@ struct App : AppSession {
     Bench bench;
     void benchStart();
     void benchOpenGrass();
+    // The ground alone, as an empty level at noon with the menus hidden (the control commands groundview and groundtest)
+    void openEmptyGround(std::shared_ptr<const ChunkSource> source, const MapChoice& choice);
+    void openGroundTest();
     void benchGrassFrame();
     void benchFrame();
     // A picture run (see app_capture.cpp)

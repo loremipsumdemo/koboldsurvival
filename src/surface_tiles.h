@@ -21,8 +21,12 @@ std::vector<uint8_t> surfaceTilePixels(const SurfaceTileSpec& spec);
 // The ground is drawn from GROUND_LAYERS tiles of the same size, one texture with a layer each, and its shader picks one per
 // spot by slow noise (patches, as a map made of several kinds of ground): layer 0 is the map's own grass tile (the terrain's
 // surface().ground), and these are the others, made by the renderer from the map's seed and never saved.
-constexpr int GROUND_LAYERS = 4;
-enum GroundLayer { GroundGrass = 0, GroundLush = 1, GroundDry = 2, GroundDirt = 3 };
+constexpr int GROUND_LAYERS = 8;
+enum GroundLayer {
+    GroundGrass = 0, GroundLush = 1, GroundDry = 2, GroundDirt = 3,   // grass, lushest to barest (dirt is also all other ground's)
+    GroundSand = 4, GroundSandCoarse = 5,                             // sand: wind ripples, and coarse sand with pebbles
+    GroundSnow = 6, GroundSnowCrust = 7                               // snow: soft drifts, and wind-packed crust
+};
 std::vector<uint8_t> groundLayerPixels(GroundLayer layer, uint32_t seed);
 // The same kind of tile, different for each world seed. Seed 0 gives the spec as it is.
 SurfaceTileSpec seededSpec(SurfaceTileSpec spec, uint32_t worldSeed);

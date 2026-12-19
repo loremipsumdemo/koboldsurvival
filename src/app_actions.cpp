@@ -7,6 +7,7 @@ using namespace play;
 
 void App::enterLevel() {
     resetDebugView();   // a new game, a loaded one, a mission or a raid starts with the Debug View off
+    renderer.setKindRamp(0.0f, 0.0f, 0.0f, 0.0f);   // only the ground test map (groundtest) has one
     setTestFactions(0);   // the raid tests' factions are the Debug Room's only
     static_cast<AppSession&>(*this) = AppSession{};
     takeEvents(world);

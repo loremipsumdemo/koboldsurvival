@@ -111,6 +111,14 @@ public:
     std::string surfaceBandsText() const;
     // For measuring: off draws the ground's and water's detail at every distance, as it was before the distance bands
     void setSurfaceBands(bool on) { surfaceBands_ = on; }
+    // A test map's strip (world tiles) where the ground's kinds run evenly along x instead of by noise (kGroundFS's uKindRamp);
+    // all 0: none
+    void setKindRamp(float x0, float z0, float x1, float z1) {
+        kindRamp_[0] = x0;
+        kindRamp_[1] = z0;
+        kindRamp_[2] = x1;
+        kindRamp_[3] = z1;
+    }
     // Shows a map's theme at once. uploadTerrain sets it from the map when one loads.
     void setMapTheme(const MapTheme& theme);
 
@@ -646,7 +654,7 @@ private:
         GLint viewProj = -1, eye = -1, seaY = -1, depthScale = -1, rockRgb = -1, rockSlope = -1, sunDir = -1;
         GLint voidCut = -1, groundTint = -1, tintAmount = -1, hole = -1;
         GLint sunLight = -1, ambient = -1, underwater = -1, fogColor = -1, fog = -1, tile = -1;
-        GLint tileShift = -1, tileSize = -1, patch = -1, region = -1;
+        GLint tileShift = -1, tileSize = -1, patch = -1, region = -1, kindRamp = -1;
         SurfaceUniforms common;
     };
     struct SeaShader {
@@ -752,6 +760,7 @@ private:
     void passTimerBegin(PassTimer& t);
     void passTimerEnd(PassTimer& t);
     GLuint groundTex_ = 0, seaTex_ = 0;
+    float kindRamp_[4] = {};   // setKindRamp
     uint32_t surfaceVersion_ = 0;
     GLuint emptyVao_ = 0;
     float skySun_[3] = { 0.0f, 1.0f, 0.0f };
