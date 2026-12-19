@@ -601,14 +601,18 @@ struct LevelBuilder {
         std::vector<GridPos> taken;
         auto isTaken = [&](GridPos g) { return std::find(taken.begin(), taken.end(), g) != taken.end(); };
         const int cells = span / RESOURCE_CELL;
+        // A map style that says where its resources go (ChunkSource::resourcesWeighted) rolls each kind at up to three times its
+        // chance, then keeps a node at the share its tile is given; every other map rolls exactly as it always has
+        const bool weighted = t.source() && t.source()->resourcesWeighted();
         for (int cz = 0; cz < cells; ++cz) {
             for (int cx = 0; cx < cells; ++cx) {
                 for (size_t k = 0; k < kinds.size(); ++k) {
                     const Resource& r = kinds[k];
                     const uint64_t h = mix(mix(seed ^ (uint64_t)(k + 1) * 0xD6E8FEB86659FD93ull) + (uint64_t)cx * 0x9E3779B1ull + (uint64_t)cz * 0x85EBCA6Bull * 4096ull);
-                    if (roll(h, 0) >= r.density) continue;
+                    if (roll(h, 0) >= r.density * (weighted ? 3.0f : 1.0f)) continue;
                     const int gx = x0 + cx * RESOURCE_CELL + std::min(RESOURCE_CELL - 1, (int)(roll(h, 1) * RESOURCE_CELL));
                     const int gz = z0 + cz * RESOURCE_CELL + std::min(RESOURCE_CELL - 1, (int)(roll(h, 2) * RESOURCE_CELL));
+                    if (weighted && roll(h, 0) >= r.density * (float)t.source()->resourcePercent(propInfo(r.kind).key.c_str(), gx, gz) / 100.0f) continue;
                     if (!t.walkable(gx, gz)) continue;
                     const float x = gx + 0.5f, z = gz + 0.5f;
                     const float height = t.heightAt(x, z);

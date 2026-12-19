@@ -50,6 +50,13 @@ struct WorldGenUi {
     bool changed = false;      // settings changed since the map was last generated or opened: leaving warns about it once
     bool backWarned = false;
     bool themeTab = false;
+    // The Paint tab (shown when themeTab is not): brushes painted on the preview, pushing the ground toward land, water, mountains,
+    // forest or hall walls (WorldGenSettings::paint); the preview is made again when a stroke ends, Ctrl+Z takes back strokes
+    bool paintTab = false;
+    int brush = (int)PaintKind::Land;   // PaintKind::None: the Clear brush
+    int brushSize = 4;                  // its radius, in paint cells
+    bool painting = false;
+    std::vector<std::vector<uint8_t>> paintUndo;   // the paint before each stroke, last first taken back
     std::string name;          // UILABEL_GEN_DEFAULT_NAME and the seed until typed or picked
     bool nameEdited = false;   // typed or picked, so a language change leaves it alone
     bool editingName = false;
@@ -77,7 +84,9 @@ struct NicknameUi {
 };
 
 struct WorldGenLayout {
-    Rect panel, tabWorld, tabTheme, themeArea, nameBox, seedBox, seedRandom, sizeDown, sizeUp, sizeBox, styleDown, styleUp, styleBox, styleAbout;
+    Rect panel, tabWorld, tabTheme, tabPaint, brushSizeDown, brushSizeBox, brushSizeUp, paintClear, paintHint;
+    std::vector<Rect> brushes;   // one per PaintKind, None (Clear) last
+    Rect themeArea, nameBox, seedBox, seedRandom, sizeDown, sizeUp, sizeBox, styleDown, styleUp, styleBox, styleAbout;
     std::vector<Rect> bars, stepDown, stepUp;
     Rect preview, previewLabel, mapsBox, generate, proceed, mapEditor, back;
     std::vector<Rect> mapRows, mapNick, mapDelete;  // a map's row, and beside it the pencil that sets its nickname and the X that asks to delete it

@@ -158,6 +158,8 @@ public:
     bool streamed() const override { return inner_->streamed(); }
     const MapTheme* theme() const override { return inner_->theme(); }
     bool walledIn() const override { return inner_->walledIn(); }
+    bool resourcesWeighted() const override { return inner_->resourcesWeighted(); }
+    int resourcePercent(const char* propKey, int x, int z) const override { return inner_->resourcePercent(propKey, x, z); }
     bool fill(int cx, int cz, ChunkData& out) const override {
         if (!baseFill(cx, cz, out)) return false;
         std::lock_guard<std::mutex> g(edits_->lock);

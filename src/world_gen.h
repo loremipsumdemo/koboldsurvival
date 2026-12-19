@@ -20,13 +20,18 @@ static_assert(WORLD_GEN_SIZES[sizeof(WORLD_GEN_SIZES) / sizeof(WORLD_GEN_SIZES[0
 inline constexpr float WORLD_GEN_FLOOR_Y = -26.0f;
 
 // The kind of ground a map has, chosen before it is generated. A style also starts the map on a theme, which can be changed.
-enum class MapStyle : int { Overworld = 0, WalledValley, Archipelago, Cavern, GalaxySea, VoidIslands, Caldera, Count };
+// The styles after Caldera are each a shape made by math (world_gen.cpp); a new style goes at the end, as maps name them by fileName.
+enum class MapStyle : int { Overworld = 0, WalledValley, Archipelago, Cavern, GalaxySea, VoidIslands, Caldera,
+                            DungeonCavern, RiverDelta, MesaCanyons, CraterField, FjordCoast, ShatteredPlateaus, Atoll, MountainPass, Count };
 struct MapStyleInfo {
     const char* fileName;
     const char* labelKey;
     const char* aboutKey;
     int themePreset;
     bool walled;
+    // What each of the eight sliders (Land, Continents, Warp, Hills, Mountains, Moisture, Temperature, Forests) does on this style, as
+    // a language key; null: the slider's usual name
+    const char* sliderKeys[8];
 };
 const MapStyleInfo& mapStyleInfo(int style);
 
@@ -45,7 +50,16 @@ struct WorldGenSettings {
     int forests = 50;
     int themePreset = 0;
     MapTheme theme;
+    // What was painted on the map in World Generation's Paint tab: PAINT_CELLS x PAINT_CELLS cells over the whole map, each a
+    // PaintKind; empty when nothing is (then the ground is exactly the recipe's)
+    std::vector<uint8_t> paint;
 };
+
+inline constexpr int PAINT_CELLS = 128;
+enum class PaintKind : uint8_t { None = 0, Land, Water, Mountain, Forest, HallWall, Count };
+// The paint as the map file's one word, and back (false: not paint this game can read)
+std::string paintText(const std::vector<uint8_t>& paint);
+bool paintFromText(const std::string& text, std::vector<uint8_t>& out);
 
 // What the ground is at one tile, from the recipe alone
 class WorldGenerator {
@@ -70,6 +84,10 @@ private:
                          std::vector<uint8_t>& rgb, const std::atomic<bool>& cancel) const;
     int overworldHeight(int x, int z) const;
     int styledHeight(int x, int z) const;
+    // The styles made by math (MapStyle::DungeonCavern and after)
+    int shapedHeight(int x, int z, int wx, int wz, int detail, int small) const;
+    // The ground pushed toward what was painted on it
+    int paintedHeight(int x, int z, int h) const;
     WorldGenSettings s_;
 };
 

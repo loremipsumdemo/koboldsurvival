@@ -44,6 +44,10 @@ public:
     virtual const MapTheme* theme() const { return nullptr; }
     // True: the world ends in walls, so its water stops at the map's edge instead of running on to the horizon
     virtual bool walledIn() const { return false; }
+    // How often a kind of resource node (by its props.txt key) is found at a tile, in percent of its usual chance; only asked when
+    // resourcesWeighted() (the map styles that say where their resources go), so every other map's nodes stay where they were
+    virtual bool resourcesWeighted() const { return false; }
+    virtual int resourcePercent(const char* /*propKey*/, int /*x*/, int /*z*/) const { return 100; }
 };
 
 // Flat ground with no water, all of it walkable

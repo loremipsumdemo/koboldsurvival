@@ -1,5 +1,6 @@
 #include "world_gen.h"
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -120,9 +121,107 @@ int shardInside(int x, int z, int cell, int fill, uint32_t seed, int& island) {
     return best;
 }
 
+// The whole-number square root of v, rounded down (the double's root is exact enough to start from, then set right)
+int64_t isqrt(int64_t v) {
+    if (v <= 0) return 0;
+    int64_t r = (int64_t)std::sqrt((double)v);
+    while (r * r > v) --r;
+    while ((r + 1) * (r + 1) <= v) ++r;
+    return r;
+}
+
+// A hash from 0 to 65535
+int hash16(int i, int j, uint32_t seed) { return lattice(i, j, seed) + 32768; }
+
+// The Dungeon Cavern's plan at a tile: a lattice of points (a room at each), halls along some of the lattice's edges, and between
+// them open cavern or an oasis
+enum class DungeonPart { Open, Floor, Wall, Oasis, Pool };
+DungeonPart dungeonAt(const WorldGenSettings& s, int x, int z) {
+    const uint32_t seed = s.seed;
+    const int L = 96 - s.continents * 64 / 100;   // the Halls slider: from a hall every 96 tiles to one every 32
+    const auto point = [&](int i, int j, int& px, int& pz) {
+        px = i * L + L / 2 + lattice(i, j, seed + 201) * (L / 8) / 32768;
+        pz = j * L + L / 2 + lattice(i, j, seed + 207) * (L / 8) / 32768;
+    };
+    const int ci = floorDiv(x, L), cj = floorDiv(z, L);
+    bool floor = false, wall = false;
+    for (int j = cj - 1; j <= cj + 1 && !floor; ++j) {
+        for (int i = ci - 1; i <= ci + 1 && !floor; ++i) {
+            int px = 0, pz = 0;
+            point(i, j, px, pz);
+            // The room: 10 to 18 tiles across, a wall 2 tiles thick round it, open toward its four neighbours
+            const int r = 5 + hash16(i, j, seed + 202) * 5 / 65536;
+            const int dx = x - px, dz = z - pz;
+            const int d = (int)isqrt((int64_t)dx * dx + (int64_t)dz * dz);
+            if (d < r) floor = true;
+            else if (d < r + 2 && std::abs(dx) > 1 && std::abs(dz) > 1) wall = true;
+            // The halls to the east and south of this point: 6 tiles of floor between walls 2 thick, with doorways in them
+            for (int dir = 0; dir < 2 && !floor; ++dir) {
+                if (hash16(i * 2 + dir, j, seed + 203) % 100 >= 60) continue;   // no hall on this edge: open cavern
+                int qx = 0, qz = 0;
+                point(i + (dir == 0 ? 1 : 0), j + (dir == 1 ? 1 : 0), qx, qz);
+                const int64_t vx = qx - px, vz = qz - pz, len2 = vx * vx + vz * vz;
+                const int64_t along = (int64_t)dx * vx + (int64_t)dz * vz;
+                if (along < 0 || along > len2 || len2 == 0) continue;
+                const int64_t d2 = (int64_t)dx * dx + (int64_t)dz * dz - along * along / len2;
+                const int perp = (int)isqrt(d2);
+                if (perp < 3) {
+                    floor = true;
+                } else if (perp < 5) {
+                    const int len = (int)isqrt(len2), at = (int)(along / std::max<int64_t>(1, len));
+                    const int side = (dx * vz - dz * vx) > 0 ? 1 : 0;
+                    const bool doorway = at % 14 >= 5 && at % 14 <= 7 && hash16(i * 4 + dir * 2 + side, j * 64 + at / 14, seed + 204) % 3 == 0;
+                    if (!doorway) wall = true;
+                }
+            }
+        }
+    }
+    if (floor) return DungeonPart::Floor;
+    if (wall) return DungeonPart::Wall;
+    // Between the points: an oasis in some of the squares (the Oasis slider, about one in six at 50), a pool in its middle
+    const int oi = floorDiv(x - L / 2, L), oj = floorDiv(z - L / 2, L);
+    if (hash16(oi, oj, seed + 210) % 100 < s.moisture / 3) {
+        const int ox = oi * L + L, oz = oj * L + L;
+        const int d = (int)isqrt((int64_t)(x - ox) * (x - ox) + (int64_t)(z - oz) * (z - oz));
+        if (d < L / 7) return DungeonPart::Pool;
+        if (d < L / 2 - 6) return DungeonPart::Oasis;
+    }
+    return DungeonPart::Open;
+}
+
+// How strongly each kind of paint lies on a tile, from 0 to 256: the four nearest cells blended, so the edges are soft
+int paintWeight(const WorldGenSettings& s, int x, int z, PaintKind kind) {
+    if (s.paint.empty()) return 0;
+    const int64_t fx = (int64_t)x * PAINT_CELLS * 256 / std::max(1, s.size) - 128, fz = (int64_t)z * PAINT_CELLS * 256 / std::max(1, s.size) - 128;
+    const int cx = (int)(fx >> 8), cz = (int)(fz >> 8), tx = (int)(fx & 255), tz = (int)(fz & 255);
+    const auto at = [&](int i, int j) {
+        i = std::clamp(i, 0, PAINT_CELLS - 1);
+        j = std::clamp(j, 0, PAINT_CELLS - 1);
+        return s.paint[(size_t)j * PAINT_CELLS + i] == (uint8_t)kind ? 256 : 0;
+    };
+    const int top = at(cx, cz) + (at(cx + 1, cz) - at(cx, cz)) * tx / 256;
+    const int bottom = at(cx, cz + 1) + (at(cx + 1, cz + 1) - at(cx, cz + 1)) * tx / 256;
+    return top + (bottom - top) * tz / 256;
+}
 Biome biomeOf(const WorldGenSettings& s, int x, int z, int h, int rise, uint8_t& veg) {
     veg = 0;
-    if (s.style == (int)MapStyle::Cavern || s.style == (int)MapStyle::GalaxySea || s.style == (int)MapStyle::VoidIslands || s.style == (int)MapStyle::Caldera) {
+    // Forest painted on dry land (World Generation's Paint tab)
+    if (!s.paint.empty() && h >= 500 && rise <= SLOPE_LIMIT && paintWeight(s, x, z, PaintKind::Forest) > 128) {
+        veg = 245;
+        return Biome::Forest;
+    }
+    if (s.style == (int)MapStyle::DungeonCavern) {
+        // Grass and trees round the oases' pools; stone everywhere else
+        const DungeonPart part = dungeonAt(s, x, z);
+        if (part == DungeonPart::Oasis && h >= 0 && rise <= SLOPE_LIMIT) {
+            const int growth = layered(x, z, 24, 2, s.seed + 8) / 256 + (s.forests - 50) * 2;
+            veg = (uint8_t)std::clamp(215 + growth / 2, 0, 255);
+            return growth > 0 ? Biome::Forest : Biome::Grass;
+        }
+        if (part == DungeonPart::Floor && h >= 0) return rise > SLOPE_LIMIT ? Biome::CliffRock : Biome::Gravel;
+    }
+    if (s.style == (int)MapStyle::Cavern || s.style == (int)MapStyle::GalaxySea || s.style == (int)MapStyle::VoidIslands || s.style == (int)MapStyle::Caldera ||
+        s.style == (int)MapStyle::DungeonCavern) {
         // Bare ground, with no snow or plants
         if (h < 0) return Biome::Silt;
         if (rise > SLOPE_LIMIT) return Biome::CliffRock;
@@ -223,6 +322,16 @@ public:
     }
     const MapTheme* theme() const override { return &generator_.settings().theme; }
     bool walledIn() const override { return mapStyleInfo(generator_.settings().style).walled; }
+    // The Dungeon Cavern keeps its trees to the oases and has more ore and crystal on the cave floor; every other style is as it was
+    bool resourcesWeighted() const override { return generator_.settings().style == (int)MapStyle::DungeonCavern; }
+    int resourcePercent(const char* propKey, int x, int z) const override {
+        if (generator_.settings().style != (int)MapStyle::DungeonCavern) return 100;
+        const DungeonPart part = dungeonAt(generator_.settings(), x, z);
+        const std::string key = propKey;
+        if (key == "Tree" || key == "Mushroom") return part == DungeonPart::Oasis ? 300 : (key == "Mushroom" ? 100 : 0);
+        if (key == "Ore" || key == "DragonCrystal" || key == "SulfurDeposit") return part == DungeonPart::Oasis ? 40 : 170;
+        return 100;
+    }
 
 private:
     WorldGenerator generator_;
@@ -239,12 +348,40 @@ const MapStyleInfo& mapStyleInfo(int style) {
         { "galaxy", "UILABEL_STYLE_GALAXY", "UILABEL_STYLE_GALAXY_ABOUT", 2, false },
         { "void", "UILABEL_STYLE_VOID", "UILABEL_STYLE_VOID_ABOUT", 3, false },
         { "caldera", "UILABEL_STYLE_CALDERA", "UILABEL_STYLE_CALDERA_ABOUT", 4, true },
+        // The sliders, in order: Land, Continents, Warp, Hills, Mountains, Moisture, Temperature, Forests
+        { "dungeon", "UILABEL_STYLE_DUNGEON", "UILABEL_STYLE_DUNGEON_ABOUT", 5, true,
+          { "UILABEL_GEN_DRY_GROUND", "UILABEL_GEN_HALLS", nullptr, nullptr, "UILABEL_GEN_STALAGMITES", "UILABEL_GEN_OASIS", nullptr, nullptr } },
+        { "delta", "UILABEL_STYLE_DELTA", "UILABEL_STYLE_DELTA_ABOUT", 0, false,
+          { nullptr, "UILABEL_GEN_BRANCHES", "UILABEL_GEN_MEANDER", nullptr, nullptr, "UILABEL_GEN_MARSH", nullptr, nullptr } },
+        { "mesa", "UILABEL_STYLE_MESA", "UILABEL_STYLE_MESA_ABOUT", 0, true,
+          { "UILABEL_GEN_DRY_GROUND", "UILABEL_GEN_MESA_SIZE", nullptr, nullptr, "UILABEL_GEN_STEPS", nullptr, nullptr, nullptr } },
+        { "craters", "UILABEL_STYLE_CRATERS", "UILABEL_STYLE_CRATERS_ABOUT", 0, true,
+          { "UILABEL_GEN_DRY_CRATERS", "UILABEL_GEN_CRATER_SIZE", nullptr, nullptr, "UILABEL_GEN_CRATERS", nullptr, nullptr, nullptr } },
+        { "fjords", "UILABEL_STYLE_FJORDS", "UILABEL_STYLE_FJORDS_ABOUT", 0, false,
+          { nullptr, "UILABEL_GEN_INLETS", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr } },
+        { "plateaus", "UILABEL_STYLE_PLATEAUS", "UILABEL_STYLE_PLATEAUS_ABOUT", 0, true,
+          { "UILABEL_GEN_DRY_CELLS", "UILABEL_GEN_CELL_SIZE", nullptr, nullptr, "UILABEL_GEN_STEPS", nullptr, nullptr, nullptr } },
+        { "atoll", "UILABEL_STYLE_ATOLL", "UILABEL_STYLE_ATOLL_ABOUT", 0, false,
+          { "UILABEL_GEN_RING", "UILABEL_GEN_LAGOON", nullptr, nullptr, "UILABEL_GEN_ISLETS", nullptr, nullptr, nullptr } },
+        { "pass", "UILABEL_STYLE_PASS", "UILABEL_STYLE_PASS_ABOUT", 0, true,
+          { nullptr, "UILABEL_GEN_PASSES", "UILABEL_GEN_BEND", nullptr, "UILABEL_GEN_RANGE", nullptr, nullptr, nullptr } },
     };
     return STYLES[std::clamp(style, 0, (int)MapStyle::Count - 1)];
 }
 
 int WorldGenerator::heightAt(int x, int z) const {
-    return s_.style == (int)MapStyle::Overworld ? overworldHeight(x, z) : styledHeight(x, z);
+    const int h = s_.style == (int)MapStyle::Overworld ? overworldHeight(x, z) : styledHeight(x, z);
+    return s_.paint.empty() ? h : paintedHeight(x, z, h);
+}
+
+int WorldGenerator::paintedHeight(int x, int z, int h) const {
+    const int land = paintWeight(s_, x, z, PaintKind::Land), water = paintWeight(s_, x, z, PaintKind::Water);
+    const int mountain = paintWeight(s_, x, z, PaintKind::Mountain), wall = paintWeight(s_, x, z, PaintKind::HallWall);
+    if (land > 0) h += (std::max(h, 700) - h) * land / 256;
+    if (water > 0) h += (std::min(h, -2500) - h) * water / 256;
+    if (mountain > 0) h += (9000 + ridged(x, z, 64, 3, s_.seed + 391) / 3) * mountain / 256;
+    if (wall > 0) h += (12000 + hash16(x, z, s_.seed + 392) % 2500 - h) * wall / 256;   // jagged, so it can't be walked
+    return std::max(h, -24000);
 }
 
 int WorldGenerator::styledHeight(int x, int z) const {
@@ -325,6 +462,7 @@ int WorldGenerator::styledHeight(int x, int z) const {
         break;
     }
     default:
+        h = shapedHeight(x, z, wx, wz, detail, small);
         break;
     }
 
@@ -332,12 +470,222 @@ int WorldGenerator::styledHeight(int x, int z) const {
         const int inside = insideWall(s_, x, z);
         if (inside < 0) {
             const int jag = (layered(x, z, 16, 2, seed + 22) + 32768) / 40;
-            h = std::max(h, 1500) + -inside * WALL_RISE + jag;
+            // The Dungeon Cavern's walls rise twice as steeply: high walls round a cave
+            h = std::max(h, 1500) + -inside * WALL_RISE * (style == MapStyle::DungeonCavern ? 2 : 1) + jag;
         }
     }
     return std::max(h, -24000);
 }
 
+// The styles made by math. Each works from the tile's own neighbourhood (hashes of the lattice cells round it), so chunks still come
+// out the same in any order on any thread. wx, wz: the tile bent by the Warp slider; detail and small: styledHeight's roughness.
+int WorldGenerator::shapedHeight(int x, int z, int wx, int wz, int detail, int small) const {
+    const uint32_t seed = s_.seed;
+    const int size = s_.size;
+    // The sea round the edge, for the styles that are not walled in (as the Archipelago has)
+    const auto seaAtEdge = [&](int h) {
+        const int edge = std::min({ x, z, size - x, size - z }), band = std::max(32, size / 12);
+        if (edge < band && h > -800) h = std::min(h, h * edge / band - 3000 * (band - edge) / band);
+        return h;
+    };
+    switch ((MapStyle)s_.style) {
+    case MapStyle::DungeonCavern: {
+        // Halls and rooms of stone in a lattice (dungeonAt), open cavern between them as the Cavern style has, and oases
+        switch (dungeonAt(s_, x, z)) {
+        case DungeonPart::Floor:
+            return 900 + small / 2;
+        case DungeonPart::Wall:
+            return 9000 + hash16(x, z, seed + 220) % 2500;   // jagged on top too, so no one stands on a wall
+        case DungeonPart::Pool:
+            return -1200;
+        case DungeonPart::Oasis:
+            return 1000 + detail / 12 + small;
+        case DungeonPart::Open:
+        default: {
+            const int c = layered(x, z, 96, 3, seed + 1);
+            int h = 1100 + c / 12 + detail / 10 + small;
+            h = shoreAt(h, c + 11000 + (s_.land - 50) * 200);   // acid pools
+            int island = 0;
+            const int spike = shardInside(x, z, 20, 16 + s_.mountains / 3, seed + 51, island);
+            if (spike > 0 && h > 0) h += spike * (1400 + (island % 8) * 220) * (40 + s_.mountains) / 85;
+            return h;
+        }
+        }
+    }
+    case MapStyle::RiverDelta: {
+        // The land falls from the north to the sea in the south; a river runs down it and splits into branches at the apex, with
+        // islands and marsh between them and fords across
+        const int coastZ = size * (78 + (s_.land - 50) / 5) / 100 + noise(x, 0, 128, seed + 301) * (size / 40) / 32768;
+        const int u = coastZ - z;   // tiles inland
+        int h = u <= 0 ? std::max(u * 60, -9000) : 120 + std::min(u, size / 2) * 7000 / std::max(1, size / 2) + detail / 10 + small;
+        const int apexZ = size * 45 / 100, apexX = size / 2 + lattice(1, 2, seed + 302) * (size / 10) / 32768;
+        const int amp = s_.warp * size / 2000 + 4;   // the Meander slider
+        const auto meander = [&](int salt) { return noise(z, salt * 977, 96, seed + 310) * amp / 32768; };
+        const int branches = 2 + s_.continents * 4 / 100;
+        int nearest = 1 << 30, width = 0, which = 0;
+        if (z <= apexZ) {
+            const int rx = size / 2 + (apexX - size / 2) * z / std::max(1, apexZ) + meander(0) * (apexZ - z) / std::max(1, apexZ);
+            nearest = std::abs(x - rx);
+            width = 5;
+        } else {
+            const int span = std::max(1, coastZ - apexZ), along = std::min(z - apexZ, span);
+            for (int b = 0; b < branches; ++b) {
+                const int tx = size * (b + 1) / (branches + 1) + lattice(b, 3, seed + 303) * (size / (4 * (branches + 1))) / 32768;
+                const int rx = apexX + (tx - apexX) * along / span + meander(b + 1) * along / span;
+                if (std::abs(x - rx) < nearest) {
+                    nearest = std::abs(x - rx);
+                    which = b + 1;
+                }
+            }
+            width = 3;
+        }
+        if (u > 0 && h > 0) {
+            const bool ford = hash16(which, floorDiv(z, 48), seed + 304) % 4 == 0 && floorDiv(z, 1) % 48 >= 20 && floorDiv(z, 1) % 48 < 24;
+            if (nearest < width) h = ford ? 140 : (which == 0 ? -1500 : -700);
+            else if (nearest < width + 5) h = std::min(h, 120 + (nearest - width) * (h - 120) / 5);   // banks
+            // Marsh between the branches (the Marsh slider)
+            if (z > apexZ && nearest >= width + 3 && layered(x, z, 24, 2, seed + 320) > 24000 - s_.moisture * 120) h = -400;
+        }
+        return seaAtEdge(h);
+    }
+    case MapStyle::MesaCanyons: {
+        // Flat-topped plateaus in steps (the Steps slider), canyons on the lowest step, and ramps up where a cell's hash says
+        const int period = std::max(96, size * (110 - s_.continents) / 400);
+        const int v = std::clamp((layered(wx, wz, period, 3, seed + 1) + 16384) * 2, 0, 65535);
+        const int steps = 2 + s_.mountains / 25;
+        const int level = v * steps / 65536;
+        const int stepped = 500 + level * 2600, smooth = 500 + (int)((int64_t)v * steps * 2600 / 65536);
+        int w = 0;
+        const int ci = floorDiv(x, 64), cj = floorDiv(z, 64);
+        for (int j = cj - 1; j <= cj + 1; ++j) {
+            for (int i = ci - 1; i <= ci + 1; ++i) {
+                if (hash16(i, j, seed + 331) % 100 >= 35) continue;
+                const int px = i * 64 + hash16(i, j, seed + 332) % 64, pz = j * 64 + hash16(i, j, seed + 333) % 64;
+                const int d = (int)isqrt((int64_t)(x - px) * (x - px) + (int64_t)(z - pz) * (z - pz));
+                w = std::max(w, std::clamp((18 - d) * 256 / 9, 0, 256));
+            }
+        }
+        int h = stepped + (smooth - stepped) * w / 256 + detail / 14 + small;
+        if (level == 0 && w == 0 && layered(x, z, 64, 2, seed + 330) > 5000 + s_.land * 150) h = -800;   // pools in the canyons
+        return h;
+    }
+    case MapStyle::CraterField: {
+        // Craters at hashed points of a jittered grid (the Craters slider: how many): raised rims, bowls, a peak in the big ones;
+        // some flooded (the Dry slider)
+        const int cell = std::max(48, size * (110 - s_.continents) / 600);
+        int h = 1400 + detail / 6 + small;
+        bool lake = false;
+        const int ci = floorDiv(x, cell), cj = floorDiv(z, cell);
+        for (int j = cj - 1; j <= cj + 1; ++j) {
+            for (int i = ci - 1; i <= ci + 1; ++i) {
+                if (hash16(i, j, seed + 341) % 100 >= 40 + s_.mountains / 2) continue;
+                const int px = i * cell + hash16(i, j, seed + 342) % cell, pz = j * cell + hash16(i, j, seed + 343) % cell;
+                const int r = std::max(6, cell * (15 + hash16(i, j, seed + 344) % 30) / 100);
+                const int d = (int)isqrt((int64_t)(x - px) * (x - px) + (int64_t)(z - pz) * (z - pz));
+                const int64_t t = (int64_t)d * 1024 / r;
+                if (t >= 1700) continue;
+                const int64_t rim = (int64_t)r * 40, deep = (int64_t)r * 70;
+                if (t < 1024) {
+                    h += (int)(rim - (rim + deep) * (1024 * 1024 - t * t) / (1024 * 1024));
+                    if (r > cell * 30 / 100 && t < 200) h += (int)(deep * 12 / 10 * (200 - t) / 200);   // the central peak
+                    if (t < 880 && hash16(i, j, seed + 345) % 100 < (100 - s_.land) / 2) lake = true;
+                } else {
+                    h += (int)(rim * (1700 - t) / 676);
+                }
+            }
+        }
+        return lake ? std::min(h, -1500) : h;
+    }
+    case MapStyle::FjordCoast: {
+        // A high coast on the west, cut by long narrow inlets (the Inlets slider: how close together), sheer-sided
+        const int coastX = size * (20 + (100 - s_.land) / 5) / 100 + noise(0, z, 160, seed + 340) * (size / 24) / 32768;
+        const int u = x - coastX;
+        int h = u <= 0 ? -4000 : 1600 + std::min(u, 160) * 60 + detail / 5 + small + ridged(wx, wz, 128, 4, seed + 4) * s_.mountains / 200;
+        if (u > 0) {
+            const int spacing = std::max(24, 120 - s_.continents);
+            const int k0 = floorDiv(z, spacing);
+            for (int k = k0 - 1; k <= k0 + 1; ++k) {
+                const int zk = k * spacing + spacing / 2 + lattice(k, 1, seed + 351) * (spacing / 4) / 32768;
+                const int reach = size * (15 + hash16(k, 2, seed + 352) % 30) / 100;
+                if (u >= reach) continue;
+                const int halfW = (3 + hash16(k, 3, seed + 353) % 5) * (reach - u) / reach + 1;
+                const int zc = zk + noise(x, k * 7, 64, seed + 350) * (spacing / 5) / 32768;
+                if (std::abs(z - zc) <= halfW) h = -3000;
+            }
+        }
+        return seaAtEdge(h);
+    }
+    case MapStyle::ShatteredPlateaus: {
+        // Flat cells at different heights (nearest points: Voronoi), cliffs between, ramps across some borders
+        const int cell = std::max(32, size * (110 - s_.continents) / 700);
+        const int ci = floorDiv(x, cell), cj = floorDiv(z, cell);
+        int64_t d1 = INT64_MAX, d2 = INT64_MAX;
+        int a1 = 0, b1 = 0, a2 = 0, b2 = 0;
+        for (int j = cj - 1; j <= cj + 1; ++j) {
+            for (int i = ci - 1; i <= ci + 1; ++i) {
+                const int px = i * cell + hash16(i, j, seed + 361) % cell, pz = j * cell + hash16(i, j, seed + 362) % cell;
+                const int64_t d = (int64_t)(x - px) * (x - px) + (int64_t)(z - pz) * (z - pz);
+                if (d < d1) {
+                    d2 = d1; a2 = a1; b2 = b1;
+                    d1 = d; a1 = i; b1 = j;
+                } else if (d < d2) {
+                    d2 = d; a2 = i; b2 = j;
+                }
+            }
+        }
+        const auto heightOf = [&](int i, int j) {
+            if (hash16(i, j, seed + 363) % 100 < (100 - s_.land) / 4) return -1500;
+            return 600 + hash16(i, j, seed + 364) % (2 + s_.mountains / 20) * 1800;
+        };
+        const int h1 = heightOf(a1, b1), h2 = heightOf(a2, b2);
+        int h = h1;
+        const int edge = (int)(isqrt(d2) - isqrt(d1));
+        const bool lo = a1 < a2 || (a1 == a2 && b1 < b2);
+        const int ramp = hash16(lo ? a1 * 31 + a2 : a2 * 31 + a1, lo ? b1 * 31 + b2 : b2 * 31 + b1, seed + 365) % 100;
+        if (ramp < 30 && h1 > 0 && h2 > 0 && edge < 12) h = h1 + (h2 - h1) * (12 - edge) / 24;
+        return h > 0 ? h + detail / 14 + small : h;
+    }
+    case MapStyle::Atoll: {
+        // A ring of land round a lagoon (the Ring slider: how wide), broken by channels, islets inside (the Islets slider)
+        const int cx = wx - size / 2, cz = wz - size / 2;
+        const int ringR = size * (28 + s_.continents / 10) / 100, halfW = 6 + s_.land / 6;
+        const int d = (int)isqrt((int64_t)cx * cx + (int64_t)cz * cz);
+        const int off = std::abs(d - ringR);
+        int h;
+        if (off < halfW && noise(wx, wz, 40, seed + 371) > -22000) {
+            h = 200 + (halfW - off) * 1200 / halfW + detail / 12 + small;
+        } else if (d < ringR) {
+            h = -700;   // the lagoon
+            if (layered(wx, wz, 40, 2, seed + 372) > 22000 - s_.mountains * 120) h = 300 + small;
+        } else {
+            h = -std::min(6000, 700 + (off - halfW) * 400);   // the open sea
+        }
+        return seaAtEdge(h);
+    }
+    case MapStyle::MountainPass: {
+        // Two lowlands split by a range along a bent line, crossed by two to four passes (the Passes slider)
+        const int line = size / 2 + noise(x, 0, 256, seed + 381) * (size / 8) / 32768 * (s_.warp + 20) / 70;
+        const int dist = std::abs(z - line);
+        const int c = layered(wx, wz, 160, 3, seed + 1);
+        int h = shoreAt(700 + detail / 6 + small, c + 12000 + (s_.land - 50) * 250);   // lakes in the lowlands
+        const int reach = size * (6 + s_.mountains / 12) / 100;
+        if (dist < reach && h > 0) {
+            const int rise = (reach - dist) * 26000 / reach * (s_.mountains + 20) / 80 + ridged(wx, wz, 64, 3, seed + 4) * (reach - dist) / reach / 4;
+            const int saddle = 600 * (reach - dist) / reach;
+            int w = 256;
+            const int passes = 2 + s_.continents * 2 / 100;
+            for (int p = 0; p < passes; ++p) {
+                const int px = size * (p + 1) / (passes + 1) + lattice(p, 4, seed + 382) * (size / (4 * (passes + 1))) / 32768;
+                w = std::min(w, std::clamp(std::abs(x - px) - 10, 0, 10) * 256 / 10);
+            }
+            h += saddle + (rise - saddle) * w / 256;
+        }
+        return h;
+    }
+    default:
+        return 0;
+    }
+}
 int WorldGenerator::overworldHeight(int x, int z) const {
     const uint32_t seed = s_.seed;
     const int warpBy = s_.warp * 120;
@@ -506,6 +854,36 @@ std::shared_ptr<const ChunkSource> generatedChunkSource(const WorldGenSettings& 
     return std::make_shared<GeneratedSource>(settings);
 }
 
+std::string paintText(const std::vector<uint8_t>& paint) {
+    // Runs of one kind, each "<kind>*<count>", joined by dots: one word, a few hundred bytes for a painted map
+    std::string out;
+    for (size_t i = 0; i < paint.size();) {
+        size_t j = i;
+        while (j < paint.size() && paint[j] == paint[i]) ++j;
+        if (!out.empty()) out += '.';
+        out += std::to_string((int)paint[i]) + "*" + std::to_string(j - i);
+        i = j;
+    }
+    return out;
+}
+
+bool paintFromText(const std::string& text, std::vector<uint8_t>& out) {
+    std::vector<uint8_t> paint;
+    std::istringstream in(text);
+    std::string run;
+    while (std::getline(in, run, '.')) {
+        const size_t star = run.find('*');
+        if (star == std::string::npos) return false;
+        const int kind = std::atoi(run.substr(0, star).c_str()), count = std::atoi(run.substr(star + 1).c_str());
+        if (kind < 0 || kind >= (int)PaintKind::Count || count <= 0 || paint.size() + (size_t)count > (size_t)PAINT_CELLS * PAINT_CELLS) return false;
+        paint.insert(paint.end(), (size_t)count, (uint8_t)kind);
+    }
+    if (paint.size() != (size_t)PAINT_CELLS * PAINT_CELLS) return false;
+    // All of it None is no paint at all
+    out = std::all_of(paint.begin(), paint.end(), [](uint8_t k) { return k == 0; }) ? std::vector<uint8_t>{} : paint;
+    return true;
+}
+
 std::string safeFileName(const std::string& name) {
     std::string out;
     for (const char c : name) {
@@ -529,6 +907,7 @@ std::string mapFileText(const WorldGenSettings& s) {
         << "\ncontinents " << s.continents << "\nwarp " << s.warp << "\nhills " << s.hills << "\nmountains " << s.mountains
         << "\nmoisture " << s.moisture << "\ntemperature " << s.temperature << "\nforests " << s.forests << "\n";
     if (s.style != (int)MapStyle::Overworld) out << "style " << mapStyleInfo(s.style).fileName << "\n";
+    if (!s.paint.empty()) out << "paint " << paintText(s.paint) << "\n";
     const std::string theme = themeFileText(s.theme, s.themePreset);
     if (theme != std::string("theme ") + themePresets()[0].fileName + "\n") out << theme;
     return out.str();
@@ -564,6 +943,11 @@ bool mapFromText(const std::string& text, WorldGenSettings& out, std::string& er
         else if (key == "moisture") ls >> s.moisture;
         else if (key == "temperature") ls >> s.temperature;
         else if (key == "forests") ls >> s.forests;
+        else if (key == "paint") {
+            std::string value;
+            ls >> value;
+            if (!paintFromText(value, s.paint)) { err = "its paint can't be read"; return false; }
+        }
         else if (key == "style") {
             std::string name;
             ls >> name;

@@ -303,6 +303,27 @@ UILABEL_GEN_MOUNTAINS	Mountains
 UILABEL_GEN_MOISTURE	Moisture
 UILABEL_GEN_TEMPERATURE	Temperature
 UILABEL_GEN_FORESTS	Forests
+UILABEL_GEN_DRY_GROUND	Dry ground
+UILABEL_GEN_HALLS	Halls
+UILABEL_GEN_STALAGMITES	Stalagmites
+UILABEL_GEN_OASIS	Oases
+UILABEL_GEN_BRANCHES	Branches
+UILABEL_GEN_MEANDER	Meander
+UILABEL_GEN_MARSH	Marsh
+UILABEL_GEN_MESA_SIZE	Mesa size
+UILABEL_GEN_STEPS	Steps
+UILABEL_GEN_DRY_CRATERS	Dry craters
+UILABEL_GEN_CRATER_SIZE	Crater size
+UILABEL_GEN_CRATERS	Craters
+UILABEL_GEN_INLETS	Inlets
+UILABEL_GEN_DRY_CELLS	Dry cells
+UILABEL_GEN_CELL_SIZE	Cell size
+UILABEL_GEN_RING	Ring width
+UILABEL_GEN_LAGOON	Lagoon size
+UILABEL_GEN_ISLETS	Islets
+UILABEL_GEN_PASSES	Passes
+UILABEL_GEN_BEND	Bend
+UILABEL_GEN_RANGE	Range
 UILABEL_GEN_SEED	Seed
 UILABEL_GEN_SIZE	Size
 MISC_GEN_BIG_SIZE_Q	Maps bigger than {0} x {0} might not work properly.
@@ -316,6 +337,16 @@ UILABEL_GEN_CONTINUE	Continue to Level Editor
 UILABEL_GEN_MAPS	Existing Maps
 UILABEL_GEN_TAB_WORLD	World
 UILABEL_GEN_TAB_THEME	Theme
+UILABEL_GEN_TAB_PAINT	Paint
+UILABEL_GEN_BRUSH_LAND	Land
+UILABEL_GEN_BRUSH_WATER	Water
+UILABEL_GEN_BRUSH_MOUNTAIN	Mountain
+UILABEL_GEN_BRUSH_FOREST	Forest
+UILABEL_GEN_BRUSH_HALL_WALL	Hall wall
+UILABEL_GEN_BRUSH_CLEAR	Clear
+UILABEL_GEN_BRUSH_SIZE	Brush size
+UILABEL_GEN_PAINT_CLEAR_ALL	Clear all paint
+UILABEL_GEN_PAINT_HINT	Drag on the preview to paint. The map is made again when you let go. Ctrl+Z takes back a stroke.
 UILABEL_GEN_STYLE	Map style
 UILABEL_STYLE_OVERWORLD	Overworld
 UILABEL_STYLE_OVERWORLD_ABOUT	One large island in a sea.
@@ -331,12 +362,29 @@ UILABEL_STYLE_VOID	Void Islands
 UILABEL_STYLE_VOID_ABOUT	Harsh floating islands over a black void.
 UILABEL_STYLE_CALDERA	Caldera
 UILABEL_STYLE_CALDERA_ABOUT	Ash around a lava sea, walled in.
+UILABEL_STYLE_DUNGEON	Dungeon Cavern
+UILABEL_STYLE_DUNGEON_ABOUT	Stone halls and rooms in the dark, oases between, high walls.
+UILABEL_STYLE_DELTA	River Delta
+UILABEL_STYLE_DELTA_ABOUT	A river splitting into branches on its way to the sea, with fords.
+UILABEL_STYLE_MESA	Mesa Canyons
+UILABEL_STYLE_MESA_ABOUT	Flat-topped plateaus in steps, canyons and ramps, walled in.
+UILABEL_STYLE_CRATERS	Crater Field
+UILABEL_STYLE_CRATERS_ABOUT	Overlapping craters with rims and peaks, some flooded, walled in.
+UILABEL_STYLE_FJORDS	Fjord Coast
+UILABEL_STYLE_FJORDS_ABOUT	A high coast cut by long, narrow inlets.
+UILABEL_STYLE_PLATEAUS	Shattered Plateaus
+UILABEL_STYLE_PLATEAUS_ABOUT	Flat cells at different heights, cliffs between, some ramps, walled in.
+UILABEL_STYLE_ATOLL	Atoll
+UILABEL_STYLE_ATOLL_ABOUT	A ring of land round a lagoon, broken by channels.
+UILABEL_STYLE_PASS	Mountain Pass
+UILABEL_STYLE_PASS_ABOUT	Two lowlands split by a range, crossed by passes, walled in.
 UILABEL_THEME_PRESET	Preset
 UILABEL_THEME_PRESET_OVERWORLD	Overworld
 UILABEL_THEME_PRESET_CAVERN	Cavern
 UILABEL_THEME_PRESET_GALAXY	Galaxy
 UILABEL_THEME_PRESET_VOID	Void
 UILABEL_THEME_PRESET_EMBER	Ember
+UILABEL_THEME_PRESET_ABYSS	Abyss
 UILABEL_THEME_ON	On
 UILABEL_THEME_OFF	Off
 UILABEL_THEME_RED	Red

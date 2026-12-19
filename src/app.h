@@ -278,6 +278,9 @@ struct App : AppSession {
     void drawWorldGenScreen();
     void worldGenClick(float x, float y);
     void worldGenBarAt(int row, float x);
+    void worldGenPaintAt(float x, float y);
+    void worldGenPaintEnd();
+    void worldGenPaintUndo();
     MapTheme& themeBeingEdited();
     int& themePresetBeingEdited();
     void themeEdited();

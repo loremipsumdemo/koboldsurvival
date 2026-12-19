@@ -108,12 +108,45 @@ MapTheme emberTheme() {
     return t;
 }
 
+// The Dungeon Cavern's: a black sky with nothing in it, low light and black fog, so torches and fires light the way
+MapTheme abyssTheme() {
+    MapTheme t;
+    t.skyKind = (int)SkyKind::Solid;
+    t.skyDayTop = t.skyNightTop = 0x000000;
+    t.skyDayHorizon = t.skyNightHorizon = 0x000000;
+    t.skyDusk = 0x000000;
+    t.stars = 0;
+    t.sunShown = 0;
+    t.moonShown = 0;
+    t.cloudsShown = 0;
+    t.dayCycle = 0;
+    t.fixedHour = 12;
+    t.lightColor = 0xC8CCD8;
+    t.sunStrength = 30;
+    t.ambient = 24;
+    t.shadows = 60;
+    t.modelLight = 40;
+    t.fog = 30;
+    t.fogColor = 0x000000;
+    t.waterColor = 0x2A7A78;
+    t.waterDeepColor = 0x0A2A30;
+    t.waterOpacity = 160;
+    t.waterSpeed = 40;
+    t.waterRipples = 50;
+    t.waterGlow = 35;
+    t.groundTint = 0x8A8680;
+    t.groundTintAmount = 45;
+    t.rockColor = 0x3A3836;
+    return t;
+}
+
 const ThemePreset PRESETS[] = {
     { "overworld", "UILABEL_THEME_PRESET_OVERWORLD", overworldTheme() },
     { "cavern", "UILABEL_THEME_PRESET_CAVERN", cavernTheme() },
     { "galaxy", "UILABEL_THEME_PRESET_GALAXY", galaxyTheme() },
     { "void", "UILABEL_THEME_PRESET_VOID", voidTheme() },
     { "ember", "UILABEL_THEME_PRESET_EMBER", emberTheme() },
+    { "abyss", "UILABEL_THEME_PRESET_ABYSS", abyssTheme() },
 };
 
 constexpr ThemeRow heading(const char* labelKey) { return { ThemeRowKind::Heading, "", labelKey, nullptr, nullptr, 0, 0 }; }

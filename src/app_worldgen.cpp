@@ -14,10 +14,29 @@ WorldGenLayout layoutWorldGen(int W, int H, int mapCount, int mapScroll) {
     WorldGenLayout L;
     L.panel = Rect{ m, m, 430.0f * s, H - 2.0f * m };
     const float x = L.panel.x + 14.0f * s, w = L.panel.w - 28.0f * s, labelW = 130.0f * s;
-    const float tabW = 84.0f * s;
-    L.tabTheme = Rect{ x + w - tabW, L.panel.y + 10.0f * s, tabW, rowH };
-    L.tabWorld = Rect{ L.tabTheme.x - tabW - gap, L.tabTheme.y, tabW, rowH };
-    float y = L.panel.y + 50.0f * s;
+    // The tabs in a row of their own under the title, which they would cover beside it
+    const float tabW = (w - 2.0f * gap) / 3.0f, top = L.panel.y + 50.0f * s + rowH + gap;
+    L.tabWorld = Rect{ x, L.panel.y + 48.0f * s, tabW, rowH };
+    L.tabTheme = Rect{ x + tabW + gap, L.tabWorld.y, tabW, rowH };
+    L.tabPaint = Rect{ x + 2.0f * (tabW + gap), L.tabWorld.y, tabW, rowH };
+    {
+        // The Paint tab: the brushes two to a row, their size, Clear all, and how to paint
+        float py = top;
+        const float half = (w - gap) * 0.5f;
+        for (int k = 1; k <= (int)PaintKind::Count; ++k) {
+            const int i = k - 1;
+            L.brushes.push_back(Rect{ x + (i % 2) * (half + gap), py + (float)(i / 2) * (rowH + gap), half, rowH });
+        }
+        py += (float)(((int)PaintKind::Count + 1) / 2) * (rowH + gap) + gap;
+        L.brushSizeDown = Rect{ x + labelW, py, rowH, rowH };
+        L.brushSizeBox = Rect{ x + labelW + rowH, py, w - labelW - 2.0f * rowH, rowH };
+        L.brushSizeUp = Rect{ x + w - rowH, py, rowH, rowH };
+        py += rowH + gap;
+        L.paintClear = Rect{ x, py, w, rowH };
+        py += rowH + gap * 2.0f;
+        L.paintHint = Rect{ x, py, w, 80.0f * s };
+    }
+    float y = top;
     L.nameBox = Rect{ x + labelW, y, w - labelW, rowH };
     y += rowH + gap;
     L.seedRandom = Rect{ x + w - 90.0f * s, y, 90.0f * s, rowH };
@@ -41,7 +60,7 @@ WorldGenLayout layoutWorldGen(int W, int H, int mapCount, int mapScroll) {
     }
     const float btnH = 44.0f * s;
     L.back = Rect{ x, L.panel.y + L.panel.h - btnH - 14.0f * s, w, btnH };
-    L.themeArea = Rect{ x, L.panel.y + 50.0f * s, w, L.back.y - gap - (L.panel.y + 50.0f * s) };
+    L.themeArea = Rect{ x, top, w, L.back.y - gap - top };
 
     const float rightW = 280.0f * s;   // a map's row has a pencil and an X beside it
     const float areaX = L.panel.x + L.panel.w + m, areaW = W - areaX - m - rightW - m;
@@ -735,6 +754,7 @@ bool App::worldGenOpenMap(const std::string& name) {
         return false;
     }
     ui.settings = opened;
+    ui.paintUndo.clear();
     ui.name = name;
     ui.nameEdited = true;
     ui.previewDirty = true;
@@ -786,10 +806,29 @@ void App::drawWorldGenScreen() {
         renderer.drawField(r, active);
         renderer.drawListText(text, r.x + 8.0f * s, r.y + (r.h - textH) * 0.5f, white);
     };
-    renderer.drawToggleButton(L.tabWorld, lang("UILABEL_GEN_TAB_WORLD"), !ui.themeTab);
+    renderer.drawToggleButton(L.tabWorld, lang("UILABEL_GEN_TAB_WORLD"), !ui.themeTab && !ui.paintTab);
     renderer.drawToggleButton(L.tabTheme, lang("UILABEL_GEN_TAB_THEME"), ui.themeTab);
+    renderer.drawToggleButton(L.tabPaint, lang("UILABEL_GEN_TAB_PAINT"), ui.paintTab);
     if (ui.themeTab) drawThemePanel(L.themeArea);
-    if (!ui.themeTab) {
+    if (ui.paintTab) {
+        static const char* BRUSH_KEYS[] = { "UILABEL_GEN_BRUSH_LAND", "UILABEL_GEN_BRUSH_WATER", "UILABEL_GEN_BRUSH_MOUNTAIN",
+                                            "UILABEL_GEN_BRUSH_FOREST", "UILABEL_GEN_BRUSH_HALL_WALL", "UILABEL_GEN_BRUSH_CLEAR" };
+        for (size_t i = 0; i < L.brushes.size() && i < 6; ++i) {
+            const int kind = i < 5 ? (int)i + 1 : 0;
+            renderer.drawToggleButton(L.brushes[i], lang(BRUSH_KEYS[i]), ui.brush == kind);
+        }
+        label(lang("UILABEL_GEN_BRUSH_SIZE"), L.brushSizeBox);
+        renderer.drawButton(L.brushSizeDown, "-", true);
+        field(L.brushSizeBox, std::to_string(ui.brushSize), false);
+        renderer.drawButton(L.brushSizeUp, "+", true);
+        renderer.drawButton(L.paintClear, lang("UILABEL_GEN_PAINT_CLEAR_ALL"), !ui.settings.paint.empty());
+        float hintY = L.paintHint.y;
+        for (const std::string& line : renderer.wrapListText(lang("UILABEL_GEN_PAINT_HINT"), L.paintHint.w)) {
+            renderer.drawListText(line, L.paintHint.x, hintY, gray);
+            hintY += textH * 1.25f;
+        }
+    }
+    if (!ui.themeTab && !ui.paintTab) {
     label(lang("UILABEL_NAME"), L.nameBox);
     field(L.nameBox, ui.name + (ui.editingName ? "|" : ""), ui.editingName);
     label(lang("UILABEL_GEN_SEED"), L.seedBox);
@@ -812,7 +851,8 @@ void App::drawWorldGenScreen() {
     renderer.drawListText(renderer.fitListText(lang(style.aboutKey), L.styleAbout.w), L.styleAbout.x, L.styleAbout.y, gray);
     for (int i = 0; i < WORLD_GEN_ROW_COUNT; ++i) {
         const int value = ui.settings.*WORLD_GEN_ROWS[i].value;
-        label(lang(WORLD_GEN_ROWS[i].labelKey), L.bars[(size_t)i]);
+        // A style may call a slider by what it does there (the Dungeon's Continents are its Halls)
+        label(lang(style.sliderKeys[i] ? style.sliderKeys[i] : WORLD_GEN_ROWS[i].labelKey), L.bars[(size_t)i]);
         renderer.drawButton(L.stepDown[(size_t)i], "-", true);
         const Rect& bar = L.bars[(size_t)i];
         renderer.drawField(bar, false);
@@ -826,6 +866,21 @@ void App::drawWorldGenScreen() {
     renderer.drawListText(ui.generated ? langf("UILABEL_GEN_DONE", { ui.generatedName, std::to_string(mapFileText(ui.settings).size()) })
                                        : lang("UILABEL_GEN_PREVIEW"), L.previewLabel.x, L.previewLabel.y, gray);
     renderer.drawWorldPreview(L.preview);
+    if (ui.paintTab && !ui.settings.paint.empty()) {
+        // What is painted, over the preview, in runs of one kind along each row of cells
+        static const RGBA PAINT_TINT[] = { { 0, 0, 0, 0 }, { 0.85f, 0.70f, 0.35f, 0.45f }, { 0.20f, 0.45f, 0.95f, 0.45f }, { 0.55f, 0.50f, 0.48f, 0.55f },
+                                           { 0.15f, 0.60f, 0.20f, 0.45f }, { 0.12f, 0.10f, 0.10f, 0.65f } };
+        const float cw = L.preview.w / (float)PAINT_CELLS, ch = L.preview.h / (float)PAINT_CELLS;
+        for (int j = 0; j < PAINT_CELLS; ++j) {
+            for (int i = 0; i < PAINT_CELLS;) {
+                const uint8_t k = ui.settings.paint[(size_t)j * PAINT_CELLS + i];
+                int run = i + 1;
+                while (run < PAINT_CELLS && ui.settings.paint[(size_t)j * PAINT_CELLS + run] == k) ++run;
+                if (k > 0 && k < (uint8_t)PaintKind::Count) renderer.drawRect(Rect{ L.preview.x + i * cw, L.preview.y + j * ch, (run - i) * cw, ch }, PAINT_TINT[k]);
+                i = run;
+            }
+        }
+    }
     renderer.drawButton(L.generate, lang("UILABEL_GEN_GENERATE"), !safeFileName(ui.name).empty());
     renderer.drawButton(L.proceed, lang("UILABEL_GEN_CONTINUE"), ui.generated);
     renderer.drawButton(L.mapEditor, lang("UILABEL_MAP_EDITOR"), ui.generated);
@@ -895,6 +950,43 @@ void App::worldGenBarAt(int row, float x) {
     worldGenChanged();
 }
 
+// Paints the brush round the cell under (x, y) on the preview; the preview is made again when the stroke ends (worldGenPaintEnd)
+void App::worldGenPaintAt(float x, float y) {
+    WorldGenUi& ui = worldGenUi;
+    const WorldGenLayout L = layoutWorldGen(winW, winH, (int)ui.maps.size(), ui.mapScroll);
+    if (L.preview.w <= 0.0f) return;
+    const int ci = (int)((x - L.preview.x) / L.preview.w * PAINT_CELLS), cj = (int)((y - L.preview.y) / L.preview.h * PAINT_CELLS);
+    if (ui.settings.paint.empty()) {
+        if (ui.brush == 0) return;   // nothing to clear
+        ui.settings.paint.assign((size_t)PAINT_CELLS * PAINT_CELLS, 0);
+    }
+    const int r = ui.brushSize;
+    for (int j = cj - r; j <= cj + r; ++j) {
+        for (int i = ci - r; i <= ci + r; ++i) {
+            if (i < 0 || j < 0 || i >= PAINT_CELLS || j >= PAINT_CELLS || (i - ci) * (i - ci) + (j - cj) * (j - cj) > r * r) continue;
+            ui.settings.paint[(size_t)j * PAINT_CELLS + i] = (uint8_t)ui.brush;
+        }
+    }
+}
+
+void App::worldGenPaintEnd() {
+    WorldGenUi& ui = worldGenUi;
+    if (!ui.painting) return;
+    ui.painting = false;
+    // Paint all cleared away is no paint, so the map is the plain recipe again
+    if (std::all_of(ui.settings.paint.begin(), ui.settings.paint.end(), [](uint8_t k) { return k == 0; })) ui.settings.paint.clear();
+    worldGenChanged();
+}
+
+void App::worldGenPaintUndo() {
+    WorldGenUi& ui = worldGenUi;
+    if (ui.paintUndo.empty()) return;
+    ui.settings.paint = ui.paintUndo.back();
+    ui.paintUndo.pop_back();
+    worldGenChanged();
+    playSfx(Sfx::UiClick);
+}
+
 void App::worldGenClick(float x, float y) {
     WorldGenUi& ui = worldGenUi;
     const WorldGenLayout L = layoutWorldGen(winW, winH, (int)ui.maps.size(), ui.mapScroll);
@@ -954,8 +1046,9 @@ void App::worldGenClick(float x, float y) {
             return;
         }
     }
-    if (L.tabWorld.contains(x, y) || L.tabTheme.contains(x, y)) {
+    if (L.tabWorld.contains(x, y) || L.tabTheme.contains(x, y) || L.tabPaint.contains(x, y)) {
         ui.themeTab = L.tabTheme.contains(x, y);
+        ui.paintTab = L.tabPaint.contains(x, y);
         stopWorldGenName();
         playSfx(Sfx::UiTab);
         return;
@@ -964,7 +1057,38 @@ void App::worldGenClick(float x, float y) {
         themeClick(L.themeArea, x, y);
         return;
     }
-    if (!ui.themeTab && L.nameBox.contains(x, y)) {
+    if (ui.paintTab) {
+        for (size_t i = 0; i < L.brushes.size() && i < 6; ++i) {
+            if (!L.brushes[i].contains(x, y)) continue;
+            ui.brush = i < 5 ? (int)i + 1 : 0;
+            playSfx(Sfx::UiClick);
+            return;
+        }
+        if (L.brushSizeDown.contains(x, y) || L.brushSizeUp.contains(x, y)) {
+            ui.brushSize = std::clamp(ui.brushSize + (L.brushSizeUp.contains(x, y) ? 1 : -1), 1, 16);
+            playSfx(Sfx::UiClick);
+            return;
+        }
+        if (L.paintClear.contains(x, y)) {
+            if (!ui.settings.paint.empty()) {
+                ui.paintUndo.push_back(ui.settings.paint);
+                ui.settings.paint.clear();
+                worldGenChanged();
+            }
+            playSfx(Sfx::UiClick);
+            return;
+        }
+        if (L.preview.contains(x, y)) {
+            // A stroke: the paint before it is kept to take back (at most 32 strokes)
+            ui.paintUndo.push_back(ui.settings.paint);
+            if (ui.paintUndo.size() > 32) ui.paintUndo.erase(ui.paintUndo.begin());
+            ui.painting = true;
+            worldGenPaintAt(x, y);
+            return;
+        }
+    }
+    const bool worldTab = !ui.themeTab && !ui.paintTab;
+    if (worldTab && L.nameBox.contains(x, y)) {
         if (!ui.editingName) SDL_StartTextInput(window);
         ui.editingName = true;
         playSfx(Sfx::UiClick);
@@ -997,11 +1121,11 @@ void App::worldGenClick(float x, float y) {
         worldGenChanged();
         playSfx(Sfx::UiClick);
     };
-    if (!ui.themeTab && L.styleDown.contains(x, y)) {
+    if (worldTab && L.styleDown.contains(x, y)) {
         stepStyle(-1);
-    } else if (!ui.themeTab && L.styleUp.contains(x, y)) {
+    } else if (worldTab && L.styleUp.contains(x, y)) {
         stepStyle(1);
-    } else if (ui.themeTab && !L.back.contains(x, y) && !L.generate.contains(x, y) && !L.proceed.contains(x, y) && L.panel.contains(x, y)) {
+    } else if (!worldTab && !L.back.contains(x, y) && !L.generate.contains(x, y) && !L.proceed.contains(x, y) && L.panel.contains(x, y)) {
         return;
     } else if (L.seedRandom.contains(x, y)) {
         ui.settings.seed = partyRng.gen();
@@ -1024,7 +1148,7 @@ void App::worldGenClick(float x, float y) {
         playSfx(Sfx::UiClick);
         fadeOutThen([this, name = ui.generatedName] { openLevelEditor(name); });
     } else {
-        for (int i = 0; i < WORLD_GEN_ROW_COUNT && !ui.themeTab; ++i) {
+        for (int i = 0; i < WORLD_GEN_ROW_COUNT && worldTab; ++i) {
             int& value = ui.settings.*WORLD_GEN_ROWS[i].value;
             if (L.stepDown[(size_t)i].contains(x, y) || L.stepUp[(size_t)i].contains(x, y)) {
                 value = std::clamp(value + (L.stepUp[(size_t)i].contains(x, y) ? 1 : -1), 0, 100);

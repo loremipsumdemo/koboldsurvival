@@ -1,6 +1,6 @@
 # Plan: NPC defences and buildings, Raid Mode, DEMO-play, emotes, world generation
 
-Seven updates asked for on 18 December 2026. **Parts 1 to 5 are built (each section says what is done); parts 6 and 7 are not built
+Seven updates asked for on 18 December 2026. **Parts 1 to 5 and 7 are built (each section says what is done); part 6 is not built
 yet.** Each part says what exists today (with the files),
 what would change, which code is reused rather than rewritten, and how it is tested (every test 3 real minutes at most).
 Questions are at the end.
@@ -620,6 +620,28 @@ of the World tab, the theme presets table, `preview()` for the picture, and the 
 
 **Tests** (3 minutes each): World Generation shows each new style's preview (one screenshot sheet of all eight); a Freeplay game on
 a Dungeon Cavern map walks from the camp through two halls; the old-style hashes match.
+
+### Done so far (2026-12-18)
+
+- **Eight new styles** in WorldGenerator::shapedHeight (world_gen.cpp), all whole-number math and local to each tile's
+  neighbourhood: Dungeon Cavern, River Delta, Mesa Canyons, Crater Field, Fjord Coast, Shattered Plateaus, Atoll, Mountain Pass.
+  Dungeon, Mesa, Craters, Plateaus and Pass are walled in; the Delta, Fjords and Atoll end in sea.
+- **Old maps unchanged**: `genhash all` gave the same 21 hashes (7 old styles x 3 seeds) before and after; `WORLD_GEN_VERSION`
+  stays 1.
+- **Slider names per style** (`MapStyleInfo::sliderKeys`): the Dungeon's Continents read Halls, its Moisture Oases, its Mountains
+  Stalagmites, the Delta's Warp Meander, and so on.
+- **Paint tab** in World Generation: Land, Water, Mountain, Forest, Hall wall and Clear brushes, a brush size, Clear all paint,
+  Ctrl+Z to take back a stroke. The paint is a 128 x 128 grid saved as one run-length `paint` line in the `.map`; the
+  generator blends the four nearest cells and pushes the ground toward what was painted (forest changes the ground type). With no
+  paint the generator takes exactly the old path.
+- **Dungeon Cavern**: a lattice of rooms (10 to 18 tiles across) joined by halls on six edges in ten (6 tiles of floor, walls 2 thick,
+  doorways), oases with a pool and grass in about one square in six, open cavern with stalagmites and acid pools elsewhere, walls at
+  the map's edge rising twice as steeply. The new **Abyss** theme: a black sky with nothing in it, low light, black fog.
+- **Resources by style** (`ChunkSource::resourcesWeighted`): on the Dungeon, trees only in the oases (three times as likely there),
+  ore, Dragon Crystal and Sulfur 1.7 times as likely on the cave floor. Every other style places its nodes exactly as before.
+- Tested: a sheet of all eight previews; the Paint tab (a Forest dab saved into the map file); a Freeplay game on a new Dungeon
+  map, where a unit walked 110 tiles across the halls to where it was sent. The Delta's marsh was too wet in the first sheet and
+  was thinned.
 
 ---
 

@@ -27,6 +27,8 @@
 #include "wheelbarrow.h"
 #include "research.h"
 #include "land_work.h"
+#include "world_gen.h"
+#include <SDL3_image/SDL_image.h>
 #include <iomanip>
 #include <algorithm>
 #include <map>
@@ -200,7 +202,132 @@ std::string App::controlCommand(const std::string& line) {
     std::string verb;
     words >> verb;
     auto needRoom = [&]() { return debugRoom.active && screen == Screen::Playing; };
-    if (verb == "room") {
+    if (verb == "gensheet") {
+        // gensheet <name> [seed] [size]: the previews of the styles made by math (Dungeon Cavern on), 4 to a row at 256 pixels each, as
+        // screenshots/<name>.png, to look at all of them at once
+        std::string name = "gensheet";
+        uint32_t seed = 7;
+        int size = 1024;
+        words >> name >> seed >> size;
+        const int first = (int)MapStyle::DungeonCavern, count = (int)MapStyle::Count - first, px = 256, cols = 4, rows = (count + cols - 1) / cols;
+        std::vector<uint8_t> rgb((size_t)cols * px * rows * px * 3, 0);
+        for (int k = 0; k < count; ++k) {
+            WorldGenSettings s;
+            s.seed = seed;
+            s.size = size;
+            s.style = first + k;
+            s.themePreset = mapStyleInfo(s.style).themePreset;
+            s.theme = themePresets()[s.themePreset].theme;
+            const std::vector<uint8_t> pic = WorldGenerator(s).preview(px);
+            const int ox = (k % cols) * px, oy = (k / cols) * px;
+            for (int j = 0; j < px; ++j) {
+                for (int i = 0; i < px; ++i) {
+                    const size_t from = ((size_t)j * px + i) * 4, to = (((size_t)(oy + j) * cols * px) + ox + i) * 3;
+                    rgb[to] = pic[from];
+                    rgb[to + 1] = pic[from + 1];
+                    rgb[to + 2] = pic[from + 2];
+                }
+            }
+        }
+        std::filesystem::create_directories("screenshots");
+        const std::string path = "screenshots/" + name + ".png";
+        SDL_Surface* sheet = SDL_CreateSurfaceFrom(cols * px, rows * px, SDL_PIXELFORMAT_RGB24, rgb.data(), cols * px * 3);
+        const bool ok = sheet && IMG_SavePNG(sheet, path.c_str());
+        if (sheet) SDL_DestroySurface(sheet);
+        return ok ? path : "the sheet could not be saved";
+    }
+    if (verb == "worldgen") {
+        // worldgen [style] [paint]: World Generation opened on that style (its file name: dungeon, delta, ...), on the Paint tab if
+        // asked; says where the preview and the brushes are, to click them
+        std::string styleName, tab;
+        words >> styleName >> tab;
+        openWorldGen();
+        for (int st = 0; st < (int)MapStyle::Count; ++st) {
+            if (styleName != mapStyleInfo(st).fileName) continue;
+            worldGenUi.settings.style = st;
+            worldGenUi.settings.themePreset = mapStyleInfo(st).themePreset;
+            worldGenUi.settings.theme = themePresets()[worldGenUi.settings.themePreset].theme;
+        }
+        worldGenUi.paintTab = tab == "paint";
+        worldGenUi.themeTab = false;
+        worldGenChanged();
+        const WorldGenLayout L = layoutWorldGen(winW, winH, (int)worldGenUi.maps.size(), worldGenUi.mapScroll);
+        std::ostringstream out;
+        out << "worldgen " << mapStyleInfo(worldGenUi.settings.style).fileName << " preview " << (int)L.preview.x << " " << (int)L.preview.y << " "
+            << (int)L.preview.w << " brushes";
+        for (const Rect& r : L.brushes) out << " " << (int)(r.x + r.w / 2) << "," << (int)(r.y + r.h / 2);
+        out << " generate " << (int)(L.generate.x + L.generate.w / 2) << "," << (int)(L.generate.y + L.generate.h / 2);
+        return out.str();
+    }
+    if (verb == "genmake") {
+        // genmake <name>: World Generation's map as it stands (open it with worldgen first) written as MAP/<name>.map
+        std::string name;
+        words >> name;
+        if (safeFileName(name).empty()) return "genmake needs a name";
+        worldGenUi.name = safeFileName(name);
+        worldGenUi.nameEdited = true;
+        return generateWorld(true) ? "made " + mapFilePath(worldGenUi.name) : "genmake failed";
+    }
+    if (verb == "walkto") {
+        // walkto <x> <z>: every selected unit (or your first unit) sent to walk there, as a right-click on the ground would
+        float x = 0.0f, z = 0.0f;
+        words >> x >> z;
+        std::vector<ObjectId> who;
+        for (ObjectId e : world.view<Selected, Entity>()) who.push_back(e);
+        if (who.empty()) {
+            for (ObjectId e : world.view<Commandable, Entity>()) {
+                if (factionOf(world, e) == FACTION_PLAYER) {
+                    who.push_back(e);
+                    break;
+                }
+            }
+        }
+        if (who.empty()) return "no unit to send";
+        issueMoveOrder(world, terrain, who, Vec2{ x, z });
+        const Transform* at = world.get<Transform>(who[0]);
+        return "walkto: unit " + std::to_string((unsigned)who[0]) + " at " + std::to_string((int)at->x) + "," + std::to_string((int)at->z);
+    }
+    if (verb == "where") {
+        // where: your first unit's tile, and what the ground is there
+        for (ObjectId e : world.view<Commandable, Entity, Transform>()) {
+            if (factionOf(world, e) != FACTION_PLAYER) continue;
+            const Transform* at = world.get<Transform>(e);
+            return "where: unit " + std::to_string((unsigned)e) + " at " + std::to_string((int)at->x) + "," + std::to_string((int)at->z) +
+                   " walkable " + (terrain.walkable((int)at->x, (int)at->z) ? "yes" : "no");
+        }
+        return "no unit";
+    }
+    if (verb == "genpaint") {
+        // genpaint: what is painted on World Generation's map, as the map file would say it
+        return worldGenUi.settings.paint.empty() ? std::string("no paint") : "paint " + paintText(worldGenUi.settings.paint).substr(0, 300);
+    }    if (verb == "genhash") {
+        // genhash [style|all] [seed] [size]: a hash of the generator's heights over a 256 x 256 grid (and a few thousand single
+        // tiles) for each style asked, so a change to the generator can be checked to leave old recipes' ground the same
+        std::string which = "all";
+        uint32_t seed = 0;
+        int size = 1024;
+        words >> which >> seed >> size;
+        std::ostringstream out;
+        for (int st = 0; st < (int)MapStyle::Count; ++st) {
+            if (which != "all" && which != mapStyleInfo(st).fileName) continue;
+            for (uint32_t sd : seed ? std::vector<uint32_t>{ seed } : std::vector<uint32_t>{ 1, 7, 12345 }) {
+                WorldGenSettings s;
+                s.seed = sd;
+                s.size = size;
+                s.style = st;
+                const WorldGenerator g(s);
+                uint64_t h = 1469598103934665603ull;
+                for (int j = 0; j < 256; ++j) {
+                    for (int i = 0; i < 256; ++i) {
+                        h = (h ^ (uint64_t)(uint32_t)g.heightAt(i * size / 256, j * size / 256)) * 1099511628211ull;
+                    }
+                }
+                for (int k = 0; k < 4096; ++k) h = (h ^ (uint64_t)(uint32_t)g.heightAt(300 + k % 64, 500 + k / 64)) * 1099511628211ull;
+                out << mapStyleInfo(st).fileName << " " << sd << " " << std::hex << h << std::dec << "\n";
+            }
+        }
+        return out.str();
+    }    if (verb == "room") {
         std::string sceneKey, setUpKey;
         words >> sceneKey >> setUpKey;
         const int scene = debugSceneNamed(sceneKey.c_str());
@@ -321,10 +448,15 @@ std::string App::controlCommand(const std::string& line) {
     // freeplay [n]: a Freeplay game on the n-th map of the list (0 first), with a random set-up, the Outpost and its party, as the
     // menus would start it with nothing changed
     if (verb == "freeplay") {
-        int n = 0;
-        words >> n;
+        // freeplay <n> or freeplay <map file name>: by its place in the list or by its file name (genmake's maps)
+        std::string which;
+        words >> which;
+        int n = std::atoi(which.c_str());
         openMapPick();
         if (mapPick.maps.empty()) return "no maps";
+        for (size_t i = 0; i < mapPick.maps.size(); ++i) {
+            if (!which.empty() && mapPick.maps[i].stem == which) n = (int)i;
+        }
         pickMap(std::clamp(n, 0, (int)mapPick.maps.size() - 1));
         pickLevel(0);
         if (mapPreview) mapPreview->stop();

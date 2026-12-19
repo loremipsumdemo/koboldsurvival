@@ -209,6 +209,8 @@ void App::onKeyDown() {
             }
         } else if (e.key.key == SDLK_ESCAPE) {
             worldGenBack();
+        } else if (e.key.key == SDLK_Z && (SDL_GetModState() & SDL_KMOD_CTRL) != 0) {
+            worldGenPaintUndo();   // takes back the last paint stroke
         }
         return;
     }
@@ -829,6 +831,7 @@ void App::onMouseButtonUp() {
     barDrag = BarDrag{};
     if (screen == Screen::WorldGen) {
         worldGenUi.dragRow = -1;
+        worldGenPaintEnd();
         return;
     }
     if (session.disbandHeldAt != 0 && e.button.button == SDL_BUTTON_LEFT) {
@@ -1059,6 +1062,7 @@ void App::onMouseMotion() {
     }
     if (screen == Screen::WorldGen) {
         if (worldGenUi.dragRow >= 0) worldGenBarAt(worldGenUi.dragRow, e.motion.x);
+        if (worldGenUi.painting) worldGenPaintAt(e.motion.x, e.motion.y);
         return;
     }
     if (screen == Screen::PartySetup && partyUi.listDrag) {
