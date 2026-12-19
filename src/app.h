@@ -982,6 +982,29 @@ struct App : AppSession {
     // The Debug Room's Dialogue scene (app_diplomat.cpp): its set-up's lines played through the banner, and checked (text there, fits
     // the card). dialogueCheck gives the report and counts; chatRoomSpeed is -1 outside that scene, 0 while it stands still, else its speed.
     void playDialogueSetUp();
+    // The Custom scene (app_debug_custom.cpp): the playground, and the put/give/say/label/custom commands; what was put is kept in
+    // customLines and done again on Reset (custom save/load keep it as control/custom/<name>.txt)
+    void buildCustomScene(int variant);
+    void replayCustomLines();
+    std::string customCommand(const std::string& line, bool remember = true);
+    std::vector<std::string> customLines;
+    // The console (~, app_console.cpp): the control channel's commands typed in the game, "here" the ground under the pointer
+    struct DevConsole {
+        bool open = false;
+        bool swallowText = false;
+        std::string text;
+        std::deque<std::string> lines;
+        std::vector<std::string> history;
+        int historyAt = -1;   // -1: typing a new line
+        int scroll = 0;       // lines up from the newest
+    };
+    DevConsole console;
+    bool consoleAllowed() const;
+    void openConsole(bool open);
+    bool consoleKey();                     // true when the key was the console's
+    bool consoleText(const char* text);    // true when the typing was the console's
+    void runConsole(std::string line);
+    void drawConsole();
     std::string dialogueCheck(int& lines, int& cut, int& missing);
     int chatRoomSpeed() const;
     void chatCard(float& textW, int& rows);   // the banner card's text width and how many rows of a line it shows

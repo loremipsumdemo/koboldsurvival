@@ -362,6 +362,7 @@ void App::drawFrameOverlays() {
     // F12 picture
     if (noticeSec > 0.0f && (noticeIsShot ? !(screenshotPending && screenshotByKey) : !menusHidden())) renderer.drawNotice(notice, winW, winH, chatBottom > 0.0f ? chatBottom + 6.0f * uiScaleFor((float)winH) : -1.0f);
     chatBottom = 0.0f;   // drawn again next frame if the chatter still shows
+    drawConsole();   // over everything
     ++fpsFrames;
     if (const Uint64 at = SDL_GetTicks(); at - fpsSince >= 500) {
         fpsText = std::to_string((int)std::lround(fpsFrames * 1000.0 / (double)(at - fpsSince))) + " FPS";

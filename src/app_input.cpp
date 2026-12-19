@@ -41,6 +41,7 @@ void App::handleEvent() {
 }
 
 void App::onTextInput() {
+    if (consoleText(e.text.text)) return;
     if (nicknameUi.open) {
         appendUtf8Limited(nicknameUi.text, e.text.text, MAP_NICKNAME_CHARS);
         return;
@@ -107,6 +108,7 @@ void App::onTextInput() {
 
 void App::onKeyDown() {
     if (e.key.key == SDLK_ESCAPE && e.key.repeat) return;
+    if (consoleKey()) return;   // the console (~): while open, every key is its
     // Typing a map's nickname (World Generation's list of maps, or New Game's)
     if (nicknameUi.open) {
         nicknameKey();

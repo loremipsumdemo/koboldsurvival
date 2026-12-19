@@ -163,6 +163,33 @@ at the window's size and language). The counts come up as a notice. `report` lis
 all in order (nothing is let go from the queue here); Pause holds the banner, Speed hurries it (each line still types out first to last
 over 1.5 s of banner time). Switch the language in Settings, then Reset, to check the Chinese lines.
 
+### Custom, and the console
+
+For one-off tests, with no new code: a scene you fill yourself. **Playground** opens on two camps (yours to the west, an NPC
+faction's to the east, each with an Altar, beds, stores holding plenty and 4 units), a Wheelbarrow by your units, and trees and
+boulders between; **Blank** is flat ground with nothing on it. Every faction has its diplomat in both. Start runs the game as it is: nobody
+is sent at anyone and nothing is decided.
+
+Put things on it with these commands, on the control channel or in the **console** (`~`, in the Debug Room; in a game too while Debug
+logging is on). In the console, `here` stands for the ground under the pointer.
+
+| Command | What it does |
+| --- | --- |
+| `put unit <mine\|npc\|faction id> <x z\|here> [count]` | Units of that faction (npc: the camp next door); answers with their ids and names |
+| `put prop <key> <x z\|here> [mine\|npc\|none\|faction id]` | A finished prop by its key in `data/props.txt` (`Bed`, `Wheelbarrow`, `Boulder` ...), owned by yours unless said |
+| `put mob <key> <x z\|here>` | A beast by its key in `data/mobs.txt` |
+| `put item <number\|tag> <count> <x z\|here>` | Items on the ground (number in `itemdb.txt`, or a tag such as `bow_long`) |
+| `put plan <name> <x z\|here>` | A catalog building or a saved Building Blueprint, built finished (`_` for spaces) |
+| `give <#id\|name> <item> [count]` | Into a unit's pack |
+| `label <#id\|name> [red] <text>` | A floating label over a unit, as the game shows for what it gathers or loses |
+| `say <event> [caller] [responder]` | A diplomat event (raid, hostile, allied, trade, rescue, attack, kill, trespass, damage, caged) through the banner |
+| `custom lines`, `custom clear` | What has been put (done again on Reset), or forget it and set the scene out again |
+| `custom save <name>`, `custom load <name>` | Keep the set-up as `control/custom/<name>.txt` beside the game, and open it again in a later run |
+
+`put`, `give` and `label` are remembered, so Reset sets out the same scene; `say` is not. The console also runs the rest of the
+control channel's commands (`room`, `hour`, `lookat`, `look`, `units`, `report`, `near` ...), except those that wait or end the game (`run`,
+`test`, `shot`, `quit`, `replay`). `help` lists them; Up and Down bring back earlier commands; Page Up and Page Down scroll; Esc or `~` close it.
+
 ### Siege
 
 Eight NPC factions build bases side by side on flat ground, at peace with each other (`EveryoneAtPeace`), each with a

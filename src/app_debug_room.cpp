@@ -119,17 +119,23 @@ std::string fileKey(const std::string& s) {
     return out;
 }
 
-enum class DebugScene { Objects, Light, Characters, Buildings, Combat, Siege, Tests, Dialogue, Count };
+enum class DebugScene { Objects, Light, Characters, Buildings, Combat, Siege, Tests, Dialogue, Custom, Count };
 constexpr int DEBUG_SCENE_COUNT = (int)DebugScene::Count;
-constexpr const char* DEBUG_SCENE_KEYS[DEBUG_SCENE_COUNT] = { "objects", "light", "characters", "buildings", "combat", "siege", "tests", "dialogue" };
+constexpr const char* DEBUG_SCENE_KEYS[DEBUG_SCENE_COUNT] = { "objects", "light", "characters", "buildings", "combat", "siege", "tests", "dialogue", "custom" };
 constexpr const char* DEBUG_SCENE_LABELS[DEBUG_SCENE_COUNT] = { "UILABEL_DEBUG_SCENE_OBJECTS", "UILABEL_DEBUG_SCENE_LIGHT",
                                                                 "UILABEL_DEBUG_SCENE_CHARACTERS", "UILABEL_DEBUG_SCENE_BUILDINGS",
                                                                 "UILABEL_DEBUG_SCENE_COMBAT", "UILABEL_DEBUG_SCENE_SIEGE",
-                                                                "UILABEL_DEBUG_SCENE_TESTS", "UILABEL_DEBUG_SCENE_DIALOGUE" };
+                                                                "UILABEL_DEBUG_SCENE_TESTS", "UILABEL_DEBUG_SCENE_DIALOGUE",
+                                                                "UILABEL_DEBUG_SCENE_CUSTOM" };
 // The scenes that run the game (Start, Pause, Reset, Speed) rather than stand still
 bool sceneIsLive(int scene) {
-    return scene == (int)DebugScene::Combat || scene == (int)DebugScene::Siege || scene == (int)DebugScene::Tests || scene == (int)DebugScene::Dialogue;
+    return scene == (int)DebugScene::Combat || scene == (int)DebugScene::Siege || scene == (int)DebugScene::Tests || scene == (int)DebugScene::Dialogue ||
+           scene == (int)DebugScene::Custom;
 }
+// The Custom scene's set-ups: the playground (two camps, units, a Wheelbarrow, trees and boulders), or flat ground with nothing on it
+constexpr int CUSTOM_SETUPS = 2;
+constexpr const char* CUSTOM_SETUP_KEYS[CUSTOM_SETUPS] = { "playground", "blank" };
+constexpr const char* CUSTOM_SETUP_LABELS[CUSTOM_SETUPS] = { "UILABEL_DEBUG_CUSTOM_PLAYGROUND", "UILABEL_DEBUG_CUSTOM_BLANK" };
 // The Dialogue scene's set-ups: every event's lines (both versions) between NPC factions, the same with you as one side, every Story Mode
 // line, and the events again marked (Replay). Start plays them through the diplomat banner; Speed hurries it.
 enum class DialogueSetUp { Events, You, Story, Replay, Count };
@@ -151,16 +157,19 @@ int setUpCount(int scene) {
     if (scene == (int)DebugScene::Combat) return COMBAT_SETUPS;
     if (scene == (int)DebugScene::Siege) return siegeSetUpCount();
     if (scene == (int)DebugScene::Dialogue) return DIALOGUE_SETUPS;
+    if (scene == (int)DebugScene::Custom) return CUSTOM_SETUPS;
     return 0;
 }
 const char* setUpKey(int scene, int i) {
     if (scene == (int)DebugScene::Siege) return siegeSetUpKey(i);
     if (scene == (int)DebugScene::Dialogue) return DIALOGUE_SETUP_KEYS[std::clamp(i, 0, DIALOGUE_SETUPS - 1)];
+    if (scene == (int)DebugScene::Custom) return CUSTOM_SETUP_KEYS[std::clamp(i, 0, CUSTOM_SETUPS - 1)];
     return scene == (int)DebugScene::Combat ? COMBAT_SETUP_KEYS[std::clamp(i, 0, COMBAT_SETUPS - 1)] : "";
 }
 const char* setUpLabel(int scene, int i) {
     if (scene == (int)DebugScene::Siege) return siegeSetUpLabel(i);
     if (scene == (int)DebugScene::Dialogue) return DIALOGUE_SETUP_LABELS[std::clamp(i, 0, DIALOGUE_SETUPS - 1)];
+    if (scene == (int)DebugScene::Custom) return CUSTOM_SETUP_LABELS[std::clamp(i, 0, CUSTOM_SETUPS - 1)];
     return COMBAT_SETUP_LABELS[std::clamp(i, 0, COMBAT_SETUPS - 1)];
 }
 // War: this many units for every faction, yours and each NPC faction (a stress test; KOBOLD_WAR_UNITS sets another number)
@@ -863,6 +872,11 @@ void App::buildDebugScene(int scene, int variant) {
         dialogueNoticeDue = true;
         break;
     }
+    case DebugScene::Custom:
+        // The playground (app_debug_custom.cpp), then what was put on it before, again
+        buildCustomScene(variant);
+        replayCustomLines();
+        break;
     case DebugScene::Count:
         break;
     }
@@ -989,6 +1003,7 @@ void App::startDebugRun() {
         playDialogueSetUp();
         return;
     }
+    if (debugRoom.scene == (int)DebugScene::Custom) return;
     sendAtNearestFoe(world, debugRoom.assist);
 }
 
@@ -1042,6 +1057,7 @@ void App::debugRoomStep() {
         testStep();
         return;
     }
+    if (debugRoom.scene == (int)DebugScene::Custom) return;   // the game as it is: nobody is sent at anyone, nothing is decided
     if (!debugRoom.live || !debugRoom.started || debugRoom.sides.empty() || debugRoom.decidedAt >= 0.0) return;
     sanityTick();   // NPC units that go on with something else under threat (app_debug_tests.cpp)
     if (debugRoom.scene == (int)DebugScene::Siege) {
@@ -1880,3 +1896,4 @@ int debugSceneNamed(const char* name) {
 }
 
 int debugTestsScene() { return (int)DebugScene::Tests; }
+int debugCustomScene() { return (int)DebugScene::Custom; }

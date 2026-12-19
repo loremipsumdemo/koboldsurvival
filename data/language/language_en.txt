@@ -1347,6 +1347,10 @@ UILABEL_DEBUG_DIALOGUE_YOU	With you
 UILABEL_DEBUG_DIALOGUE_STORY	Story
 UILABEL_DEBUG_DIALOGUE_REPLAY	Replays
 UILABEL_DEBUG_DIALOGUE_CHECK	{0} lines checked: {1} cut off, {2} missing. Start plays them.
+UILABEL_DEBUG_SCENE_CUSTOM	Custom
+UILABEL_DEBUG_CUSTOM_PLAYGROUND	Playground
+UILABEL_DEBUG_CUSTOM_BLANK	Blank
+UILABEL_CONSOLE_HINT	Console: Enter runs a command, Up/Down recall, PgUp/PgDn scroll, ~ or Esc closes. 'here' is the ground under the pointer; 'help' lists commands.
 UILABEL_DEBUG_SIEGE_MIXED	Mixed
 UILABEL_DEBUG_SIEGE_WALLS	Walls First
 UILABEL_DEBUG_SIEGE_BALANCED	Balanced
