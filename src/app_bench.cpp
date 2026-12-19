@@ -27,6 +27,8 @@ constexpr Uint64 SETTLE_MS = 1000, MEASURE_MS = 3000;
 // KOBOLD_BENCH=grass: for comparing ways of drawing the ground. An 8192-tile map of nothing but grass on gentle hills, at noon with
 // no clouds (their shadows would move between pictures), seen from GRASS_VIEWS at its middle, each measured for longer than the save's
 // views and saved as a picture, screenshots/<KOBOLD_BENCH_TAG or "grass">_<view>.png, menus hidden. Debug logging is put back after.
+// It runs flat out (vsync and the FPS limit off), so the frame rate shows what each way of drawing really costs; on a fast card that is
+// thousands of frames a second, and some cards whine audibly while it lasts.
 constexpr int GRASS_MAP = 8192;
 constexpr Uint64 GRASS_SETTLE_MS = 2500, GRASS_MEASURE_MS = 4000;
 struct GrassView { const char* key; const char* name; float distance, pitch; };
@@ -117,8 +119,8 @@ void App::benchStart() {
         bench.step = 0;
         bench.since = SDL_GetTicks();
         bench.saved = cam;
-        debuglog::line("bench", "start: grass, %s. Empty %d-tile grass map, %d views, %.0f s each, vsync and the FPS limit off. Times are "
-                       "milliseconds a frame: avg and worst for the whole frame, ground for what the card spends on the ground.",
+        debuglog::line("bench", "start: grass, %s. Empty %d-tile grass map, %d views, %.0f s each, vsync and the FPS limit off. Times are milliseconds a frame: avg "
+                       "and worst for the whole frame, ground for what the card spends on the ground, card for all its timed passes together.",
                        std::getenv("KOBOLD_BENCH_TAG") ? std::getenv("KOBOLD_BENCH_TAG") : "grass", GRASS_MAP, GRASS_VIEW_COUNT,
                        (double)GRASS_MEASURE_MS / 1000.0);
         return;
@@ -226,7 +228,7 @@ void App::benchGrassFrame() {
         bench.measuring = true;
         bench.frames = 0;
         bench.worst = 0.0;
-        bench.ground = 0.0;
+        bench.ground = bench.water = bench.cloudMs = bench.models = bench.fires = bench.ui = 0.0;
         bench.measureSince = counter;
         bench.lastFrame = counter;
         return;
@@ -235,15 +237,22 @@ void App::benchGrassFrame() {
     const double frameMs = (double)(counter - bench.lastFrame) * 1000.0 / (double)SDL_GetPerformanceFrequency();
     bench.lastFrame = counter;
     bench.worst = std::max(bench.worst, frameMs);
-    bench.ground += renderer.passTimes().ground;
+    const Renderer::PassTimes times = renderer.passTimes();
+    bench.ground += times.ground;
+    bench.water += times.water;
+    bench.cloudMs += times.clouds;
+    bench.models += times.models;
+    bench.fires += times.fires;
+    bench.ui += times.ui;
     ++bench.frames;
     if (spent < GRASS_SETTLE_MS + GRASS_MEASURE_MS) return;
 
     const double seconds = (double)(counter - bench.measureSince) / (double)SDL_GetPerformanceFrequency();
     const double frames = (double)bench.frames;
     const char* tag = std::getenv("KOBOLD_BENCH_TAG") ? std::getenv("KOBOLD_BENCH_TAG") : "grass";
-    debuglog::line("bench", "grass %s | view %-8s %-28s | avg %6.2f (%4.0f FPS) | worst %6.2f | ground %6.2f", tag, v.key, v.name,
-                   seconds * 1000.0 / frames, frames / seconds, bench.worst, bench.ground / frames);
+    const double card = (bench.ground + bench.water + bench.cloudMs + bench.models + bench.fires + bench.ui) / frames;
+    debuglog::line("bench", "grass %s | view %-8s %-28s | avg %6.3f (%5.0f FPS) | worst %6.2f | ground %6.3f | card %6.3f", tag, v.key,
+                   v.name, seconds * 1000.0 / frames, frames / seconds, bench.worst, bench.ground / frames, card);
     // This frame is still drawn from this view: its picture
     capture.name = std::string(tag) + "_" + v.key;
     screenshotPending = true;
