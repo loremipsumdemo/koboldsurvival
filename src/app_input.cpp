@@ -109,6 +109,7 @@ void App::onTextInput() {
 void App::onKeyDown() {
     if (e.key.key == SDLK_ESCAPE && e.key.repeat) return;
     if (consoleKey()) return;   // the console (~): while open, every key is its
+    if (debugViewKey()) return;   // F4: the Debug View menu; Esc shuts it
     // Typing a map's nickname (World Generation's list of maps, or New Game's)
     if (nicknameUi.open) {
         nicknameKey();
@@ -386,6 +387,7 @@ void App::onKeyDown() {
 }
 
 void App::onMouseWheel() {
+    if (wheelOnDebugView(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
     if (wheelOnStoryList(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;
     if (wheelOnRaidScreen(e.wheel.y)) return;
     if (wheelOnRaidEnd(e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y)) return;

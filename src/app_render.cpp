@@ -362,12 +362,13 @@ void App::drawFrameOverlays() {
     // F12 picture
     if (noticeSec > 0.0f && (noticeIsShot ? !(screenshotPending && screenshotByKey) : !menusHidden())) renderer.drawNotice(notice, winW, winH, chatBottom > 0.0f ? chatBottom + 6.0f * uiScaleFor((float)winH) : -1.0f);
     chatBottom = 0.0f;   // drawn again next frame if the chatter still shows
+    drawDebugView();   // F4's overlays and menu (app_debug_view.cpp)
     drawConsole();   // over everything
     ++fpsFrames;
     if (const Uint64 at = SDL_GetTicks(); at - fpsSince >= 500) {
         fpsText = std::to_string((int)std::lround(fpsFrames * 1000.0 / (double)(at - fpsSince))) + " FPS";
         // What the graphics card spends on each of the big surfaces, in milliseconds a frame
-        if (settings.showFps && !bench.on && screen == Screen::Playing) {
+        if ((settings.showFps || debugFlag(DebugViewFlag::Fps)) && !bench.on && screen == Screen::Playing) {
             const Renderer::PassTimes times = renderer.passTimes();
             char passes[96];
             std::snprintf(passes, sizeof passes, "   ground %.2f  water %.2f  clouds %.2f ms", times.ground, times.water, times.clouds);
@@ -401,7 +402,7 @@ void App::drawFrameOverlays() {
     }
     if (statsOnlyNow()) drawRaidStats();
     else if (tests.running && tests.plain && debugRoom.active) drawRaidGraph();
-    if (settings.showFps && !menusHidden()) {
+    if ((settings.showFps || debugFlag(DebugViewFlag::Fps)) && !menusHidden()) {
         const float pad = 4.0f, tw = renderer.uiTextWidth(fpsText), th = renderer.uiTextHeight(fpsText);
         const float bx = 6.0f, by = (float)winH - th - 2.0f * pad - 6.0f;
         renderer.drawRect(Rect{ bx, by, tw + 2.0f * pad, th + 2.0f * pad }, RGBA{ 0.0f, 0.0f, 0.0f, 0.85f });
@@ -448,7 +449,7 @@ void App::render() {
         renderer.setGraphicsOptions(bench.clouds, bench.shadows, bench.varied);
         renderer.setRenderScale(bench.renderScale);
     }
-    renderer.setPassTimers(settings.showFps || settings.debugLogging || bench.on);
+    renderer.setPassTimers(settings.showFps || debugFlag(DebugViewFlag::Fps) || settings.debugLogging || bench.on);
     if (screen != Screen::Title && screen != Screen::Pause) menuScreen = screen;
     renderer.setMenuText(screen != Screen::Playing);
     renderer.hoverFrameStart();

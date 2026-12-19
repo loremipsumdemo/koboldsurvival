@@ -1595,6 +1595,11 @@ std::string App::controlCommand(const std::string& line) {
     }
     // The Custom scene's commands (app_debug_custom.cpp): put, give, say and label work in a game too
     if (verb == "put" || verb == "say" || verb == "label" || verb == "custom" || isWorldVerb(verb)) return customCommand(line);
+    if (verb == "debugview") {   // debugview [open|close|off|<switch> [on|off]]: the F4 menu (app_debug_view.cpp)
+        std::string what, value;
+        words >> what >> value;
+        return debugViewCommand(what, value);
+    }
     if (verb == "help") {   // help [command|group]: every command by group, or one's syntax (app_console_cmds.cpp)
         std::string topic;
         words >> topic;

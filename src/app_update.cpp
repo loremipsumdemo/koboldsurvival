@@ -495,7 +495,9 @@ void App::update() {
     if (screen == Screen::Playing) PROFILED("update: followSquad", followSelectionSquad());
     pivotAlpha = std::clamp(pivotAlpha + (middleDown ? 1.0f : -1.0f) * dt * 4.0f, 0.0f, 1.0f);
     updateRightHold();
-    renderer.setShowNavmesh(devShowNavmesh);
+    // The Debug View's switches go off on leaving the game: on the title screen and its menus, and any other mode
+    if (screen != Screen::Playing && screen != Screen::Pause && screen != Screen::Settings) resetDebugView();
+    renderer.setShowNavmesh(devShowNavmesh || debugFlag(DebugViewFlag::Navmesh));
     renderer.setTreeClock(gs.clockSeconds);
     moveMarkTime = std::max(0.0f, moveMarkTime - dt);
 

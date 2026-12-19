@@ -1351,6 +1351,23 @@ UILABEL_DEBUG_SCENE_CUSTOM	Custom
 UILABEL_DEBUG_CUSTOM_PLAYGROUND	Playground
 UILABEL_DEBUG_CUSTOM_BLANK	Blank
 UILABEL_CONSOLE_HINT	Console: Enter runs a command, Up/Down recall, PgUp/PgDn scroll, ~ or Esc closes. 'here' is the ground under the pointer; 'help' lists commands.
+UILABEL_DEBUGVIEW_TITLE	Debug View (F4)
+UILABEL_DEBUGVIEW_GRID	Tile grid
+UILABEL_DEBUGVIEW_CHUNKS	Chunk borders (64 tiles)
+UILABEL_DEBUGVIEW_NAVMESH	Navigation regions
+UILABEL_DEBUGVIEW_CLAIMS	Claim borders
+UILABEL_DEBUGVIEW_IDS_UNITS	Ids: units and beasts
+UILABEL_DEBUGVIEW_IDS_PROPS	Ids: props
+UILABEL_DEBUGVIEW_IDS_ITEMS	Ids: items on the ground
+UILABEL_DEBUGVIEW_PATHS	Walking paths
+UILABEL_DEBUGVIEW_FIGHTS	Fight lines
+UILABEL_DEBUGVIEW_TASKS	What each unit is doing
+UILABEL_DEBUGVIEW_HEALTH	Health numbers
+UILABEL_DEBUGVIEW_CURSOR	What is under the cursor
+UILABEL_DEBUGVIEW_FPS	Frame rate and draw times
+UILABEL_DEBUGVIEW_ALL_OFF	All off
+UILABEL_DEBUGVIEW_HINT	Wheel: scroll   F4 or Esc: close
+UILABEL_DEBUGVIEW_CURSOR_NONE	Nothing under the cursor
 UILABEL_DEBUG_SIEGE_MIXED	Mixed
 UILABEL_DEBUG_SIEGE_WALLS	Walls First
 UILABEL_DEBUG_SIEGE_BALANCED	Balanced

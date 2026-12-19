@@ -410,6 +410,7 @@ bool standsAlone(const PropInfo& i) {
 }
 
 void App::openDebugRoom(int scene, int variant) {
+    resetDebugView();
     audio::stopTracks();
     resetPlayState();
     world = World{};

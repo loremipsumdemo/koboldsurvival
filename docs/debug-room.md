@@ -163,6 +163,15 @@ at the window's size and language). The counts come up as a notice. `report` lis
 all in order (nothing is let go from the queue here); Pause holds the banner, Speed hurries it (each line still types out first to last
 over 1.5 s of banner time). Switch the language in Settings, then Reset, to check the Chinese lines.
 
+### The Debug View (F4)
+
+In any game and in the Debug Room, F4 opens a scrolled list of switches at the right for what the game keeps behind the scenes:
+the tile grid, chunk borders (64 tiles), the navigation regions, claim borders in each faction's color, #ids over units and beasts,
+props, and items on the ground, walking paths (the waypoints a unit has left), fight lines (red: whom it fights; orange: whom it was
+sent at), what each unit is doing, health numbers, a box at the top left describing what is under the cursor, and the frame rate with
+the draw times. All off turns them all off. F4 or Esc closes the list; the switches stay on while it is shut. They all go off again on
+leaving the game: a new, loaded or restarted game, the Debug Room opened, or the title screen and its menus (pausing and Settings keep
+them). `debugview` and `showids` set them from the console or the control channel.
 ### Custom, and the console
 
 For one-off tests, with no new code: a scene you fill yourself. **Playground** opens on two camps (yours to the west, an NPC
@@ -173,7 +182,8 @@ is sent at anyone and nothing is decided.
 Put things on it, and change anything in it, with these commands, on the control channel or in the **console** (`~`, in the Debug Room; in a game too while Debug
 logging is on). In the console, `here` stands for the ground under the pointer.
 
-**Who** a command acts on: `#id` names anything in the world (a unit, a beast, a prop, a pile on the ground; `ids` lists them), a
+**Who** a command acts on: `this` is the thing under the cursor and `these` everything under it (in the console; on the control channel,
+after `hover x y`); `#id` names anything in the world (a unit, a beast, a prop, a pile on the ground; `ids` lists them), a
 unit's or beast's name, `sel` (your selected units), `mine` (all of yours), `npc` (the camp next door's) or `all` (every living thing).
 `help` lists every command by group; `help <command>` or `help <group>` (spawn, objects, world, room, look) gives the syntax.
 
@@ -184,7 +194,9 @@ unit's or beast's name, `sel` (your selected units), `mine` (all of yours), `npc
 | `put prop <key> <x z\|here> [mine\|npc\|none\|faction id] [count=n] [rot=degrees] [spacing=tiles] [item=id:n,...]` | Finished props by their key in `data/props.txt` (`Bed`, `Barrel`, `Wagon` ...), in a square, turned; `item=` fills a store |
 | `put item <number\|tag> <count> <x z\|here> [piles=n]` | Items on the ground, in one pile or several |
 | `put plan <name> <x z\|here>` | A catalog building or a saved Building Blueprint, built finished (`_` for spaces) |
-| `ids [x z\|here] [r]` | What is within r tiles (8 if not given) of a spot, nearest first, or in the whole world: its #id, what it is, where |
+| `what` | Everything under the cursor in full: #id, what and whose it is, its state, task, health, what it holds and wears |
+| `ids [kind] [x z\|here] [r]` | A list with details (whose, state, health, task, what it pushes or carries, a store's fill): kind is all, units, mine, npc, mobs, dead, down, props, stores, unbuilt, items, a prop or beast key (`Barrel`, `wolf`), `item=<number\|tag>` or `faction=<id>`; within r tiles (8) of a spot, else nearest the camera first. `ids this` / `ids these`: under the cursor |
+| `showids [on\|off\|units\|props\|items\|all]`, `debugview [open\|close\|off\|<switch> [on\|off]]` | The Debug View's switches (F4, below), from a command |
 | `inv <who>` | A unit's pack, gear and needs; a store's or crafting prop's slots; a pile's count |
 | `give <who> <item> [count] [output]`, `take <who> <item\|all> [count] [output]` | Into or out of a pack or a store (`output`: a crafting prop's output); `take` also shrinks a pile on the ground |
 | `equip <who> <item> [head\|torso\|main\|off\|legs\|feet\|acc1\|acc2]`, `unequip <who> <slot\|all> [delete]` | Gear put on (what it pushes off goes to the pack) or taken off to the pack, or deleted |

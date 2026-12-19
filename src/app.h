@@ -172,6 +172,10 @@ struct AppSession {
 
 // A diplomat portrait's tint for a faction color (app_diplomat.cpp)
 RGBA diplomatTintOf(const FactionColor& c, float k = 1.0f, float a = 1.0f);
+
+// The Debug View menu's switches (F4, app_debug_view.cpp), in the order the menu lists them
+enum class DebugViewFlag : int { Grid = 0, Chunks, Navmesh, Claims, IdsUnits, IdsProps, IdsItems, Paths, Fights, Tasks, Health, Cursor, Fps, Count };
+constexpr int DEBUG_VIEW_FLAGS = (int)DebugViewFlag::Count;
 
 struct App : AppSession {
     int init();
@@ -991,6 +995,8 @@ struct App : AppSession {
     // The world commands (app_console_cmds.cpp): ids, inv, give, take, equip, tp, kill, heal, remove, war, time ...; changed: the world was
     std::string worldCommand(const std::string& line, bool& changed);
     std::vector<ObjectId> objectsNamed(const std::string& who);
+    std::vector<ObjectId> thingsUnderPointer();
+    std::string describeThing(ObjectId e, bool full);
     std::vector<std::string> customLines;
     // The console (~, app_console.cpp): the control channel's commands typed in the game, "here" the ground under the pointer
     struct DevConsole {
@@ -1003,6 +1009,21 @@ struct App : AppSession {
         int scroll = 0;       // lines up from the newest
     };
     DevConsole console;
+    // The Debug View menu (F4, app_debug_view.cpp): its switches, all off again on leaving the game
+    struct DebugView {
+        bool open = false;
+        int scroll = 0;
+        std::array<bool, DEBUG_VIEW_FLAGS> on{};
+    };
+    DebugView debugView;
+    void resetDebugView();
+    bool debugFlag(DebugViewFlag f) const;
+    void drawDebugView();
+    void drawDebugOverlays();
+    bool pressOnDebugView();
+    bool wheelOnDebugView(float x, float y, float dy);
+    bool debugViewKey();
+    std::string debugViewCommand(const std::string& what, const std::string& value);
     bool consoleAllowed() const;
     void openConsole(bool open);
     bool consoleKey();                     // true when the key was the console's

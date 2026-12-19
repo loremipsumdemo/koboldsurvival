@@ -6,6 +6,9 @@
 #include "combat.h"
 #include "equip.h"
 #include "factions.h"
+#include "game_tables.h"
+#include "geometry.h"
+#include "mobs.h"
 #include "inventory.h"
 #include "items.h"
 #include "selection.h"
@@ -27,8 +30,9 @@ struct ConsoleCmd {
     const char* what;
 };
 
-// Every command the console runs, by group, with its syntax. Who: #id (anything: unit, beast, prop, item on the ground; "ids" lists
-// them), a unit's name, sel (the selected units), mine (all of yours), npc (the neighbour's), all (every living thing).
+// Every command the console runs, by group, with its syntax. Who: this (the thing under the cursor), these (everything under it), #id
+// (anything: unit, beast, prop, item on the ground; "ids" lists them), a unit's name, sel (the selected units), mine (all of yours),
+// npc (the neighbour's), all (every living thing).
 // "here" anywhere is the ground under the pointer.
 const ConsoleCmd COMMANDS[] = {
     { "spawn", "put unit", "put unit <mine|npc|faction id> <x z|here> [count] [hp=N%] [name=X] [item=id:n,id:n] [gear=id,id] [attack=who] [god]",
@@ -38,7 +42,12 @@ const ConsoleCmd COMMANDS[] = {
       "built props by their key in data/props.txt (Bed, Wagon, Boulder ...); item= fills a store" },
     { "spawn", "put item", "put item <number|tag> <count> <x z|here> [piles=n]", "items lying on the ground, in one pile or several" },
     { "spawn", "put plan", "put plan <name> <x z|here>", "a whole building, built: a catalog building or a plan in MAP/BLUEPRINT (_ for spaces)" },
-    { "objects", "ids", "ids [x z|here] [r]", "what is near a spot (8 tiles if no r), or everywhere, with its #id" },
+    { "objects", "what", "what", "everything under the cursor in full: what it is, its #id, state, task, health, what it holds and wears" },
+    { "objects", "ids", "ids [all|units|mine|npc|mobs|dead|down|props|stores|unbuilt|items|<prop or beast key>|item=<number|tag>|faction=N] [x z|here] [r]",
+      "a list with details: of one kind, within r tiles (8 if not given) of a spot, else nearest the camera first; ids this / ids these: under the cursor" },
+    { "objects", "debugview", "debugview [open|close|off|<switch> [on|off]]",
+      "the F4 Debug View menu: grid, chunks, navmesh, claims, idsunits, idsprops, idsitems, paths, fights, tasks, health, cursor, fps" },
+    { "objects", "showids", "showids [on|off|units|props|items|all]", "#id tags over things on screen (on: units and beasts; all: props and items too)" },
     { "objects", "inv", "inv <who>", "what it holds: a unit's pack and gear, a store's or crafting prop's slots, a pile's count" },
     { "objects", "give", "give <who> <item number|tag> [count] [output]", "into a unit's pack or a prop's store (output: a crafting prop's output)" },
     { "objects", "take", "take <who> <item number|tag|all> [count] [output]", "out of a pack, a store, an output or a pile on the ground" },
@@ -119,6 +128,12 @@ std::string stacksText(const ItemStack* slots, int count) {
     return out.empty() ? "nothing" : out;
 }
 
+// Whose a prop is (-1: no one's)
+int propOwner(World& w, ObjectId prop) {
+    const Owner* o = w.get<Owner>(prop);
+    return o ? o->faction : -1;
+}
+
 // A value: a number, or N% of the most
 int valueOf(const std::string& word, int most) {
     if (!word.empty() && word.back() == '%') return (int)std::lround((double)most * std::atof(word.c_str()) / 100.0);
@@ -128,7 +143,8 @@ int valueOf(const std::string& word, int most) {
 
 std::string consoleHelp(const std::string& topic) {
     if (topic.empty()) {
-        std::string out = "Who: #id (ids lists them), a unit's name, sel, mine, npc or all.   here: the ground under the pointer.   help <command> for its syntax";
+        std::string out = "Who: this (under the cursor), these (all under it), #id (ids and showids give them), a unit's name, sel, mine, npc or all.\n"
+                          "here: the ground under the cursor.   help <command> or help <group> for the syntax";
         const char* group = "";
         std::string row;
         for (const ConsoleCmd& c : COMMANDS) {
@@ -158,7 +174,7 @@ std::string consoleHelp(const std::string& topic) {
 }
 
 bool isWorldVerb(const std::string& v) {
-    static const char* const VERBS[] = { "ids", "inv", "give", "take", "equip", "unequip", "tp", "kill", "down", "heal", "remove", "select",
+    static const char* const VERBS[] = { "ids", "what", "showids", "inv", "give", "take", "equip", "unequip", "tp", "kill", "down", "heal", "remove", "select",
                                          "needs", "god", "finish", "war", "peace", "ally", "rep", "time" };
     for (const char* x : VERBS) {
         if (v == x) return true;
@@ -166,10 +182,95 @@ bool isWorldVerb(const std::string& v) {
     return false;
 }
 
+// What is under the cursor: units and beasts, then piles on the ground, then props, nearest first in each (as the game's own hover finds them)
+std::vector<ObjectId> App::thingsUnderPointer() {
+    std::vector<ObjectId> out;
+    if (screen != Screen::Playing || mouseX < 0.0f || mouseY < 0.0f || mouseX >= (float)winW || mouseY >= (float)winH) return out;
+    auto add = [&](const std::vector<ObjectId>& list) {
+        for (ObjectId e : list) {
+            if (world.has<Transform>(e) && std::find(out.begin(), out.end(), e) == out.end()) out.push_back(e);
+        }
+    };
+    add(renderer.entitiesAtPixel(world, cam, mouseX, mouseY, winW, winH));
+    add(renderer.groundItemsAtPixel(world, terrain, cam, mouseX, mouseY, winW, winH));
+    add(renderer.propsAtPixel(world, cam, mouseX, mouseY, winW, winH));
+    return out;
+}
+
+// One line on anything (#id, what, whose, state, where, what it is doing), and with full, what it holds, wears and needs
+std::string App::describeThing(ObjectId e, bool full) {
+    const Transform* t = world.get<Transform>(e);
+    char buf[96];
+    std::snprintf(buf, sizeof buf, " at %.1f %.1f", t ? t->x : 0.0f, t ? t->z : 0.0f);
+    const std::string at = buf;
+    std::string out = "#" + std::to_string((unsigned)e) + " ";
+    if (world.has<Entity>(e)) {
+        const bool dead = world.has<Corpse>(e), down = world.has<Unconscious>(e);
+        out += nameOf(world, e) + " [" + factionName(factionOf(world, e)) + "]" + (world.has<Mob>(e) ? " beast" : "") + (dead ? " dead" : down ? " down" : "");
+        if (const Needs* n = world.get<Needs>(e); n && !dead) out += " hp " + std::to_string(n->hp) + "/" + std::to_string(n->maxHp);
+        out += at;
+        if (!dead && !down) {
+            const std::string task = taskNameOf(world, e);
+            if (!task.empty()) out += "; " + task;
+        }
+        if (const Combat* c = world.get<Combat>(e); c && c->target != NO_OBJECT && world.has<Transform>(c->target))
+            out += "; fighting " + nameOf(world, c->target) + " #" + std::to_string((unsigned)c->target);
+        else if (const AttackOrder* a = world.get<AttackOrder>(e); a && world.has<Transform>(a->target))
+            out += "; sent at " + nameOf(world, a->target) + " #" + std::to_string((unsigned)a->target);
+        if (const ObjectId b = barrowOf(world, e); b != NO_OBJECT) out += "; pushing " + propNameOf(world, b) + " #" + std::to_string((unsigned)b);
+        if (const Carrying* c = world.get<Carrying>(e); c && world.has<Transform>(c->unit)) out += "; carrying " + nameOf(world, c->unit) + " #" + std::to_string((unsigned)c->unit);
+        if (const Carried* c = world.get<Carried>(e); c && world.has<Transform>(c->by)) out += "; carried by " + nameOf(world, c->by);
+        if (const Occupying* o = world.get<Occupying>(e); o && world.has<Prop>(o->prop)) out += "; in " + propNameOf(world, o->prop) + " #" + std::to_string((unsigned)o->prop);
+        if (world.has<Selected>(e)) out += "; selected";
+        if (world.has<Unhurt>(e)) out += "; god";
+    } else if (const Prop* p = world.get<Prop>(e)) {
+        (void)p;
+        const int owner = propOwner(world, e);
+        out += propNameOf(world, e) + " [" + (owner >= 0 ? factionName(owner) : std::string("no one's")) + "]" + at;
+        if (const Blueprint* bp = world.get<Blueprint>(e)) out += "; unbuilt (supplied " + std::to_string(bp->supplied) + ")";
+        if (const Storage* st = world.get<Storage>(e)) {
+            int used = 0;
+            for (const ItemStack& sl : st->slots) used += sl.count > 0;
+            out += "; store " + std::to_string(storedCount(*st)) + " items in " + std::to_string(used) + "/" + std::to_string(st->slots.size()) + " slots";
+        }
+        if (const Output* o = world.get<Output>(e)) {
+            int n = 0;
+            for (const ItemStack& sl : o->slots) n += std::max(0, sl.count);
+            if (n > 0) out += "; output " + std::to_string(n) + " items";
+        }
+        if (const ObjectId by = pusherOf(world, e); by != NO_OBJECT) out += "; pushed by " + nameOf(world, by) + " #" + std::to_string((unsigned)by);
+    } else if (const GroundItem* g = world.get<GroundItem>(e)) {
+        out += itemNameOf(g->item) + " x" + std::to_string(g->count) + " (item " + std::to_string(g->item) + ", on the ground)" + at;
+    } else {
+        out += "something" + at;
+    }
+    if (!full) return out;
+    if (const Inventory* inv = world.get<Inventory>(e)) out += "\n   pack: " + stacksText(inv->slots.data(), INVENTORY_SLOTS);
+    if (const Equipment* q = world.get<Equipment>(e)) {
+        std::string gear;
+        for (int sl = 0; sl < GEAR_SLOTS; ++sl) {
+            if (q->items[sl] > 0) gear += (gear.empty() ? "" : ", ") + std::string(gearSlotShort(sl)) + " " + itemNameOf(q->items[sl]) + " (" + std::to_string(q->items[sl]) + ")";
+        }
+        out += "\n   gear: " + (gear.empty() ? std::string("nothing") : gear);
+    }
+    if (const Storage* st = world.get<Storage>(e)) out += "\n   store: " + stacksText(st->slots.data(), (int)st->slots.size());
+    if (const Output* o = world.get<Output>(e)) out += "\n   output: " + stacksText(o->slots.data(), STORAGE_SLOTS);
+    if (const Needs* n = world.get<Needs>(e); n && !world.has<Corpse>(e)) {
+        out += "\n   hp " + std::to_string(n->hp) + "/" + std::to_string(n->maxHp) + ", hunger " + std::to_string(n->hunger) + "/" + std::to_string(n->maxHunger) +
+               ", rested " + std::to_string(n->rested) + "/" + std::to_string(n->maxRested) + ", comfort " + std::to_string(n->comfort) + "/" + std::to_string(n->maxComfort);
+    }
+    return out;
+}
+
 // Who a word names: #id (anything in the world), sel, mine, npc, all, or a unit's or beast's name
 std::vector<ObjectId> App::objectsNamed(const std::string& who) {
     std::vector<ObjectId> out;
     if (who.empty()) return out;
+    if (who == "this" || who == "cursor" || who == "these") {
+        out = thingsUnderPointer();
+        if (who != "these" && out.size() > 1) out.resize(1);
+        return out;
+    }
     if (who[0] == '#') {
         const unsigned long id = std::strtoul(who.c_str() + 1, nullptr, 10);
         const ObjectId e = (ObjectId)id;
@@ -202,33 +303,92 @@ std::string App::worldCommand(const std::string& line, bool& changed) {
         return findFaction(f) != nullptr && f != FACTION_PLAYER;
     };
 
+    if (verb == "what") {
+        const std::vector<ObjectId> under = thingsUnderPointer();
+        if (under.empty()) return "nothing under the cursor (point at a unit, a beast, a prop or a pile)";
+        std::string out;
+        for (ObjectId e : under) out += (out.empty() ? "" : "\n") + describeThing(e, true);
+        return out;
+    }
+    if (verb == "showids") {
+        const std::string w = arg(0);
+        // The Debug View menu's three id switches (F4)
+        bool& u = debugView.on[(int)DebugViewFlag::IdsUnits];
+        bool& p = debugView.on[(int)DebugViewFlag::IdsProps];
+        bool& i = debugView.on[(int)DebugViewFlag::IdsItems];
+        if (w == "off") u = p = i = false;
+        else if (w == "all") u = p = i = true;
+        else if (w == "props") p = true;
+        else if (w == "items") i = true;
+        else u = true;
+        return !(u || p || i) ? "id tags off" : std::string("id tags over") + (u ? " units" : "") + (p ? " props" : "") + (i ? " items" : "");
+    }
     if (verb == "ids") {
-        float x = 0.0f, z = 0.0f, r = 8.0f;
-        const bool spot = rest.size() >= 2;
-        if (spot) {
-            x = (float)std::atof(arg(0).c_str());
-            z = (float)std::atof(arg(1).c_str());
-            if (rest.size() >= 3) r = (float)std::atof(arg(2).c_str());
+        // ids [kind] [x z] [r]: the kind first if it is not a number
+        auto isNumber = [](const std::string& w) { return !w.empty() && (std::isdigit((unsigned char)w[0]) || w[0] == '-' || w[0] == '.'); };
+        std::string kind = "all";
+        size_t i = 0;
+        if (!rest.empty() && !isNumber(rest[0])) kind = rest[i++];
+        if (kind == "this" || kind == "these" || kind == "cursor") {
+            std::vector<ObjectId> under = objectsNamed(kind);
+            if (under.empty()) return "nothing under the cursor (point at a unit, a beast, a prop or a pile)";
+            std::string out;
+            for (ObjectId e : under) out += (out.empty() ? "" : "\n") + describeThing(e, false);
+            return out;
         }
-        std::vector<std::pair<float, std::string>> found;
+        const bool spot = rest.size() >= i + 2 && isNumber(rest[i]) && isNumber(rest[i + 1]);
+        const float x = spot ? (float)std::atof(rest[i].c_str()) : cam.focusX, z = spot ? (float)std::atof(rest[i + 1].c_str()) : cam.focusZ;
+        const float r = spot && rest.size() >= i + 3 ? (float)std::atof(rest[i + 2].c_str()) : 8.0f;
+        const int npc = paletteFactionId(playerSlot() == 2 ? 3 : 2);
+        PropKind propKind = PropKind::Wagon;
+        MobKind mobKind = MobKind::Bear;
+        std::string cap = kind;
+        if (!cap.empty()) cap[0] = (char)std::toupper((unsigned char)cap[0]);
+        const bool isProp = propKindNamed(kind, propKind) || propKindNamed(cap, propKind);
+        const bool isMob = !isProp && (mobKindNamed(kind, mobKind) || mobKindNamed(cap, mobKind));
+        const int itemKind = kind.rfind("item=", 0) == 0 ? itemFromWord(kind.substr(5)) : isProp || isMob ? 0 : itemFromWord(kind);
+        const int factionKind = kind.rfind("faction=", 0) == 0 ? std::atoi(kind.c_str() + 8) : -999;
+        static const char* const KINDS[] = { "all", "units", "mine", "npc", "mobs", "beasts", "dead", "down", "props", "stores", "unbuilt", "blueprints", "items" };
+        const bool named = std::find_if(std::begin(KINDS), std::end(KINDS), [&](const char* k) { return kind == k; }) != std::end(KINDS);
+        if (!named && !isProp && !isMob && itemKind <= 0 && factionKind == -999) return "no kind '" + kind + "'\nuse: " + syntaxOf("ids");
+        std::vector<std::pair<float, ObjectId>> found;
+        int nUnits = 0, nBeasts = 0, nProps = 0, nItems = 0;
         for (ObjectId e : world.view<Transform>()) {
+            const bool ent = world.has<Entity>(e), mob = ent && world.has<Mob>(e), prop = world.has<Prop>(e);
+            const GroundItem* g = world.get<GroundItem>(e);
+            if (!ent && !prop && !g) continue;
+            bool take = false;
+            if (kind == "all") take = true;
+            else if (kind == "units") take = ent && !mob;
+            else if (kind == "mine") take = ent && factionOf(world, e) == FACTION_PLAYER;
+            else if (kind == "npc") take = ent && factionOf(world, e) == npc;
+            else if (kind == "mobs" || kind == "beasts") take = mob;
+            else if (kind == "dead") take = ent && world.has<Corpse>(e);
+            else if (kind == "down") take = ent && world.has<Unconscious>(e);
+            else if (kind == "props") take = prop;
+            else if (kind == "stores") take = prop && world.has<Storage>(e);
+            else if (kind == "unbuilt" || kind == "blueprints") take = prop && world.has<Blueprint>(e);
+            else if (kind == "items") take = g != nullptr;
+            else if (isProp) take = prop && world.get<Prop>(e)->kind == propKind;
+            else if (isMob) take = mob && world.get<Mob>(e)->kind == mobKind;
+            else if (itemKind > 0) take = g && g->item == itemKind;
+            else take = (ent && factionOf(world, e) == factionKind) || (prop && propOwner(world, e) == factionKind);
+            if (!take) continue;
             const Transform* t = world.get<Transform>(e);
             const float d = std::hypot(t->x - x, t->z - z);
             if (spot && d > r) continue;
-            std::string what;
-            if (world.has<Entity>(e)) what = nameOf(world, e) + (world.has<Corpse>(e) ? " (dead)" : outCold(world, e) ? " (down)" : "") + " [" + factionName(factionOf(world, e)) + "]";
-            else if (world.has<Prop>(e)) what = propNameOf(world, e) + (world.has<Blueprint>(e) ? " (unbuilt)" : "");
-            else if (const GroundItem* g = world.get<GroundItem>(e)) what = itemNameOf(g->item) + " x" + std::to_string(g->count) + " (on the ground)";
-            else continue;
-            char at[40];
-            std::snprintf(at, sizeof at, " at %.1f %.1f", t->x, t->z);
-            found.push_back({ spot ? d : 0.0f, "#" + std::to_string((unsigned)e) + " " + what + at });
+            found.push_back({ d, e });
+            nUnits += ent && !mob;
+            nBeasts += mob;
+            nProps += prop;
+            nItems += g != nullptr;
         }
         std::stable_sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-        constexpr size_t MOST = 80;
-        std::string out = std::to_string(found.size()) + (spot ? " within " + std::to_string((int)r) + " tiles" : " in the world") +
-                          (found.size() > MOST ? " (the nearest " + std::to_string(MOST) + " shown)" : "");
-        for (size_t i = 0; i < found.size() && i < MOST; ++i) out += "\n  " + found[i].second;
+        constexpr size_t MOST = 60;
+        std::string out = std::to_string(found.size()) + " " + kind + (spot ? " within " + std::to_string((int)r) + " tiles" : ", nearest the camera first") +
+                          " (units " + std::to_string(nUnits) + ", beasts " + std::to_string(nBeasts) + ", props " + std::to_string(nProps) + ", piles " +
+                          std::to_string(nItems) + ")" + (found.size() > MOST ? "; the nearest " + std::to_string(MOST) + " shown" : "");
+        for (size_t k = 0; k < found.size() && k < MOST; ++k) out += "\n  " + describeThing(found[k].second, false);
         return out;
     }
 
@@ -239,33 +399,17 @@ std::string App::worldCommand(const std::string& line, bool& changed) {
         who = arg(0);
         const std::vector<ObjectId> them = objectsNamed(who);
         if (who.empty()) return use(verb.c_str());
-        if (them.empty()) return "no one and nothing is '" + who + "' (ids lists what is where; #id for anything)";
+        if (them.empty()) {
+            if (who == "this" || who == "these" || who == "cursor") return "nothing under the cursor (point at a unit, a beast, a prop or a pile)";
+            return "no one and nothing is '" + who + "' (ids lists what is where; #id for anything)";
+        }
         std::string out;
         int done = 0;
         auto note = [&](ObjectId e, const std::string& text) {
             if (out.size() < 4000) out += (out.empty() ? "" : "\n") + ("#" + std::to_string((unsigned)e) + " " + text);
         };
         if (verb == "inv") {
-            for (ObjectId e : them) {
-                std::string text = world.has<Entity>(e) ? nameOf(world, e) : world.has<Prop>(e) ? propNameOf(world, e) : std::string("pile");
-                if (const Inventory* inv = world.get<Inventory>(e)) text += "\n   pack: " + stacksText(inv->slots.data(), INVENTORY_SLOTS);
-                if (const Equipment* q = world.get<Equipment>(e)) {
-                    std::string gear;
-                    for (int s = 0; s < GEAR_SLOTS; ++s) {
-                        if (q->items[s] > 0) gear += (gear.empty() ? "" : ", ") + std::string(gearSlotShort(s)) + " " + itemNameOf(q->items[s]) + " (" + std::to_string(q->items[s]) + ")";
-                    }
-                    text += "\n   gear: " + (gear.empty() ? std::string("nothing") : gear);
-                }
-                if (const Storage* st = world.get<Storage>(e)) text += "\n   store: " + stacksText(st->slots.data(), (int)st->slots.size());
-                if (const Output* o = world.get<Output>(e)) text += "\n   output: " + stacksText(o->slots.data(), STORAGE_SLOTS);
-                if (const GroundItem* g = world.get<GroundItem>(e)) text += ": " + itemNameOf(g->item) + " x" + std::to_string(g->count);
-                if (const Needs* n = world.get<Needs>(e)) {
-                    text += "\n   hp " + std::to_string(n->hp) + "/" + std::to_string(n->maxHp) + ", hunger " + std::to_string(n->hunger) + "/" +
-                            std::to_string(n->maxHunger) + ", rested " + std::to_string(n->rested) + "/" + std::to_string(n->maxRested) + ", comfort " +
-                            std::to_string(n->comfort) + "/" + std::to_string(n->maxComfort) + (world.has<Unhurt>(e) ? ", god" : "");
-                }
-                note(e, text);
-            }
+            for (ObjectId e : them) out += (out.empty() ? "" : "\n") + describeThing(e, true);
             return out;
         }
         if (verb == "give" || verb == "take") {
