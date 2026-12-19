@@ -265,7 +265,7 @@ void App::stepSimulation() {
     if (screen != Screen::Playing || editing) return;
     // The Debug Room runs the game only in a live scene (Combat) while it is started; otherwise only its clock goes by,
     // when asked to. A live scene may run faster than real time (its speed).
-    int speed = std::clamp(session.speed, 1, 8);   // the Information panel's Speed tab
+    int speed = std::clamp(session.speed, 1, GameLogLayout::SPEED_MOST);   // the Information panel's Speed tab
     if (debugRoom.active) {
         updateDebugRoom();
         if (!debugRoom.live || !debugRoom.running) return;

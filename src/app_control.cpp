@@ -439,6 +439,23 @@ std::string App::controlCommand(const std::string& line) {
         raidUi.kind = tab == "endless" ? 1 : tab == "custom" ? 2 : tab == "missions" ? 3 : 0;
         return "raid menu, tab " + std::to_string(raidUi.kind);
     }
+    // raidlayout: the Raid menu's controls' centres (window pixels), to click them with "click"; and its seed state
+    if (verb == "raidlayout") {
+        if (screen != Screen::RaidSelect) return "open the raid menu first (raidmenu)";
+        return raidLayoutReport();
+    }
+    // window <w> <h>: the window made that size (out of fullscreen first), to check layouts at other sizes; the settings file is not written
+    if (verb == "window") {
+        int ww = 0, wh = 0;
+        words >> ww >> wh;
+        if (ww < 640 || wh < 360) return "window <width> <height> (at least 640 360)";
+        SDL_SetWindowFullscreen(window, false);
+        SDL_SetWindowSize(window, ww, wh);
+        SDL_SyncWindow(window);
+        int pw = 0, ph = 0;
+        SDL_GetWindowSizeInPixels(window, &pw, &ph);
+        return "window " + std::to_string(pw) + "x" + std::to_string(ph);
+    }
     // save <name> / load <name>: the game saved to, or loaded from, saves/<name>.sav, as the Save and Load windows do
     if (verb == "save" || verb == "load") {
         std::string name;
@@ -466,7 +483,7 @@ std::string App::controlCommand(const std::string& line) {
         at("speed", L.tabSpeed);
         for (int i = 0; i < GameLogLayout::SPEED_CHOICES; ++i) at(i == 0 ? "speedPause" : ("speedX" + std::to_string(GameLogLayout::SPEEDS[i])).c_str(), L.speedBtns[i]);
         at("toggle", L.toggle);
-        out += "\ngame speed x" + std::to_string(play::session.speed) + (play::session.paused ? " paused" : "");
+        out += "\ngame speed x" + std::to_string(play::session.speed) + (play::session.paused ? " paused" : "") + ", " + fpsText;
         out += "\ncamera " + std::to_string((int)cam.focusX) + "," + std::to_string((int)cam.focusZ) + " following " +
                (followUnit != NO_OBJECT ? std::to_string(followUnit) : std::string("none"));
         return out;
@@ -494,11 +511,11 @@ std::string App::controlCommand(const std::string& line) {
         startMapLevel(pendingMap);
         return screen == Screen::Playing ? "freeplay on " + pendingMap.name : "freeplay did not start";
     }
-    // gamespeed <n>: the Information panel's Speed (1, 2, 4 or 8)
+    // gamespeed <n>: the Information panel's Speed (1, 2 or 4)
     if (verb == "gamespeed") {
         int n = 1;
         words >> n;
-        play::session.speed = std::clamp(n, 1, 8);
+        play::session.speed = std::clamp(n, 1, GameLogLayout::SPEED_MOST);
         play::session.paused = false;
         return "game speed x" + std::to_string(play::session.speed);
     }

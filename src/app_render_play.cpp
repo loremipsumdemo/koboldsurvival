@@ -109,7 +109,7 @@ void App::drawGamePanels() {
         timeInfo.ymd = formatYmd(gs.clockSeconds);
         timeInfo.days = langf("UILABEL_DAYS_PASSED", { std::to_string(dayIndexOf(gs.clockSeconds)) });
     }
-    timeInfo.speed = std::clamp(session.speed, 1, 8);
+    timeInfo.speed = std::clamp(session.speed, 1, GameLogLayout::SPEED_MOST);
     timeInfo.paused = session.paused;
     renderer.drawGameLog(cl, infoLines(gameLog, infoTab, logFilter), logFilter, mouseX, mouseY, timeInfo);
     if (!cl.filterOpen) drawPanelLock(PanelId::Info);

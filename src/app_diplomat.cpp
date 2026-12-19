@@ -275,11 +275,21 @@ void App::updateDiplomatChat() {
     }
 }
 
+// A chatter card's width and height. The font keeps its pixel size at every window size while the rest scales, so the card is sized
+// from the text: at least 840 px wide (as the window allows) and tall enough for the name and two rows, the lines' longest
+// (the Debug Room's Dialogue check counts any that would be cut off).
+static void chatCardSize(int winW, float s, float textH, float& w, float& rowH) {
+    w = std::min((float)winW - 20.0f * s, std::max(560.0f * s, 840.0f));
+    rowH = std::max(64.0f * s + 10.0f * s, 7.0f * s + 3.0f * textH + 6.0f * s);
+}
+
 void App::drawDiplomatChat() {
     chatBottom = 0.0f;
     if (screen != Screen::Playing || !settings.diplomatDialogue || diplomatChat.shown.empty()) return;
     const float s = uiScaleFor((float)winH), textH = renderer.listTextHeight("Ag");
-    const float w = std::min((float)winW - 20.0f * s, 560.0f * s), pic = 64.0f * s, rowH = pic + 10.0f * s, gap = 6.0f * s;
+    const float pic = 64.0f * s, gap = 6.0f * s;
+    float w = 0.0f, rowH = 0.0f;
+    chatCardSize(winW, s, textH, w, rowH);
     const float x0 = std::floor(((float)winW - w) * 0.5f);
     // Under PAUSED and the DEMO play tag, never over them
     float top = session.paused ? renderer.pauseBarHeight(true) + 8.0f * s : 10.0f * s;
@@ -417,7 +427,9 @@ std::vector<DialogueLine> dialogueLines(World& world, int variant) {
 
 void App::chatCard(float& textW, int& rows) {
     const float s = uiScaleFor((float)winH), textH = renderer.listTextHeight("Ag");
-    const float w = std::min((float)winW - 20.0f * s, 560.0f * s), pic = 64.0f * s, rowH = pic + 10.0f * s, inset = 5.0f * s;
+    const float pic = 64.0f * s, inset = 5.0f * s;
+    float w = 0.0f, rowH = 0.0f;
+    chatCardSize(winW, s, textH, w, rowH);
     textW = w - pic - 3.0f * inset - 8.0f * s;
     // The name, then as many rows as fit under it (drawDiplomatChat stops at the card's foot)
     rows = textH > 0.0f ? std::max(0, (int)std::floor((rowH - 7.0f * s - textH) / textH + 0.001f)) : 0;

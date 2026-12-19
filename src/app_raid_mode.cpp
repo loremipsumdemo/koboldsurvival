@@ -986,3 +986,18 @@ std::string App::raidReport() {
     if (const std::string& npc = world.resource<RaidState>().last; !npc.empty()) out += "\n  bands: " + npc.substr(0, 900);
     return out;
 }
+
+std::string App::raidLayoutReport() {
+    const RaidScreenLayout L = layoutRaidScreen(winW, winH, raidUi.kind);
+    std::string out = "tab " + std::to_string(raidUi.kind) + " manualSeed " + (raidUi.manualSeed ? "on" : "off") + " seed " +
+                      std::to_string(raidUi.seed) + (raidUi.editingSeed ? " (typing " + raidUi.seedText + ")" : "");
+    const auto at = [&](const char* name, const Rect& r) {
+        out += std::string("\n") + name + " " + std::to_string((int)(r.x + r.w * 0.5f)) + " " + std::to_string((int)(r.y + r.h * 0.5f)) +
+               (r.w > 0.0f ? "" : " (none)");
+    };
+    at("manualSeed", L.manualSeed);
+    at("seedField", L.seedField);
+    at("start", L.start);
+    at("back", L.back);
+    return out;
+}
