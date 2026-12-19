@@ -1,3 +1,4 @@
+#include "language.h"
 #include "alarm.h"
 #include "felling.h"
 #include "renderer_internal.h"
@@ -359,7 +360,8 @@ void Renderer::drawTradeLabels(const std::vector<TradeLabel>& labels, World& w, 
     const float s = uiScaleFor(winH);
     const Mat4 vp = cam.viewProj((float)winW / (float)winH);
     std::map<ObjectId, int> stacked;
-    for (const TradeLabel& l : labels) {
+    for (auto it = labels.rbegin(); it != labels.rend(); ++it) {   // the newest first: it sits lowest, the older rise over it
+        const TradeLabel& l = *it;
         const Transform* tr = w.get<Transform>(l.unit);
         if (!tr || !withinOverlay(cam, tr->x, tr->y, tr->z)) continue;
         float sx = 0.0f, sy = 0.0f;
@@ -367,12 +369,17 @@ void Renderer::drawTradeLabels(const std::vector<TradeLabel>& labels, World& w, 
         float lift = GLYPH_H * 2.2f;
         if (const Prop* p = w.get<Prop>(l.unit)) lift = std::max(lift, propInfo(p->kind).size * 1.1f);
         if (!worldToScreen(vp, tr->x, tr->y + lift, tr->z, winW, winH, sx, sy)) continue;
+        // At most TRADE_LABEL_ROWS on one unit or prop (the oldest give way), and kept inside the window
         const int row = stacked[l.unit]++;
+        if (row >= TRADE_LABEL_ROWS) continue;
         const float t = std::clamp(l.age / TRADE_LABEL_LIFE, 0.0f, 1.0f);
         const float alpha = t < 0.7f ? 1.0f : (1.0f - t) / 0.3f;
         const float lineH = uiTextHeight("Ag") + 2.0f * s;
-        const float x = sx - uiTextWidth(l.text) * 0.5f, y = sy - uiTextHeight(l.text) - row * lineH;
-        drawUiText(l.text, x + 1.5f * s, y + 1.5f * s, RGBA{ 0.0f, 0.0f, 0.0f, 0.85f * alpha });
-        drawUiText(l.text, x, y, l.red ? RGBA{ 1.0f, 0.35f, 0.32f, alpha } : RGBA{ 1.0f, 0.90f, 0.45f, alpha });
+        const std::string text = l.repeat > 1 ? langf("MISC_LABEL_REPEAT", { l.text, std::to_string(l.repeat) }) : l.text;
+        const float tw = uiTextWidth(text), edge = 4.0f * s;
+        const float x = std::clamp(sx - tw * 0.5f, edge, std::max(edge, (float)winW - tw - edge));
+        const float y = sy - uiTextHeight(text) - row * lineH;
+        drawUiText(text, x + 1.5f * s, y + 1.5f * s, RGBA{ 0.0f, 0.0f, 0.0f, 0.85f * alpha });
+        drawUiText(text, x, y, l.red ? RGBA{ 1.0f, 0.35f, 0.32f, alpha } : RGBA{ 1.0f, 0.90f, 0.45f, alpha });
     }
 }

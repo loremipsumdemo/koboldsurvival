@@ -100,8 +100,8 @@ void App::pressOnTrade(const TradeLayout& tl, float x, float y) {
         clearTradeTable();
     } else if (leftButton && tl.tradeBtn.contains(x, y)) {
         if (!tradeItemsPresent(world, session.dialogueUnit, session.dialoguePlayer)) {
-            tradeLabels.push_back(TradeLabel{ session.dialogueUnit, lang("MISC_TRADE_FAILED"), 0.0f });
-            tradeLabels.push_back(TradeLabel{ session.dialoguePlayer, lang("MISC_TRADE_FAILED"), 0.0f });
+            addTradeLabel(tradeLabels, TradeLabel{ session.dialogueUnit, lang("MISC_TRADE_FAILED"), 0.0f });
+            addTradeLabel(tradeLabels, TradeLabel{ session.dialoguePlayer, lang("MISC_TRADE_FAILED"), 0.0f });
             playSfx(Sfx::TradeFailed);
             endTalk();
         } else if (checkTrade(world, session.dialogueUnit, session.dialoguePlayer).ok) {
@@ -109,8 +109,8 @@ void App::pressOnTrade(const TradeLayout& tl, float x, float y) {
             const int yourGive = tradeValueOf(session.tradePlayer);
             auto signedValue = [](int v) { return (v > 0 ? "+" : "") + std::to_string(v); };
             if (!session.freeTrade) {
-                tradeLabels.push_back(TradeLabel{ session.dialogueUnit, langf("MISC_TRADE_CHANGE", { signedValue(yourGive - theirGive) }), 0.0f });
-                tradeLabels.push_back(TradeLabel{ session.dialoguePlayer, langf("MISC_TRADE_CHANGE", { signedValue(theirGive - yourGive) }), 0.0f });
+                addTradeLabel(tradeLabels, TradeLabel{ session.dialogueUnit, langf("MISC_TRADE_CHANGE", { signedValue(yourGive - theirGive) }), 0.0f });
+                addTradeLabel(tradeLabels, TradeLabel{ session.dialoguePlayer, langf("MISC_TRADE_CHANGE", { signedValue(theirGive - yourGive) }), 0.0f });
             }
             completeTrade(world, session.dialogueUnit, session.dialoguePlayer);
             playSfx(Sfx::TradeDone);

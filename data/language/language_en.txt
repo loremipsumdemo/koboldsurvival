@@ -1601,6 +1601,7 @@ NPC_OPTION_QUEST	What else can you tell me about the quest?
 MISC_NEED_MORE_VALUE	They need {0} more value
 MISC_TRADE_READY_FEE	Ready. Trade fee: {0}
 MISC_TRADE_CHANGE	Trade: {0}
+MISC_LABEL_REPEAT	{0} ×{1}
 UILABEL_TALK	Talk
 MISC_FREE_TRADE_ADD	Add items to either side
 MISC_FREE_TRADE_READY	Ready to trade

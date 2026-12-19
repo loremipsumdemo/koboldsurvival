@@ -1181,7 +1181,7 @@ void App::panWithKeys(float dt, bool edgeScroll) {
     if (keys && (keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP])) forward += 1.0f;
     if (keys && (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN])) forward -= 1.0f;
 
-    if (edgeScroll) {
+    if (edgeScroll && SDL_GetMouseFocus() == window) {   // a pointer outside the window does not scroll
         int winW = 0, winH = 0;
         SDL_GetWindowSizeInPixels(window, &winW, &winH);
         float mx = 0.0f, my = 0.0f;

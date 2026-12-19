@@ -178,20 +178,20 @@ void App::showWorkGains(const std::vector<WorkGain>& gains) {
     for (const WorkGain& g : gains) {
         switch (g.kind) {
         case WorkGain::Kind::Item:
-            tradeLabels.push_back(TradeLabel{ g.unit, itemGainLabel(1, itemNameOf(g.item)), 0.0f });
+            addTradeLabel(tradeLabels, TradeLabel{ g.unit, itemGainLabel(1, itemNameOf(g.item)), 0.0f });
             queueSoundFrom(world, propInfo((PropKind)g.propKind).doneSound, g.unit);
             break;
         case WorkGain::Kind::Unlocked:
-            tradeLabels.push_back(TradeLabel{ g.unit, lang("MISC_UNLOCKED"), 0.0f });
+            addTradeLabel(tradeLabels, TradeLabel{ g.unit, lang("MISC_UNLOCKED"), 0.0f });
             queueSoundFrom(world, Sfx::Unlocked, g.unit);
             break;
         case WorkGain::Kind::LockpickFailed:
-            tradeLabels.push_back(TradeLabel{ g.unit, lang("MISC_LOCKPICK_FAILED"), 0.0f });
+            addTradeLabel(tradeLabels, TradeLabel{ g.unit, lang("MISC_LOCKPICK_FAILED"), 0.0f });
             queueSoundFrom(world, Sfx::LockpickFailed, g.unit);
             break;
         case WorkGain::Kind::Trained:
             queueSoundFrom(world, Sfx::DoneTraining, g.unit);
-            tradeLabels.push_back(TradeLabel{ g.unit, langf("MISC_XP_GAINED", { std::to_string((int)std::lround(g.xp)), statName((StatId)g.item) }), 0.0f });
+            addTradeLabel(tradeLabels, TradeLabel{ g.unit, langf("MISC_XP_GAINED", { std::to_string((int)std::lround(g.xp)), statName((StatId)g.item) }), 0.0f });
             break;
         }
     }
@@ -348,7 +348,7 @@ void App::showEvents() {
         playSfx(Sfx::UiMenuOpen);
     }
     for (ObjectId u : ev.wakes.woke) {
-        tradeLabels.push_back(TradeLabel{ u, langf("MISC_EFFECT_LABEL", { lang("UILABEL_HEALTH"), "+" + std::to_string(RECOVERY_HEALTH) }), 0.0f });
+        addTradeLabel(tradeLabels, TradeLabel{ u, langf("MISC_EFFECT_LABEL", { lang("UILABEL_HEALTH"), "+" + std::to_string(RECOVERY_HEALTH) }), 0.0f });
         queueSoundFrom(world, Sfx::Recovers, u);
     }
     for (ObjectId u : ev.wakes.died) queueSoundFrom(world, Sfx::Dies, u);
@@ -367,7 +367,7 @@ void App::showEvents() {
         }
         puffs.push_back(p);
     }
-    tradeLabels.insert(tradeLabels.end(), ev.labels.begin(), ev.labels.end());
+    for (const TradeLabel& l : ev.labels) addTradeLabel(tradeLabels, l);
     soundsToPlay.insert(soundsToPlay.end(), ev.sounds.begin(), ev.sounds.end());
 
     // What was queued just above
@@ -525,6 +525,8 @@ void App::updateHover() {
     hud.clear();
     mouseX = mouseY = 0.0f;
     SDL_GetMouseState(&mouseX, &mouseY);
+    // A pointer outside the window points at nothing (it was taken as the top-left corner: hover tooltips showed there)
+    if (SDL_GetMouseFocus() != window) mouseX = mouseY = -10000.0f;
     if (control.on && control.pointerX >= 0.0f) {   // the control link's hover: a stand-in pointer, the real one left where it is
         mouseX = control.pointerX;
         mouseY = control.pointerY;

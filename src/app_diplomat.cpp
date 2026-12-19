@@ -296,7 +296,7 @@ void App::drawDiplomatChat() {
             renderer.drawListText(t, x + 1.0f, ty + 1.0f, shade);
             renderer.drawListText(t, x, ty, tint);
         };
-        renderer.drawRect(Rect{ x0, y, w, rowH }, RGBA{ 0.04f, 0.02f, 0.08f, 0.70f * a });   // 70% opaque behind the line
+        renderer.drawRect(Rect{ x0, y, w, rowH }, RGBA{ 0.04f, 0.02f, 0.08f, 0.90f * a });   // 90% opaque: labels in the world behind it hardly show through
         const float inset = 5.0f * s;
         const Rect picRect = ln.right ? Rect{ x0 + w - pic - inset, y + inset, pic, pic } : Rect{ x0 + inset, y + inset, pic, pic };
         renderer.drawRect(Rect{ picRect.x - 2.0f * s, picRect.y - 2.0f * s, picRect.w + 4.0f * s, picRect.h + 4.0f * s },

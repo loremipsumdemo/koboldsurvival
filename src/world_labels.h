@@ -14,12 +14,27 @@ struct FloatingNumber {
 };
 
 constexpr float TRADE_LABEL_LIFE = 2.0f;
+constexpr int TRADE_LABEL_ROWS = 3;   // the most labels stacked over one unit or prop
 struct TradeLabel {
     ObjectId unit = NO_OBJECT;
     std::string text;
     float age = 0.0f;
     bool red = false;
+    int repeat = 1;   // the same label said again on the same unit or prop while it still showed: one label, "x n" (MISC_LABEL_REPEAT)
 };
+// Adds a label, or counts it on the same one still young on that unit or prop (a busy store gaining Wood Log after Wood Log
+// used to stack a column of them up the screen)
+constexpr float TRADE_LABEL_MERGE = 1.2f;   // seconds of a label's life in which the same one is counted on it
+inline void addTradeLabel(std::vector<TradeLabel>& labels, const TradeLabel& add) {
+    for (TradeLabel& l : labels) {
+        if (l.unit == add.unit && l.red == add.red && l.text == add.text && l.age < TRADE_LABEL_MERGE) {
+            ++l.repeat;
+            l.age = 0.0f;
+            return;
+        }
+    }
+    labels.push_back(add);
+}
 
 // A puff at a spot: smoke (the Wandering Trader coming and going), a little dark smoke on something struck (a wall, door or Altar
 // taking damage: at most one a HIT_SMOKE_GAP real seconds on each), or a Bomb's blast (fire, sparks, then smoke)
