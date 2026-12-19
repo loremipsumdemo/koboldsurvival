@@ -188,15 +188,14 @@ RaidScreenLayout layoutRaidScreen(int W, int H, int kind) {
         for (int i = 0; i < 3; ++i) L.def[i] = Rect{ x + (float)i * (third + gap), y, third, rowH };
         y += rowH + skip;
         if (kind == (int)RaidKind::Timed) {
-            // Half a day, a day, two days, and a number of days of your own: less, the days, more
-            const float quarter = (leftW - 3.0f * gap) / 4.0f, small = std::min(rowH, quarter * 0.28f);
+            // Half a day, a day, two days; under them a number of days of your own: less, the days, more
             L.timeLabel = Rect{ x, y, leftW, labelH };
             y += labelH;
-            for (int i = 0; i < 3; ++i) L.time[i] = Rect{ x + (float)i * (quarter + gap), y, quarter, rowH };
-            const float dx = x + 3.0f * (quarter + gap);
-            L.daysLess = Rect{ dx, y, small, rowH };
-            L.days = Rect{ dx + small, y, quarter - 2.0f * small, rowH };
-            L.daysMore = Rect{ dx + quarter - small, y, small, rowH };
+            for (int i = 0; i < 3; ++i) L.time[i] = Rect{ x + (float)i * (third + gap), y, third, rowH };
+            y += rowH + gap;
+            L.daysLess = Rect{ x, y, rowH, rowH };
+            L.days = Rect{ x + rowH + gap, y, third, rowH };
+            L.daysMore = Rect{ L.days.x + third + gap, y, rowH, rowH };
             y += rowH + skip;
         }
         L.titans = Rect{ x, y, leftW, rowH };
