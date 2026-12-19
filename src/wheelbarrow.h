@@ -28,6 +28,19 @@ bool startPushing(World& w, ObjectId u, ObjectId barrow);
 void stopPushing(World& w, ObjectId u, bool logIt = false);
 // A fight: the attacker and the one attacked both let go
 void pushingAttacked(World& w, ObjectId attacker, ObjectId target);
+// A unit of yours that let go of its Wheelbarrow or Wagon in a fight takes it again once the fight is over: after RETAKE_CALM_SECONDS
+// with no attack order it walks back to it (if it is free and within RETAKE_REACH) and takes hold. Any order of yours (clearOrders), being
+// downed or carried, or the vehicle taken by someone else forgets it. The raider AI's own units fetch their Wagons themselves (raid.cpp).
+// Not saved.
+struct LetGoVehicle {
+    ObjectId barrow = NO_OBJECT;
+    float calm = 0.0f;
+    bool sent = false;
+};
+inline constexpr float RETAKE_CALM_SECONDS = 3.0f;
+inline constexpr float RETAKE_REACH = 10.0f;
+class Terrain;
+void vehicleRetakeSystem(World& w, Terrain& t, float dt);
 // Keeps each Wheelbarrow in front of its pusher (a pulled one behind), and lets go of it when they can't push it any more
 void wheelbarrowSystem(World& w);
 // How far ahead of whoever holds it a vehicle sits: below 0 is behind them, as a pulled one is

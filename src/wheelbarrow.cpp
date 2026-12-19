@@ -1,5 +1,7 @@
 #include "wheelbarrow.h"
 #include "systems_internal.h"
+#include "raid.h"
+#include <cmath>
 
 using namespace systems_detail;
 
@@ -50,9 +52,60 @@ void stopPushing(World& w, ObjectId u, bool logIt) {
     }
 }
 
+namespace {
+// Lets go for a fight; a unit of yours (not one of the raider AI's) will take it again once the fight is over
+void letGoToFight(World& w, ObjectId u) {
+    const ObjectId barrow = barrowOf(w, u);
+    if (barrow == NO_OBJECT) return;
+    stopPushing(w, u, true);
+    if (factionOf(w, u) == FACTION_PLAYER && !w.has<RaidUnit>(u) && w.has<Prop>(barrow)) w.add(u, LetGoVehicle{ barrow, 0.0f, false });
+}
+}
+
 void pushingAttacked(World& w, ObjectId attacker, ObjectId target) {
-    stopPushing(w, attacker, true);
-    stopPushing(w, target, true);
+    letGoToFight(w, attacker);
+    letGoToFight(w, target);
+}
+
+void vehicleRetakeSystem(World& w, Terrain& t, float dt) {
+    for (ObjectId u : w.view<LetGoVehicle, Transform>()) {
+        LetGoVehicle& lg = *w.get<LetGoVehicle>(u);
+        const Transform* bt = w.get<Transform>(lg.barrow);
+        const ObjectId holder = bt ? pusherOf(w, lg.barrow) : NO_OBJECT;
+        if (!bt || outCold(w, u) || w.has<Carried>(u) || barrowOf(w, u) != NO_OBJECT || (holder != NO_OBJECT && holder != u)) {
+            w.remove<LetGoVehicle>(u);
+            continue;
+        }
+        if (w.has<AttackOrder>(u)) {   // still fighting
+            lg.calm = 0.0f;
+            lg.sent = false;
+            continue;
+        }
+        if (hasPlayerOrder(w, u)) {   // given something else to do since (a walk of yours clears it: clearOrders)
+            w.remove<LetGoVehicle>(u);
+            continue;
+        }
+        lg.calm += dt;
+        if (lg.calm < RETAKE_CALM_SECONDS) continue;
+        const Transform* ut = w.get<Transform>(u);
+        const float d = std::hypot(bt->x - ut->x, bt->z - ut->z);
+        if (d > RETAKE_REACH) {
+            w.remove<LetGoVehicle>(u);
+            continue;
+        }
+        if (d <= 2.0f) {
+            w.remove<SoloMove>(u);
+            startPushing(w, u, lg.barrow);
+            w.remove<LetGoVehicle>(u);
+            continue;
+        }
+        if (!lg.sent) {
+            autoWalk(w, t, u, Vec2{ bt->x, bt->z }, 0);
+            lg.sent = true;
+        } else if (!walkingNow(w, u)) {
+            w.remove<LetGoVehicle>(u);   // the walk ended short of it
+        }
+    }
 }
 
 float vehicleOffset(World& w, ObjectId barrow) {
@@ -89,7 +142,8 @@ void wheelbarrowSystem(World& w) {
         const bool fighting = w.has<AttackOrder>(u) || (c && c->target != NO_OBJECT);
         if (!isWheelbarrow(w, barrow) || !w.has<Transform>(barrow) || w.has<Blueprint>(barrow) ||
             std::find(held.begin(), held.end(), barrow) != held.end() || fighting) {
-            stopPushing(w, u, fighting);
+            if (fighting && isWheelbarrow(w, barrow) && w.has<Transform>(barrow)) letGoToFight(w, u);
+            else stopPushing(w, u, fighting);
             continue;
         }
         // Hands it can't push with: out cold, carried or carrying, sitting or lying in something, aboard, climbing or upstairs

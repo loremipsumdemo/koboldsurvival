@@ -29,6 +29,7 @@
 #include "trap.h"
 #include "raid.h"
 #include "land_work.h"
+#include "wheelbarrow.h"
 
 namespace systems_detail {
 inline constexpr float UNIT_CLEARANCE = 0.2f;
@@ -81,6 +82,7 @@ inline void clearOrdersButFight(World& w, ObjectId u) {
 inline void clearOrders(World& w, ObjectId u) {
     clearOrdersButFight(w, u);
     w.remove<AttackOrder>(u);
+    w.remove<LetGoVehicle>(u);   // sent elsewhere: it does not go back for the Wagon it let go of in a fight (wheelbarrow.h)
 }
 
 // An order of yours that is not a walk, a prop or a carry. Add new order components here, in endPropTasks and in clearOrders.
