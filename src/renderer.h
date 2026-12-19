@@ -646,7 +646,7 @@ private:
         GLint viewProj = -1, eye = -1, seaY = -1, depthScale = -1, rockRgb = -1, rockSlope = -1, sunDir = -1;
         GLint voidCut = -1, groundTint = -1, tintAmount = -1, hole = -1;
         GLint sunLight = -1, ambient = -1, underwater = -1, fogColor = -1, fog = -1, tile = -1;
-        GLint tileShift = -1, tileSize = -1;
+        GLint tileShift = -1, tileSize = -1, patch = -1, region = -1;
         SurfaceUniforms common;
     };
     struct SeaShader {
@@ -669,6 +669,8 @@ private:
         double originX = 0.0, originZ = 0.0;
         float groundShift[2] = {}, waterShift[4] = {};
         float macro[3] = {};
+        float patch[3] = {};   // where the ground's patches of each kind fall (kGroundFS's uPatch)
+        float region[3] = {};  // and the wide regions that lean one way or the other (uRegion)
         float cloudShift[4] = {}, cloudScale[2] = {}, cloudHeight[2] = {}, cloudOpacity[2] = {};
         float cloudCover = 0.5f, cloudShadow = 0.0f;
         float sun[3] = { 0.0f, 1.0f, 0.0f };

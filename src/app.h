@@ -1222,7 +1222,7 @@ struct App : AppSession {
     bool menusHidden() const {
         if (screen != Screen::Playing) return false;
         if (capture.on) return !capture.menus;   // a picture run hides them, but for its one view that tests them
-        if (bench.on && bench.grass) return true;
+        if ((bench.on || bench.quit) && bench.grass) return true;   // its last view's picture is taken as it ends
         return debugRoom.active && debugRoom.hideMenus;
     }
     std::string blueprintText();

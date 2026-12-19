@@ -94,9 +94,11 @@ float cloudShade(vec2 p, float y) {
 )GLSL";
 
 const char* const kGroundFS = R"GLSL(
-uniform sampler2D uTile;
+uniform sampler2DArray uTile; // a layer for each kind of ground (GroundLayer in surface_tiles.h)
 uniform vec2 uTileShift;      // tiles in a plain grid: where the grid falls
 uniform float uTileSize;      // world units one tile covers
+uniform vec3 uPatch;          // the patches of each kind of ground: xy shift, z 1 / the size their noise repeats at
+uniform vec3 uRegion;         // the same for the wide regions: some lusher, some drier, some with few patches, some with many
 uniform float uSeaY;
 uniform float uDepthScale;
 uniform vec3 uRockRgb;
@@ -118,6 +120,11 @@ in float vDist;
 in vec2 vXZ;
 in vec3 vPos;
 out vec4 fragColor;
+
+// The kinds of ground from lushest to barest, as layers of uTile, and how each tints the grass color
+const float KIND_LAYER[4] = float[4](1.0, 0.0, 2.0, 3.0);
+const vec3 KIND_TINT[4] = vec3[4](vec3(0.88, 1.04, 0.88), vec3(1.0), vec3(1.09, 1.01, 0.80), vec3(0.95, 0.77, 0.86));
+
 void main() {
     // Over a void, ground far below sea level isn't there. Where it stops wanders up and down smoothly, like a broken-off
     // underside, and the last pixel is blended into what is behind so the edge doesn't stair-step.
@@ -164,17 +171,50 @@ void main() {
     // The tile's blades are grass: on other ground they are only a light grain.
     float grassy = smoothstep(-0.03, 0.0, vCol.g - vCol.r) * (1.0 - smoothstep(0.7, 0.85, vCol.b / max(vCol.g, 1e-3)));
     bumpBy *= mix(0.5, 1.0, grassy);
+    // Patches of different ground, as a map made of several kinds of tile: slow noise (two sizes, so they don't repeat, and a fine
+    // one for ragged edges) runs from lush grass through grass and dry grass to bare dirt. Wide regions much bigger than a patch
+    // lean the whole stretch lusher or drier and make its patches fewer and bigger or more and smaller, so far off the ground
+    // isn't an even scatter of the same blobs. Each spot is one kind, so the tile is
+    // read once; only near an edge between two kinds are both read, and the taller blades of either win, so the edge is grassy and
+    // ragged rather than a smooth fade. Ground that isn't grass stays plain grass's tile.
+    float kinds = 1.5;
+    if (uVaried == 1) {
+        vec4 region = texture(uNoise, vXZ * uRegion.z + uRegion.xy);
+        float patchNoise = texture(uNoise, vXZ * uPatch.z + uPatch.xy).r;
+        float fine = texture(uNoise, vXZ / 16.0 + vec2(0.13, 0.71)).a;
+        // Where patches are many, the small noise counts for more; where few, the big one
+        float many = smoothstep(0.3, 0.7, region.a);
+        float mixed = mix(0.7 * m.b + 0.2 * patchNoise, 0.3 * m.b + 0.6 * patchNoise, many) + 0.1 * fine;
+        float lean = (smoothstep(0.25, 0.75, region.g) - 0.5) * 2.6;
+        kinds = clamp((mixed - 0.5) * mix(7.0, 13.0, many) + 1.5 + lean, 0.0, 4.0);
+    }
+    kinds = mix(1.5, kinds, grassy);
+    float between = clamp(kinds - 0.5, 0.0, 2.999);
+    int kindA = int(between);
+    float edge = fract(between) - 0.5;
+    float toB = smoothstep(-0.04, 0.04, edge);
     if (aw.y > 0.02 && detailed) {
-        t = decodeTile(textureGrad(uTile, (vXZ + warp) / uTileSize + uTileShift, dx / uTileSize, dy / uTileSize), mat2(1.0));
+        vec2 uv = (vXZ + warp) / uTileSize + uTileShift;
+        vec2 gx = dx / uTileSize, gy = dy / uTileSize;
+        vec4 ta = textureGrad(uTile, vec3(uv, KIND_LAYER[kindA]), gx, gy);
+        vec4 raw = ta;
+        if (abs(edge) < 0.15) {
+            vec4 tb = textureGrad(uTile, vec3(uv, KIND_LAYER[kindA + 1]), gx, gy);
+            toB = clamp((edge + (tb.a - ta.a) * 0.3) / 0.03 + 0.5, 0.0, 1.0);
+            raw = mix(ta, tb, toB);
+        }
+        t = decodeTile(raw, mat2(1.0));
         t.xyw *= aw.y;
     }
+    vec3 kindTint = mix(KIND_TINT[kindA], KIND_TINT[kindA + 1], toB);
+    float dirt = kindA == 2 ? toB : 0.0;
     vec3 bump = vec3(t.x, 0.0, t.y);
     if (side > 0.02 && detailed) {
         // Facing along z: the tile laid on x and y. Facing along x: on z and y. Its tilt goes along the wall and up it.
         float vy = vPos.y / uTileSize;
-        vec4 tz = decodeTile(textureGrad(uTile, vec2((vXZ.x + warp.x) / uTileSize + uTileShift.x, vy),
+        vec4 tz = decodeTile(textureGrad(uTile, vec3((vXZ.x + warp.x) / uTileSize + uTileShift.x, vy, 0.0),
                                          vec2(dx.x, dYx) / uTileSize, vec2(dy.x, dYy) / uTileSize), mat2(1.0));
-        vec4 tx = decodeTile(textureGrad(uTile, vec2((vXZ.y + warp.y) / uTileSize + uTileShift.y, vy + 0.5),
+        vec4 tx = decodeTile(textureGrad(uTile, vec3((vXZ.y + warp.y) / uTileSize + uTileShift.y, vy + 0.5, 0.0),
                                          vec2(dx.y, dYx) / uTileSize, vec2(dy.y, dYy) / uTileSize), mat2(1.0));
         bump += vec3(tz.x, tz.y, 0.0) * aw.z + vec3(0.0, tx.y, tx.x) * aw.x;
         t.w += tz.w * aw.z + tx.w * aw.x;
@@ -200,10 +240,11 @@ void main() {
     vec3 base = mix(vCol, uRockRgb, rock);
     float grey = dot(vCol, vec3(0.333));
     base = mix(base, mix(grey * uGroundTint * 2.0, uRockRgb, rock), uTintAmount);
+    base *= mix(vec3(1.0), kindTint, grassy * (1.0 - rock));
     if (max(vCol.r, max(vCol.g, vCol.b)) <= 0.0) base = vec3(0.0);   // no ground (the void, a walled-in map's curtain): black, steep or not
     // Grass: the blades lighter and a little fresher green, the soil between them a little darker. Centred on the tile's middle height, so
     // the ground keeps the same brightness overall as the detail fades out with distance.
-    base *= 1.0 + grassy * grain * (1.0 - rock) * (t.w - 0.4) * vec3(0.45, 0.62, 0.38);
+    base *= 1.0 + grassy * grain * (1.0 - rock) * (t.w - 0.4) * mix(vec3(0.45, 0.62, 0.38), vec3(0.4, 0.36, 0.3), dirt);
     // Steep faces take more of the sky's light, so they read as rock rather than black. The moon lights what faces it, more
     // softly than the sun, and the fires near the camera light the ground round them.
     vec3 lit = base * shadeBy * mix(1.0, 0.85 + 0.3 * t.w, grain) *
@@ -442,6 +483,8 @@ constexpr float GROUND_DETAIL_END = 220.0f;   // where kGroundFS's grain reaches
 constexpr float WATER_EVEN_START = 600.0f, WATER_EVEN_END = 900.0f;
 constexpr float NO_BAND = 1.0e9f;
 constexpr double MACRO_SIZE = 173.0;      // the slow changes across the ground repeat this far apart
+constexpr double PATCH_SIZE = 97.0;       // the second noise the patches of each kind of ground come from repeats this far apart
+constexpr double REGION_SIZE = 1531.0;    // the wide regions that lean lusher or drier repeat this far apart
 constexpr double ORIGIN_STEP = 64.0;      // the point positions are measured from moves with the camera in steps this big
 // The two layers of cloud: how far each repeats, how high it floats, which way and how fast (world units a second) the
 // wind takes it, and how solid it is
@@ -463,6 +506,32 @@ GLuint makeSurfaceTexture(const std::vector<uint8_t>& pixels, int side) {
         glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(most, 4.0f));
     }
     glBindTexture(GL_TEXTURE_2D, 0);
+    return tex;
+}
+
+// The ground's tiles, one layer for each kind of ground: the map's own grass tile, then the others made from its seed
+GLuint makeGroundTexture(const std::vector<uint8_t>& grass, uint32_t seed) {
+    constexpr int S = SURFACE_TILE_SIZE;
+    GLuint tex = 0;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, S, S, GROUND_LAYERS, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, 0, S, S, 1, GL_RGBA, GL_UNSIGNED_BYTE, grass.data());
+    for (int layer = 1; layer < GROUND_LAYERS; ++layer) {
+        const std::vector<uint8_t> pixels = groundLayerPixels((GroundLayer)layer, seed);
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, layer, S, S, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+    }
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    if (GLEW_EXT_texture_filter_anisotropic) {
+        GLfloat most = 1.0f;
+        glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &most);
+        glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT, std::min(most, 4.0f));
+    }
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     return tex;
 }
 
@@ -542,6 +611,12 @@ void Renderer::updateSurfaceFrame(const Camera& cam, const SkyLight& sky) {
     F.macro[0] = wrapShift(ox, MACRO_SIZE);
     F.macro[1] = wrapShift(oz, MACRO_SIZE);
     F.macro[2] = (float)(1.0 / MACRO_SIZE);
+    F.patch[0] = wrapShift(ox, PATCH_SIZE);
+    F.patch[1] = wrapShift(oz, PATCH_SIZE);
+    F.patch[2] = (float)(1.0 / PATCH_SIZE);
+    F.region[0] = wrapShift(ox, REGION_SIZE);
+    F.region[1] = wrapShift(oz, REGION_SIZE);
+    F.region[2] = (float)(1.0 / REGION_SIZE);
 
     const double now = cloudClock_;
     for (int k = 0; k < 2; ++k) {
@@ -648,6 +723,8 @@ bool Renderer::initTerrainGl() {
     groundShader_.common.find(g);
     groundShader_.tileShift = glGetUniformLocation(g, "uTileShift");
     groundShader_.tileSize = glGetUniformLocation(g, "uTileSize");
+    groundShader_.patch = glGetUniformLocation(g, "uPatch");
+    groundShader_.region = glGetUniformLocation(g, "uRegion");
     groundShader_.viewProj = glGetUniformLocation(g, "uViewProj");
     groundShader_.eye = glGetUniformLocation(g, "uEye");
     groundShader_.seaY = glGetUniformLocation(g, "uSeaY");
@@ -755,7 +832,7 @@ void Renderer::releaseTerrainGl() {
 void Renderer::uploadSurfaceTiles(const Terrain& t) {
     glDeleteTextures(1, &groundTex_);
     glDeleteTextures(1, &seaTex_);
-    groundTex_ = makeSurfaceTexture(t.surface().ground, SURFACE_TILE_SIZE);
+    groundTex_ = makeGroundTexture(t.surface().ground, t.surface().seed);
     seaTex_ = makeSurfaceTexture(t.surface().water, SURFACE_TILE_SIZE);
     // The noise is the same for the same seed, so it is only made again for a new one
     if (!noiseTex_ || surfaceSeed_ != t.surface().seed) {
@@ -1031,8 +1108,10 @@ void Renderer::drawTerrain(const Terrain& t, const Camera& cam) {
     setSurfaceUniforms(groundShader_.common);
     glUniform2fv(groundShader_.tileShift, 1, frame.groundShift);
     glUniform1f(groundShader_.tileSize, (float)GROUND_TILE);
+    glUniform3fv(groundShader_.patch, 1, surfaceFrame_.patch);
+    glUniform3fv(groundShader_.region, 1, surfaceFrame_.region);
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, groundTex_);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, groundTex_);
     glUniform1i(groundShader_.tile, 0);
 
     // Over a void the ground's broken-off edge blends its last pixel into the sky behind it; everywhere else it's opaque

@@ -89,32 +89,63 @@ unsigned char encode(float v) {
 }
 }
 
+// How one kind of ground's tile is made: how many blades, how long and wide (pixels), how strongly the clumps decide where they
+// grow (a blade is kept when a random number is under keepBase + keepClump * the clump noise), how rough the soil under them
+// is, and how many pebbles lie in it
+struct GrassLook {
+    int blades;
+    float lengthMin, lengthRange, widthMin, widthRange;
+    float keepBase, keepClump;
+    float soil;
+    int pebbles;
+};
+constexpr GrassLook GRASS_LOOK{ 7600, 6.0f, 9.0f, 0.9f, 0.8f, 0.4f, 0.8f, 1.0f, 0 };
+constexpr GrassLook LUSH_LOOK{ 11000, 9.0f, 12.0f, 1.0f, 0.9f, 0.35f, 0.9f, 1.0f, 0 };
+constexpr GrassLook DRY_LOOK{ 4200, 5.0f, 6.0f, 0.8f, 0.6f, 0.2f, 0.9f, 1.3f, 60 };
+constexpr GrassLook DIRT_LOOK{ 700, 3.0f, 5.0f, 0.7f, 0.5f, 0.05f, 0.9f, 1.7f, 280 };
+
 // Grass: soft soil, then thousands of short tapered blades laid over it, thicker in clumps and thin in the gaps between them. Each
 // blade is a stroke from its root to its tip, lying any way round (it is seen from above), a little bent, highest along its middle
-// line and at its root. Everything wraps round the tile's edges, so the tile still repeats without a seam.
-std::vector<float> grassHeights(const SurfaceTileSpec& spec) {
+// line and at its root. Pebbles, if any, are round bumps in the soil under the blades. Everything wraps round the tile's edges, so
+// the tile still repeats without a seam.
+std::vector<float> grassHeights(uint32_t seed, const GrassLook& look) {
     const std::size_t count = static_cast<std::size_t>(TILE) * TILE;
     std::vector<float> h(count);
     for (int y = 0; y < TILE; ++y) {
         for (int x = 0; x < TILE; ++x) {
             const float u = static_cast<float>(x) / TILE, v = static_cast<float>(y) / TILE;
-            h[static_cast<std::size_t>(y) * TILE + x] = 0.18f * periodicNoise(u, v, 24, spec.seed + 7u) + 0.08f * periodicNoise(u, v, 64, spec.seed + 8u);
+            h[static_cast<std::size_t>(y) * TILE + x] = look.soil * (0.18f * periodicNoise(u, v, 24, seed + 7u) + 0.08f * periodicNoise(u, v, 64, seed + 8u));
         }
     }
-    uint32_t state = mixSeed(spec.seed ^ 0xA5A5u);
+    uint32_t state = mixSeed(seed ^ 0xA5A5u);
     auto next = [&]() {
         state = state * 1664525u + 1013904223u;
         return static_cast<float>((state >> 8) & 0xFFFFu) / 65536.0f;
     };
-    constexpr int BLADES = 7600;
-    for (int b = 0; b < BLADES; ++b) {
+    for (int p = 0; p < look.pebbles; ++p) {
+        const float rx = next() * TILE, ry = next() * TILE;
+        const float radius = 1.2f + next() * 2.6f;
+        const float tall = 0.25f + 0.25f * next();
+        const int reach = static_cast<int>(radius) + 1;
+        for (int oy = -reach; oy <= reach; ++oy) {
+            for (int ox = -reach; ox <= reach; ++ox) {
+                const float d2 = (static_cast<float>(ox * ox + oy * oy)) / (radius * radius);
+                if (d2 >= 1.0f) continue;
+                const int xx = ((static_cast<int>(std::floor(rx)) + ox) % TILE + TILE) % TILE;
+                const int yy = ((static_cast<int>(std::floor(ry)) + oy) % TILE + TILE) % TILE;
+                float& cell = h[static_cast<std::size_t>(yy) * TILE + xx];
+                cell = std::max(cell, tall + 0.2f * std::sqrt(1.0f - d2));
+            }
+        }
+    }
+    for (int b = 0; b < look.blades; ++b) {
         const float rx = next() * TILE, ry = next() * TILE;
         // Clumps: a blade is kept more often where the clump noise is high
-        const float clump = periodicNoise(rx / TILE, ry / TILE, 6, spec.seed + 3u) * 0.75f + periodicNoise(rx / TILE, ry / TILE, 14, spec.seed + 4u) * 0.25f;
-        if (next() > 0.4f + 0.8f * clump) continue;
+        const float clump = periodicNoise(rx / TILE, ry / TILE, 6, seed + 3u) * 0.75f + periodicNoise(rx / TILE, ry / TILE, 14, seed + 4u) * 0.25f;
+        if (next() > look.keepBase + look.keepClump * clump) continue;
         const float angle = next() * 6.2831853f;
-        const float length = 6.0f + next() * 9.0f;          // pixels: 0.2 to 0.45 of a tile
-        const float width = 0.9f + next() * 0.8f;
+        const float length = look.lengthMin + next() * look.lengthRange;
+        const float width = look.widthMin + next() * look.widthRange;
         const float bend = (next() - 0.5f) * 0.9f;
         const float tall = 0.55f + 0.45f * next();
         const float ca = std::cos(angle), sa = std::sin(angle);
@@ -140,8 +171,46 @@ std::vector<float> grassHeights(const SurfaceTileSpec& spec) {
     return h;
 }
 
+// A height field as tile pixels: the slope as a normal in red, green and blue, and the height (scaled to 0 to 1) in alpha
+std::vector<uint8_t> tilePixels(const std::vector<float>& height, float slope) {
+    float lo = 1e9f, hi = -1e9f;
+    for (const float s : height) {
+        lo = std::min(lo, s);
+        hi = std::max(hi, s);
+    }
+    const float range = std::max(hi - lo, 1e-5f);
+    auto at = [&](int x, int y) {
+        const int xx = (x + TILE) % TILE;
+        const int yy = (y + TILE) % TILE;
+        return (height[static_cast<std::size_t>(yy) * TILE + xx] - lo) / range;
+    };
+    std::vector<uint8_t> pixels(height.size() * 4);
+    for (int y = 0; y < TILE; ++y) {
+        for (int x = 0; x < TILE; ++x) {
+            const float dx = (at(x + 1, y) - at(x - 1, y)) * slope;
+            const float dy = (at(x, y + 1) - at(x, y - 1)) * slope;
+            const float len = std::sqrt(dx * dx + dy * dy + 1.0f);
+            uint8_t* p = &pixels[(static_cast<std::size_t>(y) * TILE + x) * 4];
+            p[0] = encode(-dx / len);
+            p[1] = encode(-dy / len);
+            p[2] = encode(1.0f / len);
+            p[3] = static_cast<uint8_t>(std::lround(at(x, y) * 255.0f));
+        }
+    }
+    return pixels;
+}
+
+// Blades have steep sides a pixel or two wide: their slopes are taken more gently than the soft noise's
+constexpr float GRASS_SLOPE = SLOPE_SCALE * 0.22f;
+
+std::vector<uint8_t> groundLayerPixels(GroundLayer layer, uint32_t seed) {
+    const GrassLook& look = layer == GroundLush ? LUSH_LOOK : layer == GroundDry ? DRY_LOOK : layer == GroundDirt ? DIRT_LOOK : GRASS_LOOK;
+    return tilePixels(grassHeights(mixSeed(seed ^ (0x51ED27u * static_cast<uint32_t>(layer + 1))), look), GRASS_SLOPE);
+}
+
 std::vector<uint8_t> surfaceTilePixels(const SurfaceTileSpec& spec) {
     const std::size_t count = static_cast<std::size_t>(TILE) * TILE;
+    if (spec.grass) return tilePixels(grassHeights(spec.seed, GRASS_LOOK), GRASS_SLOPE);
 
     const bool ridged = spec.ridged;
     auto octave = [ridged](float u, float v, int period, uint32_t s) {
@@ -152,14 +221,7 @@ std::vector<uint8_t> surfaceTilePixels(const SurfaceTileSpec& spec) {
     std::vector<float> height(count);
     float lo = 1e9f;
     float hi = -1e9f;
-    if (spec.grass) {
-        height = grassHeights(spec);
-        for (const float s : height) {
-            lo = std::min(lo, s);
-            hi = std::max(hi, s);
-        }
-    }
-    for (int y = 0; y < TILE && !spec.grass; ++y) {
+    for (int y = 0; y < TILE; ++y) {
         for (int x = 0; x < TILE; ++x) {
             const float u = static_cast<float>(x) / TILE;
             const float v = static_cast<float>(y) / TILE;
@@ -184,10 +246,8 @@ std::vector<uint8_t> surfaceTilePixels(const SurfaceTileSpec& spec) {
     std::vector<uint8_t> pixels(count * 4);
     for (int y = 0; y < TILE; ++y) {
         for (int x = 0; x < TILE; ++x) {
-            // Blades have steep sides a pixel or two wide: their slopes are taken more gently than the soft noise's
-            const float slope = spec.grass ? SLOPE_SCALE * 0.22f : SLOPE_SCALE;
-            const float dx = (at(x + 1, y) - at(x - 1, y)) * slope;
-            const float dy = (at(x, y + 1) - at(x, y - 1)) * slope;
+            const float dx = (at(x + 1, y) - at(x - 1, y)) * SLOPE_SCALE;
+            const float dy = (at(x, y + 1) - at(x, y - 1)) * SLOPE_SCALE;
             const float len = std::sqrt(dx * dx + dy * dy + 1.0f);
 
             uint8_t* p = &pixels[(static_cast<std::size_t>(y) * TILE + x) * 4];
