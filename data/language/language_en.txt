@@ -2688,9 +2688,9 @@ STORY_1_FAIL_DARK	Night fell before the scout was brought in.
 STORY_1_FAIL_SCOUT	The Verdant scout did not survive.
 STORY_1_START_CALL	{0}, one of yours lies past our stream. We will bring them in.
 STORY_1_START_RESPONSE	Bless you, {0}. Garnet left them there to bleed. Please hurry.
-STORY_1_LOGS_CALL	The wood is in, {0}. A bed is next; a scout should not wake on the ground.
+STORY_1_LOGS_CALL	The <h>Wood Logs</h> are in, {0}. A <h>Bed</h> is next; a scout should not wake on the ground.
 STORY_1_LOGS_RESPONSE	You think of everything, {0}. I will not forget it.
-STORY_1_BED_CALL	The bed is ready, {0}? Then the ford is shallow at the sand. Bring them home.
+STORY_1_BED_CALL	The <h>Bed</h> is ready, {0}? Then cross at the sandy <h>ford</h>, where it is shallow, and bring them home.
 STORY_1_BED_RESPONSE	We are crossing now, {0}.
 STORY_1_WIN_CALL	So, {0} shelters what Garnet hunts. I saw. I will remember.
 STORY_1_WIN_RESPONSE	Remember it well, {0}. I keep every kindness, and every cruelty too.
@@ -2707,11 +2707,11 @@ STORY_2_START_CALL	{0}, you let Jade hide your scout. Hiding is a debt. I have c
 STORY_2_START_RESPONSE	We hid no one, {0}. We were saved. You would not know the difference.
 STORY_2_GUARDS_CALL	You were warned what kindness costs, {0}. You made Verdant pay it instead.
 STORY_2_GUARDS_RESPONSE	Kindness is cheap, {0}. I only charge for it.
-STORY_2_BLADES_CALL	Your blades are mine now, {0}. Grow better ones.
+STORY_2_BLADES_CALL	Your <h>Daggers</h> are mine now, {0}. Grow better ones.
 STORY_2_BLADES_RESPONSE	Take them, {0}. We will grow more than blades.
-STORY_2_WIN_CALL	I saw your band cross the river, {0}. It passed very close to my wall.
+STORY_2_WIN_CALL	I saw your band cross the <h>Greywater</h>, {0}. It passed very close to my wall.
 STORY_2_WIN_RESPONSE	Did it, {0}? Then you know which wall is next.
-STORY_2_FAIL_CALL	Go home, {0}. The river remembers who crossed it.
+STORY_2_FAIL_CALL	Go home, {0}. The <h>Greywater</h> remembers who crossed it.
 STORY_2_FAIL_RESPONSE	So do I, {0}. I will be back.
 STORY_3_TITLE	The Wall Holds
 STORY_3_BRIEF	Briar Hollow has one wide gap in its cliff wall, and Garnet's raiders are coming up the east road to it. Maelis Briar has a morning to get ready: build two Guard Posts at the gap, then down both waves of raiders, and hold the hollow until the eleventh hour.
@@ -2723,12 +2723,12 @@ STORY_3_FAIL_DARK	The raid dragged on into the night.
 STORY_3_START_CALL	Your wall has a hole in it, {0}. I watched my band walk past it.
 STORY_3_START_RESPONSE	A gap is not a hole, {0}. It is a door, and I choose who walks through.
 STORY_3_POSTS_CALL	Garnet took four blades from us, {0}. Do not let them take more from you.
-STORY_3_POSTS_RESPONSE	They will find posts at the gap, {0}, and someone awake at each one.
+STORY_3_POSTS_RESPONSE	They will find <h>Guard Posts</h> at the gap, {0}, and someone awake at each one.
 STORY_3_WAVE_CALL	Here we come, {0}. Open your door.
 STORY_3_WAVE_RESPONSE	It is open, {0}. Mind the step.
 STORY_3_RAID_CALL	Your raiders are lying in my gap, {0}. Come and fetch them.
 STORY_3_RAID_RESPONSE	Keep them, {0}. I have more, and you have only one wall.
-STORY_3_WIN_CALL	The hollow held, {0}. Verdant will not forget who stood up to Garnet.
+STORY_3_WIN_CALL	<h>Briar Hollow</h> held, {0}. Verdant will not forget who stood up to Garnet.
 STORY_3_WIN_RESPONSE	Remember it later, {0}, when Garnet comes for you again.
 STORY_3_FAIL_CALL	A door is a door, {0}. Thank you for opening it.
 STORY_3_FAIL_RESPONSE	It will shut again, {0}. On your fingers.
@@ -2741,15 +2741,15 @@ STORY_4_GOAL_CAGED	Put the captain in your Prisoner Cage
 STORY_4_FAIL_LOST	Too many of Jade fell on the moor.
 STORY_4_FAIL_DEAD	The captain died. There is no one left to answer.
 STORY_4_FAIL_DARK	Night fell on the moor before the captain was caged.
-STORY_4_START_CALL	We have each been raided, {0}. Will you stand at the stones and talk?
-STORY_4_START_RESPONSE	I am already there, {0}. Walk quickly; the moor has ears.
+STORY_4_START_CALL	We have each been raided, {0}. Will you meet at the <h>standing stones</h> and talk?
+STORY_4_START_RESPONSE	I am already there, {0}. Walk quickly; the <h>Grey Moor</h> has ears.
 STORY_4_TALK_CALL	Thicket will not fight Garnet for you, {0}. But we will not stand in your way.
 STORY_4_TALK_RESPONSE	That is all I ask, {0}. Watch the east.
 STORY_4_DOWN_CALL	So Jade has teeth after all, {0}. What now?
 STORY_4_DOWN_RESPONSE	Now you come with us, {0}, and you answer for the fen, the ford and the hollow.
-STORY_4_WIN_CALL	The captain is caged, {0}. I never thought a scout would cost Garnet so much.
+STORY_4_WIN_CALL	The captain is in the <h>Prisoner Cage</h>, {0}. I never thought one scout would cost Garnet so much.
 STORY_4_WIN_RESPONSE	It was never the scout, {0}. It was everyone who would not leave one behind.
-STORY_4_FAIL_CALL	Talk all you like, {0}. The moor belongs to whoever walks off it.
+STORY_4_FAIL_CALL	Talk all you like, {0}. The <h>Grey Moor</h> belongs to whoever walks off it.
 STORY_4_FAIL_RESPONSE	Then I will walk back on, {0}.
 STORY_5_TITLE	Ash and Horn
 STORY_5_BRIEF	The dry season has come early to Redwall Canyon, and the only spring at its head is held by a wolf pack. Ember has bows but no arrows: build an Ammo Bench, make 20 Wood Arrows, follow the wash up the canyon, bring down the 4 wolves, and bring 3 of yours to the spring.
@@ -2759,9 +2759,9 @@ STORY_5_GOAL_WOLVES	Bring down the 4 wolves at the spring
 STORY_5_GOAL_SPRING	Bring 3 units to the spring
 STORY_5_FAIL_LOST	The pack was too strong. Ember falls back to the canyon mouth.
 STORY_5_FAIL_DARK	Night in the canyon belongs to the wolves.
-STORY_5_START_CALL	The spring is held by wolves, {0}, and we have no arrowheads left. Will you sell?
+STORY_5_START_CALL	Wolves hold the spring in <h>Redwall Canyon</h>, {0}, and we are out of arrows. Will you sell?
 STORY_5_START_RESPONSE	Not this season, {0}. Cut your own shafts; the canyon has wood enough.
-STORY_5_ARROWS_CALL	Twenty arrows from bare wood, {0}? You may yet put us out of business.
+STORY_5_ARROWS_CALL	Twenty <h>Wood Arrows</h> from bare wood, {0}? You may yet put us out of business.
 STORY_5_ARROWS_RESPONSE	Then sell us something better next season, {0}.
 STORY_5_WOLVES_CALL	The pack is gone, {0}. The spring is ours again.
 STORY_5_WOLVES_RESPONSE	Water is worth more than arrows, {0}. Remember who told you to make your own.
@@ -2778,8 +2778,8 @@ STORY_6_GOAL_ELDER	Carry the elder to the Bedroll
 STORY_6_FAIL_DEAD	The elder did not survive the pass.
 STORY_6_FAIL_LOST	The bears were too much for the caravan.
 STORY_6_FAIL_DARK	Night came to the pass before the elder was warm.
-STORY_6_START_CALL	Our elder is down in the snow, {0}. What keeps a body alive in this cold?
-STORY_6_START_RESPONSE	A fire, a bed and someone to carry them, {0}. In that order, and quickly.
+STORY_6_START_CALL	Our elder is down in the snow on <h>Whiteveil Pass</h>, {0}. What keeps a body alive in this cold?
+STORY_6_START_RESPONSE	A <h>Campfire</h>, a <h>Bedroll</h> and someone to carry the elder to them, {0}. In that order, and quickly.
 STORY_6_BEARS_CALL	The pass is clear, {0}. Keep your spring warm for us.
 STORY_6_BEARS_RESPONSE	It does not freeze, {0}. Bring your elder down alive and drink.
 STORY_6_BEDROLL_CALL	Good. Now lift gently, {0}, and keep the fire fed.
@@ -2795,9 +2795,9 @@ STORY_7_GOAL_BANDITS	Down the 3 Umber bandits
 STORY_7_GOAL_HOME	Bring 3 units home with the herbs
 STORY_7_FAIL_LOST	The bandits took the road, and the herbs with it.
 STORY_7_FAIL_DARK	The healers did not make it home before dark.
-STORY_7_START_CALL	We need herbs, {0}, and we have gold. Is your waystation open?
+STORY_7_START_CALL	We need <h>Healing Herbs</h>, {0}, and we have gold. Is your waystation open?
 STORY_7_START_RESPONSE	Always open to gold, {0}. Herbs are dear this spring; bring plenty.
-STORY_7_HERBS_CALL	A fair price, {0}, or near enough. Keep to the road going home.
+STORY_7_HERBS_CALL	A fair price, {0}, or near enough. Keep to the <h>Amber Road</h> going home.
 STORY_7_HERBS_RESPONSE	Why the road, {0}? What is on the ridge?
 STORY_7_AMBUSH_CALL	Healers with full packs, {0}. Leave the herbs on the road and walk on.
 STORY_7_AMBUSH_RESPONSE	We heal anyone who asks, {0}. We will heal you too, afterwards.
@@ -2815,15 +2815,15 @@ STORY_8_GOAL_IRON	Take the 8 Iron Ingots from the ship's hold
 STORY_8_GOAL_HOME	Bring 3 divers home
 STORY_8_FAIL_LOST	Too many divers fell on the Shoals.
 STORY_8_FAIL_TIDE	The tide came in over the sandbars.
-STORY_8_START_CALL	That was our cargo on the Shoals, {0}. We will pay a tenth of it for its return.
+STORY_8_START_CALL	That was our cargo on the <h>Shoals</h>, {0}. We will pay a tenth of it for its return.
 STORY_8_START_RESPONSE	A tenth of a wreck is a tenth of nothing, {0}. The sea pays a third.
-STORY_8_COINS_CALL	We have your coins, {0}. The iron is still out there, under the snakes.
+STORY_8_COINS_CALL	We have your coins, {0}. The <h>Iron Ingots</h> are still out there, under the snakes.
 STORY_8_COINS_RESPONSE	A third, then, {0}. Just bring it all in.
 STORY_8_IRON_CALL	Is that the iron? Every ingot, {0}?
 STORY_8_IRON_RESPONSE	Every one, {0}. We count better than the sea does.
 STORY_8_WIN_CALL	Two thirds of a cargo is more than we had this morning, {0}. Thank you.
 STORY_8_WIN_RESPONSE	The sea roads are ours to keep, {0}. Ship with us next time.
-STORY_8_FAIL_CALL	The sea keeps what it takes, {0}. So it seems, do you.
+STORY_8_FAIL_CALL	The sea keeps what it takes, {0}. So, it seems, do you.
 STORY_8_FAIL_RESPONSE	We will dive again at the next low tide, {0}.
 STORY_9_TITLE	Triage
 STORY_9_BRIEF	Umber's raiders fell on Solar's trade column at Ashford in the night and left four of its people lying in the meadow. Dawn owes Solar for the winter pass. Light a Campfire at the meadow's edge, lay four Bedrolls by it, and carry each of the wounded in before they bleed out, or before the wolves that follow every battle find them.
@@ -2833,13 +2833,13 @@ STORY_9_GOAL_WOUNDED	Carry the 4 wounded to the Bedrolls
 STORY_9_FAIL_DEAD	One of the wounded died in the meadow.
 STORY_9_FAIL_LOST	Too many healers fell.
 STORY_9_FAIL_DARK	Night fell with the wounded still in the field.
-STORY_9_START_CALL	We see your people in the meadow, {0}. We are coming for them.
+STORY_9_START_CALL	We see your people in the meadow at <h>Ashford</h>, {0}. We are coming for them.
 STORY_9_START_RESPONSE	Hurry, {0}. They were alive at dawn.
-STORY_9_BEDS_CALL	Four beds by a fire. You came ready, {0}.
+STORY_9_BEDS_CALL	Four <h>Bedrolls</h> by a <h>Campfire</h>. You came ready, {0}.
 STORY_9_BEDS_RESPONSE	We always come ready, {0}. It is the only way we know.
 STORY_9_WOLVES_CALL	Wolves on the river bank, {0}. Keep your heads down; we are nearly done.
 STORY_9_WOLVES_RESPONSE	We are in no state to do otherwise, {0}.
-STORY_9_WIN_CALL	All four alive, {0}. Solar will not forget Ashford, or who came for us.
+STORY_9_WIN_CALL	All four alive, {0}. Solar will not forget <h>Ashford</h>, or who came for us.
 STORY_9_WIN_RESPONSE	Then remember Umber too, {0}. Someone has to answer for this.
 STORY_9_FAIL_CALL	Healers on a battlefield, {0}? Brave, or slow.
 STORY_9_FAIL_RESPONSE	We will be both next time, {0}, and you will need us.
@@ -2851,10 +2851,10 @@ STORY_10_GOAL_CAGE	Shut the warlord in the Prisoner Cage
 STORY_10_FAIL_LOST	Too many of Verdant fell on the road up.
 STORY_10_FAIL_DEAD	The warlord died. Garnet will call it murder, and the raids will go on.
 STORY_10_FAIL_DARK	Night fell on the badlands with Garnet's Hold still standing.
-STORY_10_START_CALL	You took our scout's blades at the ford, {0}. We have come for the rest of the debt.
-STORY_10_START_RESPONSE	Come up, then, {0}. There is only one road, and we are at the top of it.
-STORY_10_TALK_CALL	Thicket held its wall alone, {0}. Today it will stand witness to your prisoner.
-STORY_10_TALK_RESPONSE	That is more than enough, {0}. Keep the cage shut.
+STORY_10_START_CALL	You took our guards' blades at the <h>Greywater</h>, {0}. We have come for the rest of the debt.
+STORY_10_START_RESPONSE	Come up, then, {0}. There is one road to <h>Garnet's Hold</h>, and we are at the top of it.
+STORY_10_TALK_CALL	Thicket held its wall alone, {0}. Today it stands witness at the <h>watchtower</h>.
+STORY_10_TALK_RESPONSE	That is more than enough, {0}. Keep the <h>Prisoner Cage</h> shut.
 STORY_10_HOLD_CALL	Enough. Garnet yields, {0}.
 STORY_10_HOLD_RESPONSE	Then walk down with us, {0}, and answer for all of it.
 STORY_10_WIN_CALL	A Verdant scout, a Jade herbalist, and now Garnet in a cage, {0}. Who would have guessed?

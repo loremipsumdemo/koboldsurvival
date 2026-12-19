@@ -2688,9 +2688,9 @@ STORY_1_FAIL_DARK	斥候还没被带回来，夜幕就降临了。
 STORY_1_FAIL_SCOUT	翠绿斥候没能活下来。
 STORY_1_START_CALL	{0}，你们的一个人倒在我们的溪流对岸。我们会把他带回来。
 STORY_1_START_RESPONSE	愿你平安，{0}。石榴红把他丢在那里流血。请快些。
-STORY_1_LOGS_CALL	木材够了，{0}。接下来造床，斥候不该在地上醒来。
+STORY_1_LOGS_CALL	<h>原木</h>够了，{0}。接下来造<h>床</h>，斥候不该在地上醒来。
 STORY_1_LOGS_RESPONSE	你想得真周到，{0}。我不会忘记的。
-STORY_1_BED_CALL	床准备好了吗，{0}？浅滩那里水不深。带他回家吧。
+STORY_1_BED_CALL	<h>床</h>准备好了吗，{0}？沙边的<h>浅滩</h>水不深。带他回家吧。
 STORY_1_BED_RESPONSE	我们这就过河，{0}。
 STORY_1_WIN_CALL	原来{0}会收留石榴红猎杀的人。我看见了，我会记住的。
 STORY_1_WIN_RESPONSE	好好记住，{0}。我记得每一份善意，也记得每一次残忍。
@@ -2707,11 +2707,11 @@ STORY_2_START_CALL	{0}，你让翡翠藏起你的斥候。藏身就是欠债，�
 STORY_2_START_RESPONSE	我们没有藏谁，{0}。我们是被救了。你分不清这两者的区别。
 STORY_2_GUARDS_CALL	你早就知道善意的代价，{0}。你却让翠绿替你付了。
 STORY_2_GUARDS_RESPONSE	善意很便宜，{0}。我只是给它标了价。
-STORY_2_BLADES_CALL	你们的刀刃现在归我了，{0}。去锻造更好的吧。
+STORY_2_BLADES_CALL	你们的<h>匕首</h>现在归我了，{0}。去锻造更好的吧。
 STORY_2_BLADES_RESPONSE	拿去吧，{0}。我们会长出比刀刃更多的东西。
-STORY_2_WIN_CALL	我看见你的队伍过河了，{0}。离我的城墙可真近。
+STORY_2_WIN_CALL	我看见你的队伍渡过了<h>灰水河</h>，{0}。离我的城墙可真近。
 STORY_2_WIN_RESPONSE	是吗，{0}？那你该知道下一堵墙是谁的了。
-STORY_2_FAIL_CALL	回家吧，{0}。河流记得谁曾渡过它。
+STORY_2_FAIL_CALL	回家吧，{0}。<h>灰水河</h>记得谁曾渡过它。
 STORY_2_FAIL_RESPONSE	我也记得，{0}。我还会回来的。
 STORY_3_TITLE	城墙屹立
 STORY_3_BRIEF	荆棘谷的悬崖城墙上只有一道宽阔的缺口，而石榴红的突袭者正沿着东路向它逼近。梅莉丝·荆棘只有一个上午来准备：在缺口处建造两座岗哨，然后击倒两波突袭者，坚守山谷直到十一点。
@@ -2723,12 +2723,12 @@ STORY_3_FAIL_DARK	这场突袭一直拖到了夜里。
 STORY_3_START_CALL	你的城墙上有个洞，{0}。我看着我的队伍从它旁边走过。
 STORY_3_START_RESPONSE	缺口不是洞，{0}。它是一扇门，由我决定谁能走过。
 STORY_3_POSTS_CALL	石榴红从我们这里夺走了四把刀，{0}。别让他们再从你那里夺走更多。
-STORY_3_POSTS_RESPONSE	他们会在缺口处看到岗哨，{0}，每一座都有人醒着守望。
+STORY_3_POSTS_RESPONSE	他们会在缺口处看到<h>岗哨</h>，{0}，每一座都有人醒着守望。
 STORY_3_WAVE_CALL	我们来了，{0}。打开你的门吧。
 STORY_3_WAVE_RESPONSE	门开着呢，{0}。小心脚下。
 STORY_3_RAID_CALL	你的突袭者正躺在我的缺口里，{0}。来把他们领回去吧。
 STORY_3_RAID_RESPONSE	留着吧，{0}。我还有更多人，而你只有一堵墙。
-STORY_3_WIN_CALL	山谷守住了，{0}。翠绿不会忘记是谁站出来对抗石榴红。
+STORY_3_WIN_CALL	<h>荆棘谷</h>守住了，{0}。翠绿不会忘记是谁站出来对抗石榴红。
 STORY_3_WIN_RESPONSE	以后也要记得，{0}，等石榴红再来找你的时候。
 STORY_3_FAIL_CALL	门就是门，{0}。谢谢你为我打开。
 STORY_3_FAIL_RESPONSE	它还会再关上的，{0}。正好夹住你的手指。
@@ -2741,15 +2741,15 @@ STORY_4_GOAL_CAGED	把队长关进你的囚笼
 STORY_4_FAIL_LOST	太多翡翠的人倒在了荒原上。
 STORY_4_FAIL_DEAD	队长死了。没有人能再为此负责了。
 STORY_4_FAIL_DARK	队长还没被关进笼子，荒原就入夜了。
-STORY_4_START_CALL	我们都遭过突袭，{0}。你愿意站到立石阵来谈一谈吗？
-STORY_4_START_RESPONSE	我已经在那儿了，{0}。走快些，荒原上到处是耳朵。
+STORY_4_START_CALL	我们都遭过突袭，{0}。你愿意到<h>立石阵</h>来谈一谈吗？
+STORY_4_START_RESPONSE	我已经在那儿了，{0}。走快些，<h>灰色荒原</h>上到处是耳朵。
 STORY_4_TALK_CALL	荆棘不会替你去打石榴红，{0}。但我们也不会挡你的路。
 STORY_4_TALK_RESPONSE	我只求这么多，{0}。看着东边吧。
 STORY_4_DOWN_CALL	原来翡翠也有獠牙啊，{0}。接下来呢？
 STORY_4_DOWN_RESPONSE	现在你跟我们走，{0}，为沼泽、浅滩和山谷的事负责。
-STORY_4_WIN_CALL	队长被关起来了，{0}。我从没想过一名斥候会让石榴红付出这么大的代价。
+STORY_4_WIN_CALL	队长被关进<h>囚笼</h>了，{0}。我从没想过一名斥候会让石榴红付出这么大的代价。
 STORY_4_WIN_RESPONSE	从来不是那名斥候的缘故，{0}。是每一个不愿丢下同伴的人。
-STORY_4_FAIL_CALL	随你怎么谈，{0}。荒原属于能走出去的人。
+STORY_4_FAIL_CALL	随你怎么谈，{0}。<h>灰色荒原</h>属于能走出去的人。
 STORY_4_FAIL_RESPONSE	那我就再走回来，{0}。
 STORY_5_TITLE	灰烬与兽角
 STORY_5_BRIEF	旱季提早来到了红墙峡谷，峡谷尽头唯一的泉水被一群狼占据着。余烬有弓却没有箭：建造一座弹药工作台，制作 20 支木箭，沿着干河床上行，打倒 4 头狼，并带 3 名族人到达泉边。
@@ -2759,9 +2759,9 @@ STORY_5_GOAL_WOLVES	打倒泉边的 4 头狼
 STORY_5_GOAL_SPRING	带 3 名族人到达泉边
 STORY_5_FAIL_LOST	狼群太强了。余烬退回了峡谷口。
 STORY_5_FAIL_DARK	峡谷的夜晚属于狼群。
-STORY_5_START_CALL	泉水被狼占了，{0}，我们的箭头也用完了。你肯卖吗？
+STORY_5_START_CALL	<h>红墙峡谷</h>的泉水被狼占了，{0}，我们的箭也用完了。你肯卖吗？
 STORY_5_START_RESPONSE	这一季不行，{0}。自己削箭杆吧，峡谷里的木头够用。
-STORY_5_ARROWS_CALL	光用木头就做出了二十支箭，{0}？你们迟早会抢了我们的生意。
+STORY_5_ARROWS_CALL	光用木头就做出了二十支<h>木箭</h>，{0}？你们迟早会抢了我们的生意。
 STORY_5_ARROWS_RESPONSE	那下一季就卖点更好的给我们吧，{0}。
 STORY_5_WOLVES_CALL	狼群没了，{0}。泉水又是我们的了。
 STORY_5_WOLVES_RESPONSE	水比箭更值钱，{0}。别忘了是谁让你们自己动手的。
@@ -2778,8 +2778,8 @@ STORY_6_GOAL_ELDER	把长老抬到铺盖卷上
 STORY_6_FAIL_DEAD	长老没能熬过这座山口。
 STORY_6_FAIL_LOST	熊对商队来说太强了。
 STORY_6_FAIL_DARK	长老还没暖和过来，山口就已入夜。
-STORY_6_START_CALL	我们的长老倒在雪里了，{0}。在这样的寒冷里，什么能让人活下去？
-STORY_6_START_RESPONSE	一堆火、一张床和一个能抬他过去的人，{0}。按这个顺序，而且要快。
+STORY_6_START_CALL	我们的长老倒在<h>白纱山口</h>的雪里了，{0}。在这样的寒冷里，什么能让人活下去？
+STORY_6_START_RESPONSE	一堆<h>营火</h>、一张<h>铺盖卷</h>和一个能把长老抬过去的人，{0}。按这个顺序，而且要快。
 STORY_6_BEARS_CALL	山口清理干净了，{0}。替我们把泉水留着吧。
 STORY_6_BEARS_RESPONSE	泉水不会结冰的，{0}。把你们的长老活着带下来，一起喝吧。
 STORY_6_BEDROLL_CALL	很好。现在轻轻抬起来，{0}，别让火熄了。
@@ -2795,9 +2795,9 @@ STORY_7_GOAL_BANDITS	击倒 3 名赭土强盗
 STORY_7_GOAL_HOME	带着草药让 3 名族人回家
 STORY_7_FAIL_LOST	强盗占领了道路，草药也被抢走了。
 STORY_7_FAIL_DARK	医者们没能在天黑前回到家。
-STORY_7_START_CALL	我们需要草药，{0}，我们也有金子。你的驿站开着吗？
+STORY_7_START_CALL	我们需要<h>疗伤草药</h>，{0}，我们也有金子。你的驿站开着吗？
 STORY_7_START_RESPONSE	对金子永远开放，{0}。今年春天草药很贵，多带些来。
-STORY_7_HERBS_CALL	价钱公道，{0}，差不多吧。回家路上别离开大路。
+STORY_7_HERBS_CALL	价钱公道，{0}，差不多吧。回家路上别离开<h>琥珀之路</h>。
 STORY_7_HERBS_RESPONSE	为什么要走大路，{0}？山脊上有什么？
 STORY_7_AMBUSH_CALL	背着满包东西的医者啊，{0}。把草药留在路上，接着走吧。
 STORY_7_AMBUSH_RESPONSE	谁来求我们都会医治，{0}。事后我们也会给你们治伤的。
@@ -2815,9 +2815,9 @@ STORY_8_GOAL_IRON	从船舱中取回 8 块铁锭
 STORY_8_GOAL_HOME	带 3 名潜水者回家
 STORY_8_FAIL_LOST	倒在浅滩上的潜水者太多了。
 STORY_8_FAIL_TIDE	潮水漫过了沙洲。
-STORY_8_START_CALL	浅滩上的是我们的货物，{0}。归还的话，我们付一成作为报酬。
+STORY_8_START_CALL	<h>浅滩</h>上的是我们的货物，{0}。归还的话，我们付一成作为报酬。
 STORY_8_START_RESPONSE	残骸的一成就是什么都没有，{0}。大海的规矩是三成。
-STORY_8_COINS_CALL	你的金币在我们手上，{0}。铁锭还在那边，压在蛇窝底下。
+STORY_8_COINS_CALL	你的金币在我们手上，{0}。<h>铁锭</h>还在那边，压在蛇窝底下。
 STORY_8_COINS_RESPONSE	那就三成吧，{0}。只要全部带回来。
 STORY_8_IRON_CALL	那是铁锭吗？一块不少吧，{0}？
 STORY_8_IRON_RESPONSE	一块不少，{0}。我们比大海会数数。
@@ -2833,13 +2833,13 @@ STORY_9_GOAL_WOUNDED	把 4 名伤员抬到铺盖卷上
 STORY_9_FAIL_DEAD	有一名伤员死在了草地上。
 STORY_9_FAIL_LOST	倒下的医者太多了。
 STORY_9_FAIL_DARK	夜幕降临时，伤员还躺在田野里。
-STORY_9_START_CALL	我们看到你们的人倒在草地上了，{0}。我们这就去接他们。
+STORY_9_START_CALL	我们看到你们的人倒在<h>灰浅滩</h>的草地上了，{0}。我们这就去接他们。
 STORY_9_START_RESPONSE	快些，{0}。天亮时他们还活着。
-STORY_9_BEDS_CALL	火边四张铺。你们是有备而来的，{0}。
+STORY_9_BEDS_CALL	<h>营火</h>边四个<h>铺盖卷</h>。你们是有备而来的，{0}。
 STORY_9_BEDS_RESPONSE	我们总是有备而来，{0}。我们只懂这一种方式。
 STORY_9_WOLVES_CALL	河岸上有狼，{0}。低下头别动，我们快好了。
 STORY_9_WOLVES_RESPONSE	我们现在这个样子，也只能这样了，{0}。
-STORY_9_WIN_CALL	四个人都活着，{0}。太阳不会忘记灰浅滩，也不会忘记是谁来救了我们。
+STORY_9_WIN_CALL	四个人都活着，{0}。太阳不会忘记<h>灰浅滩</h>，也不会忘记是谁来救了我们。
 STORY_9_WIN_RESPONSE	那也记住赭土吧，{0}。总得有人为此负责。
 STORY_9_FAIL_CALL	战场上的医者，{0}？是勇敢，还是太慢？
 STORY_9_FAIL_RESPONSE	下一次我们两者都是，{0}，而你会需要我们的。
@@ -2851,10 +2851,10 @@ STORY_10_GOAL_CAGE	把军阀关进囚笼
 STORY_10_FAIL_LOST	太多翠绿的人倒在了上山的路上。
 STORY_10_FAIL_DEAD	军阀死了。石榴红会称之为谋杀，突袭也将继续下去。
 STORY_10_FAIL_DARK	夜幕降临在荒原上，石榴红要塞依然屹立。
-STORY_10_START_CALL	你在浅滩夺走了我们斥候的刀，{0}。剩下的债，我们来讨了。
-STORY_10_START_RESPONSE	那就上来吧，{0}。只有一条路，而我们就在路的尽头。
-STORY_10_TALK_CALL	荆棘独自守住了自己的城墙，{0}。今天，它会为你的囚犯作见证。
-STORY_10_TALK_RESPONSE	这已经足够了，{0}。把笼子关好。
+STORY_10_START_CALL	你在<h>灰水河</h>夺走了我们守卫的刀，{0}。剩下的债，我们来讨了。
+STORY_10_START_RESPONSE	那就上来吧，{0}。通往<h>石榴红要塞</h>只有一条路，而我们就在路的尽头。
+STORY_10_TALK_CALL	荆棘独自守住了自己的城墙，{0}。今天，它会在<h>瞭望塔</h>为你的囚犯作见证。
+STORY_10_TALK_RESPONSE	这已经足够了，{0}。把<h>囚笼</h>关好。
 STORY_10_HOLD_CALL	够了。石榴红认输，{0}。
 STORY_10_HOLD_RESPONSE	那就跟我们下山吧，{0}，为这一切负责。
 STORY_10_WIN_CALL	一名翠绿斥候，一位翡翠草药师，如今石榴红进了笼子，{0}。谁能想到呢？
