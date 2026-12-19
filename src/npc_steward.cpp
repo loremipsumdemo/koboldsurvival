@@ -6,6 +6,8 @@
 #include "claims.h"
 #include "equip.h"
 #include "factions.h"
+#include "game_log.h"
+#include "language.h"
 #include "hostility.h"
 #include "inventory.h"
 #include "items.h"
@@ -697,8 +699,36 @@ bool shovelToHand(World& w, ObjectId u) {
 }
 }  // namespace
 
+// DEMO play on a faction of yours with no Altar (a nomadic start, or one that lost it): it settles as a landless NPC faction does
+// when a game starts, with a finished Altar at the nearest place with room near the middle of its units (an Altar takes Wood
+// Logs, and with no claim nothing would gather them). Everything else DEMO play runs from that Altar's claim.
+static void settleDemoFaction(World& w, Terrain& t) {
+    if (!runsByItself(w, FACTION_PLAYER)) return;
+    for (ObjectId p : w.view<Prop, Owner>()) {
+        if (w.get<Owner>(p)->faction == FACTION_PLAYER && propInfo(w.get<Prop>(p)->kind).claimsLand) return;   // built or laid
+    }
+    float sx = 0.0f, sz = 0.0f;
+    int n = 0;
+    ObjectId first = NO_OBJECT;
+    for (ObjectId u : w.view<Commandable, Entity, Transform>()) {
+        if (factionOf(w, u) != FACTION_PLAYER || w.has<Upstairs>(u)) continue;
+        const Transform* ut = w.get<Transform>(u);
+        sx += ut->x;
+        sz += ut->z;
+        if (first == NO_OBJECT) first = u;
+        ++n;
+    }
+    if (n == 0) return;
+    float x = 0.0f, z = 0.0f;
+    if (!findAltarSite(w, t, sx / (float)n, sz / (float)n, x, z)) return;
+    const ObjectId altar = placeBuiltProp(w, t, PropKind::Altar, x, z, 0.0f, FACTION_PLAYER);
+    if (altar == NO_OBJECT) return;
+    queueLog(w, langf("MISC_DEMO_ALTAR", { factionName(FACTION_PLAYER) }), LogKind::Claim, LogWho(first, altar));
+}
+
 void stewardHour(World& w, Terrain& t) {
     const long long hour = (long long)(w.resource<WorldClock>().seconds / SECONDS_PER_HOUR);
+    settleDemoFaction(w, t);
     const std::vector<Claim>& claims = cachedClaims(w);
     for (const Claim& c : claims) {
         if (c.camp || isMobFaction(c.owner) || !runsByItself(w, c.owner)) continue;

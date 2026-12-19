@@ -137,7 +137,9 @@ bool walkableSquare(const Terrain& t, int x0, int z0, int n) {
 // ALTAR_SITE_BLOCK tiles square of free ground round it (walkable, nothing standing on it) and an Altar's claim clear of every other claim;
 // failing that, the nearest free ground tile there is, clear of the claims if any is. "Nearest" is by the tile's middle. False only if there
 // is no ground to be had.
-bool findAltarSite(World& w, const Terrain& t, float cx, float cz, float& outX, float& outZ) {
+}  // namespace
+
+bool systems_detail::findAltarSite(World& w, const Terrain& t, float cx, float cz, float& outX, float& outZ) {
     const int size = t.size();
     if (size <= 0) return false;
     const int ox = std::clamp((int)std::floor(cx), 0, size - 1), oz = std::clamp((int)std::floor(cz), 0, size - 1);
@@ -223,7 +225,6 @@ bool findAltarSite(World& w, const Terrain& t, float cx, float cz, float& outX, 
         return true;
     }
     return false;
-}
 }
 
 Vec2 systems_detail::findSpawn(Terrain& t) {

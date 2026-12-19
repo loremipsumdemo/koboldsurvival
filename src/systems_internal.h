@@ -93,6 +93,9 @@ inline bool hasPlayerOrder(World& w, ObjectId u) {
 void lootOrderSystem(World& w, CarryEvents& ev);
 
 Vec2 findSpawn(Terrain& t);
+// Where a faction with no Altar puts one, near (cx, cz): a tile with a block of free ground round it and a claim clear of every
+// other claim, else the nearest free ground (world_setup.cpp). False only if there is no ground at all.
+bool findAltarSite(World& w, const Terrain& t, float cx, float cz, float& outX, float& outZ);
 Inventory randomNpcLoot(Rng& rng);
 void spawnPlayerUnit(World& w, Terrain& t, Rng& rng, Vec2 spawn, int i);
 // Gives a unit made by makeEntity its stats, health, gear, body and name

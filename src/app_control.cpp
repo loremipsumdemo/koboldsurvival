@@ -597,6 +597,44 @@ std::string App::controlCommand(const std::string& line) {
             }
             return out.str() + " | house at " + std::to_string(hx) + "," + std::to_string(hz) + " ladder at " + std::to_string(lx) + "," + std::to_string(lz);
         }
+        if (sub == "unaltar" || sub == "altar") {
+            // unaltar: your faction loses its Altar (as a nomadic start has none); altar: where your Altar is, if any, and how far
+            // from the middle of your units
+            if (sub == "unaltar") {
+                int gone = 0;
+                for (ObjectId p : world.view<Prop, Owner>()) {
+                    if (world.get<Owner>(p)->faction == FACTION_PLAYER && world.get<Prop>(p)->kind == PropKind::Altar) {
+                        world.destroy(p);
+                        ++gone;
+                    }
+                }
+                return "land unaltar: " + std::to_string(gone) + " removed";
+            }
+            float mx = 0.0f, mz = 0.0f;
+            int n = 0;
+            for (ObjectId e : world.view<Commandable, Entity, Transform>()) {
+                if (factionOf(world, e) != FACTION_PLAYER) continue;
+                mx += world.get<Transform>(e)->x;
+                mz += world.get<Transform>(e)->z;
+                ++n;
+            }
+            if (n > 0) {
+                mx /= (float)n;
+                mz /= (float)n;
+            }
+            std::ostringstream out;
+            out << "land altar: units " << n << " round " << (int)mx << "," << (int)mz << ";";
+            for (ObjectId p : world.view<Prop, Owner, Transform>()) {
+                if (world.get<Owner>(p)->faction != FACTION_PLAYER || world.get<Prop>(p)->kind != PropKind::Altar) continue;
+                const Transform* at = world.get<Transform>(p);
+                out << " Altar at " << (int)at->x << "," << (int)at->z << (world.has<Blueprint>(p) ? " (blueprint)" : " (built)") << " "
+                    << (int)std::hypot(at->x - mx, at->z - mz) << " tiles off";
+            }
+            int claimsOfYours = 0;
+            for (const Claim& c : cachedClaims(world)) claimsOfYours += c.owner == FACTION_PLAYER && !c.camp ? 1 : 0;
+            out << ", claims " << claimsOfYours;
+            return out.str();
+        }
         if (sub == "steward") {
             // land steward [run] [widgets N]: the hourly steward runs now (run), each NPC faction given N Widgets in a store first
             // (widgets N); then each faction's benches, orders, research, tool carriers and errands, and what the steward did

@@ -1640,6 +1640,7 @@ UILABEL_FACTION_COLOR_ALLIES	盟友：{0}
 UILABEL_FACTION_COLOR_ENEMIES	敌人：{0}
 UILABEL_FACTION_COLOR_TIP	各个颜色排成一个环。环上相邻的阵营是最亲密的盟友，正对面的阵营是最苦大仇深的敌人。每个阵营的颜色各不相同，你没有选的另外15个阵营由他人掌管。
 MISC_FACTION_NOMADIC	{0} 找不到土地，成为游牧阵营。
+MISC_DEMO_ALTAR	{0} 没有祭坛，演示模式在此设立了一座。
 MISC_FACTION_ELIMINATED	{0} 已被消灭。
 MISC_REPUTATION_DROPS	与{0}的声望下降{1}，降至{2}
 UILABEL_FACTION_TAB	阵营

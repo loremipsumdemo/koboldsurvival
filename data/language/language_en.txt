@@ -1640,6 +1640,7 @@ UILABEL_FACTION_COLOR_ALLIES	Allies: {0}
 UILABEL_FACTION_COLOR_ENEMIES	Enemies: {0}
 UILABEL_FACTION_COLOR_TIP	The colors sit on a loop. A faction's neighbors on it are its closest allies, and the faction opposite is its bitterest enemy. Each faction has its own color, and the 15 you do not pick are run by others.
 MISC_FACTION_NOMADIC	{0} could not find land and becomes nomadic.
+MISC_DEMO_ALTAR	{0} had no Altar, so DEMO play set one up here.
 MISC_FACTION_ELIMINATED	{0} was eliminated.
 MISC_REPUTATION_DROPS	Reputation with the {0} falls by {1}, to {2}
 UILABEL_FACTION_TAB	Faction
