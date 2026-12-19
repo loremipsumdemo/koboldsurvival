@@ -2607,6 +2607,7 @@ UILABEL_RAID_TIME	Time
 UILABEL_RAID_TIME_HALF_DAY	Half a day
 UILABEL_RAID_TIME_DAY	One day
 UILABEL_RAID_TIME_TWO_DAYS	Two days
+UILABEL_RAID_TIME_DAYS	{0} days
 UILABEL_RAID_ABOUT	Your raiders: {0} bombers, each with {1} Bombs, {4} Mega Bombs and {4} Omega Bombs; {2} haulers pulling Wagons; and {3} Bombs, {5} Mega and {5} Omega Bombs in the barrel at home. The town's doors are locked and can't be picked: right-click a bomber's bombs, pick Plant, and click free tiles by a door, one bomb to a tile. Every bomb whose blast reaches the door hurts it, so several round it break it faster; a Mega Bomb blows twice as hard as a Bomb and an Omega Bomb three times, each reaching further. The town is built of wood, stone, iron and Dragon Crystal: a stone door takes twice the bombs of a wooden one, iron two and a half times and Dragon Crystal three times, and their barrels hold that much more. Take what you find, bring it home, and use Deposit All on the Raider Barrel before time runs out: each item scores its trading value. Only what came from the town scores.
 UILABEL_RAID_LASTS	The raid lasts {0} game hours from dusk: {1} minutes at normal speed.
 UILABEL_RAID_SCORES	High scores: town {0}
@@ -2642,6 +2643,10 @@ UILABEL_RAID_CUSTOM_BOMBS	Bombs each
 UILABEL_RAID_CUSTOM_BIG_BOMBS	Mega/Omega each
 UILABEL_RAID_CUSTOM_HOURS	Game hours
 UILABEL_RAID_SCORES_ENDLESS	Endless high scores: town {0}
+UILABEL_RAID_SCORES_ALL	High scores
+UILABEL_RAID_SCORES_ENDLESS_ALL	Endless high scores
+UILABEL_RAID_NO_SCORES_ALL	No raids with these settings yet.
+UILABEL_RAID_MANUAL_SEED	Manual seed: {0}
 UILABEL_RAID_MISSION_TIMES	Fastest: {0}
 UILABEL_RAID_NO_TIMES	Nobody has done this mission yet.
 UILABEL_RAID_MISSION_GOAL	Bring home {0} points of loot. Made to take {1} at normal speed; you have {2}. The quicker, the higher on the table.

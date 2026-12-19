@@ -828,11 +828,13 @@ struct App : AppSession {
         std::string seedText;         // the town's number being typed
         bool editingSeed = false;
         int defenders = 1;            // RaidDefenders: Watch
-        int hours = 0;                // which of RAID_MODE_HOURS
+        int hours = 0;                // which of RAID_MODE_HOURS, or 3: days (below)
+        int days = 3;                 // Timed: the days picked by the fourth time choice (1 to RAID_MOST_DAYS)
+        bool manualSeed = false;      // Custom only: the town by its number (typed); otherwise each raid's town is a random one
         int kind = 0;                 // RaidKind: the tab picked
         int mission = 0;              // the mission picked (Missions tab)
         int bombers = 4, haulers = 4, bombs = 8, bigBombs = 4, customHours = 12;   // the Custom tab's numbers
-        bool titans = false;          // Titan Invasion (raid_mode.h): Timed, Endless and Custom
+        bool titans = true;           // Titan Invasion (raid_mode.h): Timed, Endless and Custom
         bool demoCamera = false;      // DEMO play: the camera follows the raiders (until you move it)
         ObjectId demoFollowed = NO_OBJECT;
         Uint64 demoNextPick = 0;

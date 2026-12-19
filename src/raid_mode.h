@@ -41,6 +41,7 @@ inline constexpr float RAID_GUARD_SPACING = 28.0f;    // guard posts at least th
 inline constexpr float RAID_GUARD_FROM_HOME = 30.0f;  // ...and this far from the way in
 inline constexpr int RAID_TOWN_CITIZENS = 24;
 inline constexpr int RAID_MODE_HOURS[3] = { 12, 24, 48 };
+inline constexpr int RAID_MOST_DAYS = 30;   // the most days the Timed tab's own number of days goes to
 inline constexpr double RAID_START_HOUR = 17.0;       // an hour before dark (calendar.h NIGHT_START_HOUR)
 
 enum class RaidDefenders { Empty, Watch, Awake };

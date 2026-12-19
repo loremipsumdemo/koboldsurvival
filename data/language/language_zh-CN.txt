@@ -2607,6 +2607,7 @@ UILABEL_RAID_TIME	时间
 UILABEL_RAID_TIME_HALF_DAY	半天
 UILABEL_RAID_TIME_DAY	一天
 UILABEL_RAID_TIME_TWO_DAYS	两天
+UILABEL_RAID_TIME_DAYS	{0} 天
 UILABEL_RAID_ABOUT	你的突袭者：{0} 名爆破手，每人带 {1} 枚炸弹、{4} 枚超级炸弹和 {4} 枚终极炸弹；{2} 名搬运工，各拉着一辆货车；家里的桶中还有 {3} 枚炸弹、{5} 枚超级炸弹和 {5} 枚终极炸弹。城里的门都锁着，而且撬不开：右键点击爆破手的炸弹，选择“放置”，再点击门旁边的空格子，每格只能放一颗。爆炸范围碰到门的每颗炸弹都会伤到它，所以在门周围多放几颗能更快炸开；超级炸弹的威力是炸弹的两倍，终极炸弹是三倍，而且波及得更远。城里的建筑有木、石、铁和龙晶四种：石门要用的炸弹是木门的两倍，铁门两倍半，龙晶门三倍，它们桶里的东西也按这个倍数更多。拿走你找到的东西带回家，在时间用完之前对掠夺者木桶使用“全部存入”：每件物品按交易价值计分。只有从城里抢来的东西才计分。
 UILABEL_RAID_LASTS	突袭从黄昏开始，持续 {0} 个游戏小时：正常速度下为 {1} 分钟。
 UILABEL_RAID_SCORES	最高分：城镇 {0}
@@ -2642,6 +2643,10 @@ UILABEL_RAID_CUSTOM_BOMBS	每人炸弹
 UILABEL_RAID_CUSTOM_BIG_BOMBS	每人超级/终极
 UILABEL_RAID_CUSTOM_HOURS	游戏小时
 UILABEL_RAID_SCORES_ENDLESS	无尽高分榜：城镇 {0}
+UILABEL_RAID_SCORES_ALL	最高分
+UILABEL_RAID_SCORES_ENDLESS_ALL	无尽模式最高分
+UILABEL_RAID_NO_SCORES_ALL	这些设置下还没有袭击记录。
+UILABEL_RAID_MANUAL_SEED	手动种子：{0}
 UILABEL_RAID_MISSION_TIMES	最快纪录：{0}
 UILABEL_RAID_NO_TIMES	还没有人完成这个任务。
 UILABEL_RAID_MISSION_GOAL	运回价值 {0} 分的战利品。按正常速度设计为 {1} 内完成；时限为 {2}。越快排名越高。
