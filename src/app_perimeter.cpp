@@ -30,6 +30,11 @@ void App::openPerimeter(ObjectId altarProp) {
     session.contextMenu.open = false;
     itemMenu.open = false;
     showNotice(lang("UILABEL_PERIMETER_HINT"), 6.0f);
+    // Not dragged anywhere yet: the window opens under that notice, not behind it
+    if (perim.y < 0.0f) {
+        const float s = uiScaleFor((float)winH);
+        perim.y = 14.0f * s + renderer.noticeHeight(lang("UILABEL_PERIMETER_HINT"), winW, winH) + 10.0f * s;
+    }
     playSfx(Sfx::UiMenuOpen);
 }
 

@@ -491,8 +491,12 @@ void App::onMouseWheel() {
             spawnPickerWheel(editor.spawn, layoutEditor(winW, winH, true).picker, e.wheel.mouse_x, e.wheel.mouse_y, e.wheel.y);
         }
     } else if (screen == Screen::ScenarioSelect) {
-        scenarioScroll = layoutScenario(winW, winH, (int)scenarioList.size(),
-                                        scenarioScroll - (int)e.wheel.y).first;
+        const ScenarioLayout sl = layoutScenario(winW, winH, (int)scenarioList.size(), scenarioScroll);
+        if (sl.desc.contains(e.wheel.mouse_x, e.wheel.mouse_y)) {
+            scenarioDescScroll = std::max(0, scenarioDescScroll - (int)e.wheel.y);   // clamped where it is drawn
+        } else {
+            scenarioScroll = layoutScenario(winW, winH, (int)scenarioList.size(), scenarioScroll - (int)e.wheel.y).first;
+        }
     } else if (screen == Screen::PartySetup) {
         if (partyUi.dropKind != DropKind::None) {
             const int count = (int)dropdownEntries(party, partyUi).size();

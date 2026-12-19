@@ -64,7 +64,9 @@ struct DialogGeometry {
     Rect yes;
     Rect no;
 };
-DialogGeometry questionGeometry(int W, int H);
+// extraH: more height (at 720p) for a question with a hint under it, the buttons kept at the bottom
+inline constexpr float QUESTION_HINT_EXTRA_H = 44.0f;
+DialogGeometry questionGeometry(int W, int H, float extraH = 0.0f);
 
 // canConfirm: whether the Load or Save button at the top of the right side can be pressed
 std::vector<Button> layoutPanel(int W, int H, bool saveMode, Ask ask,

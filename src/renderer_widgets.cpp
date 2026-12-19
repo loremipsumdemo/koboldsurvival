@@ -152,6 +152,7 @@ void Renderer::drawTip() {
 
 void Renderer::drawHoldButton(const Rect& r, const std::string& label, float fill) {
     const float s = uiScale();
+    auditBox(r, true);
     drawRectGradientH(r, theme::alpha(theme::PINK_INK, 0.85f), theme::alpha(theme::PINK_DARK, 0.95f));
     if (fill > 0.0f) drawRect(Rect{ r.x, r.y, r.w * fill, r.h }, theme::alpha(theme::PINK, 0.9f));
     drawRect(Rect{ r.x, r.y, 3.0f * s, r.h }, theme::PINK);
@@ -161,6 +162,7 @@ void Renderer::drawHoldButton(const Rect& r, const std::string& label, float fil
 
 void Renderer::drawListButton(const Rect& r, const std::string& label, bool hovered) {
     const float s = uiScale();
+    auditBox(r, true);
     if (hovered) noteHover(r);
     drawRectGradientH(r, hovered ? theme::alpha(theme::PINK_DEEP, 0.95f) : theme::alpha(theme::PINK_INK, 0.9f),
                       hovered ? theme::alpha(theme::PINK, 0.95f) : theme::alpha(theme::PINK_DARK, 0.95f));
@@ -172,6 +174,7 @@ void Renderer::drawListButton(const Rect& r, const std::string& label, bool hove
 }
 
 void Renderer::drawButtonPlate(const Rect& r, bool enabled, bool lit, float stripeW, bool hot) {
+    auditBox(r, true);
     if (hot) noteHover(r);
     if (!enabled) {
         drawRect(r, theme::alpha(theme::NIGHT, 0.6f));
@@ -255,6 +258,7 @@ void Renderer::drawBevel(const Rect& r, float k) {
 }
 
 void Renderer::drawBorderedBox(const Rect& r, RGBA border, RGBA fill) {
+    auditBox(r, false);
     drawRect(r, border);
     drawRect(Rect{ r.x + 1.0f, r.y + 1.0f, r.w - 2.0f, r.h - 2.0f }, fill);
 }
@@ -514,7 +518,25 @@ void Renderer::drawFormationMenu(const FormationMenuLayout& L, const std::vector
     if (L.track.h > 0.0f) drawScrollBar(L.track, L.thumb, L.box.contains(mx, my));
 }
 
+void Renderer::auditCover(const Rect& r) {
+    if (!textAudit.on) return;
+    auto mostlyIn = [&](const Rect& a) {
+        const float x0 = std::max(a.x, r.x), y0 = std::max(a.y, r.y), x1 = std::min(a.x + a.w, r.x + r.w), y1 = std::min(a.y + a.h, r.y + r.h);
+        return x1 > x0 && y1 > y0 && (x1 - x0) * (y1 - y0) > 0.5f * a.w * a.h;
+    };
+    auto& t = textAudit.texts;
+    // Text that this window covers even in part is hidden behind it (the window is drawn on top): no text of its own is wrong
+    auto touches = [&](const Rect& a) {
+        return std::min(a.x + a.w, r.x + r.w) > std::max(a.x, r.x) && std::min(a.y + a.h, r.y + r.h) > std::max(a.y, r.y);
+    };
+    t.erase(std::remove_if(t.begin(), t.end(), [&](const TextAuditText& x) { return touches(x.r); }), t.end());
+    auto& b = textAudit.boxes;
+    b.erase(std::remove_if(b.begin(), b.end(), [&](const TextAuditBox& x) { return mostlyIn(x.r); }), b.end());
+}
+
 void Renderer::drawThemedPanel(const Rect& r) {
+    auditCover(r);
+    auditBox(r, false);
     const float s = uiScale();
     const float frame = std::max(1.0f, 2.0f * s), cut = 18.0f * s;
     std::vector<UiVert> v;
@@ -531,6 +553,10 @@ void Renderer::drawScrollBar(const Rect& track, const Rect& thumb, bool hot) {
 
 void Renderer::drawScrim() {
     drawRect(Rect{ 0.0f, 0.0f, (float)uiW_, (float)uiH_ }, theme::SCRIM);
+    if (textAudit.on) {
+        textAudit.texts.clear();
+        textAudit.boxes.clear();
+    }
 }
 
 void Renderer::drawLockButton(const Rect& r, bool locked) {
@@ -601,11 +627,13 @@ void Renderer::drawIconLabel(const Rect& r, int icon, const std::string& text, R
         drawUiTextScaled(shown, x0 + sz + gap, r.y + (r.h - uiTextHeight("Ag") * k) * 0.5f, k, tint);
         return;
     }
-    const float textW = listTextWidth(text);
+    // Cut short to the button (its whole self shown when pointed at), so it never runs onto the next one
+    const std::string shown = fitTextTip(text, std::max(0.0f, r.w - sz - gap - 8.0f * s), r);
+    const float textW = listTextWidth(shown);
     const float textH = listTextHeight("Ag");
     const float x0 = r.x + (r.w - (sz + gap + textW)) * 0.5f;
     drawUiIcon(icon, Rect{ x0, r.y + (r.h - sz) * 0.5f, sz, sz });
-    drawListText(text, x0 + sz + gap, r.y + (r.h - textH) * 0.5f, tint);
+    drawListText(shown, x0 + sz + gap, r.y + (r.h - textH) * 0.5f, tint);
 }
 
 void Renderer::drawTitleBar(const Rect& bar, int icon, const std::string& title) {
@@ -628,16 +656,38 @@ void Renderer::drawCollapseButton(const Rect& r, bool collapsed) {
     drawListText(sign, r.x + (r.w - tw) * 0.5f, r.y + (r.h - th) * 0.5f, WHITE);
 }
 
+// The widest a notice line may be: most of the window, so a long notice wraps instead of running off its sides
+static float noticeLineMost(int winW, float s) {
+    return std::max(120.0f * s, std::min((float)winW - 60.0f * s, 980.0f * s));
+}
+
+float Renderer::noticeHeight(const std::string& text, int winW, int winH) {
+    if (text.empty()) return 0.0f;
+    const float s = uiScaleFor(winH);
+    const size_t lines = std::max<size_t>(1, wrapUiText(text, noticeLineMost(winW, s)).size());
+    return (float)lines * uiTextHeight("Ag") + 12.0f * s;
+}
+
 void Renderer::drawNotice(const std::string& text, int winW, int winH, float topAt) {
     if (text.empty()) return;
     const float s = uiScaleFor(winH);
     const float pad = 12.0f * s, top = topAt >= 0.0f ? topAt : 14.0f * s;
-    const float w = uiTextWidth(text) + 2.0f * pad;
-    const float h = uiTextHeight("Ag") + pad;
+    const std::vector<std::string> lines = wrapUiText(text, noticeLineMost(winW, s));
+    float widest = 0.0f;
+    for (const std::string& ln : lines) widest = std::max(widest, uiTextWidth(ln));
+    const float lineH = uiTextHeight("Ag");
+    const float w = widest + 2.0f * pad;
+    const float h = (float)lines.size() * lineH + pad;
     const Rect box{ (winW - w) * 0.5f, top, w, h };
+    auditCover(box);   // the notice is drawn over everything under it
+    auditBox(box, false);
     drawRectGradientH(box, rgb255(52, 30, 16, 0.85f), theme::alpha(theme::NIGHT, 0.85f));
     drawRect(Rect{ box.x, box.y, 3.0f * s, box.h }, theme::GOLD);
-    drawUiText(text, box.x + pad, top + pad * 0.5f, theme::BONE);
+    float y = top + pad * 0.5f;
+    for (const std::string& ln : lines) {
+        drawUiText(ln, box.x + (box.w - uiTextWidth(ln)) * 0.5f, y, theme::BONE);
+        y += lineH;
+    }
 }
 
 void Renderer::drawUnitPicture(int sprite, const Rect& r) {

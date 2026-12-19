@@ -136,7 +136,7 @@ void App::drawDemoBanner() {
     const std::string text = langf("UILABEL_DEMO_PLAY_TAG", { lang(demo >= 2 ? "UILABEL_RULE_DEMO_ALL" : "UILABEL_RULE_DEMO_CITIZENS") });
     const float pad = 10.0f * s, th = renderer.listTextHeight("Ag"), tw = renderer.listTextWidth(text);
     float top = 14.0f * s;
-    if (noticeSec > 0.0f && !notice.empty() && chatBottom <= 0.0f) top += th + 12.0f * s + 8.0f * s;   // with chatter up the notice goes under it
+    if (noticeSec > 0.0f && !notice.empty() && chatBottom <= 0.0f) top += renderer.noticeHeight(notice, winW, winH) + 8.0f * s;   // with chatter up the notice goes under it
     if (session.paused) top = std::max(top, renderer.pauseBarHeight(true) + 8.0f * s);
     if (session.floorManual) top += th + pad + 6.0f * s;
     const Rect box{ std::floor((winW - tw) * 0.5f - pad), std::floor(top), tw + 2.0f * pad, th + pad };

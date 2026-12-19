@@ -297,7 +297,7 @@ void App::drawStall() {
         const Rect& r = L.pay[i];
         const bool hot = r.contains(mouseX, mouseY);
         renderer.drawButtonPlate(r, true, on || hot, 3.0f * s, hot);
-        renderer.drawListText(lang(STORE_CATEGORY_KEYS[i]), r.x + 8.0f * s, mid(r), renderer.buttonInk(true, on || hot, on));
+        renderer.drawListTextIn(Rect{ r.x + 8.0f * s, r.y, r.w - 12.0f * s, r.h }, lang(STORE_CATEGORY_KEYS[i]), renderer.buttonInk(true, on || hot, on), false);
     }
     if (hoverItem != 0) renderer.showItemTooltip(hoverItem, hoverCount, (float)mouseX, (float)mouseY);
 }

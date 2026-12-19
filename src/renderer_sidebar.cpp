@@ -16,8 +16,9 @@ int Renderer::drawStatsTab(const SidebarLayout& L, const Stats& stats, float mx,
     const Rect& area = L.statsArea;
     const float rowH = L.statRowH;
     const float th = listTextHeight("Ag");
-    const float levelR = area.x + 26.0f * s;
-    const float iconX = area.x + 32.0f * s;
+    // The level column is as wide as its heading or the widest level (99), whichever is wider, so the heading is never cut
+    const float levelR = area.x + std::max(26.0f * s, std::max(listTextWidth(lang("UILABEL_LEVEL")), listTextWidth("99")) + 4.0f * s);
+    const float iconX = levelR + 6.0f * s;
     const float nameX = iconX + rowH;
     const float barEnd = area.x + area.w;
     int hovered = -1;
@@ -226,8 +227,9 @@ void Renderer::drawInventorySidebar(const SidebarLayout& L, World& w, ObjectId u
     drawRect(L.gearPanel, RGBA{ 0.10f, 0.04f, 0.05f, bgAlpha });
     drawIconText(L.gearPanel.x + 10.0f * s, L.gearPanel.y + 6.0f * s, listTextHeight("Ag"), ICON_EQUIPMENT, lang("UILABEL_EQUIPMENT"), WHITE);
     auto gearButton = [&](const Rect& r, const std::string& label) {
-        const std::string shown = fitTextTip(label, r.w - 6.0f * s, r);
-        drawSmallButton(r, shown, editable, editable && r.contains(mx, my));
+        const bool lit = editable && r.contains(mx, my);
+        drawButtonPlate(r, editable, lit, 2.0f * s, lit);
+        drawListTextIn(Rect{ r.x + 2.0f * s, r.y, r.w - 4.0f * s, r.h }, label, buttonInk(editable, lit, false), true, 0.5f);
     };
     if (w.has<Mob>(unit)) {
         drawListText(lang("UILABEL_MOB_NO_GEAR"), L.gearPanel.x + 10.0f * s, L.gearPanel.y + L.gearPanel.h * 0.5f - listH * 0.5f,

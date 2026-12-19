@@ -49,10 +49,13 @@ void App::resetDebugView() { debugView = DebugView{}; }
 bool App::debugFlag(DebugViewFlag f) const { return debugView.on[(int)f]; }
 
 void App::drawDebugView() {
+    renderer.textAudit.world = true;   // ids and tags over the world: not menu text
     drawDebugOverlays();
+    renderer.textAudit.world = false;
     if (!debugView.open || screen != Screen::Playing) return;
     const DebugViewLayout L = layoutDebugView(winW, winH, debugView.scroll);
     debugView.scroll = L.first;
+    renderer.auditCover(L.box);   // drawn over the game's panels: what it covers is behind it
     renderer.drawBorderedBox(L.box, RGBA{ 0.55f, 0.35f, 0.70f, 1.0f }, RGBA{ 0.04f, 0.02f, 0.08f, 0.92f });
     renderer.drawUiTextInBox(lang("UILABEL_DEBUGVIEW_TITLE"), L.title, RGBA{ 1.0f, 0.78f, 0.30f, 1.0f });
     for (size_t r = 0; r < L.rows.size(); ++r) {

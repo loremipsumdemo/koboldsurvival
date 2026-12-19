@@ -16,7 +16,10 @@ void Renderer::drawWrappedText(const std::string& text, const Rect& box, RGBA ti
     const float th = listTextHeight("Ag");
     float ty = box.y;
     for (const std::string& ln : wrapListText(text, box.w)) {
-        if (ty + th > box.y + box.h + 0.5f) break;
+        if (ty + th > box.y + box.h + 0.5f) {
+            auditDropped(text, box);
+            break;
+        }
         drawListText(ln, box.x, ty, tint);
         ty += th;
     }
@@ -72,6 +75,7 @@ void Renderer::drawDialogue(const DialogueLayout& L, const std::vector<SpokenLin
         const float textX = ln.player ? r.x + 10.0f * s : picRect.x + picRect.w + 10.0f * s;
         const float textW = r.w - pic - 24.0f * s;
         const std::vector<std::string> wrapped = wrapListText(ln.text, textW);
+        if ((float)(wrapped.size() - 1) * lineH >= r.h - 8.0f * s) auditDropped(ln.text, r);
         for (size_t j = 0; j < wrapped.size() && (float)j * lineH < r.h - 8.0f * s; ++j) {
             drawListText(fitText(wrapped[j], textW, false), textX, r.y + 6.0f * s + (float)j * lineH,
                          ln.player ? playerTint : WHITE);

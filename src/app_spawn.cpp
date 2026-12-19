@@ -76,7 +76,7 @@ DeveloperLayout layoutDeveloper(int W, int H, EditorTab tab) {
         L.status = Rect{ L.panel.x + pad, L.revert.y - gap - line, w - 2.0f * pad, line };
         listBottom = L.status.y - gap;
     } else {
-        const float helpH = 44.0f * s;
+        const float helpH = 96.0f * s;   // four lines of the help, in the taller Chinese font too
         L.help = Rect{ L.panel.x + pad, L.panel.y + h - pad - helpH, w - 2.0f * pad, helpH };
         listBottom = L.help.y - 6.0f * s;
         if (!sweepTab) {
@@ -628,11 +628,7 @@ void App::drawDeveloper() {
     drawSpawnPicker(devSpawn, L.picker);
     renderer.drawButton(L.gather, lang("UILABEL_DEV_GATHER"), true);
     if (L.gather.contains(mouseX, mouseY)) renderer.noteTip(lang("UILABEL_DEV_GATHER_TIP"), L.gather);
-    float y = L.help.y;
-    for (const std::string& line : renderer.wrapListText(lang("UILABEL_DEVELOPER_HELP"), L.help.w)) {
-        renderer.drawListText(line, L.help.x, y, gray);
-        y += textH + 2.0f;
-    }
+    renderer.drawListTextWrapped(L.help, lang("UILABEL_DEVELOPER_HELP"), gray);
 }
 
 // The Kill Entity and Clean tabs. Kill brings an entity down and then dead as a fight does, so it leaves a corpse and the

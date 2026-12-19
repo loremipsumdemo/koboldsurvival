@@ -28,7 +28,7 @@ CraftLayout layoutCraft(int W, int H, bool research, int total, int scroll) {
     const float x = L.box.x + pad, inner = w - 2.0f * pad;
     layoutTitleClose(L.box, pad, line, L.title, L.close);
     L.header = Rect{ x, L.title.y + line + gap, inner, line };
-    const float helpH = 2.0f * 20.0f * s;
+    const float helpH = 3.0f * 22.0f * s;   // three lines of the help, in the taller Chinese font too
     L.help = Rect{ x, L.box.y + h - pad - helpH, inner, helpH };
     float bottom = L.help.y - gap;
     if (!research) {
@@ -76,7 +76,7 @@ TreeLayout layoutTree(int W, int H, int scroll) {
     layoutTitleClose(L.box, pad, line, L.title, L.close);
     L.header = Rect{ x, L.title.y + line + gap, inner * 0.5f, line };
     L.progress = Rect{ x + inner * 0.5f + gap, L.header.y + 8.0f * s, inner * 0.5f - gap, line - 16.0f * s };
-    const float helpH = 2.0f * 20.0f * s;
+    const float helpH = 3.0f * 22.0f * s;   // three lines of the help, in the taller Chinese font too
     L.help = Rect{ x, L.box.y + h - pad - helpH, inner, helpH };
     const float top = L.header.y + line + gap;
     L.area = Rect{ x, top, inner, std::max(0.0f, L.help.y - gap - top) };
@@ -201,10 +201,10 @@ void App::drawResearchTree() {
         const float slot = L.colW / (float)std::max(1, side);
         const Rect nameR{ cx - slot * 0.5f + 3.0f * s, cy + r + 4.0f * s, slot - 6.0f * s, textH };
         const std::string name = researchNodeName(i);
-        const std::string fitted = renderer.fitListText(name, nameR.w);
-        renderer.drawListText(fitted, cx - renderer.listTextWidth(fitted) * 0.5f, nameR.y, isDone ? gold : open ? white : dim);
+        renderer.drawListTextIn(nameR, name, isDone ? gold : open ? white : dim, true, 0.5f);
         const std::string cost = isDone ? lang("UILABEL_RESEARCH_KNOWN") : langf("UILABEL_RESEARCH_COST", { std::to_string(n.widgets) });
-        renderer.drawListText(cost, cx - renderer.listTextWidth(cost) * 0.5f, nameR.y + textH + 2.0f * s, isDone ? green : afford ? green : open ? theme::BAD : dim);
+        renderer.drawListTextIn(Rect{ nameR.x, nameR.y + textH + 2.0f * s, nameR.w, textH }, cost,
+                                isDone ? green : afford ? green : open ? theme::BAD : dim, true, 0.5f);
         if (hot) {
             // Its description, what it unlocks and what it needs
             std::string tip = name + ": " + researchNodeDesc(i) + "  " + lang("UILABEL_RESEARCH_UNLOCKS") + " ";
@@ -216,12 +216,7 @@ void App::drawResearchTree() {
             renderer.noteTip(tip, Rect{ cx - r, cy - r, 2.0f * r, 2.0f * r });
         }
     }
-    float y = L.help.y;
-    for (const std::string& line : renderer.wrapListText(lang("UILABEL_RESEARCH_HELP"), L.help.w)) {
-        if (y + textH > L.help.y + L.help.h + 2.0f) break;
-        renderer.drawListText(line, L.help.x, y, dim);
-        y += textH + 2.0f;
-    }
+    renderer.drawListTextWrapped(L.help, lang("UILABEL_RESEARCH_HELP"), dim);
 }
 // The recipes the window lists, as places in recipes(): for Research every recipe that costs Gizmos, grouped by the
 // prop it is made at; for a Crafting Order those of its prop that your faction knows
@@ -388,10 +383,5 @@ void App::drawCraftWindow() {
             renderer.drawTextIn(L.stock, langf("UILABEL_CRAFT_STOCK", { std::to_string(have) }), order.keep > 0 && have < order.keep ? green : dim);
         }
     }
-    float y = L.help.y;
-    for (const std::string& line : renderer.wrapListText(lang(craftUi.research ? "UILABEL_RESEARCH_HELP" : "UILABEL_CRAFT_ORDER_HELP"), L.help.w)) {
-        if (y + textH > L.help.y + L.help.h + 2.0f) break;
-        renderer.drawListText(line, L.help.x, y, dim);
-        y += textH + 2.0f;
-    }
+    renderer.drawListTextWrapped(L.help, lang(craftUi.research ? "UILABEL_RESEARCH_HELP" : "UILABEL_CRAFT_ORDER_HELP"), dim);
 }

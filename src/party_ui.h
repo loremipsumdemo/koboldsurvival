@@ -54,7 +54,7 @@ struct PartyPanels {
 PartyPanels partyPanels(int W, int H);
 Rect partyPreviewRect(int W, int H);
 
-inline constexpr float PARTY_HINT_H = 130.0f;
+inline constexpr float PARTY_HINT_H = 150.0f;   // room for the hint in the taller Chinese font too
 
 int partyListVisible(int H);
 int partyListMaxScroll(int count, int H);

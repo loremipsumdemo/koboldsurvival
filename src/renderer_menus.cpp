@@ -543,9 +543,19 @@ void Renderer::drawPartySetup(const std::vector<Button>& buttons, const Party& p
             if (item != 0) drawItemPictureAt(cell.x + cell.w * 0.5f, cell.y + cell.h * 0.5f, item, 1.0f);
             else drawUiIcon(gearSlotIcon(b.param), Rect{ cell.x + 2.0f, cell.y + 2.0f, cell.w - 4.0f, cell.h - 4.0f }, theme::EMPTY_SLOT);
             const float inset = ITEM_CELL_PX + 4.0f + 8.0f * s;
-            leftText(Rect{ b.rect.x, b.rect.y + 6.0f * s, b.rect.w, lineH }, gearSlotName(b.param), theme::TEXT_QUIET, inset);
-            leftText(Rect{ b.rect.x, b.rect.y + b.rect.h - lineH - 6.0f * s, b.rect.w, lineH }, b.label,
-                     b.label == lang("UILABEL_EMPTY") ? faint : WHITE, inset);
+            const RGBA itemTint = b.label == lang("UILABEL_EMPTY") ? faint : WHITE;
+            if (2.0f * lineH + 6.0f * s <= b.rect.h) {
+                // The slot's name over what is in it, the two spread evenly down the plate
+                const float gapY = (b.rect.h - 2.0f * lineH) / 3.0f;
+                leftText(Rect{ b.rect.x, b.rect.y + gapY, b.rect.w, lineH }, gearSlotName(b.param), theme::TEXT_QUIET, inset);
+                leftText(Rect{ b.rect.x, b.rect.y + 2.0f * gapY + lineH, b.rect.w, lineH }, b.label, itemTint, inset);
+            } else {
+                // Too short for two lines (a taller font): the slot's name, then what is in it, on one
+                const std::string slot = gearSlotName(b.param);
+                const float slotW = std::min(listTextWidth(slot), (b.rect.w - inset) * 0.4f);
+                leftText(Rect{ b.rect.x, b.rect.y, inset + slotW + 6.0f * s, b.rect.h }, slot, theme::TEXT_QUIET, inset);
+                leftText(Rect{ b.rect.x + inset + slotW + 10.0f * s, b.rect.y, std::max(0.0f, b.rect.w - inset - slotW - 10.0f * s), b.rect.h }, b.label, itemTint, 0.0f);
+            }
             break;
         }
 
@@ -553,7 +563,9 @@ void Renderer::drawPartySetup(const std::vector<Button>& buttons, const Party& p
             drawRect(b.rect, RGBA{ 0.0f, 0.0f, 0.0f, 0.18f });
             const float isz = b.rect.h - 4.0f * s;
             drawUiIcon(statIcon((StatId)b.param), Rect{ b.rect.x + 4.0f * s, b.rect.y + 2.0f * s, isz, isz });
-            leftText(Rect{ b.rect.x + isz + 8.0f * s, b.rect.y, b.rect.w - isz - 8.0f * s, b.rect.h }, b.label, WHITE, 2.0f * s);
+            // The name stops short of the level's room (two digits, so names line up whatever the level)
+            const float lvRoom = listTextWidth("99") + 12.0f * s;
+            leftText(Rect{ b.rect.x + isz + 8.0f * s, b.rect.y, std::max(0.0f, b.rect.w - isz - 8.0f * s - lvRoom), b.rect.h }, b.label, WHITE, 2.0f * s);
             const std::string lv = std::to_string(levelOf(picked.stats, (StatId)b.param));
             drawListText(lv, b.rect.x + b.rect.w - 6.0f * s - listTextWidth(lv),
                          b.rect.y + (b.rect.h - lineH) * 0.5f, theme::GOLD);
@@ -587,6 +599,7 @@ void Renderer::drawPartySetup(const std::vector<Button>& buttons, const Party& p
             }
             const float pitch = lineH * 1.05f;
             const int fit = std::max(1, (int)(b.rect.h / pitch));
+            if ((int)lines.size() > fit) auditDropped(b.label, b.rect);
             float y = b.rect.y;
             for (int k = 0; k < (int)lines.size() && k < fit; ++k, y += pitch) {
                 drawListText(lines[(size_t)k], b.rect.x, y, theme::TEXT_QUIET);

@@ -184,6 +184,7 @@ void App::run() {
         benchFrame();
         captureFrame();
         controlFrame();
+        textCheckFrame();
         debugLogFrame();
         PROFILED("frame: render", render());
         const Uint64 tRender1 = SDL_GetPerformanceCounter();

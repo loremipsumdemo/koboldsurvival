@@ -308,6 +308,7 @@ has answered.
 | `units` | Every unit and beast: side, state, health, place, whom it fights and how far off, its orders |
 | `hour <h>`, `view <n>`, `menus on\|off` | The hour, the camera on spot n, the menus |
 | `shot <name>` | Save `screenshots/<name>.png`, and answer with its path (answered at once while a test runs, too) |
+| `overflow [words]` | The text overflow check. On the title screen it steps through every start menu, in a game (playing or paused) through every in-game window, tab and panel, and answers `overflow WxH language: N screens, N texts, N problems` with one line per problem: text that runs out of its box or button, sits under a button, is cut off at the side of its list, overlaps other text, runs off the window, loses its last lines, or is cut too short to read. Windows the game needs a prop for (craft, research, store filter, stall) are skipped unless one is placed. With words it checks only the matching steps and leaves the last one on screen for a `shot` |
 | `progress` | While a test runs (answered at once): how far it is, its pace, about how long it has to go, and its note so far |
 | `click <x> <y>` | A left click at that window pixel (as a real mouse would), to try buttons and tabs; read the pixel off a `shot` |
 | `rclick <x> <y>` | A right click at that window pixel, as `click`: a context menu, an item menu, a move |

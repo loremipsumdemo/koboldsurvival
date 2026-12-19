@@ -140,7 +140,7 @@ void App::drawFloorBanner() {
     const float pad = 10.0f * s, th = renderer.listTextHeight("Ag"), tw = renderer.listTextWidth(text);
     // Under the notice when one shows, and under the pause bar
     float top = 14.0f * s;
-    if (noticeSec > 0.0f && !notice.empty()) top += renderer.listTextHeight("Ag") + 12.0f * s + 8.0f * s;
+    if (noticeSec > 0.0f && !notice.empty()) top += renderer.noticeHeight(notice, winW, winH) + 8.0f * s;
     if (session.paused) top = std::max(top, renderer.pauseBarHeight(true) + 8.0f * s);
     const Rect box{ std::floor((winW - tw) * 0.5f - pad), std::floor(top), tw + 2.0f * pad, th + pad };
     renderer.drawRect(box, RGBA{ 0.0f, 0.0f, 0.0f, 0.65f });

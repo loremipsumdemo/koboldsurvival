@@ -261,7 +261,10 @@ void App::drawStoryScreen() {
         renderer.drawListText(best > 0 ? langf("UILABEL_STORY_BEST", { clockText(best) }) : lang("UILABEL_STORY_NOT_WON"), L.brief.x, ty, gray);
         ty += lh * 1.4f;
         for (const std::string& ln : renderer.wrapListText(lang(m->briefKey), L.brief.w)) {
-            if (ty + lh > L.brief.y + L.brief.h) break;
+            if (ty + lh > L.brief.y + L.brief.h) {
+                renderer.auditDropped(lang(m->briefKey), L.brief);
+                break;
+            }
             renderer.drawListText(ln, L.brief.x, ty, white);
             ty += lh;
         }

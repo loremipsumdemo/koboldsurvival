@@ -114,10 +114,12 @@ void Renderer::drawRosterRow(World& w, const AltarRow& r, ObjectId u, bool ghost
     const float textW = rightEdge - 6.0f * s - tagW - textX;
     const RGBA nameTint = ghost ? RGBA{ 1.0f, 1.0f, 1.0f, 0.6f } : WHITE;
     const RGBA dimTint = ghost ? theme::alpha(theme::TEXT_DIM, 0.6f) : theme::TEXT_DIM;
-    const float top = r.row.y + r.row.h * 0.5f - th - 1.0f * s;
-    drawListText(fitText(unitNameOf(w, u), textW, false), textX, top, nameTint);
+    // The name over its levels, each in half the row (shrunk a little when the row is too short for two lines of the font)
+    const float halfH = std::min(th, (r.row.h - 4.0f * s) * 0.5f);
+    const float top = r.row.y + r.row.h * 0.5f - halfH;
+    drawListTextIn(Rect{ textX, top, std::max(0.0f, textW), halfH }, unitNameOf(w, u), nameTint, false);
     const std::string levels = langf("UILABEL_ALTAR_LEVELS", { std::to_string(combat), std::to_string(other) });
-    drawListText(fitText(levels, textW, false), textX, top + th + 2.0f * s, dimTint);
+    drawListTextIn(Rect{ textX, top + halfH, std::max(0.0f, textW), halfH }, levels, dimTint, false);
     if (!tag.empty()) {
         drawListText(tag, rightEdge - 6.0f * s - listTextWidth(tag), r.row.y + (r.row.h - th) * 0.5f, ghost ? theme::GOLD : theme::TEXT_DIM);
     }

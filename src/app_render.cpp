@@ -28,9 +28,21 @@ void drawListRow(Renderer& r, const Rect& rect, bool hot, bool picked, float s, 
     if (picked) r.drawRect(Rect{ rect.x, rect.y, 4.0f * s, rect.h }, theme::GOLD);
     const float y = rect.y + (rect.h - r.listTextHeight("Ag")) * 0.5f;
     const RGBA tint = hot || picked ? LIST_HOVER : LIST_WHITE;
-    r.drawListText(name, rect.x + 12.0f * s, y, tint);
-    r.drawListText(type, rect.x + COL_TYPE * rect.w, y, typeTint);
-    r.drawListText(time, rect.x + COL_TIME * rect.w, y, tint);
+    // Each column starts where its header does, unless the one after it needs the room: the time keeps to the row's right edge,
+    // the type moves left of the time, and the name is cut short (its whole self shown when pointed at) before the type
+    const float pad = 12.0f * s, gap = 10.0f * s, right = rect.x + rect.w - 8.0f * s;
+    const float nameX = rect.x + pad;
+    const float typeW = r.listTextWidth(type);
+    std::string timeShown = time;
+    float timeX = std::min(rect.x + COL_TIME * rect.w, right - r.listTextWidth(time));
+    if (timeX < nameX + typeW + 2.0f * gap) {   // a very narrow row: the time takes what is left after the type
+        timeX = nameX + typeW + 2.0f * gap;
+        timeShown = r.fitListText(time, std::max(0.0f, right - timeX));
+    }
+    const float typeX = std::min(rect.x + COL_TYPE * rect.w, timeX - gap - typeW);
+    r.drawListText(r.fitListTextTip(name, std::max(0.0f, typeX - gap - nameX), rect), nameX, y, tint);
+    r.drawListText(type, typeX, y, typeTint);
+    r.drawListText(timeShown, timeX, y, tint);
 }
 
 // "2026-11-09 14:05", for the details beside the list
@@ -201,12 +213,27 @@ void App::drawScenarioScreen() {
     renderer.drawListText(lang("UILABEL_SCENARIO"), sl.heading.x, sl.heading.y, gray);
     const std::string name = scenarioTitle(pickedScenario());
     renderer.drawUiTextInBox(name, Rect{ sl.name.x, sl.name.y, sl.name.w, sl.name.h }, accent);
-    float ty = sl.desc.y;
+    // The description: as many lines as its box holds; a longer one scrolls with the wheel over it, with a bar at its side
     const float lh = renderer.listTextHeight("Ag");
-    for (const std::string& ln : renderer.wrapListText(scenarioAbout(pickedScenario()), sl.desc.w)) {
-        if (ty + lh > sl.desc.y + sl.desc.h + 0.5f) break;
-        renderer.drawListText(ln, sl.desc.x, ty, white);
-        ty += lh;
+    if (scenarioDescFor != scenarioPick) {
+        scenarioDescFor = scenarioPick;
+        scenarioDescScroll = 0;
+    }
+    const float barW = 6.0f * s;
+    std::vector<std::string> about = renderer.wrapListText(scenarioAbout(pickedScenario()), sl.desc.w);
+    const int fit = std::max(1, (int)((sl.desc.h + 0.5f) / lh));
+    if ((int)about.size() > fit) about = renderer.wrapListText(scenarioAbout(pickedScenario()), sl.desc.w - barW - 6.0f * s);
+    const int most = std::max(0, (int)about.size() - fit);
+    scenarioDescScroll = std::clamp(scenarioDescScroll, 0, most);
+    float ty = sl.desc.y;
+    for (int k = scenarioDescScroll; k < (int)about.size() && k < scenarioDescScroll + fit; ++k, ty += lh) {
+        renderer.drawListText(about[(size_t)k], sl.desc.x, ty, white);
+    }
+    if (most > 0) {
+        const Rect track{ sl.desc.x + sl.desc.w - barW, sl.desc.y, barW, (float)fit * lh };
+        const float thumbH = std::max(12.0f * s, track.h * (float)fit / (float)about.size());
+        const Rect thumb{ track.x, track.y + (track.h - thumbH) * (float)scenarioDescScroll / (float)most, barW, thumbH };
+        renderer.drawScrollBar(track, thumb, renderer.mouseOver(track));
     }
     renderer.drawRect(Rect{ sl.list.x, sl.list.y - 8.0f * s, sl.list.w, 1.0f * s }, RGBA{ 0.588f, 0.196f, 0.259f, 1.0f });
     for (size_t i = 0; i < sl.rows.size(); ++i) {

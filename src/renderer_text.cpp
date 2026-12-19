@@ -62,6 +62,7 @@ void Renderer::drawUiTextScaled(const std::string& s, float x, float y, float k,
     const TextLine& hl = uiLine(s);
     if (!hl.tex.tex) return;
     const float w = hl.w * k, h = hl.h * k;
+    auditText(s, x, y, w, h);
     drawTexture(hl.tex.tex, x, y, w, h, tint);
 }
 
@@ -97,6 +98,7 @@ void Renderer::drawBigText(const std::string& text, float cx, float cy, float h,
         return;
     }
     const float w = t.aspect * h, x = cx - w * 0.5f, y = cy - h * 0.5f;
+    auditText(text, x, y, w, h);
     drawTexture(t.tex, x, y, w, h, tint);
 }
 
@@ -107,6 +109,7 @@ void Renderer::drawFontText(TextFont& f, const std::string& s, float x, float y,
     if (!truncated_.empty() && tip_.empty() && mouseX_ >= x && mouseX_ < x + hl.w && mouseY_ >= y && mouseY_ < y + hl.h) {
         if (const auto cut = truncated_.find(s); cut != truncated_.end()) tip_ = cut->second;
     }
+    auditText(s, x, y, hl.w, hl.h);
     drawTexture(hl.tex.tex, x, y, hl.w, hl.h, tint);
 }
 
@@ -120,6 +123,45 @@ float Renderer::listTextWidth(const std::string& s) {
 
 void Renderer::drawListText(const std::string& s, float x, float y, RGBA tint) {
     drawFontText(text_.list, s, x, y, tint);
+}
+
+void Renderer::drawListTextWrapped(const Rect& r, const std::string& text, RGBA tint) {
+    if (text.empty() || r.w <= 0.0f) return;
+    const float th = listTextHeight("Ag"), gap = 2.0f;
+    float k = 1.0f;
+    std::vector<std::string> lines = wrapListText(text, r.w);
+    while ((float)lines.size() * (th * k + gap) > r.h + 0.5f && k > 0.71f) {
+        k -= 0.1f;
+        lines = wrapListText(text, r.w / k);
+    }
+    float y = r.y;
+    for (const std::string& line : lines) {
+        if (y + th * k > r.y + r.h + 0.5f) {
+            auditDropped(text, r);   // too long even shrunk: its last lines are left out
+            break;
+        }
+        drawListTextIn(Rect{ r.x, y, r.w, th * k }, line, tint, false, k);
+        y += th * k + gap;
+    }
+}
+
+void Renderer::drawListTextIn(const Rect& r, const std::string& text, RGBA tint, bool centered, float minScale) {
+    if (text.empty() || r.w <= 0.0f) return;
+    const float fullW = listLine(text).w, fullH = listLine(text).h;
+    // Shrunk for the box's height as well as its width (a row too short for the font), never below 60%
+    float k = fullH > r.h && fullH > 0.0f ? std::max(minScale, r.h / fullH) : 1.0f;
+    std::string shown = text;
+    if (fullW * k > r.w) {
+        k = std::max(minScale, std::min(k, r.w / fullW));
+        if (fullW * k > r.w + 0.5f) shown = fitText(text, r.w / k, false);
+        noteTip(text, r);
+    }
+    const TextLine& hl = listLine(shown);
+    if (!hl.tex.tex) return;
+    const float w = hl.w * k, h = hl.h * k;
+    const float x = centered ? r.x + (r.w - w) * 0.5f : r.x, y = r.y + (r.h - h) * 0.5f;
+    auditText(shown, x, y, w, h);
+    drawTexture(hl.tex.tex, x, y, w, h, tint);
 }
 
 std::string Renderer::fitText(const std::string& text, float maxW, bool ui) {
@@ -203,6 +245,45 @@ std::vector<std::string> Renderer::wrapListText(const std::string& text, float m
     return wrapListCache_.emplace(std::move(key), wrapListTextUncached(text, maxW)).first->second;
 }
 
+std::vector<std::string> Renderer::wrapUiText(const std::string& text, float maxW) {
+    std::vector<std::string> out;
+    std::string cur;
+    size_t start = 0;
+    while (start <= text.size()) {
+        size_t end = text.find(' ', start);
+        if (end == std::string::npos) end = text.size();
+        const std::string word = text.substr(start, end - start);
+        if (!word.empty()) {
+            const std::string trial = cur.empty() ? word : cur + " " + word;
+            if (uiTextWidth(trial) <= maxW) {
+                cur = trial;
+            } else if (uiTextWidth(word) <= maxW) {
+                if (!cur.empty()) out.push_back(cur);
+                cur = word;
+            } else {
+                std::string piece = cur.empty() ? std::string() : cur + " ";
+                for (size_t i = 0; i < word.size();) {
+                    const unsigned char c = (unsigned char)word[i];
+                    const size_t n = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+                    const std::string ch = word.substr(i, n);
+                    i += n;
+                    if (!piece.empty() && uiTextWidth(piece + ch) > maxW) {
+                        if (piece.back() == ' ') piece.pop_back();
+                        if (!piece.empty()) out.push_back(piece);
+                        piece = ch;
+                    } else {
+                        piece += ch;
+                    }
+                }
+                cur = piece;
+            }
+        }
+        start = end + 1;
+    }
+    if (!cur.empty()) out.push_back(cur);
+    return out;
+}
+
 std::vector<std::string> Renderer::wrapListTextUncached(const std::string& text, float maxW) {
     std::vector<std::string> out;
     if (!text_.list.font) return out;
@@ -253,5 +334,6 @@ void Renderer::drawUiTextLarge(const std::string& s, float cx, float cy, float s
     if (!hl.tex.tex) return;
     const float w = hl.w * scale, h = hl.h * scale;
     const float x = cx - w * 0.5f, y = cy - h * 0.5f;
+    auditText(s, x, y, w, h);
     drawTexture(hl.tex.tex, x, y, w, h, tint);
 }

@@ -1061,6 +1061,23 @@ struct App : AppSession {
         float pointerX = -1.0f, pointerY = -1.0f;   // hover X Y: where the game takes the pointer to be (the real one is not moved); -1: the real one
     };
     Control control;
+    // The text-overflow check over every start-menu screen (app_text_check.cpp; `overflow` on the control channel)
+    struct TextCheck {
+        bool running = false;
+        std::vector<std::pair<std::string, std::function<void()>>> steps;
+        size_t step = 0;
+        int frames = 0;
+        int screens = 0, texts = 0;
+        std::vector<std::string> findings;
+        std::string only;   // overflow <words>: just those screens, the last left up
+        bool inGame = false;   // started in a game: its windows and panels, not the start menus
+    };
+    void textCheckGameSteps();
+    TextCheck textCheck;
+    void textCheckStart(const std::string& only = {});
+    void textCheckFrame();
+    void textCheckRead(const std::string& stepName);
+    std::string textCheckReport() const;
     void controlStart();
     void controlFrame();
     std::string controlCommand(const std::string& line);
@@ -1236,6 +1253,8 @@ struct App : AppSession {
     std::vector<Scenario> scenarioList;
     int scenarioPick = 0;   // into scenarioList
     int scenarioScroll = 0;
+    int scenarioDescScroll = 0;   // lines of the picked scenario's description scrolled past (a long one scrolls in its box)
+    int scenarioDescFor = -1;     // the scenario that scroll is for: another one picked starts at its top
     ScenarioEditUi scenarioEdit;
     void refreshScenarios();
     const Scenario& pickedScenario() const;

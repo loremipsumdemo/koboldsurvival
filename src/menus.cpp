@@ -117,10 +117,10 @@ PanelGeometry panelGeometry(int W, int H) {
     return g;
 }
 
-DialogGeometry questionGeometry(int W, int H) {
+DialogGeometry questionGeometry(int W, int H, float extraH) {
     const float s = uiScaleFor(H);
     const float bh = 56.0f * s, bw = 200.0f * s;
-    const float dw = 760.0f * s, dh = 190.0f * s;
+    const float dw = 760.0f * s, dh = (190.0f + extraH) * s;
     const float dx = (W - dw) * 0.5f, dy = H * 0.40f;
     const float by = dy + dh - bh - 28.0f * s;
 
@@ -234,7 +234,7 @@ std::vector<Button> layoutButtons(Screen screen, int W, int H, const std::vector
     }
     case Screen::DefaultWorldAsk: {
         // New Game with no generated world: use all the default settings to make one, or go back
-        const DialogGeometry d = questionGeometry(W, H);
+        const DialogGeometry d = questionGeometry(W, H, QUESTION_HINT_EXTRA_H);
         out.push_back(Button{ lang("UILABEL_YES"), d.yes, Action::DefaultWorldYes });
         out.push_back(Button{ lang("UILABEL_NO"), d.no, Action::DefaultWorldNo });
         break;

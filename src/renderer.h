@@ -192,6 +192,10 @@ public:
                       const std::vector<DialogueOption>& options);
     // Kept for a text and width asked about again (a panel's help text is wrapped every frame it shows), until the font changes
     std::vector<std::string> wrapListText(const std::string& text, float maxW);
+    // The same in the UI font (word by word; a word wider than the line, as in Chinese, breaks between characters)
+    std::vector<std::string> wrapUiText(const std::string& text, float maxW);
+    // How tall the notice bar is for this text (it wraps to the window), from its top
+    float noticeHeight(const std::string& text, int winW, int winH);
     std::vector<std::string> wrapListTextUncached(const std::string& text, float maxW);
     std::unordered_map<std::string, std::vector<std::string>> wrapListCache_;
     const void* wrapListFont_ = nullptr;
@@ -200,6 +204,44 @@ public:
     void drawInventorySidebar(const SidebarLayout& L, World& w, ObjectId unit, float mx, float my,
                               int dimSlot, int dimGear, int dragItem, bool editable);
     void drawBehaviorTip(const SidebarLayout& L, World& w, ObjectId unit, float mx, float my);
+    // The text-overflow check (App's `overflow` control command): while on, every text drawn and every panel, box and button
+    // plate is noted with where it went and in what order, to find text that runs out of its box, under a button or off the screen.
+    // A scrim starts over: what lies under it was checked on its own screen.
+    struct TextAuditText { std::string text; Rect r; Rect clip; bool clipped = false; int order = 0; std::string full; };   // full: what a cut-short text was
+    struct TextAuditBox { Rect r; int order = 0; bool button = false; };
+    struct TextAudit {
+        bool on = false;
+        bool world = false;   // drawing labels that belong to the world (names over heads, floating numbers): not menu text, not noted
+        int order = 0;
+        std::vector<TextAuditText> texts;
+        std::vector<TextAuditBox> boxes;
+        std::vector<std::pair<std::string, Rect>> dropped;   // wrapped text whose last lines did not fit its box, and the box
+    };
+    TextAudit textAudit;
+    void auditText(const std::string& s, float x, float y, float w, float h) {
+        if (textAudit.on && !textAudit.world && !s.empty() && w > 0.0f && h > 0.0f) {
+            const auto cut = truncated_.find(s);
+            textAudit.texts.push_back({ s, Rect{ x, y, w, h }, clip_, clipOn_, ++textAudit.order, cut != truncated_.end() ? cut->second : std::string() });
+        }
+    }
+    void auditDropped(const std::string& s, const Rect& box) {
+        if (textAudit.on) textAudit.dropped.push_back({ s, box });
+    }
+    // A panel drawn over what is already there (a window over a menu): what it mostly covers is behind it, not in it
+    void auditCover(const Rect& r);
+    void auditBox(const Rect& r, bool button) {
+        if (!textAudit.on || textAudit.world || r.w <= 0.0f || r.h <= 0.0f) return;
+        Rect seen = r;   // a box in a clipped list is only the part that shows
+        if (clipOn_) {
+            const float x0 = std::max(r.x, clip_.x), y0 = std::max(r.y, clip_.y);
+            const float x1 = std::min(r.x + r.w, clip_.x + clip_.w), y1 = std::min(r.y + r.h, clip_.y + clip_.h);
+            if (x1 <= x0 || y1 <= y0) return;
+            seen = Rect{ x0, y0, x1 - x0, y1 - y0 };
+        }
+        textAudit.boxes.push_back({ seen, ++textAudit.order, button });
+    }
+    Rect clip_{};
+    bool clipOn_ = false;
     void beginClip(const Rect& r);
     void endClip();
     void drawDraggedStack(float mx, float my, int item, int count);
@@ -297,6 +339,8 @@ public:
     void setWorldPreview(int px, const std::vector<uint8_t>& rgba);
     void drawWorldPreview(const Rect& r);
     std::string fitListText(const std::string& text, float maxW) { return fitText(text, maxW, false); }
+    // The same, telling the whole text when the pointer is over tipArea
+    std::string fitListTextTip(const std::string& text, float maxW, const Rect& tipArea) { return fitTextTip(text, maxW, tipArea); }
     void drawUiTris(const std::vector<UiVert>& v);
     void drawRectGradientH(const Rect& r, RGBA left, RGBA right);
     void noteHover(const Rect& r);
@@ -380,6 +424,10 @@ public:
     void drawBigText(const std::string& text, float cx, float cy, float h, RGBA tint);
 
     void drawListText(const std::string& s, float x, float y, RGBA tint);
+    // List text in a box: whole if it fits; else shrunk (to 60% at the least); else cut short as well. Its whole self is the tip.
+    void drawListTextIn(const Rect& r, const std::string& text, RGBA tint, bool centered = true, float minScale = 0.6f);
+    // Wrapped list text in a box, from its top: shrunk a little (to 70% at the least) when it needs more lines than the box has
+    void drawListTextWrapped(const Rect& r, const std::string& text, RGBA tint);
     float listTextHeight(const std::string& s);
     float listTextWidth(const std::string& s);
     void drawListButton(const Rect& r, const std::string& label, bool hovered);

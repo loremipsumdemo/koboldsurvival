@@ -361,7 +361,9 @@ void App::drawPlayingScreen() {
         renderer.drawLightPillar(cam, terrain, tr->x, tr->z, std::min(1.0f, 3.0f * (float)(TITAN_BEAM_MS - age) / (float)TITAN_BEAM_MS), winW, winH);
     }
     renderer.beginUi(winW, winH);
+    renderer.textAudit.world = true;   // the overflow check leaves the world's own labels out
     PROFILED("draw: overlays", drawWorldOverlays());
+    renderer.textAudit.world = false;
     if (!(editing && editor.useOwnUi)) PROFILED("draw: panels", drawGamePanels());
     if (hoverProp != NO_OBJECT && SDL_GetTicks() - hoverPropSince >= PROP_TOOLTIP_DELAY_MS) {
         const std::vector<std::string> lines = propInfoLines(world, hoverProp);
@@ -404,6 +406,7 @@ void App::drawPlayingScreen() {
                                  { settings.optimizeAccessories, settings.optimizeTwoHanded, settings.optimizeValueTies });
     }
     if (mapOpen) drawWorldMapPopup();
+    drawDemoBanner();   // a status tag at the top: under the windows, so a window at the top middle covers it rather than it the window
     drawPropAdjust();
     drawAltar();
     drawPerimeterPanel();
@@ -433,7 +436,6 @@ void App::drawPlayingScreen() {
     drawTalkOrTrade();
     if (session.paused && !editing && !bpEdit.active && !debugRoom.active) renderer.drawPauseBar(true);
     drawFloorBanner();
-    drawDemoBanner();
     drawFormMenu();
     if (editing) {
         if (!mapEditing) drawEditorSpawnLabels();

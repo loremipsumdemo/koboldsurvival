@@ -154,7 +154,7 @@ std::vector<Button> layoutPartySetup(int W, int H, const Party& p, const PartyUi
     }
     const float hintH = PARTY_HINT_H - 8.0f;
     std::string hints = lang("UILABEL_CLICK_UNIT_EDIT");
-    if (ui.editable) hints += "\n" + lang("UILABEL_SHIFT_CLICK");
+    if (ui.editable) hints += " " + lang("UILABEL_SHIFT_CLICK");   // one paragraph: no half-empty line between them
     out.push_back(Button{ hints, Rect{ P.left.x + 10.0f * s, P.left.y + P.left.h - (hintH + 4.0f) * s, P.left.w - 20.0f * s, hintH * s },
                           Action::PartyNote, false, 0 });
 

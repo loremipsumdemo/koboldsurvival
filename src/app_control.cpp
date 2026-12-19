@@ -181,6 +181,9 @@ void App::controlFrame() {
         } else if (control.waiting.rfind("test", 0) == 0) {
             if (tests.running) return;
             controlReply(control.waiting, testSummary());
+        } else if (control.waiting.rfind("overflow", 0) == 0) {
+            if (textCheck.running) return;
+            controlReply(control.waiting, textCheckReport());
         } else if (control.waiting.rfind("shot", 0) == 0) {
             if (screenshotPending || ++control.waitFrames < 2) return;
             controlReply(control.waiting, "screenshots/" + capture.name + ".png");
@@ -1410,6 +1413,16 @@ std::string App::controlCommand(const std::string& line) {
     }
     // language <id>: the game's language, as the Settings menu sets it, by file id (language_en, language_zh-CN), for this run only: the settings file is
     // not written
+    if (verb == "overflow") {
+        // overflow: every start-menu screen drawn once, in this language and window size, and each text that runs out of its box,
+        // under a button, over other text or off the window listed (app_text_check.cpp). Answered once all are drawn.
+        std::string only;
+        std::getline(words, only);
+        while (!only.empty() && only.front() == ' ') only.erase(0, 1);
+        textCheckStart(only);
+        control.waiting = line;
+        return std::string();
+    }
     if (verb == "language") {
         std::string id;
         words >> id;

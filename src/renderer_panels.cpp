@@ -392,8 +392,7 @@ void Renderer::drawUnitPanel(World& w, const UnitPanelLayout& L, const std::vect
     auto mode = [&](const Rect& r, const std::string& text, bool on) {
         const bool hot = r.contains(mouseX_, mouseY_);
         drawButtonPlate(r, true, on || hot, 3.0f * s, hot);
-        const float tw = listTextWidth(text), th = listTextHeight(text);
-        drawListText(text, r.x + (r.w - tw) * 0.5f, r.y + (r.h - th) * 0.5f, buttonInk(true, on || hot, on));
+        drawListTextIn(Rect{ r.x + 2.0f * s, r.y, r.w - 4.0f * s, r.h }, text, buttonInk(true, on || hot, on), true, 0.5f);
     };
     {
         const int current = w.resource<SquadBook>().current;
@@ -404,19 +403,16 @@ void Renderer::drawUnitPanel(World& w, const UnitPanelLayout& L, const std::vect
         const std::string shown = fitTextTip(head, h.w, h);
         drawListText(shown, h.x, h.y + (h.h - listTextHeight(shown)) * 0.5f, theme::GOLD);
     }
-    mode(L.paceButton, fitTextTip(running ? lang("UILABEL_PACE_RUN") : lang("UILABEL_PACE_WALK"), L.paceButton.w - 6.0f * s, L.paceButton),
-         running);
-    mode(L.formButton, fitTextTip(lang("UILABEL_FORM_BUTTON"), L.formButton.w - 6.0f * s, L.formButton), formOpen);
+    mode(L.paceButton, running ? lang("UILABEL_PACE_RUN") : lang("UILABEL_PACE_WALK"), running);
+    mode(L.formButton, lang("UILABEL_FORM_BUTTON"), formOpen);
     noteTip(lang("UILABEL_FORM_TIP"), L.formButton);
-    mode(L.selectButton, fitTextTip(lang("UILABEL_SELECT_MENU"), L.selectButton.w - 6.0f * s, L.selectButton), false);
+    mode(L.selectButton, lang("UILABEL_SELECT_MENU"), false);
     {
-        const std::string label = lang("UILABEL_OPTIMIZE");
-        const std::string shown = fitTextTip(label, L.optimizeAllButton.w - 6.0f * s, L.optimizeAllButton);
-        mode(L.optimizeAllButton, shown, false);
+        mode(L.optimizeAllButton, lang("UILABEL_OPTIMIZE"), false);
         noteTip(lang("UILABEL_OPTIMIZE_ALL_TIP"), L.optimizeAllButton);
     }
     {
-        mode(L.floorButton, fitTextTip(lang("UILABEL_FLOOR_BUTTON"), L.floorButton.w - 6.0f * s, L.floorButton), floorManual);
+        mode(L.floorButton, lang("UILABEL_FLOOR_BUTTON"), floorManual);
         const std::string now = langf("MISC_FLOOR_NOW", { std::to_string(std::max(0, floorLevel) + 1) });
         noteTip(now + ". " + lang(floorManual ? "UILABEL_FLOOR_MANUAL_TIP" : "UILABEL_FLOOR_AUTO_TIP"), L.floorButton);
     }
@@ -449,8 +445,7 @@ void Renderer::drawUnitPanel(World& w, const UnitPanelLayout& L, const std::vect
 
         const Name* nm = w.get<Name>(e);
         const std::string full = nm ? nm->text : std::string(lang("UILABEL_UNNAMED_UNIT"));
-        const std::string label = fitTextTip(full, c.rect.w, c.rect);
-        drawListText(label, c.rect.x, c.rect.y + c.rect.w + 8.0f * s, WHITE);
+        drawListTextIn(Rect{ c.rect.x, c.rect.y + c.rect.w + 8.0f * s, c.rect.w, listTextHeight("Ag") }, full, WHITE, false);
     }
 
     if (L.track.h > 0.0f || L.scrollUp.h > 0.0f) {
@@ -751,8 +746,7 @@ void Renderer::drawGameLog(const GameLogLayout& L, const std::vector<const LogLi
     auto tab = [&](const Rect& r, const std::string& label, bool selected) {
         if (r.contains(mx, my)) noteHover(r);
         drawRect(r, selected ? lit : dim);
-        const std::string t = fitText(label, r.w - 6.0f * s, false);
-        drawListText(t, r.x + (r.w - listTextWidth(t)) * 0.5f, r.y + (r.h - listTextHeight("Ag")) * 0.5f, selected ? WHITE : gray);
+        drawListTextIn(Rect{ r.x + 3.0f * s, r.y, r.w - 6.0f * s, r.h }, label, selected ? WHITE : gray);
     };
     tab(L.tabMessage, lang("UILABEL_MESSAGE"), L.tab == 0);
     tab(L.tabGame, lang("UILABEL_GAME"), L.tab == 1);

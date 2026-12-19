@@ -705,14 +705,28 @@ void App::makeDefaultWorld() {
 
 void App::drawDefaultWorldAsk() {
     const float s = uiScaleFor(winH);
-    const DialogGeometry d = questionGeometry(winW, winH);
+    const DialogGeometry d = questionGeometry(winW, winH, QUESTION_HINT_EXTRA_H);
     const RGBA white{ 1.0f, 1.0f, 1.0f, 1.0f };
     const RGBA gray{ 0.80f, 0.72f, 0.64f, 1.0f };
     renderer.beginUi(winW, winH);
     drawMenuBackdrop();
     renderer.drawThemedPanel(d.box);
-    renderer.drawUiTextCentered(lang("MISC_NO_WORLD_Q"), d.box.x + d.box.w * 0.5f, d.box.y + 30.0f * s, white);
-    renderer.drawUiTextCentered(lang("UILABEL_NO_WORLD_HINT"), d.box.x + d.box.w * 0.5f, d.box.y + 36.0f * s + 48.0f * s, gray);
+    // The question on one line (shrunk to the box if it must be), the hint wrapped into the space above the buttons
+    const float pad = 28.0f * s, innerW = d.box.w - 2.0f * pad;
+    const float qh = renderer.uiTextHeight("Ag");
+    renderer.drawUiTextInBox(lang("MISC_NO_WORLD_Q"), Rect{ d.box.x + pad, d.box.y + 24.0f * s, innerW, qh }, white);
+    const float lh = renderer.listTextHeight("Ag");
+    const Rect hintBox{ d.box.x + pad, d.box.y + 24.0f * s + qh + 8.0f * s, innerW, d.yes.y - 8.0f * s - (d.box.y + 24.0f * s + qh + 8.0f * s) };
+    const std::vector<std::string> hint = renderer.wrapListText(lang("UILABEL_NO_WORLD_HINT"), innerW);
+    float ty = hintBox.y + std::max(0.0f, (hintBox.h - lh * (float)hint.size()) * 0.5f);
+    for (const std::string& ln : hint) {
+        if (ty + lh > hintBox.y + hintBox.h + 0.5f) {
+            renderer.auditDropped(lang("UILABEL_NO_WORLD_HINT"), hintBox);
+            break;
+        }
+        renderer.drawListText(ln, d.box.x + (d.box.w - renderer.listTextWidth(ln)) * 0.5f, ty, gray);
+        ty += lh;
+    }
     drawScreenButtons(layoutButtons(Screen::DefaultWorldAsk, winW, winH, saves));
     renderer.endUi();
 }
@@ -799,8 +813,11 @@ void App::drawWorldGenScreen() {
     renderer.drawThemedPanel(L.panel);
     renderer.drawListText(lang("UILABEL_WORLD_GENERATION"), L.panel.x + 14.0f * s, L.panel.y + 14.0f * s, gold);
     const float textH = renderer.listTextHeight("Ag");
-    const auto label = [&](const std::string& text, const Rect& row) {
-        renderer.drawListText(text, L.panel.x + 14.0f * s, row.y + (row.h - textH) * 0.5f, gray);
+    // A row's name, cut short (whole when pointed at) before its control: the row's box, or a given left edge (a slider's - button)
+    const auto label = [&](const std::string& text, const Rect& row, float right = -1.0f) {
+        const float x = L.panel.x + 14.0f * s, end = (right >= 0.0f ? right : row.x) - 8.0f * s;
+        const Rect tipArea{ x, row.y, std::max(0.0f, end - x), row.h };
+        renderer.drawListText(renderer.fitListTextTip(text, tipArea.w, tipArea), x, row.y + (row.h - textH) * 0.5f, gray);
     };
     const auto field = [&](const Rect& r, const std::string& text, bool active) {
         renderer.drawField(r, active);
@@ -852,7 +869,7 @@ void App::drawWorldGenScreen() {
     for (int i = 0; i < WORLD_GEN_ROW_COUNT; ++i) {
         const int value = ui.settings.*WORLD_GEN_ROWS[i].value;
         // A style may call a slider by what it does there (the Dungeon's Continents are its Halls)
-        label(lang(style.sliderKeys[i] ? style.sliderKeys[i] : WORLD_GEN_ROWS[i].labelKey), L.bars[(size_t)i]);
+        label(lang(style.sliderKeys[i] ? style.sliderKeys[i] : WORLD_GEN_ROWS[i].labelKey), L.bars[(size_t)i], L.stepDown[(size_t)i].x);
         renderer.drawButton(L.stepDown[(size_t)i], "-", true);
         const Rect& bar = L.bars[(size_t)i];
         renderer.drawField(bar, false);

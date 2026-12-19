@@ -1007,6 +1007,8 @@ void Renderer::drawRing(float cx, float cy, float outer, float inner, float from
 }
 
 void Renderer::beginClip(const Rect& r) {
+    clip_ = r;
+    clipOn_ = true;
     const int x0 = std::max(0, (int)std::floor(r.x));
     const int x1 = std::min(uiW_, (int)std::ceil(r.x + r.w));
     const int top = std::max(0, (int)std::floor(r.y));
@@ -1016,6 +1018,7 @@ void Renderer::beginClip(const Rect& r) {
 }
 
 void Renderer::endClip() {
+    clipOn_ = false;
     glDisable(GL_SCISSOR_TEST);
 }
 

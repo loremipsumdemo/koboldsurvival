@@ -130,6 +130,8 @@ void App::drawConsole() {
     const float s = uiScaleFor((float)winH), th = renderer.listTextHeight("Ag"), pad = 8.0f * s;
     const float w = (float)winW - 2.0f * pad, h = th * (float)(CONSOLE_ROWS + 2) + 3.0f * pad;
     const Rect box{ pad, pad, w, h };
+    renderer.auditCover(box);   // drawn over the game's panels: what it covers is behind it
+    renderer.auditBox(box, false);
     renderer.drawRect(box, RGBA{ 0.02f, 0.02f, 0.04f, 0.88f });
     renderer.drawRect(Rect{ box.x, box.y + box.h - 2.0f * s, box.w, 2.0f * s }, RGBA{ 1.0f, 0.72f, 0.3f, 0.9f });
     float y = box.y + pad;
