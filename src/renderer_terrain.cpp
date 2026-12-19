@@ -196,6 +196,7 @@ void main() {
     vec3 base = mix(vCol, uRockRgb, rock);
     float grey = dot(vCol, vec3(0.333));
     base = mix(base, mix(grey * uGroundTint * 2.0, uRockRgb, rock), uTintAmount);
+    if (max(vCol.r, max(vCol.g, vCol.b)) <= 0.0) base = vec3(0.0);   // no ground (the void, a walled-in map's curtain): black, steep or not
     // Steep faces take more of the sky's light, so they read as rock rather than black. The moon lights what faces it, more
     // softly than the sun, and the fires near the camera light the ground round them.
     vec3 lit = base * shadeBy * mix(1.0, 0.85 + 0.3 * t.w, grain) *
@@ -203,8 +204,9 @@ void main() {
 
     // Under the sea, the water between the eye and the ground absorbs light and tints
     // it. The deeper the ground, the more of the water it has been seen through.
+    // No ground (pure black, as a walled-in map's curtain) stays black: it isn't under any water
     float depth = max(uSeaY - vPos.y, 0.0) * uDepthScale;
-    if (depth > 0.0) {
+    if (depth > 0.0 && max(vCol.r, max(vCol.g, vCol.b)) > 0.0) {
         float absorb = 1.0 - exp(-depth * 0.25);
         vec3 underwater = uUnderwater * (uAmbient + uSunLight * 0.5);
         lit = mix(lit, underwater, absorb);

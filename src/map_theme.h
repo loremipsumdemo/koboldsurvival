@@ -31,6 +31,8 @@ struct MapTheme {
     ThemeColor skyDayTop = 0x3873D9, skyDayHorizon = 0xB3D6FF, skyNightTop = 0x050814, skyNightHorizon = 0x141A2E;
     ThemeColor skyDusk = 0xFF8C4D;
     int stars = 100;
+    int treeDay = 0;         // 1 to 360: the trees always wear that day of the year's leaves (the Dungeon Lobby); 0: the calendar's; not saved with a map
+    int skyBlackBelow = 0;   // 1: the sky is pitch black below the horizon (the Dungeon Lobby); not saved with a map
 
     int sunShown = 1;
     ThemeColor sunColor = 0xFFFAE6;

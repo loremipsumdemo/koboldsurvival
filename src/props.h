@@ -249,6 +249,7 @@ struct PropInfo {
     float glowRgb[3] = { 1.0f, 1.0f, 1.0f };   // on what is round it, and with sparkles, motes rising and fizzling out
     float glowX = 0.0f, glowY = 0.0f, glowZ = 0.0f, glowSize = 0.4f;
     bool sparkles = false;
+    bool floatBob = false;       // drifts: bobs and turns slowly as it is drawn (props.txt's float_bob flag)
     bool stoneSurface = false;   // drawn with the stone building texture (props.txt's stone_surface flag)
     int stackMost = 0;           // a hoard (props.txt's hoard:N flag): each slot holds up to N of an item, past the item's own stack size
     bool wallDecor = false;      // hangs on the side of a finished wall (props.txt's wall_mount:height:depth flag): one prop to a side of a wall tile,

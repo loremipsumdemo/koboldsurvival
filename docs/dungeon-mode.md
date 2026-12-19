@@ -4,12 +4,19 @@ Chosen from the title screen. You play one character, between a home that keeps 
 
 ## The Dungeon Lobby
 
-- A round meadow of radius `DUNGEON_LOBBY_RADIUS` (32 tiles) in pitch black, lit from above: grass, a small pool with trees round it,
-  a campfire, the Hoard, some storage for show, and the Portal (`dungeonLobbySource`, `App::makeDungeonLobby`).
+- A round meadow of radius `DUNGEON_LOBBY_RADIUS` (32 tiles) floating in the dark, lit from above: grass, a small pool with trees round
+  it, a campfire with benches, the Hoard, some storage for show, a cottage, a fenced pen with a gate and four sheep, flowers, torches,
+  24 white marble pillars round the rim, and the Portal near the north edge (`dungeonLobbySource`, `App::makeDungeonLobby`). The
+  fixed pieces' tiles are in `dungeon.h` (the cottage's and the fence's tiles are unwalkable ground, so the sheep stay in).
+- The sky is a starry galaxy down to the horizon and pitch black under it (`MapTheme::skyBlackBelow`), with no clouds; its trees are
+  always in midsummer leaf (`MapTheme::treeDay`). Rocks float in the void round the meadow, bobbing and turning slowly (the props.txt
+  flag `float_bob`).
+- You always start by the campfire, between it and the Altar. `DUNGEON_LOBBY_LAYOUT` is bumped whenever the Lobby's fixed pieces
+  change: a Lobby saved with an older layout is made again, keeping your character, scores and the Hoard's contents.
 - The whole meadow is your claim: an Altar at its middle, which never fades there (`claimDecaySystem` skips Dungeon Mode). Build what
   you like on it.
 - It is an ordinary save, `saves/dungeon_lobby.sav` (map source `dungeon`, stem `lobby`), with a `dungeon` line for `DungeonState`
-  (mission, best score, total score, dungeons cleared). Written when you go through the Portal and when you come back.
+  (mission, best score, total score, dungeons cleared, layout). Written when you go through the Portal and when you come back.
 - **The Hoard** holds what you bring back: each of its 1,000 slots takes up to 1,000,000,000 of an item (props.txt's `hoard:N` flag,
   `Storage::stackMost`). The other storage there is only for show.
 - **The Portal**: a floating silver mirror of cyan light with sparkles rising off it. Stand at it for `DUNGEON_PORTAL_SECONDS` and it

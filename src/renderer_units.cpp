@@ -199,6 +199,7 @@ void Renderer::setTreeClock(double clockSeconds) {
     treeTicks_ = now;
     dt = std::min(dt, 0.25f);
     ++treeFrame_;
+    if (hasTheme_ && theme_.treeDay > 0) clockSeconds = ((double)theme_.treeDay - 0.5) * SECONDS_PER_DAY;   // one season all year round
     const long long day = dayIndexOf(clockSeconds);
     treeStageNow_ = treeStageOfClock(clockSeconds);
     if (treeDay_ < 0) treeDay_ = day;
@@ -305,6 +306,7 @@ bool Renderer::queueTree(ObjectId e, float x, float y, float z, float size, floa
     }
     TreeVis& v = found->second;
     v.seen = treeFrame_;
+    if (hasTheme_ && theme_.treeDay > 0) v.stage = treeStageNow_;   // one season all year: no turning of the leaves to wait for
     // Where it stands settles what it is: its genes, how it is turned and how big it is, so that it is the same tree every time it is seen
     const unsigned h = mixBits((unsigned)std::floor(x * 4.0f), (unsigned)std::floor(z * 4.0f));
     const int variant = (int)(h % (unsigned)TREE_VARIANTS);

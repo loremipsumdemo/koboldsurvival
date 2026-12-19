@@ -111,7 +111,51 @@ void App::startDungeonMode() {
     if (std::filesystem::exists(std::filesystem::u8path(path), ec)) {
         loadSave(path);
         if (gameActive && world.resource<DungeonState>().on) {
-            const ObjectId hero = dungeonHero();
+            ObjectId hero = dungeonHero();
+            if (world.resource<DungeonState>().layout < DUNGEON_LOBBY_LAYOUT) {
+                // A Lobby made before its pieces last changed: made again, with your character, scores and Hoard carried over
+                const DungeonState kept = world.resource<DungeonState>();
+                std::vector<ItemStack> hoard;
+                if (const ObjectId h = firstOfKind(world, "DungeonHoard"); h != NO_OBJECT) {
+                    if (const Storage* st = world.get<Storage>(h)) hoard = st->slots;
+                }
+                const bool had = hero != NO_OBJECT;
+                SaveUnit carried = had ? captureLoneUnit(world, hero) : SaveUnit{};
+                makeDungeonLobby();
+                DungeonState& d = world.resource<DungeonState>();
+                d.mission = kept.mission;
+                d.bestScore = kept.bestScore;
+                d.totalScore = kept.totalScore;
+                d.done = kept.done;
+                if (const ObjectId h = firstOfKind(world, "DungeonHoard"); h != NO_OBJECT) {
+                    if (Storage* st = world.get<Storage>(h)) {
+                        for (const ItemStack& s : hoard) {
+                            if (s.item > 0 && s.count > 0) addToStore(*st, s.item, s.count);
+                        }
+                    }
+                }
+                if (had) {
+                    const ObjectId fresh = dungeonHero();
+                    const Transform at = fresh != NO_OBJECT ? *world.get<Transform>(fresh) : Transform{ DUNGEON_LOBBY_MID, DUNGEON_FLOOR_Y, DUNGEON_LOBBY_MID + 7.0f };
+                    if (fresh != NO_OBJECT) world.destroy(fresh);
+                    carried.at = at;
+                    const ObjectId me = restoreLoneUnit(world, carried);
+                    clearSelection(world);
+                    world.add(me, Selected{});
+                    focusCameraOnUnit(world, cam, me);
+                }
+                writeSave(dungeonLobbyPath(), lang("UILABEL_DUNGEON_LOBBY"), false);
+                return;
+            }
+            // You start by the campfire, wherever you stood when the Lobby was saved (at the Portal, going down)
+            const ObjectId fire = firstOfKind(world, "Campfire");
+            if (hero != NO_OBJECT && fire != NO_OBJECT) {
+                Transform* ht = world.get<Transform>(hero);
+                const Transform* ft = world.get<Transform>(fire);
+                ht->x = ft->x;
+                ht->z = ft->z - 2.5f;
+                ht->y = terrain.heightAt(ht->x, ht->z);
+            }
             clearSelection(world);
             if (hero != NO_OBJECT) {
                 world.add(hero, Selected{});
@@ -137,36 +181,111 @@ void App::makeDungeonLobby() {
     gs = GameState{};
     gs.clockSeconds = 12.0 * SECONDS_PER_HOUR;
     const float mid = DUNGEON_LOBBY_MID;
+    // Everything stands on the ground (makeProp puts a prop at the height it is given)
+    auto ground = [&](float x, float z) { return Transform{ x, terrain.heightAt(x, z), z }; };
+    auto put = [&](const char* key, float x, float z, float yaw) { return makeProp(world, kindOf(key), ground(x, z), yaw); };
     // The Altar holds the whole meadow as your claim
     const ObjectId altar = placeBuiltProp(world, terrain, PropKind::Altar, mid + 0.5f, mid + 0.5f, 0.0f, FACTION_PLAYER);
     if (altar != NO_OBJECT) world.add(altar, ClaimGrowth{ (int)std::ceil((DUNGEON_LOBBY_RADIUS - CLAIM_RADIUS) / CLAIM_GROWTH_STEP) });
-    // The camp south of it: the campfire, the Hoard and the storage for show round it; the Portal to the north, facing the camp
+    // The camp south of the Altar: the campfire with benches round it, the Hoard and storage for show
     const float campZ = mid + 5.0f;
     placeBuiltProp(world, terrain, PropKind::Campfire, mid + 0.5f, campZ + 0.5f, 0.0f, FACTION_PLAYER);
+    put("Bench", mid + 0.5f, campZ + 3.0f, 0.0f);
+    put("Bench", mid - 2.0f, campZ + 0.5f, 1.5707963f);
+    put("Bench", mid + 3.0f, campZ + 0.5f, 1.5707963f);
     placeBuiltProp(world, terrain, kindOf("DungeonHoard"), mid - 4.5f, campZ - 2.5f, 0.0f, FACTION_PLAYER);
-    placeBuiltProp(world, terrain, kindOf("Barrel"), mid - 5.5f, campZ + 1.5f, 0.0f, FACTION_PLAYER);
-    placeBuiltProp(world, terrain, kindOf("Barrel"), mid - 5.5f, campZ + 3.0f, 0.6f, FACTION_PLAYER);
-    placeBuiltProp(world, terrain, kindOf("LockedChest"), mid + 4.5f, campZ - 2.5f, 0.0f, FACTION_PLAYER);
-    placeBuiltProp(world, terrain, kindOf("WoodStockpile"), mid + 5.5f, campZ + 2.5f, 1.5707963f, FACTION_PLAYER);
-    placeBuiltProp(world, terrain, kindOf("DungeonPortal"), mid + 0.5f, mid - 9.5f, 0.0f, FACTION_PLAYER);
+    put("Barrel", mid - 6.0f, campZ - 3.0f, 0.0f);
+    put("Barrel", mid - 6.5f, campZ - 1.6f, 0.6f);
+    put("LockedChest", mid + 4.5f, campZ - 2.5f, 0.0f);
+    put("WoodStockpile", mid + 6.5f, campZ - 2.0f, 1.5707963f);
+    put("StandingTorch", mid - 3.0f, campZ + 4.5f, 0.0f);
+    put("StandingTorch", mid + 4.0f, campZ + 4.5f, 0.0f);
+    // The Portal near the north edge, facing the camp, a torch either side of the way to it
+    put("DungeonPortal", DUNGEON_PORTAL_X, DUNGEON_PORTAL_Z, 0.0f);
+    put("StandingTorch", DUNGEON_PORTAL_X - 3.0f, DUNGEON_PORTAL_Z + 3.0f, 0.0f);
+    put("StandingTorch", DUNGEON_PORTAL_X + 3.0f, DUNGEON_PORTAL_Z + 3.0f, 0.0f);
+    // The cottage, its door to the south, a table and stools before it, a torch by the door
+    const float cx = DUNGEON_COTTAGE_X0 + DUNGEON_COTTAGE_SIDE * 0.5f, cz = DUNGEON_COTTAGE_Z0 + DUNGEON_COTTAGE_SIDE * 0.5f;
+    put("Cottage", cx, cz, 0.0f);
+    put("StandingTorch", cx + 1.6f, cz + 2.8f, 0.0f);
+    put("Table", cx - 0.5f, cz + 4.5f, 0.0f);
+    put("Stool", cx - 1.7f, cz + 4.5f, 0.0f);
+    put("Stool", cx + 0.7f, cz + 4.5f, 0.0f);
+    put("WaterPump", cx - 3.5f, cz + 1.0f, 0.0f);
+    // The sheep pen: fence lengths from one border tile's middle to the next, the gate in the north side; sheep inside
+    for (int x = DUNGEON_PEN_X0; x < DUNGEON_PEN_X1; ++x) {
+        put(x == DUNGEON_PEN_GATE_X ? "FenceGate" : "Fence", x + 1.0f, DUNGEON_PEN_Z0 + 0.5f, 0.0f);
+        put("Fence", x + 1.0f, DUNGEON_PEN_Z1 + 0.5f, 0.0f);
+    }
+    for (int z = DUNGEON_PEN_Z0; z < DUNGEON_PEN_Z1; ++z) {
+        put("Fence", DUNGEON_PEN_X0 + 0.5f, z + 1.0f, 1.5707963f);
+        put("Fence", DUNGEON_PEN_X1 + 0.5f, z + 1.0f, 1.5707963f);
+    }
+    for (int i = 0; i < 4; ++i) {
+        const float sx = DUNGEON_PEN_X0 + 2.5f + (float)(i % 2) * 4.0f, sz = DUNGEON_PEN_Z0 + 2.5f + (float)(i / 2) * 3.0f;
+        spawnMob(world, terrain, rng, MobKind::Sheep, mobFaction(MobKind::Sheep), sx, sz);
+    }
+    // The marble pillars round the rim
+    for (int i = 0; i < DUNGEON_PILLARS; ++i) {
+        int px = 0, pz = 0;
+        dungeonPillarTile(i, px, pz);
+        put("MarblePillar", px + 0.5f, pz + 0.5f, 0.0f);
+    }
+    // Clear of the pieces above: for the trees, flowers and boulders
+    auto clear = [&](float x, float z, float room) {
+        if (!dungeonLobbyGrass((int)x, (int)z)) return false;
+        if (std::abs(x - mid) < 9.0f && z > mid - 6.0f && z < campZ + 7.0f) return false;              // the camp
+        if (std::abs(x - DUNGEON_PORTAL_X) < 5.0f && z < mid - 3.0f) return false;                      // the way to the Portal
+        if (x > DUNGEON_COTTAGE_X0 - 5.0f && x < DUNGEON_COTTAGE_X0 + DUNGEON_COTTAGE_SIDE + 2.0f &&
+            z > DUNGEON_COTTAGE_Z0 - 2.0f && z < DUNGEON_COTTAGE_Z0 + DUNGEON_COTTAGE_SIDE + 6.0f) return false;   // the cottage
+        if (x > DUNGEON_PEN_X0 - room && x < DUNGEON_PEN_X1 + 1.0f + room && z > DUNGEON_PEN_Z0 - room && z < DUNGEON_PEN_Z1 + 1.0f + room) return false;
+        const float dx = x - mid, dz = z - mid;
+        return dx * dx + dz * dz < (DUNGEON_PILLAR_RING - 2.0f) * (DUNGEON_PILLAR_RING - 2.0f);   // inside the pillars
+    };
     // Trees round the pool, and a few over the meadow
     const PropKind tree = PropKind::Tree;
     for (int i = 0; i < 7; ++i) {
         const float a = (float)i / 7.0f * 6.2831853f + (float)rng.range(-10, 10) * 0.02f;
         const float r = 1.25f + (float)rng.range(0, 30) * 0.01f;
         const float x = DUNGEON_POOL_X + std::cos(a) * DUNGEON_POOL_RX * r, z = DUNGEON_POOL_Z + std::sin(a) * DUNGEON_POOL_RZ * r;
-        if (dungeonLobbyGrass((int)x, (int)z)) makeProp(world, tree, Transform{ x, 0.0f, z }, (float)rng.range(0, 628) * 0.01f);
+        if (clear(x, z, 2.0f)) makeProp(world, tree, ground(x, z), (float)rng.range(0, 628) * 0.01f);
     }
-    for (int i = 0; i < 10; ++i) {
-        const float a = (float)rng.range(0, 628) * 0.01f, r = (float)rng.range(14, 29);
+    for (int i = 0, placed = 0; i < 60 && placed < 9; ++i) {
+        const float a = (float)rng.range(0, 628) * 0.01f, r = (float)rng.range(12, 27);
         const float x = mid + std::cos(a) * r, z = mid + std::sin(a) * r;
-        if (std::abs(x - mid) < 9.0f && std::abs(z - mid) < 13.0f) continue;   // the camp and the way to the Portal stay clear
-        if (dungeonLobbyGrass((int)x, (int)z)) makeProp(world, tree, Transform{ x, 0.0f, z }, (float)rng.range(0, 628) * 0.01f);
+        if (!clear(x, z, 3.0f)) continue;
+        makeProp(world, tree, ground(x, z), (float)rng.range(0, 628) * 0.01f);
+        ++placed;
     }
-    const ObjectId hero = spawnUnit(world, terrain, rng, FACTION_PLAYER, mid + 0.5f, campZ + 4.5f);
+    // Flowers all over, more of them by the pool and the cottage; a few boulders
+    for (int i = 0, placed = 0; i < 300 && placed < 40; ++i) {
+        const float a = (float)rng.range(0, 628) * 0.01f, r = (float)rng.range(3, 28) + (float)rng.range(0, 99) * 0.01f;
+        const float x = mid + std::cos(a) * r, z = mid + std::sin(a) * r;
+        if (!clear(x, z, 1.0f)) continue;
+        put("Flowers", x, z, (float)rng.range(0, 628) * 0.01f);
+        ++placed;
+    }
+    for (int i = 0, placed = 0; i < 80 && placed < 5; ++i) {
+        const float a = (float)rng.range(0, 628) * 0.01f, r = (float)rng.range(14, 27);
+        const float x = mid + std::cos(a) * r, z = mid + std::sin(a) * r;
+        if (!clear(x, z, 2.0f)) continue;
+        put("Boulder", x, z, (float)rng.range(0, 628) * 0.01f);
+        ++placed;
+    }
+    // Rocks adrift in the void round the meadow, at different heights
+    for (int i = 0; i < 34; ++i) {
+        const float a = (float)i / 34.0f * 6.2831853f + (float)rng.range(-12, 12) * 0.01f;
+        const float r = (float)rng.range(37, 64);
+        const float x = mid + std::cos(a) * r, z = mid + std::sin(a) * r;
+        if (x < 1.0f || z < 1.0f || x > DUNGEON_LOBBY_SIZE - 1.0f || z > DUNGEON_LOBBY_SIZE - 1.0f) continue;
+        const bool big = rng.range(0, 2) == 0;
+        makeProp(world, kindOf(big ? "FloatingRock" : "FloatingRockSmall"),
+                 Transform{ x, DUNGEON_FLOOR_Y + (float)rng.range(1, 14) + (big ? 2.0f : 0.0f), z }, (float)rng.range(0, 628) * 0.01f);
+    }    const ObjectId hero = spawnUnit(world, terrain, rng, FACTION_PLAYER, mid + 0.5f, campZ - 2.0f);   // between the Altar and the campfire
     DungeonState& d = world.resource<DungeonState>();
     d = DungeonState{};
     d.on = true;
+    d.layout = DUNGEON_LOBBY_LAYOUT;
     currentMap = MapChoice{ MAP_SOURCE_DUNGEON, "lobby", lang("UILABEL_DUNGEON_LOBBY"), "lobby" };
     terrain.prepareNav();
     refreshBuildingTiles(world, terrain);
@@ -214,7 +333,7 @@ void App::startDungeonRun() {
     const float out = wallDecorOut(propInfo(torch));
     for (const DungeonTorch& t : plan->torches) {
         const int wx = t.x + SIDE_DX[t.side], wz = t.z + SIDE_DZ[t.side], face = (t.side + 2) % 4;
-        makeProp(world, torch, Transform{ wx + 0.5f + SIDE_DX[face] * out, 0.0f, wz + 0.5f + SIDE_DZ[face] * out }, (float)face * 1.5707963f);
+        makeProp(world, torch, Transform{ wx + 0.5f + SIDE_DX[face] * out, DUNGEON_FLOOR_Y, wz + 0.5f + SIDE_DZ[face] * out }, (float)face * 1.5707963f);
     }
     // Locked wooden doors, nobody's, in a stone wall line across the corridor: a wall piece either side of the door, and a block on
     // the rock at each end (it hides the rock's slope there, so the line meets the rock with no gap)
@@ -238,15 +357,15 @@ void App::startDungeonRun() {
         }
     }
     const PropKind mushroom = kindOf("GlowMushroom");
-    for (const auto& [x, z] : plan->mushrooms) makeProp(world, mushroom, Transform{ x + 0.5f, 0.0f, z + 0.5f }, (float)((x * 7 + z * 13) % 628) * 0.01f);
-    for (const DungeonLoot& l : plan->loot) spawnGroundItem(world, Transform{ l.x, 0.0f, l.z }, l.item, l.count);
-    makeProp(world, kindOf("DungeonTreasure"), Transform{ plan->treasureX, 0.0f, plan->treasureZ }, 0.0f);
+    for (const auto& [x, z] : plan->mushrooms) makeProp(world, mushroom, Transform{ x + 0.5f, DUNGEON_FLOOR_Y, z + 0.5f }, (float)((x * 7 + z * 13) % 628) * 0.01f);
+    for (const DungeonLoot& l : plan->loot) spawnGroundItem(world, Transform{ l.x, DUNGEON_FLOOR_Y, l.z }, l.item, l.count);
+    makeProp(world, kindOf("DungeonTreasure"), Transform{ plan->treasureX, DUNGEON_FLOOR_Y, plan->treasureZ }, 0.0f);
     // Your character at the way in, with the run's Bombs
-    carried.at = Transform{ plan->spawnX, 0.0f, plan->spawnZ };
+    carried.at = Transform{ plan->spawnX, DUNGEON_FLOOR_Y, plan->spawnZ };
     const ObjectId me = restoreLoneUnit(world, carried);
     if (Inventory* inv = world.get<Inventory>(me)) {
         const int left = addToInventory(*inv, plainBomb(), DUNGEON_BOMBS);
-        if (left > 0) spawnGroundItem(world, Transform{ plan->spawnX + 1.0f, 0.0f, plan->spawnZ }, plainBomb(), left);
+        if (left > 0) spawnGroundItem(world, Transform{ plan->spawnX + 1.0f, DUNGEON_FLOOR_Y, plan->spawnZ }, plainBomb(), left);
     }
     state.inRun = true;
     state.startClock = gs.clockSeconds;
@@ -304,7 +423,7 @@ void App::returnToDungeonLobby() {
     }
     const ObjectId fire = firstOfKind(world, "Campfire");
     const Transform* ft = fire != NO_OBJECT ? world.get<Transform>(fire) : nullptr;
-    carried.at = Transform{ ft ? ft->x : DUNGEON_LOBBY_MID, 0.0f, (ft ? ft->z : DUNGEON_LOBBY_MID) + 3.0f };
+    carried.at = Transform{ ft ? ft->x : DUNGEON_LOBBY_MID, DUNGEON_FLOOR_Y, (ft ? ft->z : DUNGEON_LOBBY_MID) - 2.5f };
     const ObjectId me = restoreLoneUnit(world, carried);
     int stored = 0;
     if (const ObjectId hoard = firstOfKind(world, "DungeonHoard"); hoard != NO_OBJECT) {

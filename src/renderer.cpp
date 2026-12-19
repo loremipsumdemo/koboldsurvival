@@ -334,6 +334,7 @@ uniform float uStarAlpha; // 0 when there are no stars
 uniform vec3 uZenith;     // sky color straight up
 uniform vec3 uHorizon;    // sky color at the horizon
 uniform int uSkyKind;     // as SkyKind says
+uniform float uBlackBelow; // 1: pitch black below the horizon
 uniform int uUseBaked;    // 1: the cave or galaxy has been drawn once into uBaked, so it only has to be looked up
 uniform samplerCube uBaked;
 out vec4 FragColor;
@@ -452,6 +453,7 @@ void main() {
         float galaxySun = max(dot(d, uSunDir), 0.0);
         space += uSunCol * (0.25 * pow(galaxySun, 8.0) + 0.5 * pow(galaxySun, 128.0)) * uSunAlpha;
         space = mix(space, uSunCol, smoothstep(0.9994, 0.9997, galaxySun) * uSunAlpha);
+        if (uBlackBelow > 0.5) space *= smoothstep(-0.005, 0.03, d.y);
         FragColor = vec4(space, 1.0);
         return;
     }
@@ -1115,6 +1117,7 @@ void Renderer::initSky() {
     uMoonCol_   = glGetUniformLocation(skyProgram_, "uMoonCol");
     uStarAlpha_ = glGetUniformLocation(skyProgram_, "uStarAlpha");
     uSkyKind_ = glGetUniformLocation(skyProgram_, "uSkyKind");
+    uBlackBelow_ = glGetUniformLocation(skyProgram_, "uBlackBelow");
     uSkyBaked_ = glGetUniformLocation(skyProgram_, "uBaked");
     uSkyUseBaked_ = glGetUniformLocation(skyProgram_, "uUseBaked");
     glGenFramebuffers(1, &skyBakeFbo_);

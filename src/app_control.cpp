@@ -1638,11 +1638,12 @@ std::string App::controlCommand(const std::string& line) {
         return "looking at " + nameOf(world, found) + " #" + std::to_string((unsigned)found);
     }
     if (verb == "lookat") {
-        // lookat <x> <z> [distance]: the camera on a tile. In the Debug Room, as a spot V steps round (on a building, its floors over
+        // lookat <x> <z> [distance] [pitch] [yaw]: the camera on a tile (in a game, pitch and yaw in radians tilt and turn it). In the Debug Room, as a spot V steps round (on a building, its floors over
         // the one looked at are cut away, as in a game); in a game the camera just goes there, as look's does
         float x = 0.0f, z = 0.0f, distance = 20.0f;
         if (!(words >> x >> z)) return "usage: lookat <x> <z> [distance]";
-        words >> distance;
+        float pitch = 0.75f, yaw = 0.8f;
+        words >> distance >> pitch >> yaw;
         distance = std::clamp(distance, 4.0f, 200.0f);
         if (needRoom()) {
             debugRoom.spots.push_back({ "tile", x, z, distance });
@@ -1653,8 +1654,8 @@ std::string App::controlCommand(const std::string& line) {
             cam.focusZ = z;
             cam.focusY = terrain.heightAt(x, z);
             cam.distance = distance;
-            cam.pitch = 0.75f;
-            cam.yaw = 0.8f;
+            cam.pitch = pitch;
+            cam.yaw = yaw;
             cam.clampState();
             cameraLeash.lookHeld = true;
             cameraLeash.lookX = cam.focusX;

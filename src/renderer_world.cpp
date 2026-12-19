@@ -212,6 +212,7 @@ void Renderer::bakeSky(int skyKind, const float* zenith, const float* horizon, f
     };
     glUseProgram(skyProgram_);
     glUniform1i(uSkyKind_, skyKind);
+    glUniform1f(uBlackBelow_, 0.0f);   // the baked sky is the whole sphere; the black is put on when it is drawn
     glUniform1i(uSkyUseBaked_, 0);
     glUniform1f(uSunAlpha_, 0.0f);
     glUniform1f(uMoonAlpha_, 0.0f);
@@ -432,6 +433,7 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
         glUniform3fv(uZenith_, 1, zen);
         glUniform3fv(uHorizon_, 1, horDusk);
         glUniform1i(uSkyKind_, skyKind);
+        glUniform1f(uBlackBelow_, hasTheme_ && theme_.skyBlackBelow ? 1.0f : 0.0f);
         const bool baked = skyKind == (int)SkyKind::Cave || skyKind == (int)SkyKind::Galaxy;
         glUniform1i(uSkyUseBaked_, baked ? 1 : 0);
         glUniform1i(uSkyBaked_, 0);
@@ -694,6 +696,14 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
                 queueModel(*m, tr->x, baseY, tr->z, info.size, -w.get<Prop>(e)->yaw);
                 return;
             }
+        }
+        if (info.floatBob && propModel(kind).vao) {
+            // Adrift: it rises and sinks a little and turns slowly, each at its own pace
+            const float now = (float)(SDL_GetTicks() % 3600000u) / 1000.0f, phase = (float)(e % 97u) * 0.71f;
+            const float bob = 0.12f * info.size * std::sin(now * 0.55f + phase);
+            const float turn = now * (0.05f + 0.02f * (float)(e % 3u)) * ((e % 2u) ? 1.0f : -1.0f);
+            queueModel(propModel(kind), tr->x, baseY + bob, tr->z, info.size, -w.get<Prop>(e)->yaw + turn);
+            return;
         }
         if (info.tower && occupantCount(w, e) > 0 && towerManned_.vao) {
             queueModel(towerManned_, tr->x, baseY, tr->z, info.size, 0.0f);

@@ -962,7 +962,7 @@ private:
     bool weatherSnap_ = true;
     SkyColors themeSky_;
     float worldTint_[3] = { 1.0f, 1.0f, 1.0f };   // the light on props and units
-    GLint uSkyKind_ = -1, uSkyBaked_ = -1, uSkyUseBaked_ = -1, uTintInst_ = -1;
+    GLint uSkyKind_ = -1, uBlackBelow_ = -1, uSkyBaked_ = -1, uSkyUseBaked_ = -1, uTintInst_ = -1;
     GLuint skyCube_ = 0, skyBakeFbo_ = 0;
     bool skyBakeWanted_ = true;
     Uint64 skyBakeNotBefore_ = 0;   // a theme edited while dragging a slider is baked at most this often, not on every mouse move

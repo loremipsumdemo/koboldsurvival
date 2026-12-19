@@ -310,6 +310,75 @@ def dungeon_stone_block():
     return [box(0, 0, 0, 1.0, 2.4, 1.0, (168, 166, 162))]
 
 
+def cottage():
+    """The Dungeon Lobby's little house: cream walls on a stone footing, a steep red roof, a chimney, a door on +z and a window either
+    side of it. About 4 tiles square."""
+    CREAM, STONE_BASE, ROOF, ROOF_EDGE = (236, 222, 190), (128, 124, 118), (168, 70, 52), (132, 52, 40)
+    DOOR_WOOD, FRAME, GLASS, CHIMNEY = (104, 68, 40), (84, 56, 34), (250, 214, 120), (140, 112, 100)
+    return [box(0, 0, 0, 3.7, 0.3, 3.3, STONE_BASE),
+            box(0, 0.29, 0, 3.5, 2.0, 3.1, CREAM),
+            pyramid(0, 2.27, 0, 4.2, 1.7, 3.9, ROOF),
+            box(0, 2.25, 0, 4.0, 0.08, 3.7, ROOF_EDGE),
+            box(1.0, 2.6, -0.6, 0.45, 1.5, 0.45, CHIMNEY),
+            box(0, 0.3, 1.55, 0.86, 1.5, 0.06, FRAME),
+            box(0, 0.32, 1.57, 0.72, 1.4, 0.06, DOOR_WOOD),
+            box(0.22, 0.95, 1.62, 0.08, 0.08, 0.04, (230, 190, 80)),
+            box(-1.15, 1.0, 1.56, 0.7, 0.66, 0.06, FRAME), box(-1.15, 1.04, 1.58, 0.56, 0.54, 0.06, GLASS),
+            box(1.15, 1.0, 1.56, 0.7, 0.66, 0.06, FRAME), box(1.15, 1.04, 1.58, 0.56, 0.54, 0.06, GLASS),
+            box(1.76, 1.0, 0, 0.06, 0.66, 0.7, FRAME), box(1.78, 1.04, 0, 0.06, 0.54, 0.56, GLASS)]
+
+
+def fence():
+    """One length of the sheep pen's fence: a post at each end and two rails, one tile long along x."""
+    WOOD, DARK = (150, 108, 66), (118, 84, 50)
+    return [box(-0.45, 0, 0, 0.11, 0.95, 0.11, DARK), box(0.45, 0, 0, 0.11, 0.95, 0.11, DARK),
+            box(0, 0.32, 0, 1.0, 0.09, 0.06, WOOD), box(0, 0.66, 0, 1.0, 0.09, 0.06, WOOD)]
+
+
+def fence_gate():
+    """The pen's gate, shut: stouter posts and a gate of planks with a brace across it, one tile long along x."""
+    WOOD, DARK = (160, 116, 72), (110, 78, 46)
+    return [box(-0.46, 0, 0, 0.14, 1.1, 0.14, DARK), box(0.46, 0, 0, 0.14, 1.1, 0.14, DARK),
+            box(0, 0.15, 0, 0.76, 0.1, 0.05, WOOD), box(0, 0.5, 0, 0.76, 0.1, 0.05, WOOD), box(0, 0.85, 0, 0.76, 0.1, 0.05, WOOD),
+            box(-0.25, 0.12, 0, 0.1, 0.85, 0.05, WOOD), box(0.25, 0.12, 0, 0.1, 0.85, 0.05, WOOD),
+            box(0, 0.15, 0.02, 0.07, 1.0, 0.04, DARK, 0, 50)]
+
+
+def flowers():
+    """A patch of flowers: green stems with round heads of a few colors."""
+    STEM = (70, 140, 60)
+    parts = []
+    for i, (x, z, h, col) in enumerate(((0.0, 0.0, 0.42, (240, 90, 120)), (0.2, 0.12, 0.34, (250, 220, 80)), (-0.18, 0.1, 0.38, (150, 110, 230)),
+                                       (0.1, -0.2, 0.3, (250, 250, 250)), (-0.12, -0.16, 0.36, (250, 150, 60)), (0.26, -0.06, 0.28, (240, 90, 120)))):
+        parts.append(cyl(x, 0, z, 0.03, h, 0.03, STEM))
+        parts.append(ball(x, h - 0.04, z, 0.12, 0.08, 0.12, col))
+    parts.append(ball(0.0, 0, 0.0, 0.62, 0.08, 0.5, (80, 150, 66)))
+    return parts
+
+
+def marble_pillar():
+    """A tall white marble pillar for the Dungeon Lobby's rim: a stepped base, a fluted shaft and a capital."""
+    MARBLE, VEIN, SHADE = (240, 238, 232), (214, 212, 208), (226, 224, 218)
+    parts = [box(0, 0, 0, 1.8, 0.3, 1.8, SHADE), box(0, 0.29, 0, 1.5, 0.3, 1.5, MARBLE),
+             cyl(0, 0.58, 0, 1.12, 6.3, 1.12, MARBLE)]
+    for k in range(8):
+        a = k * math.pi / 4
+        parts.append(box(math.cos(a) * 0.55, 0.6, math.sin(a) * 0.55, 0.06, 6.2, 0.06, VEIN, math.degrees(-a)))
+    parts += [box(0, 6.86, 0, 1.4, 0.3, 1.4, MARBLE), box(0, 7.15, 0, 1.8, 0.35, 1.8, SHADE)]
+    return parts
+
+
+def floating_rock():
+    """A rock adrift in the void round the Dungeon Lobby: a rough chunk narrowing to a point below, a cap of grass on top. The game
+    bobs and turns it slowly (props.txt's float_bob flag)."""
+    ROCK, DARK, GRASS = (112, 104, 98), (84, 78, 74), (88, 150, 70)
+    return [cone(0, -1.6, 0, 1.9, 1.7, 1.7, DARK, 0, 180),
+            ball(0, -0.4, 0, 2.0, 0.9, 1.8, ROCK),
+            ball(0.6, -0.2, 0.3, 1.0, 0.6, 0.9, ROCK),
+            ball(-0.5, -0.3, -0.4, 1.1, 0.6, 1.0, DARK),
+            ball(0, 0.38, 0, 1.9, 0.22, 1.7, GRASS)]
+
+
 def bone(a, b, shaft, color):
     """One chunky bone from a to b: a shaft with a pair of knobs at each end, side by side as on a real one."""
     dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
@@ -1527,7 +1596,7 @@ def road_mark():
 
 BUILDERS = {
     'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump, 'Bomb': bomb, 'MegaBomb': mega_bomb, 'OmegaBomb': omega_bomb, 'Trap': trap,
-    'Boulder': boulder, 'Mushroom': mushroom, 'GlowMushroom': glow_mushroom, 'DungeonStoneWall': dungeon_stone_wall, 'DungeonStoneBlock': dungeon_stone_block, 'DungeonPortal': dungeon_portal, 'DungeonHoard': dungeon_hoard, 'DungeonTreasure': dungeon_treasure, 'Boneheap': bones, 'Stall': stall, 'LockedChest': locked_chest,
+    'Boulder': boulder, 'Mushroom': mushroom, 'GlowMushroom': glow_mushroom, 'Cottage': cottage, 'Fence': fence, 'FenceGate': fence_gate, 'Flowers': flowers, 'MarblePillar': marble_pillar, 'FloatingRock': floating_rock, 'DungeonStoneWall': dungeon_stone_wall, 'DungeonStoneBlock': dungeon_stone_block, 'DungeonPortal': dungeon_portal, 'DungeonHoard': dungeon_hoard, 'DungeonTreasure': dungeon_treasure, 'Boneheap': bones, 'Stall': stall, 'LockedChest': locked_chest,
     'PrisonerCage': prisoner_cage, 'Chair': chair, 'Bench': bench, 'Stool': stool, 'Table': table, 'GameTable': game_table, 'EndTable': end_table,
     'RoundTable': round_table, 'ResearchTable': research_table, 'StandingTorch': standing_torch, 'WallTorch': wall_torch, 'Painting': wall_painting, 'WallBanner': wall_banner, 'AntlerMount': wall_antlers, 'CrossedSwords': wall_swords, 'SupportBeam': support_beam, 'GuardPost': guard_post,
     'TrainingDummy': training_dummy, 'RawFoodStorage': raw_food_storage, 'FoodStorage': food_storage, 'WeaponRack': weapon_rack,

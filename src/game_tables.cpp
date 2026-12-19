@@ -435,6 +435,7 @@ bool readPropFlags(const std::string& text, PropInfo& p, std::string& why) {
             }
         }
         else if (flag == "stone_surface") p.stoneSurface = true;
+        else if (flag == "float_bob") p.floatBob = true;
         else if (flag.rfind("glow:", 0) == 0) {
             // glow:RRGGBB:x:y:z:size, or with :sparkles on the end
             unsigned rgb = 0;

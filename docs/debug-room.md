@@ -301,7 +301,7 @@ has answered.
 | `history [s]` | Each side's standing/active units and the frame rate every s game seconds, the lowest frame rate, and from when and at how many active units it was back at 60 |
 | `replay <seconds>` | The same fight again from the start, exactly, run to that time and paused |
 | `look <#id\|name>` | The camera on that unit, close up; in the Debug Room also a spot V steps round. Works in a game too (the `builds` report's work spots line names a worker to look at) |
-| `lookat <x> <z> [distance]` | The Debug Room camera on a tile (20 tiles away if not given), as a spot V steps round. On a building, the floors over the one looked at are cut away, as in a game, so its ground floor shows. In a game it puts the camera there and holds it (`key Q` steps the floor view down to see inside a building) |
+| `lookat <x> <z> [distance] [pitch] [yaw]` | The Debug Room camera on a tile (20 tiles away if not given), as a spot V steps round. On a building, the floors over the one looked at are cut away, as in a game, so its ground floor shows. In a game it puts the camera there and holds it, tilted by `pitch` and turned by `yaw` (radians; 0.75 and 0.8 if not given) (`key Q` steps the floor view down to see inside a building) |
 | `siege [health x\|damage x\|boss k\|round n]` | The Siege's table; or its bosses' health or damage multiplier (kept across Reset), boss kind (Gorlicorn, Griffin, Manticore), or round |
 | `events [n]` | The Siege's last n events |
 | `assist on\|off` | `on` also sends idle NPC fighters at the nearest foe; off (the default) leaves them to the game's AI |

@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -27,7 +28,7 @@ inline constexpr int DUNGEON_CELL = 16;            // the grid a room is placed 
 inline constexpr int DUNGEON_HALL_RADIUS = 8;      // the treasure hall at the middle
 inline constexpr float DUNGEON_WALL_HEIGHT = 2.4f; // how high the rock of a wall rises: a door's height
 inline constexpr int DUNGEON_LOBBY_RADIUS = 32;
-inline constexpr int DUNGEON_LOBBY_SIZE = 2 * DUNGEON_LOBBY_RADIUS + 16;
+inline constexpr int DUNGEON_LOBBY_SIZE = 2 * DUNGEON_LOBBY_RADIUS + 72;   // the meadow, and a ring of void round it where rocks float
 inline constexpr int DUNGEON_HOARD_MOST = 1000000000;
 inline constexpr float DUNGEON_PICKUP_REACH = 1.6f;   // loot this near the character is picked up
 inline constexpr float DUNGEON_TREASURE_REACH = 3.5f; // the treasure this near ends the mission
@@ -94,6 +95,34 @@ inline constexpr float DUNGEON_LOBBY_MID = DUNGEON_LOBBY_SIZE * 0.5f;
 inline constexpr float DUNGEON_POOL_X = DUNGEON_LOBBY_MID - 16.0f, DUNGEON_POOL_Z = DUNGEON_LOBBY_MID + 5.0f;
 inline constexpr float DUNGEON_POOL_RX = 6.0f, DUNGEON_POOL_RZ = 4.5f;
 bool dungeonLobbyGrass(int x, int z);   // a tile of the meadow (not the pool)
+// The Lobby's fixed pieces (tiles): the cottage north-east of the camp, its door to the south; the sheep pen south-east, its fence
+// on the border tiles of the box and its gate (shut) in the middle of the north side; the Portal near the north edge, facing the camp.
+// The cottage's tiles and the pen's fence are unwalkable ground, so the sheep stay in
+inline constexpr int DUNGEON_LOBBY_M = DUNGEON_LOBBY_SIZE / 2;
+inline constexpr int DUNGEON_COTTAGE_X0 = DUNGEON_LOBBY_M + 11, DUNGEON_COTTAGE_Z0 = DUNGEON_LOBBY_M - 15, DUNGEON_COTTAGE_SIDE = 4;
+inline constexpr int DUNGEON_PEN_X0 = DUNGEON_LOBBY_M + 7, DUNGEON_PEN_Z0 = DUNGEON_LOBBY_M + 8;
+inline constexpr int DUNGEON_PEN_X1 = DUNGEON_LOBBY_M + 16, DUNGEON_PEN_Z1 = DUNGEON_LOBBY_M + 15;
+inline constexpr int DUNGEON_PEN_GATE_X = DUNGEON_LOBBY_M + 11;   // the gate's segment runs from this tile's middle to the next one's
+// The marble pillars round the rim: DUNGEON_PILLARS of them, evenly round, this far from the middle
+inline constexpr int DUNGEON_PILLARS = 24;
+inline constexpr float DUNGEON_PILLAR_RING = DUNGEON_LOBBY_RADIUS - 1.5f;
+inline void dungeonPillarTile(int i, int& x, int& z) {
+    const float a = (float)i / (float)DUNGEON_PILLARS * 6.2831853f;
+    x = (int)std::floor(DUNGEON_LOBBY_MID + std::cos(a) * DUNGEON_PILLAR_RING);
+    z = (int)std::floor(DUNGEON_LOBBY_MID + std::sin(a) * DUNGEON_PILLAR_RING);
+}
+inline constexpr float DUNGEON_PORTAL_X = DUNGEON_LOBBY_MID + 0.5f, DUNGEON_PORTAL_Z = DUNGEON_LOBBY_MID - 24.5f;
+inline constexpr int DUNGEON_LOBBY_LAYOUT = 3;  // bumped when the Lobby's fixed pieces change: an older Lobby is made again
+inline bool dungeonLobbyBlocked(int x, int z) {
+    if (x >= DUNGEON_COTTAGE_X0 && x < DUNGEON_COTTAGE_X0 + DUNGEON_COTTAGE_SIDE && z >= DUNGEON_COTTAGE_Z0 && z < DUNGEON_COTTAGE_Z0 + DUNGEON_COTTAGE_SIDE) return true;
+    for (int i = 0; i < DUNGEON_PILLARS; ++i) {
+        int px = 0, pz = 0;
+        dungeonPillarTile(i, px, pz);
+        if (x == px && z == pz) return true;
+    }
+    const bool inBox = x >= DUNGEON_PEN_X0 && x <= DUNGEON_PEN_X1 && z >= DUNGEON_PEN_Z0 && z <= DUNGEON_PEN_Z1;
+    return inBox && (x == DUNGEON_PEN_X0 || x == DUNGEON_PEN_X1 || z == DUNGEON_PEN_Z0 || z == DUNGEON_PEN_Z1);
+}
 
 // Dungeon Mode's state, a World resource. In the Lobby it is saved with the game (the save's dungeon line).
 struct DungeonState {
@@ -103,6 +132,7 @@ struct DungeonState {
     long long bestScore = 0;      // the best one mission has scored
     long long totalScore = 0;     // every mission's added up
     int done = 0;                 // missions finished
+    int layout = 0;               // the Lobby's DUNGEON_LOBBY_LAYOUT when it was made
     // In a run
     double startClock = 0.0;
     long long lootWorth = 0;

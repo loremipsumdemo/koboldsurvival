@@ -188,3 +188,10 @@ DungeonHoard	PROP_DUNGEON_HOARD	dungeon_hoard.glb	1.6	storage	none	0	0	0	0	any	1
 DungeonTreasure	PROP_DUNGEON_TREASURE	dungeon_treasure.glb	2.4	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	glow:FFD25A:0:0.9:0:0.9:sparkles	0	0	12	0	nature
 DungeonStoneWall	PROP_DUNGEON_STONE_WALL	dungeon_stone_wall.glb	2.4	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	stone_surface	0	0	12	0	nature
 DungeonStoneBlock	PROP_DUNGEON_STONE_BLOCK	dungeon_stone_block.glb	2.4	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	stone_surface	0	0	12	0	nature
+Cottage	PROP_COTTAGE	cottage.glb	4.2	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	none	0	0	12	0	nature
+Fence	PROP_FENCE	fence.glb	1.0	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	none	0	0	12	0	nature
+FenceGate	PROP_FENCE_GATE	fence_gate.glb	1.1	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	none	0	0	12	0	nature
+Flowers	PROP_FLOWERS	flowers.glb	0.7	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw	0	0	12	0	nature
+MarblePillar	PROP_MARBLE_PILLAR	marble_pillar.glb	7.5	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	none	0	0	12	0	nature
+FloatingRock	PROP_FLOATING_ROCK	floating_rock.glb	4.0	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	float_bob	0	0	12	0	nature
+FloatingRockSmall	PROP_FLOATING_ROCK	floating_rock.glb	1.8	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	float_bob	0	0	12	0	nature

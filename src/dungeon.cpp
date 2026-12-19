@@ -473,6 +473,14 @@ public:
         theme_.shadows = 50;
         theme_.modelLight = 25;
         theme_.fog = 0;
+    // A starry galaxy overhead, and nothing at all below the horizon
+    theme_.skyKind = (int)SkyKind::Galaxy;
+    theme_.skyBlackBelow = 1;
+    theme_.stars = 100;
+    theme_.sunShown = false;
+    theme_.moonShown = false;
+    theme_.cloudsShown = 0;
+    theme_.treeDay = 170;   // midsummer: the trees are always in full leaf   // no clouds under a clear galaxy, and no cloud shadows sliding over the meadow
         theme_.waterShown = 1;
         theme_.waterColor = 0x2E9FB0;
         theme_.waterDeepColor = 0x0E4A5A;
@@ -504,8 +512,8 @@ public:
                     // Grass, with patches of taller growth round the pool's oasis
                     const bool oasis = pool < 2.4f;
                     out.biome[o] = (uint8_t)(oasis ? Biome::Forest : Biome::Grass);
-                    out.veg[o] = (uint8_t)(oasis ? 230 : 120 + ((x * 31 + z * 17) % 60));
-                    out.walk[o] = 1;
+                    out.veg[o] = (uint8_t)(oasis ? 250 : 222 + ((x * 31 + z * 17) % 24));
+                    out.walk[o] = dungeonLobbyBlocked(x, z) ? 0 : 1;
                 }
             }
         }
@@ -547,7 +555,7 @@ bool dungeonLobbyGrass(int x, int z) {
 
 std::string dungeonStateText(const DungeonState& d) {
     std::ostringstream out;
-    out << d.mission << ' ' << d.bestScore << ' ' << d.totalScore << ' ' << d.done;
+    out << d.mission << ' ' << d.bestScore << ' ' << d.totalScore << ' ' << d.done << ' ' << d.layout;
     return out.str();
 }
 
@@ -555,6 +563,7 @@ bool dungeonStateFromText(const std::string& text, DungeonState& d) {
     std::istringstream in(text);
     DungeonState got;
     if (!(in >> got.mission >> got.bestScore >> got.totalScore >> got.done)) return false;
+    if (!(in >> got.layout)) got.layout = 1;   // from before the layout was written
     got.mission = std::max(1, got.mission);
     got.on = true;
     d = got;
