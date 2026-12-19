@@ -367,7 +367,12 @@ std::shared_ptr<const Skeleton> readSkeleton(const tinygltf::Model& g, float& pi
     if (g.skins.empty()) return nullptr;
     const tinygltf::Skin& skin = g.skins[0];
     const int n = (int)skin.joints.size();
-    if (n <= 0 || n > Skeleton::MAX_JOINTS) return nullptr;
+    if (n <= 0) return nullptr;
+    if (n > Skeleton::MAX_JOINTS) {
+        // Drawn unposed, as it was made: say so, or a frozen unit goes unnoticed
+        SDL_Log("A rig with %d bones is more than the %d a unit is posed with: drawn unposed", n, Skeleton::MAX_JOINTS);
+        return nullptr;
+    }
     auto sk = std::make_shared<Skeleton>();
     sk->jointCount = n;
     std::unordered_map<int, int> jointOfNode;

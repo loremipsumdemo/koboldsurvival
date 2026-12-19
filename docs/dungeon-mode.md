@@ -29,6 +29,8 @@ Chosen from the title screen. You play one character, between a home that keeps 
   to him to trade Escape Feathers, Bombs of every kind, Dungeon Keys and herbs for gold. His model (`data/model/unit/merchant.glb`,
   unit model 3) was made from his picture with the image-to-3D studio (a T-pose drawing, TRELLIS.2, a SkinTokens rig); besides
   idle, walk, run, attack and consume it has idle_look, idle_jingle and idle_stomp, which he plays now and then while standing.
+  He carries a crooked staff with a brass lantern in his right hand and a coin bag in his left, low-poly parts fixed to his hand
+  bones; the rig was trimmed from 46 bones to 32 (finger tips folded into the hands), the most the game poses.
 
 ## A dungeon
 
