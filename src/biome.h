@@ -7,6 +7,7 @@ enum class Biome : uint8_t {
     Beach, Silt, FrozenClay, Clay, Gravel, AridSoil,
     Scree, Floodplain, CliffRock,
     Road,   // a road: packed tan grass, never made by the generator (painted, or laid by test scenes)
+    Lava,   // molten rock: Dungeon Mode's lava lakes, glowing and never walked on; never made by the generator
     Count,
     None = 255
 };

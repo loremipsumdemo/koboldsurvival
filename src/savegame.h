@@ -14,7 +14,7 @@
 // Plain text, one record per line. Terrain comes from the named map; everything else is in the file.
 // Props, mobs, behaviors and stats are named by their keys, so adding one needs no new version. Whenever a line changes,
 // raise SAVE_VERSION and add a step to save_migrate.cpp that turns the old lines into the new. A file from a version older than SAVE_OLDEST_VERSION or newer than this game is not read.
-inline constexpr int SAVE_VERSION = 24;
+inline constexpr int SAVE_VERSION = 25;
 inline constexpr int SAVE_OLDEST_VERSION = 6;
 inline constexpr int AUTOSAVE_SLOTS = 3;
 
@@ -37,6 +37,7 @@ struct SaveRule {
 
 struct SaveUnit {
     Transform at;
+    bool housed = false;   // from version 25: kept in the Dungeon Lobby's House (DungeonHouseRoll), not in the world
     int sprite = 1;
     int faction = 0;
     int mob = 0;
@@ -86,6 +87,11 @@ struct SaveUnit {
     std::optional<int> coloration;     // from version 17: a boss's hue turn, degrees
     std::optional<double> tamingHours; // from version 17: game hours in a Taming Cage of another faction's
 };
+// The units kept in the Dungeon Lobby's House: out of the world, as they were when they went in (a World resource, saved as housed units)
+struct DungeonHouseRoll {
+    std::vector<SaveUnit> units;
+};
+
 
 // A behavior group's task list (a group's index, GROUP_REF_MILITARY or GROUP_REF_CITIZEN). A Group task keeps the ref it
 // names in its rule's propKind.
@@ -185,7 +191,7 @@ struct SaveData {
     std::vector<SaveSchedule> schedules;   // none in a file from before schedules: the default one
     std::vector<SaveProp> props;
     std::vector<SaveGround> ground;
-    std::vector<SaveUnit> units;
+    std::vector<SaveUnit> units;   // a housed one (in the Dungeon Lobby's House, written last) is not put in the world
     std::vector<std::array<float, 3>> groundEdits;   // ground levelled in play: a corner's x, z and height
     std::vector<std::pair<int, int>> roads;          // from version 23: tiles dug into roads in play (land_work.h)
     std::string story;   // from version 20: the Story Mode mission being played, as storyStateText says; empty for none

@@ -41,6 +41,7 @@ Rgb biomeColor(Biome b) {
         case Biome::Floodplain:  return { 0.59f, 0.54f, 0.41f };
         case Biome::CliffRock:  return { 0.36f, 0.34f, 0.33f };
         case Biome::Road:        return { 0.74f, 0.63f, 0.43f };
+        case Biome::Lava:        return { 0.95f, 0.33f, 0.08f };   // the ground shader makes it glow
         default:                return { 0.69f, 0.64f, 0.47f };
     }
 }

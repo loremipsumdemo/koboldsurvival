@@ -1594,9 +1594,165 @@ def road_mark():
     return parts
 
 
+def dungeon_house():
+    """The Dungeon Lobby's House, where your spare units are kept: a cottage of grey fieldstone on a darker footing, a slate roof with
+    an iron ridge, a stone chimney, an iron-banded wooden door up two stone steps on +z, a lantern hanging beside it (the game adds its
+    light: props.txt's glow flag), a window either side, a crate, a sack and a barrel by the wall, and a short fence."""
+    WALL, WALL_LIGHT, WALL_DARK, FOOT = (150, 146, 138), (176, 172, 162), (118, 114, 108), (96, 92, 88)
+    SLATE, SLATE_DARK, RIDGE = (78, 86, 100), (62, 68, 80), (58, 60, 66)
+    DOOR_WOOD, FRAME, BAND, GLASS, LAMP = (118, 76, 44), (80, 54, 34), (52, 54, 60), (250, 206, 120), (255, 196, 90)
+    parts = [box(0, 0, 0, 4.0, 0.32, 3.6, FOOT), box(0, 0.3, 0, 3.8, 2.1, 3.4, WALL)]
+    # Fieldstones standing a little proud of the walls, and lighter quoins at the corners
+    stones = ((-1.4, 0.6), (-0.6, 0.9), (1.3, 0.7), (-1.1, 1.5), (0.9, 1.6), (1.55, 1.25), (-1.6, 2.05), (0.5, 2.1))
+    for k, (a, y) in enumerate(stones):
+        col = WALL_LIGHT if k % 2 else WALL_DARK
+        if abs(a) > 0.7:
+            parts.append(box(a, y, 1.71, 0.42, 0.22, 0.04, col))                     # the front, clear of the door
+        parts.append(box(a * 0.9, y + 0.1, -1.71, 0.42, 0.22, 0.04, col))            # the back
+        parts.append(box(1.91, y - 0.05, a * 0.9, 0.04, 0.22, 0.42, col))            # the sides
+        parts.append(box(-1.91, y + 0.05, -a * 0.9, 0.04, 0.22, 0.42, col))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            for k in range(4):
+                parts.append(box(sx * 1.83, 0.34 + k * 0.52, sz * 1.63, 0.2 + 0.08 * (k % 2), 0.46, 0.2 + 0.08 * ((k + 1) % 2), WALL_LIGHT))
+    # The gable ends, stepped stone under the roof, the ridge running along z
+    for i in range(5):
+        y0 = 2.38 + 0.25 * i
+        hw = max(0.15, 2.0 * (3.7 - (y0 + 0.25)) / 1.35)
+        parts.append(box(0, y0, 0, 2 * hw, 0.27, 3.36, WALL))
+    # The slate roof: a slab down each side, slate courses on it, an iron ridge cap
+    for sx, tilt in ((1, 57.9), (-1, -57.9)):
+        parts.append(box(sx * 2.15, 2.33, 0, 0.12, 2.56, 3.9, SLATE, 0, tilt))
+        for k in range(1, 5):
+            f = k / 5.0
+            parts.append(box(sx * 2.15 * (1 - f), 2.35 + 1.35 * f, 0, 0.05, 0.3, 3.94, SLATE_DARK, 0, tilt))
+    parts.append(box(0, 3.62, 0, 0.32, 0.18, 4.0, RIDGE))
+    # The chimney through the roof's back slope
+    parts += [box(-0.95, 1.9, -0.8, 0.62, 2.6, 0.62, WALL_DARK), box(-0.95, 4.48, -0.8, 0.76, 0.14, 0.76, FOOT)]
+    # The door, its iron bands and ring, up two steps
+    parts += [box(0, 0.33, 1.69, 1.04, 1.74, 0.08, FRAME), box(0, 0.35, 1.72, 0.84, 1.62, 0.06, DOOR_WOOD)]
+    for y in (0.62, 1.55):
+        parts.append(box(0, y, 1.765, 0.86, 0.09, 0.03, BAND))
+    parts += [cyl(0.26, 1.02, 1.77, 0.1, 0.03, 0.1, BAND, 0, 90),
+              box(0, 0, 2.08, 1.36, 0.16, 0.46, WALL_DARK), box(0, 0, 1.86, 1.2, 0.3, 0.3, WALL)]
+    # Windows either side of the door and on each side wall, lit warm
+    for x in (-1.2, 1.2):
+        parts += [box(x, 1.0, 1.69, 0.72, 0.7, 0.08, FRAME), box(x, 1.05, 1.73, 0.56, 0.58, 0.04, GLASS),
+                  box(x, 1.32, 1.76, 0.56, 0.05, 0.03, FRAME), box(x, 0.94, 1.74, 0.82, 0.08, 0.14, WALL_LIGHT)]
+    for sx in (-1, 1):
+        parts += [box(sx * 1.89, 1.0, 0.3, 0.08, 0.7, 0.72, FRAME), box(sx * 1.93, 1.05, 0.3, 0.04, 0.58, 0.56, GLASS)]
+    # The lantern on its bracket right of the door
+    parts += [box(0.72, 2.0, 1.86, 0.06, 0.06, 0.36, BAND), rod((0.72, 2.0, 2.0), (0.72, 1.95, 2.0), 0.02, BAND),
+              box(0.72, 1.62, 2.0, 0.2, 0.06, 0.2, BAND), box(0.72, 1.67, 2.0, 0.16, 0.24, 0.16, LAMP),
+              pyramid(0.72, 1.9, 2.0, 0.22, 0.12, 0.22, BAND)]
+    # A crate, a sack and a barrel along the front, a short fence off the right side
+    parts += [box(1.45, 0, 2.15, 0.6, 0.55, 0.6, (150, 108, 66), 12), box(1.45, 0.25, 2.47, 0.62, 0.06, 0.02, (110, 78, 48), 12),
+              ball(-1.4, 0, 2.15, 0.5, 0.55, 0.42, BURLAP), cyl(-1.4, 0.48, 2.15, 0.14, 0.1, 0.14, ROPE)]
+    parts += barrel_parts(-2.0, 0, 1.2, 0.5, 0.66)
+    for z in (0.6, 1.5, 2.4):
+        parts.append(box(2.45, 0, z, 0.11, 0.95, 0.11, DARK_WOOD))
+    for y in (0.35, 0.7):
+        parts.append(box(2.45, y, 1.5, 0.06, 0.09, 1.9, WOOD))
+    return parts
+
+
+def frayed_bazaar():
+    """The Frayed Bazaar beside the Dungeon Lobby's Portal: a wooden market stall under a striped canopy of red, plum and cream with a
+    scalloped edge, paper lanterns along its front (the game lights the middle one: props.txt's glow flag), fox masks on the back
+    wall, bolts of silk on the counter, a clothes rack hung with cloth on one side, crates and a big pot on the other. It faces +z."""
+    RED, PLUM, CREAM = (176, 44, 56), (112, 50, 128), (238, 222, 186)
+    POST, COUNTER, TOP = (92, 60, 38), (138, 94, 58), (182, 140, 92)
+    MASK, MASK_RED, MASK_DARK = (244, 240, 230), (206, 52, 48), (40, 34, 34)
+    LANTERN, LANTERN_GLOW = (214, 66, 44), (255, 188, 90)
+    parts = []
+    for x in (-1.6, 1.6):
+        for z in (-0.8, 1.1):
+            parts.append(box(x, 0, z, 0.14, 2.4 if z > 0 else 2.86, 0.14, POST))
+    # The counter at the front, the back wall with two shelves
+    parts += [box(0, 0, 0.6, 3.1, 0.92, 0.6, COUNTER), box(0, 0.91, 0.6, 3.24, 0.07, 0.72, TOP),
+              box(0, 0.12, 0.915, 3.0, 0.08, 0.02, POST), box(0, 0.7, 0.915, 3.0, 0.08, 0.02, POST),
+              box(0, 0, -0.8, 3.1, 2.3, 0.08, (110, 74, 46)),
+              box(0, 0.95, -0.66, 3.0, 0.05, 0.22, TOP), box(0, 1.85, -0.66, 3.0, 0.05, 0.22, TOP)]
+    # The canopy: stripes sloping from the back down to the front, then a scalloped edge hanging off the front
+    colors = (RED, CREAM, PLUM, CREAM, RED, CREAM, PLUM, CREAM, RED)
+    for i, col in enumerate(colors):
+        x = -1.84 + 0.46 * i
+        parts.append(box(x, 2.36, 1.28, 0.06 + 0.01 * (i % 2), 2.24, 0.47, col, -90, 75.0))
+    for i in range(9):
+        x = -1.84 + 0.46 * i
+        parts.append(pyramid(x, 2.4, 1.3, 0.44, 0.26, 0.04, colors[(i + 1) % len(colors)], 0, 180))
+    # Paper lanterns on cords along the front
+    for x, y in ((-1.2, 1.95), (0.0, 1.9), (1.2, 1.95)):
+        parts += [rod((x, 2.36, 1.12), (x, y + 0.3, 1.12), 0.015, MASK_DARK), cyl(x, y + 0.27, 1.12, 0.12, 0.05, 0.12, MASK_DARK),
+                  ball(x, y, 1.12, 0.3, 0.32, 0.3, LANTERN), cyl(x, y + 0.12, 1.12, 0.31, 0.06, 0.31, LANTERN_GLOW),
+                  cyl(x, y - 0.06, 1.12, 0.1, 0.06, 0.1, MASK_DARK)]
+    # Fox masks on the back wall
+    for x, y in ((-1.1, 1.3), (-0.37, 1.42), (0.37, 1.3), (1.1, 1.42)):
+        parts += [ball(x, y, -0.74, 0.32, 0.36, 0.1, MASK),
+                  pyramid(x - 0.1, y + 0.28, -0.72, 0.1, 0.16, 0.04, MASK_RED), pyramid(x + 0.1, y + 0.28, -0.72, 0.1, 0.16, 0.04, MASK_RED),
+                  box(x - 0.07, y + 0.2, -0.685, 0.07, 0.03, 0.02, MASK_DARK, 0, 20), box(x + 0.07, y + 0.2, -0.685, 0.07, 0.03, 0.02, MASK_DARK, 0, -20),
+                  box(x, y + 0.04, -0.685, 0.04, 0.12, 0.02, MASK_RED), ball(x, y + 0.02, -0.69, 0.06, 0.05, 0.04, MASK_DARK)]
+    # Bolts of silk lying on the counter and standing on the lower shelf
+    for k, (x, col) in enumerate(((-1.1, (60, 150, 160)), (-0.55, (222, 176, 60)), (0.15, PLUM), (0.75, RED), (1.2, (70, 120, 70)))):
+        parts.append(cyl(x, 0.98 + 0.08, 0.6 + 0.04 * (k % 2), 0.16, 0.6, 0.16, col, 0, 90))
+    for x, col in ((-1.2, RED), (-0.9, CREAM), (0.9, (60, 150, 160)), (1.2, PLUM)):
+        parts.append(cyl(x, 1.0, -0.66, 0.16, 0.55, 0.16, col))
+    # The clothes rack on the right: two posts, a bar, robes hanging
+    parts += [box(2.15, 0, 0.0, 0.08, 1.8, 0.08, POST), box(2.15, 0, 1.0, 0.08, 1.8, 0.08, POST), box(2.15, 1.72, 0.5, 0.06, 0.06, 1.1, POST),
+              box(2.15, 0, 0.0, 0.4, 0.06, 0.12, POST), box(2.15, 0, 1.0, 0.4, 0.06, 0.12, POST)]
+    for z, col, h in ((0.2, PLUM, 1.0), (0.5, RED, 1.15), (0.8, (60, 150, 160), 0.95)):
+        parts.append(box(2.15, 1.7 - h, z, 0.12 + 0.02 * (z > 0.4), h, 0.26, col))
+    # Crates and a big clay pot on the left
+    parts += [box(-2.1, 0, 0.3, 0.62, 0.55, 0.62, (150, 108, 66), 8), box(-2.1, 0.55, 0.3, 0.5, 0.45, 0.5, (130, 92, 56), 20),
+              box(-2.1, 0, -0.5, 0.56, 0.5, 0.56, (140, 100, 60), -6),
+              ball(-2.05, 0, 1.0, 0.62, 0.64, 0.62, (178, 98, 60)), cyl(-2.05, 0.56, 1.0, 0.3, 0.12, 0.3, (150, 80, 48))]
+    return parts
+
+
+def dungeon_fountain():
+    """A stone fountain before the Frayed Bazaar: a wide eight-sided basin of water, a pillar in it holding a smaller bowl, water
+    falling from that bowl and a finial on top."""
+    BASIN, RIM, POOL, SPRAY = (172, 168, 160), (196, 192, 184), (74, 150, 196), (176, 222, 244)
+    parts = [cyl(0, 0, 0, 2.8, 0.5, 2.8, BASIN), cyl(0, 0.48, 0, 2.9, 0.08, 2.9, RIM), cyl(0, 0.2, 0, 2.5, 0.37, 2.5, POOL),
+             cyl(0, 0, 0, 0.5, 1.3, 0.5, BASIN), part('bowl_outer', 0, 1.1, 0, 1.3, 0.4, 1.3, RIM),
+             cyl(0, 1.36, 0, 0.98, 0.1, 0.98, POOL), cyl(0, 1.2, 0, 0.22, 0.55, 0.22, BASIN), ball(0, 1.7, 0, 0.3, 0.34, 0.3, RIM),
+             ball(0, 1.96, 0, 0.16, 0.3, 0.16, SPRAY)]
+    for k in range(8):
+        a = 2 * math.pi * (k + 0.5) / 8
+        x, z = 0.6 * math.cos(a), 0.6 * math.sin(a)
+        parts.append(rod((x * 1.05, 1.47, z * 1.05), (x * 1.35, 0.55, z * 1.35), 0.05, SPRAY, 'cylinder'))
+        parts.append(ball(x * 1.35, 0.5, z * 1.35, 0.18, 0.1, 0.18, SPRAY))
+    return parts
+
+
+def dungeon_throne():
+    """The throne in a dungeon's throne room: a great chair of dark stone with gold trim and a red cushion on a stepped dais. It
+    faces +z."""
+    DAIS, STEP, SEAT, GOLD, GOLD_DARK, CUSHION = (70, 66, 72), (96, 92, 96), (58, 52, 62), (226, 176, 64), (170, 122, 40), (160, 30, 40)
+    parts = [box(0, 0, -0.1, 2.2, 0.26, 1.8, DAIS), box(0, 0, 0.95, 1.6, 0.13, 0.4, STEP),
+             box(0, 0.25, -0.15, 1.16, 0.55, 0.9, SEAT), box(0, 0.79, -0.1, 0.96, 0.12, 0.78, CUSHION),
+             box(0, 0.25, -0.6, 1.24, 2.15, 0.24, SEAT), box(0, 0.9, -0.47, 0.92, 1.3, 0.04, CUSHION),
+             pyramid(0, 2.39, -0.6, 0.7, 0.42, 0.24, GOLD), box(0, 2.38, -0.6, 1.3, 0.07, 0.3, GOLD_DARK),
+             ball(0, 2.75, -0.6, 0.18, 0.2, 0.18, (214, 40, 60))]
+    for sx in (-1, 1):
+        parts += [box(sx * 0.62, 0.8, -0.1, 0.18, 0.4, 0.86, SEAT), box(sx * 0.62, 1.19, -0.08, 0.22, 0.07, 0.92, GOLD),
+                  ball(sx * 0.62, 1.22, 0.36, 0.2, 0.18, 0.2, GOLD), cyl(sx * 0.6, 2.4, -0.6, 0.14, 0.24, 0.14, GOLD_DARK),
+                  ball(sx * 0.6, 2.62, -0.6, 0.16, 0.18, 0.16, GOLD),
+                  box(sx * 0.6, 0.26, -0.6, 0.06, 2.12, 0.28, GOLD_DARK)]
+    return parts
+
+
+def lava_rock():
+    """A lump of black basalt in a lava pool, glowing cracks and drips on it (the game adds its light: props.txt's glow flag)."""
+    BASALT, DARK, HOT, HOTTER = (52, 40, 38), (34, 28, 28), (255, 104, 28), (255, 190, 70)
+    return [ball(0, -0.1, 0, 0.8, 0.5, 0.66, BASALT), ball(0.22, -0.05, 0.12, 0.42, 0.36, 0.4, DARK), ball(-0.2, -0.05, -0.15, 0.4, 0.3, 0.36, DARK),
+            box(0.0, 0.28, 0.0, 0.5, 0.03, 0.06, HOT, 30), box(-0.1, 0.22, 0.12, 0.3, 0.03, 0.05, HOT, -50),
+            ball(0.3, 0.08, 0.26, 0.1, 0.09, 0.1, HOTTER), ball(-0.33, 0.04, -0.05, 0.09, 0.08, 0.09, HOT), ball(0.0, 0.33, -0.05, 0.08, 0.06, 0.08, HOTTER)]
+
+
 BUILDERS = {
     'Wagon': wagon, 'Campfire': campfire, 'Bedroll': bedroll, 'Bed': bed, 'Barrel': barrel, 'Ore': ore, 'Tree': tree, 'Stump': stump, 'Bomb': bomb, 'MegaBomb': mega_bomb, 'OmegaBomb': omega_bomb, 'Trap': trap,
-    'Boulder': boulder, 'Mushroom': mushroom, 'GlowMushroom': glow_mushroom, 'Cottage': cottage, 'Fence': fence, 'FenceGate': fence_gate, 'Flowers': flowers, 'MarblePillar': marble_pillar, 'FloatingRock': floating_rock, 'DungeonStoneWall': dungeon_stone_wall, 'DungeonStoneBlock': dungeon_stone_block, 'DungeonPortal': dungeon_portal, 'DungeonHoard': dungeon_hoard, 'DungeonTreasure': dungeon_treasure, 'Boneheap': bones, 'Stall': stall, 'LockedChest': locked_chest,
+    'Boulder': boulder, 'Mushroom': mushroom, 'GlowMushroom': glow_mushroom, 'Cottage': cottage, 'Fence': fence, 'FenceGate': fence_gate, 'Flowers': flowers, 'MarblePillar': marble_pillar, 'FloatingRock': floating_rock, 'DungeonStoneWall': dungeon_stone_wall, 'DungeonStoneBlock': dungeon_stone_block, 'DungeonPortal': dungeon_portal, 'DungeonHoard': dungeon_hoard, 'DungeonTreasure': dungeon_treasure, 'DungeonHouse': dungeon_house, 'FrayedBazaar': frayed_bazaar, 'DungeonFountain': dungeon_fountain, 'DungeonThrone': dungeon_throne, 'LavaRock': lava_rock, 'Boneheap': bones, 'Stall': stall, 'LockedChest': locked_chest,
     'PrisonerCage': prisoner_cage, 'Chair': chair, 'Bench': bench, 'Stool': stool, 'Table': table, 'GameTable': game_table, 'EndTable': end_table,
     'RoundTable': round_table, 'ResearchTable': research_table, 'StandingTorch': standing_torch, 'WallTorch': wall_torch, 'Painting': wall_painting, 'WallBanner': wall_banner, 'AntlerMount': wall_antlers, 'CrossedSwords': wall_swords, 'SupportBeam': support_beam, 'GuardPost': guard_post,
     'TrainingDummy': training_dummy, 'RawFoodStorage': raw_food_storage, 'FoodStorage': food_storage, 'WeaponRack': weapon_rack,

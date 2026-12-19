@@ -269,6 +269,7 @@ void previewColor(const MapTheme& theme, Biome b, int h, uint8_t veg, int shade,
     case Biome::Desert: r = 214; g = 190; bl = 135; break;
     case Biome::AridSoil: r = 178; g = 148; bl = 104; break;
     case Biome::Road: r = 189; g = 161; bl = 110; break;
+    case Biome::Lava: r = 242; g = 84; bl = 20; break;
     case Biome::Forest:
     default: {
         // As terrain_mesh.cpp colors them: the ground, pulled toward the canopy by its vegetation

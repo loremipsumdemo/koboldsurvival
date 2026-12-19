@@ -499,6 +499,7 @@ UILABEL_BIOME_SCREE	Scree
 UILABEL_BIOME_FLOODPLAIN	Floodplain
 UILABEL_BIOME_CLIFF_ROCK	Cliff Rock
 UILABEL_BIOME_ROAD	Road
+UILABEL_BIOME_LAVA	Lava
 UILABEL_EDITOR_CLEAN	Clean Level
 MISC_EDITOR_CLEAN_Q	Erase everything placed on this level?
 MISC_EDITOR_CLEAN_Q2	Hold the button for 3 seconds. The map stays; the level starts empty.
@@ -1740,6 +1741,11 @@ PROP_DUNGEON_TREASURE	Treasure
 PROP_DUNGEON_STONE_WALL	Stone Wall
 PROP_DUNGEON_STONE_BLOCK	Stone Block
 PROP_COTTAGE	Cottage
+PROP_DUNGEON_HOUSE	House
+PROP_FRAYED_BAZAAR	The Frayed Bazaar
+PROP_DUNGEON_FOUNTAIN	Fountain
+PROP_DUNGEON_THRONE	Throne
+PROP_LAVA_ROCK	Lava Rock
 PROP_FENCE	Fence
 PROP_FENCE_GATE	Fence Gate
 PROP_FLOWERS	Flowers
@@ -2249,6 +2255,8 @@ ITEM_179_NAME	Packed Airship
 ITEM_179_DESC	An Airship folded into crates, made at the Armor Workbench once researched. Right-click it and pick Set Down on open ground.
 ITEM_180_NAME	Dungeon Key
 ITEM_180_DESC	Found in Dungeon Mode's dungeons. Walk up to any locked door with one and it opens; the key is used up.
+ITEM_181_NAME	Escape Feather
+ITEM_181_DESC	Used in a dungeon, it takes the whole party straight back to the Lobby with everything found so far. The treasure is left for another time.
 UILABEL_EDITOR_KOBOLD	Kobold
 UILABEL_SPAWN_FACTION	Faction
 UILABEL_SPAWN_FACTION_TIP	What a unit, mob or built prop placed belongs to. A Factionless mob is a wild one.
@@ -2630,6 +2638,31 @@ UILABEL_DUNGEON_TO_LOBBY	Back to the Lobby
 UILABEL_DUNGEON_BACK	Back in the Lobby: {0} items went into the Hoard.
 UILABEL_DUNGEON_DEMO_OFF	Demo: Off
 UILABEL_DUNGEON_DEMO_ON	Demo: On
+UILABEL_DUNGEON_PARTY	Party {0}
+UILABEL_DUNGEON_FORFEIT	Forfeit
+UILABEL_DUNGEON_FORFEIT_SURE	Lose all? Click
+UILABEL_DUNGEON_FEATHER	Use an Escape Feather ({0})
+UILABEL_DUNGEON_HOUSE	House
+UILABEL_DUNGEON_HOUSE_TITLE	House: {0} of {1} units kept
+UILABEL_DUNGEON_HOUSE_STORE	Store
+UILABEL_DUNGEON_HOUSE_TAKE	Take Out
+UILABEL_DUNGEON_HOUSE_KEPT	Unit
+UILABEL_DUNGEON_HOUSE_DISMISS	Dismiss (+{0} gold)
+UILABEL_DUNGEON_HOUSE_DISMISS_SURE	Sure? Click again
+UILABEL_DUNGEON_HOUSE_CLOSE	Close
+UILABEL_DUNGEON_HOUSE_LAST	Keep at least one unit out of the House.
+UILABEL_DUNGEON_HOUSE_FULL	The House is full.
+UILABEL_DUNGEON_DISMISSED	{0} left your service: {1} gold and what they carried went into the Hoard.
+UILABEL_DUNGEON_RECRUITED	{0} joined the party.
+UILABEL_DUNGEON_BOSS_DROP	The {0} fell, and Bombs spilled out where it stood!
+UILABEL_DUNGEON_REWARD	Also in the treasure: {0}
+UILABEL_DUNGEON_ESCAPED	The Escape Feather took the party home with loot worth {0}.
+UILABEL_DUNGEON_FORFEITED	Forfeited: back in the Lobby with nothing found.
+UILABEL_DUNGEON_FALLEN	The whole party fell: back in the Lobby with nothing found.
+NPC_FRAYED_MERCHANT	Frayed Merchant
+NPC_FRAYED_MERCHANT_GREETING	Ah, a delver! Feathers to fly you home, Bombs for stubborn doors, keys for the rest. All for honest gold.
+NPC_FRAYED_MERCHANT_ASK	Show me your wares.
+NPC_FRAYED_MERCHANT_WARES	Look, but mind the lantern. Everything has a price.
 UILABEL_RAID_TOWN	Town
 UILABEL_RAID_NEW_TOWN	New town
 UILABEL_RAID_DEFENDERS	Defenders

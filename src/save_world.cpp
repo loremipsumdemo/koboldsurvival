@@ -462,6 +462,7 @@ void restoreLinks(World& world, const SaveData& d, const std::vector<ObjectId>& 
     for (size_t i = 0; i < d.units.size(); ++i) {
         const SaveUnit& u = d.units[i];
         const ObjectId e = units[i];
+        if (e == NO_OBJECT) continue;   // kept in the House
         if (u.carriedBy >= 0 && u.carriedBy < (int)units.size() && u.carriedBy != (int)i) {
             const ObjectId carrier = units[(size_t)u.carriedBy];
             if (!world.has<Carrying>(carrier) && !world.has<Carried>(carrier) && !outCold(world, carrier)) {
@@ -527,6 +528,7 @@ void restoreOrders(World& world, Terrain& terrain, const SaveData& d, const std:
     for (size_t i = 0; i < d.units.size(); ++i) {
         const SaveUnit& u = d.units[i];
         const ObjectId e = units[i];
+        if (e == NO_OBJECT) continue;   // kept in the House
         if (!world.has<Commandable>(e)) continue;
         if (const ObjectId lead = unitAt(u.followUnit); lead != NO_OBJECT) issueFollowOrder(world, { e }, lead);
         if (const ObjectId ward = unitAt(u.defendUnit); ward != NO_OBJECT) issueDefendOrder(world, { e }, ward);
@@ -596,6 +598,13 @@ void restoreWorld(World& world, Terrain& terrain, Rng& rng, const SaveData& d, c
     stages.stage(0.8f, "LOADING_SAVE_UNITS", (int)d.units.size());
     for (const SaveUnit& u : d.units) {
         stages.step(0.8f + 0.1f * (float)units.size() / (float)d.units.size(), (int)units.size());
+        if (u.housed) {
+            // Kept in the House, out of the world: its place in the list is kept, empty, so the lines naming units by place still match
+            world.resource<DungeonHouseRoll>().units.push_back(u);
+            world.resource<DungeonHouseRoll>().units.back().housed = false;
+            units.push_back(NO_OBJECT);
+            continue;
+        }
         units.push_back(restoreUnit(world, u, props));
     }
     stages.stage(0.9f, "LOADING_SAVE_ORDERS");
@@ -669,12 +678,17 @@ SaveData captureWorld(World& w, const GameState& gs, const Camera& cam, const Rn
 
     std::vector<ObjectId> units = w.view<Entity, Transform>();
     // The Wandering Trader comes and goes within a day: it isn't kept
-    units.erase(std::remove_if(units.begin(), units.end(), [&](ObjectId u) { return w.has<WanderingTrader>(u); }), units.end());
+    units.erase(std::remove_if(units.begin(), units.end(), [&](ObjectId u) { return w.has<WanderingTrader>(u) || w.has<FrayedMerchant>(u); }), units.end());
     std::sort(units.begin(), units.end());
     IdMap unitIds;
     for (size_t i = 0; i < units.size(); ++i) unitIds[units[i]] = (int)i;
     d.units.resize(units.size());
     for (size_t i = 0; i < units.size(); ++i) captureUnit(w, units[i], d.units[i], propIds, unitIds);
+    // The Dungeon Lobby's House: its units, after the world's
+    for (const SaveUnit& kept : w.resource<DungeonHouseRoll>().units) {
+        d.units.push_back(kept);
+        d.units.back().housed = true;
+    }
     // A Story Mode mission: where it stands, and the props and units it names
     if (w.resource<DungeonState>().on && !w.resource<DungeonState>().inRun) d.dungeon = dungeonStateText(w.resource<DungeonState>());
     if (w.resource<StoryState>().mission != 0) {

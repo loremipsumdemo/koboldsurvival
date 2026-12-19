@@ -284,6 +284,146 @@ DungeonPlan makeDungeon(int mission, uint32_t seed) {
         p.spawnYaw = std::atan2((float)dx, (float)dz);
     }
 
+    // 4b. What the rooms are: the throne room (the largest big room well away from the way in), lava lakes and sunken pits in some of
+    //     the other big ones, the rest plain. A lake or a pit takes only the tiles with room all round them for two tiles, so a ledge two
+    //     tiles wide runs round it and every way into the room still meets every other.
+    {
+        auto awayFromStart = [&](const DungeonRoom& rm, float most) {
+            const float dx = rm.midX - p.spawnX, dz = rm.midZ - p.spawnZ;
+            return dx * dx + dz * dz > most * most;
+        };
+        auto interior = [&](const DungeonRoom& rm) {
+            std::vector<std::pair<int, int>> in;
+            for (int z = rm.box.z; z < rm.box.z + rm.box.h; ++z) {
+                for (int x = rm.box.x; x < rm.box.x + rm.box.w; ++x) {
+                    bool all = true;
+                    for (int dz = -2; dz <= 2 && all; ++dz) {
+                        for (int dx = -2; dx <= 2 && all; ++dx) all = p.at(x + dx, z + dz) == DungeonTile::Room;
+                    }
+                    if (all) in.push_back({ x, z });
+                }
+            }
+            return in;
+        };
+        auto set = [&](int x, int z, DungeonTile t) { p.tiles[(size_t)z * p.size + x] = (uint8_t)t; };
+        int throne = -1, throneArea = 0;
+        for (int i = 0; i < n; ++i) {
+            const DungeonRect& b = p.rooms[(size_t)i].rects[0];
+            if (b.w < 9 || b.h < 9 || !awayFromStart(p.rooms[(size_t)i], 60.0f)) continue;
+            if (b.w * b.h > throneArea) throneArea = b.w * b.h, throne = i;
+        }
+        if (throne >= 0) {
+            DungeonRoom& rm = p.rooms[(size_t)throne];
+            rm.kind = DungeonRoomKind::Throne;
+            for (const DungeonRect& k : rm.rects) {
+                for (int z = k.z; z < k.z + k.h; ++z) {
+                    for (int x = k.x; x < k.x + k.w; ++x) {
+                        if (p.at(x, z) == DungeonTile::Room) set(x, z, DungeonTile::Throne);
+                    }
+                }
+            }
+            // The throne against the base's north side, facing south into the room, a torch either side; the boss waits before it
+            const DungeonRect& b = rm.rects[0];
+            const float tx = b.x + b.w * 0.5f, tz = b.z + 1.2f;
+            p.props.push_back(DungeonThing{ tx, tz, 0.0f, "DungeonThrone" });
+            p.props.push_back(DungeonThing{ tx - 2.0f, tz, 0.0f, "StandingTorch" });
+            p.props.push_back(DungeonThing{ tx + 2.0f, tz, 0.0f, "StandingTorch" });
+            static const char* const BOSSES[] = { "Gorlicorn", "Griffin", "Manticore" };
+            p.bossX = tx;
+            p.bossZ = tz + 3.5f;
+            p.mobs.push_back(DungeonThing{ p.bossX, p.bossZ, 0.0f, BOSSES[r.below(3)], true });
+        }
+        std::vector<int> order((size_t)n);
+        for (int i = 0; i < n; ++i) order[(size_t)i] = i;
+        for (int i = n - 1; i > 0; --i) std::swap(order[(size_t)i], order[(size_t)r.below(i + 1)]);
+        int lavaLeft = 2 + r.below(2) + std::min(3, mission / 2), pitLeft = 1 + r.below(2) + std::min(2, mission / 3);
+        std::vector<const char*> wild{ "Boar", "Wolf", "Snake" };
+        if (mission >= 2) wild.push_back("Bear");
+        for (int i : order) {
+            DungeonRoom& rm = p.rooms[(size_t)i];
+            const DungeonRect& b = rm.rects[0];
+            if (rm.kind != DungeonRoomKind::Plain || b.w < 8 || b.h < 8 || !awayFromStart(rm, 24.0f)) continue;
+            const bool pitFits = b.w >= 9 && b.h >= 9 && pitLeft > 0;
+            const bool lava = lavaLeft > 0 && (!pitFits || r.chance(0.55));
+            if (!lava && !pitFits) continue;
+            const std::vector<std::pair<int, int>> in = interior(rm);
+            if (in.size() < 9) continue;
+            if (lava) {
+                rm.kind = DungeonRoomKind::Lava;
+                --lavaLeft;
+                for (const auto& [x, z] : in) set(x, z, DungeonTile::Lava);
+                // Glowing rocks in the lake: its light
+                const int rocks = 2 + std::min(3, (int)in.size() / 20);
+                for (int k = 0; k < rocks; ++k) {
+                    const auto& [x, z] = in[(size_t)r.below((int)in.size())];
+                    p.props.push_back(DungeonThing{ x + 0.5f, z + 0.5f, (float)r.below(628) * 0.01f, "LavaRock" });
+                }
+            } else {
+                rm.kind = DungeonRoomKind::Pit;
+                --pitLeft;
+                for (const auto& [x, z] : in) set(x, z, DungeonTile::Pit);
+                // Bones on its floor, and wild animals that live down there; only the floor's own tiles, not its sloping edge
+                std::vector<std::pair<int, int>> floor;
+                for (const auto& [x, z] : in) {
+                    bool deep = true;
+                    for (int s = 0; s < 4; ++s) deep = deep && p.at(x + SIDE_DX[s], z + SIDE_DZ[s]) == DungeonTile::Pit;
+                    if (deep) floor.push_back({ x, z });
+                }
+                if (floor.empty()) floor = in;
+                const int bones = 3 + r.below(4), beasts = 2 + r.below(3) + std::min(3, mission / 2);
+                for (int k = 0; k < bones; ++k) {
+                    const auto& [x, z] = floor[(size_t)r.below((int)floor.size())];
+                    p.props.push_back(DungeonThing{ x + 0.5f, z + 0.5f, (float)r.below(628) * 0.01f, "Boneheap" });
+                }
+                for (int k = 0; k < beasts; ++k) {
+                    const auto& [x, z] = floor[(size_t)r.below((int)floor.size())];
+                    p.mobs.push_back(DungeonThing{ x + 0.5f, z + 0.5f, 0.0f, wild[(size_t)r.below((int)wild.size())] });
+                }
+            }
+            if (lavaLeft <= 0 && pitLeft <= 0) break;
+        }
+        // The plain rooms well away from the way in: someone lost in a few of them, foes in others, and wagons and wheelbarrows left
+        // in the corners of some
+        std::vector<int> plain;
+        for (int i : order) {
+            if (p.rooms[(size_t)i].kind == DungeonRoomKind::Plain && awayFromStart(p.rooms[(size_t)i], 24.0f)) plain.push_back(i);
+        }
+        size_t next = 0;
+        const int lost = std::min((int)plain.size(), 2 + std::min(3, mission / 2));
+        for (int k = 0; k < lost; ++k, ++next) {
+            const DungeonRoom& rm = p.rooms[(size_t)plain[next]];
+            p.recruits.push_back(DungeonThing{ std::floor(rm.midX) + 0.5f, std::floor(rm.midZ) + 0.5f, 0.0f, "" });
+        }
+        std::vector<const char*> foes{ "Bat", "Snake", "Wolf" };
+        if (mission >= 2) foes.push_back("Boar");
+        if (mission >= 3) foes.push_back("Bear");
+        int foesLeft = std::min(30, 8 + 3 * mission);
+        for (; next < plain.size() && foesLeft > 0; ++next) {
+            if (!r.chance(0.45)) continue;
+            const DungeonRoom& rm = p.rooms[(size_t)plain[next]];
+            const char* kind = foes[(size_t)r.below((int)foes.size())];
+            const int group = std::min(foesLeft, 1 + r.below(3));
+            for (int k = 0; k < group; ++k) {
+                const DungeonRect& rc = rm.rects[(size_t)r.below((int)rm.rects.size())];
+                const int x = rc.x + 1 + r.below(std::max(1, rc.w - 2)), z = rc.z + 1 + r.below(std::max(1, rc.h - 2));
+                if (!p.open(x, z)) continue;
+                p.mobs.push_back(DungeonThing{ x + 0.5f, z + 0.5f, 0.0f, kind });
+                --foesLeft;
+            }
+        }
+        const int carts = 3 + r.below(4);
+        for (int k = 0, placed = 0; k < n * 2 && placed < carts; ++k) {
+            const DungeonRoom& rm = p.rooms[(size_t)r.below(n)];
+            if (rm.kind != DungeonRoomKind::Plain) continue;
+            const DungeonRect& rc = rm.rects[0];
+            if (rc.w < 6 || rc.h < 6) continue;
+            const bool east = r.chance(0.5), south = r.chance(0.5);
+            const float x = east ? rc.x + rc.w - 1.5f : rc.x + 1.5f, z = south ? rc.z + rc.h - 1.5f : rc.z + 1.5f;
+            p.props.push_back(DungeonThing{ x, z, (float)r.below(628) * 0.01f, r.chance(0.5) ? "Wagon" : "Wheelbarrow" });
+            ++placed;
+        }
+    }
+
     // 5. Doors: on some long corridor runs, where the corridor is alone between the rock for 3 tiles, the rock closes in to one tile
     //    and a door stands in the gap. Never near the way in, the hall or another door.
     {
@@ -331,9 +471,15 @@ DungeonPlan makeDungeon(int mission, uint32_t seed) {
                 // The wall side, if there is one: the side with rock beyond this tile
                 for (int side = 0; side < 4; ++side) {
                     if (p.open(x + SIDE_DX[side], z + SIDE_DZ[side])) continue;
-                    // Not in a corner, so the torch stands clear of the rock beside it
+                    // Not in a corner, so the torch stands clear of the rock beside it; and solid rock behind it three tiles wide and two
+                    // deep, so the rock face it hangs on rises fully there (at a corner of the rock it slopes away, and the torch floated)
                     const int ax = SIDE_DZ[side], az = SIDE_DX[side];
                     if (!p.open(x + ax, z + az) || !p.open(x - ax, z - az)) continue;
+                    bool solid = true;
+                    for (int deep = 1; deep <= 2 && solid; ++deep) {
+                        for (int k = -1; k <= 1 && solid; ++k) solid = p.rock(x + SIDE_DX[side] * deep + ax * k, z + SIDE_DZ[side] * deep + az * k);
+                    }
+                    if (!solid) continue;
                     if (((x * 73856093) ^ (z * 19349663) ^ (int)seed) % 3 != 0) continue;
                     bool byDoor = false;
                     for (const DungeonDoor& d : p.doors) byDoor = byDoor || std::abs(d.x - x) + std::abs(d.z - z) < 3;
@@ -385,7 +531,7 @@ DungeonPlan makeDungeon(int mission, uint32_t seed) {
             if (l.item > 0) p.loot.push_back(l);
         };
         for (const DungeonRoom& room : p.rooms) {
-            const int piles = 1 + r.below(3);
+            const int piles = room.kind == DungeonRoomKind::Throne ? 6 : 1 + r.below(3);
             for (int i = 0; i < piles; ++i) {
                 const DungeonRect& k = room.rects[(size_t)r.below((int)room.rects.size())];
                 pile(k.x + 1 + r.below(std::max(1, k.w - 2)), k.z + 1 + r.below(std::max(1, k.h - 2)));
@@ -441,14 +587,19 @@ public:
                 const DungeonTile t = p.at(x, z);
                 out.walk[o] = p.open(x, z) ? 1 : 0;
                 out.biome[o] = (uint8_t)(t == DungeonTile::Wall ? Biome::CliffRock : t == DungeonTile::Corridor ? Biome::Gravel
-                                         : t == DungeonTile::Hall ? Biome::Road : Biome::Rock);
+                                         : t == DungeonTile::Hall ? Biome::Road : t == DungeonTile::Lava ? Biome::Lava
+                                         : t == DungeonTile::Pit ? Biome::Scree : t == DungeonTile::Throne ? Biome::Clay : Biome::Rock);
             }
         }
         for (int j = 0; j < CHUNK_CORNERS; ++j) {
             for (int i = 0; i < CHUNK_CORNERS; ++i) {
                 const int x = cx * CHUNK_TILES + i, z = cz * CHUNK_TILES + j;
-                const bool rock = p.rock(x, z) && p.rock(x - 1, z) && p.rock(x, z - 1) && p.rock(x - 1, z - 1);
-                out.heights[(size_t)j * CHUNK_CORNERS + i] = DUNGEON_FLOOR_Y + (rock ? DUNGEON_WALL_HEIGHT : 0.0f);
+                // A corner rises in rock where all four tiles round it are rock, and sinks where all four are a pit's floor (or a lava
+                // lake's, a little)
+                auto all = [&](DungeonTile k) { return p.at(x, z) == k && p.at(x - 1, z) == k && p.at(x, z - 1) == k && p.at(x - 1, z - 1) == k; };
+                const float lift = all(DungeonTile::Wall) ? DUNGEON_WALL_HEIGHT : all(DungeonTile::Pit) ? -DUNGEON_PIT_DEPTH
+                                   : all(DungeonTile::Lava) ? -0.35f : 0.0f;
+                out.heights[(size_t)j * CHUNK_CORNERS + i] = DUNGEON_FLOOR_Y + lift;
             }
         }
         return true;

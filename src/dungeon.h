@@ -39,8 +39,15 @@ inline constexpr int DUNGEON_BOMBS = 10;              // Bombs each run starts w
 inline constexpr float DUNGEON_KEY_REACH = 1.8f;      // a locked door this near opens with a key
 inline constexpr const char* ITEM_TAG_DUNGEON_KEY = "dungeon_key";
 
-// Stone: a corridor tile closed by a stone wall piece, beside a door (the floor stays flat; the piece is a prop)
-enum class DungeonTile : uint8_t { Wall = 0, Room, Corridor, Hall, Stone };
+// Stone: a corridor tile closed by a stone wall piece, beside a door (the floor stays flat; the piece is a prop). Lava: a lava lake's
+// tile, never walked. Pit: the floor of a sunken pit, DUNGEON_PIT_DEPTH under the rest, walked down into. Throne: the throne room's floor
+enum class DungeonTile : uint8_t { Wall = 0, Room, Corridor, Hall, Stone, Lava, Pit, Throne };
+inline constexpr float DUNGEON_PIT_DEPTH = 1.6f;
+inline constexpr int DUNGEON_ESCAPE_FEATHERS = 1;   // the treasure gives this many Escape Feathers
+inline constexpr const char* ITEM_TAG_ESCAPE_FEATHER = "escape_feather";
+// What a room is: a plain one; one round a lava lake (a ledge two tiles wide all round it); a sunken pit of wild animals and bones (a
+// ledge round it too); the throne room, where a boss sits before the throne
+enum class DungeonRoomKind : uint8_t { Plain = 0, Lava, Pit, Throne };
 
 struct DungeonRect {
     int x = 0, z = 0, w = 0, h = 0;
@@ -50,6 +57,14 @@ struct DungeonRoom {
     DungeonRect box;                  // round all of them
     int cx = 0, cz = 0;               // its cell
     float midX = 0.0f, midZ = 0.0f;   // the middle of its base rectangle
+    DungeonRoomKind kind = DungeonRoomKind::Plain;
+};
+// Something put in the dungeon by key: a mob (mobs.txt key; boss for the throne room's), a prop (props.txt key), or someone lost
+// down there who joins you when you walk up to them
+struct DungeonThing {
+    float x = 0.0f, z = 0.0f, yaw = 0.0f;
+    std::string key;
+    bool boss = false;
 };
 // A wall torch: on the floor tile beside a wall, facing away from the wall on that side (side as build.h's SIDE_DX / SIDE_DZ)
 struct DungeonTorch {
@@ -75,12 +90,19 @@ struct DungeonPlan {
     std::vector<DungeonLoot> loot;
     std::vector<DungeonDoor> doors;
     std::vector<std::pair<int, int>> mushrooms;   // glowing mushrooms, on corridor tiles beside the rock
+    std::vector<DungeonThing> mobs;       // foes, and the pits' wild animals, and the throne room's boss
+    std::vector<DungeonThing> props;      // wagons and wheelbarrows left about, bones in the pits, glowing rocks in the lava, the throne
+    std::vector<DungeonThing> recruits;   // the lost, waiting to be found
     float spawnX = 0.0f, spawnZ = 0.0f, spawnYaw = 0.0f;
     float treasureX = 0.0f, treasureZ = 0.0f;
+    float bossX = -1.0f, bossZ = -1.0f;   // the throne room's boss, where it waits (-1: no throne room)
     DungeonTile at(int x, int z) const {
         return x >= 0 && z >= 0 && x < size && z < size ? (DungeonTile)tiles[(size_t)z * size + x] : DungeonTile::Wall;
     }
-    bool open(int x, int z) const { const DungeonTile t = at(x, z); return t != DungeonTile::Wall && t != DungeonTile::Stone; }
+    bool open(int x, int z) const {
+        const DungeonTile t = at(x, z);
+        return t != DungeonTile::Wall && t != DungeonTile::Stone && t != DungeonTile::Lava;
+    }
     bool rock(int x, int z) const { return at(x, z) == DungeonTile::Wall; }
 };
 
@@ -112,9 +134,21 @@ inline void dungeonPillarTile(int i, int& x, int& z) {
     z = (int)std::floor(DUNGEON_LOBBY_MID + std::sin(a) * DUNGEON_PILLAR_RING);
 }
 inline constexpr float DUNGEON_PORTAL_X = DUNGEON_LOBBY_MID + 0.5f, DUNGEON_PORTAL_Z = DUNGEON_LOBBY_MID - 24.5f;
-inline constexpr int DUNGEON_LOBBY_LAYOUT = 4;  // bumped when the Lobby's fixed pieces change: an older Lobby is made again
+// The Frayed Bazaar: the Frayed Merchant's shop, north-west of the camp, off to the side of the way to the Portal, its front to the south;
+// he stands beside it, and a fountain plays in front of it
+inline constexpr float DUNGEON_BAZAAR_X = DUNGEON_LOBBY_MID - 11.0f, DUNGEON_BAZAAR_Z = DUNGEON_LOBBY_MID - 21.0f;
+inline constexpr float DUNGEON_FOUNTAIN_X = DUNGEON_BAZAAR_X, DUNGEON_FOUNTAIN_Z = DUNGEON_BAZAAR_Z + 6.0f;
+inline constexpr float DUNGEON_MERCHANT_X = DUNGEON_BAZAAR_X + 3.2f, DUNGEON_MERCHANT_Z = DUNGEON_BAZAAR_Z + 2.0f;
+inline constexpr int DUNGEON_HOUSE_MOST = 256;   // units the House keeps
+// The Frayed Merchant, who keeps the Frayed Bazaar: made again each time the Lobby is entered, never saved
+struct FrayedMerchant {};
+inline constexpr int DUNGEON_LOBBY_LAYOUT = 5;  // bumped when the Lobby's fixed pieces change: an older Lobby is made again
 inline bool dungeonLobbyBlocked(int x, int z) {
     if (x >= DUNGEON_COTTAGE_X0 && x < DUNGEON_COTTAGE_X0 + DUNGEON_COTTAGE_SIDE && z >= DUNGEON_COTTAGE_Z0 && z < DUNGEON_COTTAGE_Z0 + DUNGEON_COTTAGE_SIDE) return true;
+    // The Bazaar's stall (4.8 by 2.2, its back at -0.9) and the fountain's basin
+    const float tx = (float)x + 0.5f, tz = (float)z + 0.5f;
+    if (std::abs(tx - DUNGEON_BAZAAR_X) < 2.6f && tz > DUNGEON_BAZAAR_Z - 1.1f && tz < DUNGEON_BAZAAR_Z + 1.4f) return true;
+    if ((tx - DUNGEON_FOUNTAIN_X) * (tx - DUNGEON_FOUNTAIN_X) + (tz - DUNGEON_FOUNTAIN_Z) * (tz - DUNGEON_FOUNTAIN_Z) < 1.6f * 1.6f) return true;
     for (int i = 0; i < DUNGEON_PILLARS; ++i) {
         int px = 0, pz = 0;
         dungeonPillarTile(i, px, pz);
@@ -138,6 +172,7 @@ struct DungeonState {
     long long lootWorth = 0;
     std::map<int, int> loot;      // what was picked up: item, count
     bool reached = false;         // the treasure: the mission is over
+    std::map<int, int> reward;    // what the treasure gave besides its gold (Bombs of every kind, Escape Feathers, the boss's drop)
     long long score = 0, treasureWorth = 0, quickBonus = 0;
     int seconds = 0;              // real seconds it took at x1
 };

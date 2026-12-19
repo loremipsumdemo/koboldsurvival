@@ -62,6 +62,7 @@ void writeUnit(Writer& w, size_t i, const SaveUnit& u) {
     const Needs& n = u.needs;
     w.line("needs", i, n.hp, n.maxHp, n.hunger, n.maxHunger, n.rested, n.maxRested, n.comfort, n.maxComfort,
            n.restedPart, n.comfortPart, n.hurried, n.healSeconds);
+    if (u.housed) w.line("housed", i);
     for (const SaveSlot& s : u.stacks) w.line("slot", i, s.slot, s.stack.item, s.stack.count);
     for (const SaveGear& g : u.gear) w.line("gear", i, g.slot, g.item);
     if (u.stats) {
@@ -499,6 +500,7 @@ const std::unordered_map<std::string, Handler>& handlers() {
                           n.restedPart, n.comfortPart, n.hurried, n.healSeconds);
         } },
         { "slot", [](Line& l) { SaveUnit* u = l.unit(); return u && l.slotInto(u->stacks); } },
+        { "housed", [](Line& l) { SaveUnit* u = l.unit(); if (!u) return false; u->housed = true; return true; } },
         { "squad", [](Line& l) { SaveUnit* u = l.unit(); return u && l.read(u->squad); } },
         { "citizen", [](Line& l) { SaveUnit* u = l.unit(); if (u) u->citizen = true; return u != nullptr; } },
         { "fortified", [](Line& l) { SaveUnit* u = l.unit(); if (u) u->fortified = true; return u != nullptr; } },

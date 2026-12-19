@@ -351,6 +351,15 @@ void main() {
         float glint = pow(max(dot(n, normalize(uSunDir + toEye)), 0.0), 90.0);
         lit += uSunLight * glint * snowAmount * grain * (1.0 - rock) * 0.8;
     }
+    // Lava (its ground color alone is that bright orange-red): it lights itself, molten yellow-orange with a dark crust drifting on it
+    float lava = smoothstep(0.85, 0.92, groundCol.r) * (1.0 - smoothstep(0.12, 0.2, groundCol.b)) *
+                 (1.0 - smoothstep(0.4, 0.5, groundCol.g / max(groundCol.r, 0.01))) * (1.0 - rock);
+    if (lava > 0.0) {
+        float n1 = texture(uNoise, vXZ / 8.0 + vec2(0.17, 0.61)).r, n2 = texture(uNoise, vXZ / 32.0 + vec2(0.71, 0.23)).g;
+        float crust = smoothstep(0.40, 0.52, n1 * 0.6 + n2 * 0.4);
+        vec3 molten = mix(vec3(0.85, 0.22, 0.03), vec3(1.0, 0.62, 0.14), smoothstep(0.38, 0.2, n1 * 0.6 + n2 * 0.4)) * 0.95;
+        lit = mix(lit, mix(molten, lit * 0.25 + vec3(0.10, 0.03, 0.02), crust), lava);
+    }
 
     // Under the sea, the water between the eye and the ground absorbs light and tints
     // it. The deeper the ground, the more of the water it has been seen through.

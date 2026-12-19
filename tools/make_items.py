@@ -1753,6 +1753,19 @@ def dungeon_key(c):
     c.poly(GOLD, (18.5, 23.5), (20.5, 21.5), (23.5, 24.5), (21.5, 26.5))
 
 
+def escape_feather(c):
+    # A long pale-blue feather with a glowing tip, slanted, its quill bare at the bottom
+    VANE, DARK, SHINE, GLOW = (150, 206, 236), (92, 150, 196), (226, 246, 255), (120, 240, 255)
+    c.poly(VANE, (5, 27), (9, 17), (16, 9), (24, 4), (28, 3), (26, 9), (20, 17), (12, 24))
+    c.poly(DARK, (12, 24), (20, 17), (26, 9), (28, 3), (27, 11), (21, 19), (14, 25))
+    c.line((240, 236, 220), 1.1, (4, 29), (27, 4))
+    c.line(SHINE, 0.8, (9, 19), (22, 7))
+    for x, y in ((12, 17), (16, 14), (20, 11)):
+        c.line(DARK, 0.6, (x, y), (x - 3, y - 1))
+    c.circ(GLOW, 26.5, 4.5, 2.2)
+    c.circ((255, 255, 255), 26.5, 4.5, 0.9)
+
+
 def bomb(c):
     # A round black bomb with a lit fuse
     c.circ((40, 40, 46), 15, 19, 10)
@@ -1884,7 +1897,7 @@ PLAIN = {
     'Smoked Fish': smoked_fish, 'Honey Cake': honey_cake, 'Mutton Pie': pie, 'Stew Bowl': stew, 'Roast Boar Leg': roast_leg,
     'Trail Ration': ration, 'Wood Log': wood_log, 'Water': water, 'Iron Ingot': ingot, 'Mushroom': plain_mushroom,
     'Poison Mushroom': poison_mushroom, 'Bones': bones_generic, 'Stone': stone,
-    'Dragon Crystal': dragon_crystal, 'Sulfur': sulfur, 'Bomb': bomb, 'Dungeon Key': dungeon_key,
+    'Dragon Crystal': dragon_crystal, 'Sulfur': sulfur, 'Bomb': bomb, 'Dungeon Key': dungeon_key, 'Escape Feather': escape_feather,
     'Shovel': shovel_of(IRON), 'Pickaxe': pickaxe_of(IRON), 'Hatchet': hatchet_of(IRON), 'Stone Shovel': shovel_of(ROCK),
     'Stone Pickaxe': pickaxe_of(ROCK), 'Stone Hatchet': hatchet_of(ROCK), 'Sapling': sapling_item,
     'Packed Wheelbarrow': packed_vehicle('wheelbarrow'), 'Packed Wagon': packed_vehicle('wagon'), 'Packed Airship': packed_vehicle('airship'),

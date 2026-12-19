@@ -11,7 +11,7 @@ constexpr unsigned long long APPLY_EVERY_MS = 50;
 constexpr float PI_F = 3.14159265f;
 
 const char* const BIOME_KEYS[] = { "GRASS", "SAND", "FOREST", "DESERT", "SNOW", "ROCK", "WATER", "SHELF", "BEACH", "SILT", "FROZEN_CLAY", "CLAY",
-                                   "GRAVEL", "ARID_SOIL", "SCREE", "FLOODPLAIN", "CLIFF_ROCK", "ROAD" };
+                                   "GRAVEL", "ARID_SOIL", "SCREE", "FLOODPLAIN", "CLIFF_ROCK", "ROAD", "LAVA" };
 static_assert(sizeof(BIOME_KEYS) / sizeof(BIOME_KEYS[0]) == (size_t)Biome::Count, "a name for every ground type");
 
 // About how each ground type looks, for its swatch in the list
@@ -20,7 +20,7 @@ RGBA biomeSwatch(int b) {
                               { 0.92f, 0.94f, 0.97f, 1 }, { 0.45f, 0.45f, 0.47f, 1 }, { 0.15f, 0.35f, 0.60f, 1 }, { 0.25f, 0.50f, 0.65f, 1 },
                               { 0.80f, 0.75f, 0.58f, 1 }, { 0.55f, 0.50f, 0.42f, 1 }, { 0.62f, 0.66f, 0.70f, 1 }, { 0.66f, 0.45f, 0.33f, 1 },
                               { 0.55f, 0.55f, 0.52f, 1 }, { 0.72f, 0.52f, 0.30f, 1 }, { 0.50f, 0.48f, 0.46f, 1 }, { 0.40f, 0.42f, 0.28f, 1 },
-                              { 0.32f, 0.31f, 0.33f, 1 }, { 0.74f, 0.63f, 0.43f, 1 } };
+                              { 0.32f, 0.31f, 0.33f, 1 }, { 0.74f, 0.63f, 0.43f, 1 }, { 0.95f, 0.33f, 0.08f, 1 } };
     return C[std::clamp(b, 0, (int)Biome::Count - 1)];
 }
 

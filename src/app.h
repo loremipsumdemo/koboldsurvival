@@ -174,7 +174,7 @@ struct AppSession {
 
 // A diplomat portrait's tint for a faction color (app_diplomat.cpp)
 RGBA diplomatTintOf(const FactionColor& c, float k = 1.0f, float a = 1.0f);
-
+
 // The Debug View menu's switches (F4, app_debug_view.cpp), in the order the menu lists them
 enum class DebugViewFlag : int { Grid = 0, Chunks, Navmesh, Claims, IdsUnits, IdsProps, IdsItems, Paths, Fights, Tasks, Health, Cursor, Fps, Count };
 constexpr int DEBUG_VIEW_FLAGS = (int)DebugViewFlag::Count;
@@ -883,6 +883,24 @@ struct App : AppSession {
         float demoStill = 0.0f;    // real seconds it has made no headway
         Vec2 demoLast{ 0.0f, 0.0f };
         std::map<long long, ObjectId> doorAt;   // the run's doors, by tile
+        // The party: its leader (the others follow it), the lost not yet found, the throne room's boss and whether its hoard of
+        // Bombs has dropped, the Bombs the run gave (a forfeit takes them back), how long nobody has been on their feet, and the
+        // ground items the party put down (never picked up again by it)
+        ObjectId leader = NO_OBJECT;
+        std::vector<ObjectId> lost;
+        ObjectId boss = NO_OBJECT;
+        Vec2 bossAt{ -1.0f, -1.0f };
+        bool bossDropped = false;
+        int givenBombs = 0;
+        float fallenFor = 0.0f;
+        std::set<ObjectId> discarded;
+        float partyWait = 0.0f;   // real seconds to the next look at who is following
+        bool paced = false;       // DEMO play has set this level's pace (x4, running)
+        float forfeitArmed = 0.0f;   // real seconds left to click Forfeit a second time
+        // The House window in the Lobby: open, its scroll, and a dismissal waiting for a second click
+        bool houseOpen = false;
+        int houseScroll = 0;
+        ObjectId dismissArmed = NO_OBJECT;
     };
     DungeonUi dungeonUi;
     std::string dungeonLobbyPath();
@@ -893,6 +911,17 @@ struct App : AppSession {
     ObjectId dungeonHero();       // your character
     bool dungeonRunning();        // in a dungeon, its treasure not reached: never saved
     void updateDungeonMode(float realDt);
+    // How a run ends: the treasure found, an Escape Feather used (what was found is kept), forfeited or everyone down (nothing found
+    // is kept). Every way leads back to the Lobby, the party healed
+    enum class DungeonExit { Treasure, Feather, Forfeit, Fallen };
+    void leaveDungeon(DungeonExit how);
+    std::vector<ObjectId> dungeonParty();   // your units out and about (not in the House), the leader first
+    bool housedUnit(ObjectId u);            // in the Lobby's House
+    ObjectId dungeonHouse();
+    void dungeonPartyStep(float realDt);    // recruiting the lost, keeping together, the boss's drop, everyone down
+    bool partyPickUp(ObjectId u, ObjectId ground);   // one of the party picks up a ground item, putting down worse things to make room
+    bool useEscapeFeather();
+    void spawnFrayedMerchant();
     void dungeonDemo(float realDt);   // DEMO play's one step
     void drawDungeonHud(bool endWindow);   // false: the bar at the top and the Portal's count (under the windows); true: the end window
     bool pressOnDungeonHud(float x, float y);

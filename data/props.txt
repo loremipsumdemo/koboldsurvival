@@ -189,6 +189,11 @@ DungeonTreasure	PROP_DUNGEON_TREASURE	dungeon_treasure.glb	2.4	none	none	0	0	1	0
 DungeonStoneWall	PROP_DUNGEON_STONE_WALL	dungeon_stone_wall.glb	2.4	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	stone_surface	0	0	12	0	nature
 DungeonStoneBlock	PROP_DUNGEON_STONE_BLOCK	dungeon_stone_block.glb	2.4	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	stone_surface	0	0	12	0	nature
 Cottage	PROP_COTTAGE	cottage.glb	4.2	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	none	0	0	12	0	nature
+DungeonHouse	PROP_DUNGEON_HOUSE	dungeon_house.glb	4.78	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	glow:FFB45A:0.72:1.8:2.0:0.5	0	0	12	0	nature
+FrayedBazaar	PROP_FRAYED_BAZAAR	frayed_bazaar.glb	4.8	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	glow:FFB45A:0:2.05:1.12:0.9	0	0	12	0	nature
+DungeonFountain	PROP_DUNGEON_FOUNTAIN	dungeon_fountain.glb	2.9	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	none	0	0	12	0	nature
+DungeonThrone	PROP_DUNGEON_THRONE	dungeon_throne.glb	2.95	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	none	0	0	12	0	nature
+LavaRock	PROP_LAVA_ROCK	lava_rock.glb	0.83	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw,glow:FF5A1E:0:0.3:0:1.5	0	0	12	0	nature
 Fence	PROP_FENCE	fence.glb	1.0	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	none	0	0	12	0	nature
 FenceGate	PROP_FENCE_GATE	fence_gate.glb	1.1	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	none	0	0	12	0	nature
 Flowers	PROP_FLOWERS	flowers.glb	0.7	none	none	0	0	1	0	any	1	0	0	1	0	0	none	ItemMove	none	random_yaw	0	0	12	0	nature

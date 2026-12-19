@@ -426,6 +426,14 @@ ItemMenuLayout App::contextMenuLayout() {
 
 bool App::openContextMenuOn(ObjectId target, float mx, float my, bool squadPanel) {
     if (target == NO_OBJECT) return false;
+    // The Dungeon Lobby's House opens its own window: the units kept there
+    if (target == dungeonHouse() && world.resource<DungeonState>().on && !world.resource<DungeonState>().inRun) {
+        playSfx(Sfx::UiMenuOpen);
+        dungeonUi.houseOpen = true;
+        dungeonUi.houseScroll = 0;
+        dungeonUi.dismissArmed = NO_OBJECT;
+        return true;
+    }
     std::vector<MenuAction> actions = menuActionsFor(target);
     // Break is the last option, and only offered while Shift is held
     const bool canBreak = std::find(actions.begin(), actions.end(), MenuAction::Destroy) != actions.end();

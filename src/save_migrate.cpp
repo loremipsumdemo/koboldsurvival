@@ -205,6 +205,8 @@ bool upgrade22to23(Lines&) { return true; }
 
 // Version 24 adds "dungeon" (Dungeon Mode, in the Dungeon Lobby's saves: dungeon.h). An older save has none: it is not the Lobby.
 bool upgrade23to24(Lines&) { return true; }
+// Version 25 adds "housed" (a unit kept in the Dungeon Lobby's House, not in the world). An older save has none.
+bool upgrade24to25(Lines&) { return true; }
 
 struct Step {
     int from;
@@ -229,6 +231,7 @@ constexpr Step STEPS[] = {
     { 21, upgrade21to22 },
     { 22, upgrade22to23 },
     { 23, upgrade23to24 },
+    { 24, upgrade24to25 },
 };
 }
 
