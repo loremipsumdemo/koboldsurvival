@@ -186,7 +186,11 @@ Tested through the control channel (`land ...` verbs, docs/debug-room.md) in fou
   and its citizens dug them all. The replanting never fired in a test (no faction fell under 3 planted trees).
   Retested 2026-12-18 with every tree made no one's: 10 factions sent replanters and planted again; a replanter called away now
   forgets its spot, so another can be sent.
-  Not built: NPCs moving Boulders or feeding Stone to spent nodes (they harvest out past the claim, where these matter little).
+  Built later the same day (src/npc_steward.cpp): the steward. Every hour each NPC faction lays its workbenches and stockpiles,
+  orders tools, arms, armor, arrows and Bombs from what it lacks, researches, sends idle units on errands (tools and gear from
+  its stores, Prospecting, Stone to spent nodes in reach, a packed Wheelbarrow set down, an Ore or Sulfur deposit brought home in
+  a Wheelbarrow every 6 hours when it has none), keeps its Forges supplied, and arms up to 3 bombers at dusk while at war.
+  Tested on map 0 (15 factions) with `land steward`: every faction did each of these in 2-minute runs.
 - No tool locks (owner, 2026-12-18): Fell, Load, Dig Up and Dig Road work without the tool at a quarter of the pace (NO_TOOL_SPEED);
   only Prospecting and digging a Mound need a Shovel. Tested: bare hands felled a tree and loaded a Boulder.
 - G: Packed Wheelbarrow, Wagon and Airship items; Set Down from the item's menu, like Plant.
@@ -195,3 +199,5 @@ Tested through the control channel (`land ...` verbs, docs/debug-room.md) in fou
   could not reach one 53 tiles away within the minute.
 - Sulfur (owner, 2026-12-18): Sulfur Deposits of its own, mined for Sulfur Ore, running out into a Spent Sulfur Deposit after 8,
   regrown by 5 Stone in 48 hours. Ore no longer gives Sulfur Ore. NPC citizens Auto-Harvest Sulfur Deposits too.
+- Stockpiles (owner, 2026-12-18): a Sulfur Stockpile and a Bomb Stockpile with models. Auto-Haul puts ore, ingots, Sulfur and
+  Bombs in their own stockpile first, brings Iron and Sulfur Ore to Forges, and carries what a Forge has smelted out to the stores.

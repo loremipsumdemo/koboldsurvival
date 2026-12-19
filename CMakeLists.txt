@@ -68,6 +68,7 @@ set(SIM_SOURCES
     src/alarm.cpp
     src/felling.cpp
     src/land_work.cpp
+    src/npc_steward.cpp
     src/bombs.cpp
     src/raid.cpp
     src/raid_mode.cpp

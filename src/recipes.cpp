@@ -467,7 +467,10 @@ ObjectId craftOutputToHaul(World& w, ObjectId u, const std::vector<ObjectId>& ta
     ObjectId best = NO_OBJECT;
     float bestD2 = 0.0f;
     for (ObjectId p : w.view<Output, Prop, Transform>()) {
-        if (!propInfo(w.get<Prop>(p)->kind).advanced || outputEmpty(w, p) || w.has<Blueprint>(p)) continue;
+        // A crafting bench's batch, or what a Forge has smelted
+        const PropInfo& info = propInfo(w.get<Prop>(p)->kind);
+        const bool forge = info.use == PropUse::PassiveCrafting && info.input == INPUT_SMELTABLE;
+        if ((!info.advanced && !forge) || outputEmpty(w, p) || w.has<Blueprint>(p)) continue;
         if (std::find(taken.begin(), taken.end(), p) != taken.end()) continue;
         if (!propOfFaction(w, claims, p, faction) || lockShutFor(w, claims, p, u)) continue;
         const float d2 = distSq(*w.get<Transform>(p), *ut);

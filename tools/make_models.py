@@ -1301,6 +1301,38 @@ def ore_stockpile():
     return parts
 
 
+def sulfur_stockpile():
+    """Bright yellow sulfur lumps heaped on a low pallet, a sack of it tied off at the back, a yellow dusting on the boards."""
+    yellow, pale, ochre = (226, 196, 52), (240, 224, 120), (190, 160, 60)
+    parts = [box(0, 0, 0, 1.3, 0.1, 1.0, DARK_WOOD), box(0.05, 0.1, 0.05, 1.05, 0.012, 0.8, (214, 196, 110))]
+    for x, z, y, w, h, c in ((-0.32, -0.05, 0.1, 0.46, 0.28, yellow), (0.12, 0.12, 0.1, 0.5, 0.3, pale), (-0.05, -0.2, 0.3, 0.38, 0.24, ochre),
+                             (0.36, -0.22, 0.1, 0.34, 0.22, yellow), (-0.18, 0.26, 0.28, 0.3, 0.2, yellow)):
+        parts.append(ball(x, y, z, w, h, w * 0.9, c))
+    # The sack: a squat body and a tied neck, at the back corner
+    parts.append(ball(0.42, 0.1, 0.3, 0.36, 0.42, 0.32, (196, 170, 120)))
+    parts.append(cyl(0.42, 0.48, 0.3, 0.12, 0.1, 0.12, ROPE))
+    return parts
+
+
+def bomb_stockpile():
+    """Round black Bombs in an open crate on a low pallet, fuses up, with a red and yellow warning board on a post."""
+    black, fuse, warn = (34, 32, 36), (200, 180, 140), (226, 196, 52)
+    parts = [box(0, 0, 0, 1.3, 0.1, 1.0, DARK_WOOD)]
+    # The crate: four low sides round a floor, the sides standing on the pallet (their faces never meet the floor's top)
+    parts.append(box(0, 0.1, 0, 0.96, 0.04, 0.76, WOOD))
+    for x, z, w, d in ((0, -0.38, 1.0, 0.06), (0, 0.38, 1.0, 0.06), (-0.48, 0, 0.06, 0.72), (0.48, 0, 0.06, 0.72)):
+        parts.append(box(x, 0.1, z, w, 0.27, d, DARK_WOOD if w > 0.5 else WOOD))
+    for x, z, y in ((-0.26, -0.16, 0.13), (0.02, -0.17, 0.13), (0.28, -0.15, 0.13), (-0.25, 0.15, 0.13), (0.04, 0.16, 0.13),
+                    (0.29, 0.15, 0.13), (-0.12, 0.0, 0.36), (0.17, 0.01, 0.37)):
+        parts.append(ball(x, y, z, 0.28, 0.28, 0.28, black))
+        parts.append(cyl(x + 0.02, y + 0.26, z, 0.04, 0.1, 0.04, fuse))
+    # The warning board: a post at the front corner, a red board with a yellow band
+    parts.append(box(-0.58, 0.0, 0.42, 0.06, 0.95, 0.06, DARK_WOOD))
+    parts.append(box(-0.58, 0.62, 0.455, 0.36, 0.26, 0.02, RED))
+    parts.append(box(-0.58, 0.7, 0.468, 0.3, 0.08, 0.012, warn))
+    return parts
+
+
 def ladder(pal=WOOD_PAL):
     """Two rails and rungs, from the ground up past the upper floor."""
     main, dark, light, foot = pal
@@ -1434,6 +1466,7 @@ BUILDERS = {
     'WoodWall': wood_wall, 'WoodDoor': wood_door, 'PerimeterWall': perimeter_wall, 'PerimeterGate': perimeter_gate, 'Slope': slope, 'Watchtower': watchtower, 'Ladder': ladder, 'UpperFloor': upper_floor,
     'DragonCrystal': dragon_crystal, 'WoodStockpile': wood_stockpile, 'StoneStockpile': stone_stockpile,
     'IronStockpile': iron_stockpile, 'OreStockpile': ore_stockpile,
+    'SulfurStockpile': sulfur_stockpile, 'BombStockpile': bomb_stockpile,
     'Wheelbarrow': wheelbarrow, 'TamingCage': taming_cage,
     'ToolBench': tool_workbench, 'Sapling': sapling, 'SpentOre': spent_ore, 'SpentCrystal': spent_crystal, 'RoadMark': road_mark, 'Mound': mound, 'SulfurDeposit': sulfur_deposit, 'SpentSulfur': spent_sulfur,
 }

@@ -95,6 +95,9 @@ struct RoadsToLay {
 // The speed the best tool of this kind the unit carries gives (IRON_TOOL_SPEED or STONE_TOOL_SPEED); 0 for none
 float toolSpeed(World& w, ObjectId u, ToolKind kind);
 inline bool hasTool(World& w, ObjectId u, ToolKind kind) { return toolSpeed(w, u, kind) > 0.0f; }
+// What one item gives as a tool of this kind (0 if it is none); the Stone item fed to spent nodes
+float toolSpeedOfItem(int item, ToolKind kind);
+int landStoneItem();
 // What a worker's tools do to working a prop: Mining with a Pickaxe, Woodcutting with a Hatchet, clearing a Stump with a Shovel; else 1
 float toolWorkFactor(World& w, ObjectId u, PropKind kind, StatId stat);
 // The pace of a job that wants this tool: the tool's speed, or NO_TOOL_SPEED without one

@@ -15,6 +15,9 @@
 #include "gates.h"
 #include "formation.h"
 
+#include <map>
+#include <tuple>
+
 using namespace systems_detail;
 
 namespace {
@@ -48,13 +51,69 @@ bool fullForPickup(World& w, ObjectId u, int item, int count) {
     return encumbranceFor(carriedWeightOf(w, u) + add, statsOf(w, u)) >= ENCUMBERED_SHARE;
 }
 
-// What a haul rule carries to its prop: bones for Auto-Haul Bones; for Auto-Haul, what the prop takes, but only fuel to an Altar
+// The stockpile kind an item has besides Wood and Stone (which are only ever put in their own): Ore, Iron Ingots, Sulfur, Bombs
+ItemFilter ownPileFor(int item) {
+    const ItemDef* d = findItem(item);
+    if (!d) return ItemFilter::Any;
+    if (isBombItem(item)) return ItemFilter::Bomb;
+    if (hasTag(*d, "sulfur") || hasTag(*d, "sulfur_ore")) return ItemFilter::Sulfur;
+    if (hasTag(*d, ITEM_TAG_IRON_INGOT)) return ItemFilter::Iron;
+    if (hasTag(*d, "ore")) return ItemFilter::Ore;
+    return ItemFilter::Any;
+}
+
+// Whether a faction has a stockpile of this kind in its claim with room for the item. Asked for every haul rule and item a unit
+// weighs, so kept for PILE_ROOM_SECONDS of the world clock.
+constexpr double PILE_ROOM_SECONDS = 2.0;
+struct PileRoom {
+    double at = -1.0;
+    std::map<std::tuple<int, int, int>, bool> known;   // faction, filter, item
+};
+bool pileHasRoom(World& w, int faction, ItemFilter pile, int item) {
+    PileRoom& cache = w.resource<PileRoom>();
+    const double now = w.resource<WorldClock>().seconds;
+    if (cache.at < 0.0 || now - cache.at > PILE_ROOM_SECONDS || now < cache.at) {
+        cache.known.clear();
+        cache.at = now;
+    }
+    const auto key = std::make_tuple(faction, (int)pile, item);
+    if (auto it = cache.known.find(key); it != cache.known.end()) return it->second;
+    const std::vector<Claim>& claims = cachedClaims(w);
+    bool room = false;
+    for (ObjectId p : w.view<Prop, Storage>()) {
+        const PropInfo& info = propInfo(w.get<Prop>(p)->kind);
+        if (info.use != PropUse::Storage || info.accepts != pile || w.has<Blueprint>(p) || !inOwnClaim(w, claims, p, faction)) continue;
+        if (const Owner* own = w.get<Owner>(p); own && own->faction != faction) continue;
+        if (storeRoomFor(*w.get<Storage>(p), item) > 0) {
+            room = true;
+            break;
+        }
+    }
+    cache.known[key] = room;
+    return room;
+}
+
+// What a haul rule carries to its prop: bones for Auto-Haul Bones; for Auto-Haul, what the prop takes, but only fuel to an Altar.
+// A general store (a barrel, a chest) takes ore, ingots, sulfur or bombs only while their faction's stockpile of that kind is full
+// or missing, so they go where they belong first.
 bool haulCarries(World& w, const BehaviorRule& r, ObjectId prop, int item) {
     const Prop* p = w.get<Prop>(prop);
     if (!p || !propTakesItem(w, prop, item)) return false;
     const PropKind kind = p->kind;
     if (r.kind == BehaviorKind::AutoHaulBones) return isBones(item);
     if (propInfo(kind).claimsLand) return item == propInfo(kind).input;
+    if (hasStoreFilter(kind)) {
+        const ItemFilter pile = ownPileFor(item);
+        if (pile != ItemFilter::Any) {
+            int faction = ownerOf(w, prop);
+            if (faction < 0) {
+                const Transform* pt = w.get<Transform>(prop);
+                const Claim* c = pt ? claimAt(cachedClaims(w), pt->x, pt->z) : nullptr;
+                faction = c ? c->owner : -1;
+            }
+            if (faction >= 0 && pileHasRoom(w, faction, pile, item)) return false;
+        }
+    }
     return true;
 }
 
@@ -131,9 +190,12 @@ ObjectId groundHaulTarget(World& w, const std::vector<Claim>& claims, ObjectId u
     }
     // What an Advanced Crafting prop has made waits in it like an item on the ground: carried out, if a haul task
     // could put it away and the unit has room
-    if (best == NO_OBJECT) {
-        const ObjectId bench = craftOutputToHaul(w, u, taken);
-        const Output* out = bench != NO_OBJECT ? w.get<Output>(bench) : nullptr;
+    // (the nearest whose output a haul task could store: one whose output has nowhere to go is passed over for the next, a few deep)
+    std::vector<ObjectId> passed = taken;
+    for (int tries = 0; best == NO_OBJECT && tries < 6; ++tries) {
+        const ObjectId bench = craftOutputToHaul(w, u, passed);
+        if (bench == NO_OBJECT) break;
+        const Output* out = w.get<Output>(bench);
         for (size_t i = 0; out && i < out->slots.size() && best == NO_OBJECT; ++i) {
             const ItemStack& s = out->slots[i];
             if (s.count <= 0) continue;
@@ -143,6 +205,7 @@ ObjectId groundHaulTarget(World& w, const std::vector<Claim>& claims, ObjectId u
             if (fullForPickup(w, u, s.item, s.count)) why = BehaviorWait::CarryFull;
             else best = bench;
         }
+        passed.push_back(bench);
     }
     if (best != NO_OBJECT) why = BehaviorWait::None;
     return best;

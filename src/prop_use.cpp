@@ -1,3 +1,4 @@
+#include "bombs.h"
 #include "felling.h"
 #include "recipes.h"
 #include "systems_internal.h"
@@ -991,6 +992,8 @@ bool propAcceptsItem(PropKind kind, int item) {
     case ItemFilter::Gizmo: return def && hasTag(*def, "gizmo");
     case ItemFilter::Iron: return def && hasTag(*def, ITEM_TAG_IRON_INGOT);
     case ItemFilter::Ore: return def && hasTag(*def, "ore");
+    case ItemFilter::Sulfur: return def && (hasTag(*def, "sulfur") || hasTag(*def, "sulfur_ore"));
+    case ItemFilter::Bomb: return isBombItem(item);
     }
     return false;
 }

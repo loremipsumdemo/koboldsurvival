@@ -205,7 +205,9 @@ bool isGroupStore(World& w, const std::vector<Claim>& claims, ObjectId p, int fa
     const Prop* pp = w.get<Prop>(p);
     if (!pp || !w.has<Storage>(p) || w.has<Blueprint>(p)) return false;
     const PropInfo& info = propInfo(pp->kind);
-    if ((info.use != PropUse::Storage && !info.claimsLand) || info.stall) return false;   // a Stall is stocked by its orders
+    // A Forge is hauled to as a store is: what it smelts goes in (Iron and Sulfur Ore), and it smelts it by itself
+    const bool forge = info.use == PropUse::PassiveCrafting && info.input == INPUT_SMELTABLE;
+    if ((info.use != PropUse::Storage && !info.claimsLand && !forge) || info.stall) return false;   // a Stall is stocked by its orders
     const Owner* own = w.get<Owner>(p);
     if (own && own->faction != faction) return false;
     const Transform* t = w.get<Transform>(p);

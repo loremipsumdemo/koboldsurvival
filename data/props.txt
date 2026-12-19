@@ -12,7 +12,7 @@
 #              made into its own item), or bones for any bones. 0 for none
 #   workers    how many can work it at once
 #   lock_level Lockpicking needed for its lock. 0 for no lock
-#   accepts    what it stores: any, raw_food, food, weapon, armor, water, wood (Wood Logs), stone, gizmo, iron (Iron Ingots) or ore
+#   accepts    what it stores: any, raw_food, food, weapon, armor, water, wood (Wood Logs), stone, gizmo, iron (Iron Ingots), ore, sulfur (Sulfur and Sulfur Ore) or bomb (Bombs, Mega and Omega Bombs)
 #   fuel_hours hours one fuel item burns
 #   alt_item   id of an item it sometimes makes instead. 0 for none
 #   alt_one_in 1 in this many times it makes alt_item
@@ -164,6 +164,8 @@ WoodStockpile	PROP_WOOD_STOCKPILE	wood_stockpile.glb	1.4	storage	none	0	0	0	0	wo
 StoneStockpile	PROP_STONE_STOCKPILE	stone_stockpile.glb	1.4	storage	none	0	0	0	0	stone	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere	2	10	32	0	storage
 IronStockpile	PROP_IRON_STOCKPILE	iron_stockpile.glb	1.4	storage	none	0	0	0	0	iron	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere	2	10	32	0	storage
 OreStockpile	PROP_ORE_STOCKPILE	ore_stockpile.glb	1.4	storage	none	0	0	0	0	ore	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere	2	10	32	0	storage
+SulfurStockpile	PROP_SULFUR_STOCKPILE	sulfur_stockpile.glb	1.4	storage	none	0	0	0	0	sulfur	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere	2	10	32	0	storage
+BombStockpile	PROP_BOMB_STOCKPILE	bomb_stockpile.glb	1.4	storage	none	0	0	0	0	bomb	1	0	0	1	0	0	none	ItemMove	none	built,build_anywhere	2	10	32	0	storage
 Stairs	PROP_STAIRS	stair_step_wood.glb	1.0	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,on_foundation,stairs	3	12	12	0	settlement
 PerimeterWall	PROP_PERIMETER_WALL	perimeter_wall_wood.glb	3.9	none	none	0	0	0	0	any	1	0	0	1	0	0	none	ItemMove	none	built,exterior,perimeter_wall,perimeter_part,tiles:2:2	4	32	12	0	settlement
 PerimeterGate	PROP_PERIMETER_GATE	perimeter_gate_wood.glb	4.8	none	none	0	0	0	10	any	1	0	0	1	0	0	none	ItemMove	none	built,exterior,perimeter_gate,perimeter_part,tiles:4:2	4	40	12	0	settlement

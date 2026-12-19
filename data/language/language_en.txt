@@ -1784,6 +1784,8 @@ PROP_WOOD_STOCKPILE	Wood Stockpile
 PROP_STONE_STOCKPILE	Stone Stockpile
 PROP_IRON_STOCKPILE	Iron Stockpile
 PROP_ORE_STOCKPILE	Ore Stockpile
+PROP_SULFUR_STOCKPILE	Sulfur Stockpile
+PROP_BOMB_STOCKPILE	Bomb Stockpile
 MISC_PROP_HOLDS_ITEMS	Holds {0}/{1} items
 PROP_STAIRS	Stairs
 PROP_TAMING_CAGE	Taming Cage
@@ -2342,6 +2344,8 @@ PROP_BOMB_MACHINE	Bomb Machine
 FILTER_GIZMO	Widgets
 FILTER_IRON	Iron Ingots
 FILTER_ORE	Ore
+FILTER_SULFUR	Sulfur
+FILTER_BOMB	Bombs
 UILABEL_BEHAVIOR_AUTO_CRAFT	Auto-Craft
 UILABEL_BEHAVIOR_AUTO_CRAFT_TIP	Fills your Crafting Orders that keep a stock: while your stores hold fewer than the order asks and hold what its recipe takes, fetches the ingredients to the crafting prop and works it
 UILABEL_WAIT_NO_CRAFT_ORDER	No Crafting Order is short of stock with its ingredients in your stores

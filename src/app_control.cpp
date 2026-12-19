@@ -27,6 +27,7 @@
 #include "wheelbarrow.h"
 #include "research.h"
 #include "land_work.h"
+#include "npc_steward.h"
 #include "world_gen.h"
 #include <SDL3_image/SDL_image.h>
 #include <iomanip>
@@ -589,7 +590,150 @@ std::string App::controlCommand(const std::string& line) {
             for (ObjectId e : world.view<Selected>()) world.remove<Selected>(e);
             world.add(u, Selected{});
             return out.str() + " | house at " + std::to_string(hx) + "," + std::to_string(hz) + " ladder at " + std::to_string(lx) + "," + std::to_string(lz);
-        }        if (sub == "npc") {
+        }
+        if (sub == "steward") {
+            // land steward [run] [widgets N]: the hourly steward runs now (run), each NPC faction given N Widgets in a store first
+            // (widgets N); then each faction's benches, orders, research, tool carriers and errands, and what the steward did
+            std::string opt;
+            // spend: every Ore and Sulfur deposit in each such claim is spent (to be fed); barrow: each gets a Wheelbarrow by its
+            // Altar and loses the Ore and Sulfur in its claim, so it fetches one from outside
+            int give = 0, giveBombs = 0, giveItem = 0, giveCount = 0;
+            bool runNow = false, spend = false, barrow = false;
+            while (words >> opt) {
+                if (opt == "run") runNow = true;
+                if (opt == "widgets") words >> give;
+                if (opt == "bombs") words >> giveBombs;
+                if (opt == "item") words >> giveItem >> giveCount;
+                if (opt == "spend") spend = true;
+                if (opt == "barrow") barrow = true;
+                if (opt == "show") {
+                    // Both new stockpiles, built, beside your first unit, and a unit of yours given Sulfur and Bombs to put away
+                    std::string where;
+                    float dx = 2.5f;
+                    for (const char* key : { "SulfurStockpile", "BombStockpile" }) {
+                        PropKind k{};
+                        if (!propKindNamed(key, k)) continue;
+                        Transform at;
+                        at.x = std::floor(ut.x + dx) + 0.5f;
+                        at.z = std::floor(ut.z + 2.0f) + 0.5f;
+                        at.y = terrain.heightAt(at.x, at.z);
+                        const ObjectId e = makeProp(world, k, at);
+                        world.add(e, Owner{ FACTION_PLAYER });
+                        where += std::string(" ") + key + "@" + std::to_string((int)at.x) + "," + std::to_string((int)at.z) + "#" + std::to_string(e);
+                        dx += 2.5f;
+                    }
+                    giveOrDrop(world, u, 165, 6);
+                    giveOrDrop(world, u, 166, 4);
+                    return "land steward show:" + where + " unit " + std::to_string(u) + " at " + std::to_string((int)ut.x) + "," + std::to_string((int)ut.z);
+                }
+            }
+            const std::vector<Claim>& claims = cachedClaims(world);
+            PropKind barrowKind{}, oreKind{}, sulfurKind{};
+            propKindNamed("Wheelbarrow", barrowKind);
+            propKindNamed("Ore", oreKind);
+            const bool sulfur = propKindNamed("SulfurDeposit", sulfurKind);
+            for (const Claim& c : claims) {
+                if ((!spend && !barrow) || c.camp || isMobFaction(c.owner) || !runsByItself(world, c.owner)) continue;
+                std::vector<ObjectId> inClaim;
+                propsNear(world, c.x, c.z, c.radius, inClaim);
+                for (ObjectId p : inClaim) {
+                    const Prop* pp = world.get<Prop>(p);
+                    if (!pp || (pp->kind != oreKind && !(sulfur && pp->kind == sulfurKind))) continue;
+                    if (spend) runOutNode(world, p);
+                    else removeProp(world, p);
+                }
+                if (barrow) {
+                    Transform at;
+                    at.x = c.x + 3.5f;
+                    at.z = c.z + 3.5f;
+                    at.y = terrain.heightAt(at.x, at.z);
+                    const ObjectId b = makeProp(world, barrowKind, at);
+                    world.add(b, Owner{ c.owner });
+                }
+            }
+            if (spend || barrow) cachedClaims(world);
+            if (give > 0 || giveBombs > 0 || giveCount > 0) {
+                for (const Claim& c : claims) {
+                    if (c.camp || isMobFaction(c.owner) || !runsByItself(world, c.owner)) continue;
+                    for (ObjectId s : world.view<Storage, Prop, Owner>()) {
+                        const PropInfo& info = propInfo(world.get<Prop>(s)->kind);
+                        if (world.get<Owner>(s)->faction != c.owner || info.advanced || info.claimsLand || world.has<Blueprint>(s)) continue;
+                        addToStore(*world.get<Storage>(s), widgetItem(), give);
+                        if (giveBombs > 0) addToStore(*world.get<Storage>(s), 166, giveBombs);
+                        if (giveCount > 0 && giveItem > 0) addToStore(*world.get<Storage>(s), giveItem, giveCount);
+                        break;
+                    }
+                }
+            }
+            if (runNow) stewardHour(world, terrain);
+            std::ostringstream out;
+            out << "land steward:";
+            const char* benchKeys[] = { "ToolBench", "Forge", "AmmoBench", "WeaponBench", "ArmorBench", "BombMachine" };
+            for (const Claim& c : claims) {
+                if (c.camp || isMobFaction(c.owner) || !runsByItself(world, c.owner)) continue;
+                bool war = false;
+                int carrying = 0;
+                for (const Claim& o : claims) war = war || (!o.camp && o.owner != c.owner && factionsHostile(world, c.owner, o.owner));
+                for (ObjectId v : world.view<Entity, Inventory>()) {
+                    if (!world.has<Mob>(v) && factionOf(world, v) == c.owner && countInSlots(world.get<Inventory>(v)->slots.data(), INVENTORY_SLOTS, 166) > 0) ++carrying;
+                }
+                out << " | f" << c.owner << (war ? "(war, " + std::to_string(carrying) + " bombers)" : std::string()) << ":";
+                for (const char* key : benchKeys) {
+                    PropKind k{};
+                    if (!propKindNamed(key, k)) continue;
+                    int done = 0, wait = 0;
+                    std::string order;
+                    for (ObjectId p : world.view<Prop, Transform>()) {
+                        if (world.get<Prop>(p)->kind != k || !systems_detail::propOfFaction(world, claims, p, c.owner)) continue;
+                        if (world.has<Blueprint>(p)) { ++wait; continue; }
+                        ++done;
+                        if (const CraftOrder* o = world.get<CraftOrder>(p); o && o->recipe >= 0) order = recipes()[(size_t)o->recipe].key + "/" + std::to_string(o->keep);
+                    }
+                    if (done || wait) out << " " << key << "=" << done << (wait ? "+" + std::to_string(wait) : std::string()) << (order.empty() ? "" : "(" + order + ")");
+                }
+                int nodes = 0;
+                for (int i = 0; i < (int)researchNodes().size(); ++i) nodes += nodeDone(world, c.owner, i) ? 1 : 0;
+                // What the new stockpiles and the Forges hold
+                std::map<std::string, int> held;
+                for (ObjectId p : world.view<Prop, Storage, Transform>()) {
+                    const std::string& key = propInfo(world.get<Prop>(p)->kind).key;
+                    if (key != "OreStockpile" && key != "IronStockpile" && key != "SulfurStockpile" && key != "BombStockpile" && key != "Forge") continue;
+                    if (!systems_detail::propOfFaction(world, claims, p, c.owner) || world.has<Blueprint>(p)) continue;
+                    for (const ItemStack& s : world.get<Storage>(p)->slots) held[key] += s.count > 0 ? s.count : 0;
+                    if (const Output* o = world.get<Output>(p)) {
+                        for (const ItemStack& s : o->slots) held[key + "Out"] += s.count > 0 ? s.count : 0;
+                    }
+                }
+                int regrowing = 0;
+                for (ObjectId p : world.view<Regrow, Transform, Prop>()) {
+                    const Transform* pt = world.get<Transform>(p);
+                    if (std::hypot(pt->x - c.x, pt->z - c.z) <= c.radius + 20.0f && !propInfo(world.get<Prop>(p)->kind).sapling) ++regrowing;
+                }
+                std::string phases;
+                for (ObjectId v : world.view<StewardTrip>()) {
+                    const StewardTrip* tr = world.get<StewardTrip>(v);
+                    if (factionOf(world, v) == c.owner) phases += std::to_string((int)tr->kind) + ":" + std::to_string((int)tr->phase) + "@" + std::to_string((int)tr->age) + " ";
+                }
+                int tools = 0, units = 0, trips = 0;
+                for (ObjectId v : world.view<Entity, Citizen>()) {
+                    if (factionOf(world, v) != c.owner) continue;
+                    ++units;
+                    tools += (hasTool(world, v, ToolKind::Hatchet) || hasTool(world, v, ToolKind::Pickaxe) || hasTool(world, v, ToolKind::Shovel)) ? 1 : 0;
+                    trips += world.has<StewardTrip>(v) ? 1 : 0;
+                }
+                const StewardCounts& k = world.resource<StewardLog>().by[c.owner];
+                for (const auto& [key, n] : held) out << " " << key << "#" << n;
+                out << " sulfur=" << factionStock(world, c.owner, 165) << " sulfurOre=" << factionStock(world, c.owner, 167) << " ingots=" << factionStock(world, c.owner, 92) << " arrows=" << factionStock(world, c.owner, 130) << " bombs=" << factionStock(world, c.owner, 166)
+                    << " madeTools=" << factionStock(world, c.owner, 170) + factionStock(world, c.owner, 171) + factionStock(world, c.owner, 172) + factionStock(world, c.owner, 173) + factionStock(world, c.owner, 174) + factionStock(world, c.owner, 175);
+                out << " research=" << nodes << " widgets=" << widgetsHeld(world, c.owner) << " tools=" << tools << "/" << units << " trips=" << trips
+                    << " did[st" << k.stations << " ord" << k.orders << " res" << k.researched << " pro" << k.prospects << " gear" << k.gear
+                    << " feed" << k.feeds << " down" << k.setDowns << " haul" << k.hauls << " unl" << k.unloads << " supply" << k.supplies << " bomb" << k.bombers << " gaveup" << k.givenUp;
+                for (const auto& [why, count] : k.ends) out << " " << why << "=" << count;
+                out << "] regrowing=" << regrowing << (phases.empty() ? std::string() : " trips[" + phases + "]");
+            }
+            return out.str();
+        }
+        if (sub == "npc") {
             // The once-a-day roads and the hourly replanting run now. land npc unplant: first every tree is made no one's, so each
             // faction has none planted and replants
             std::string opt;

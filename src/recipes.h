@@ -91,7 +91,7 @@ struct CraftJob {
 };
 bool startCraftStep(World& w, Terrain& t, ObjectId u, Behaviors& b, BehaviorRule& r);
 void craftJobSystem(World& w, Terrain& t, float dt);
-// An Advanced Crafting prop of this unit's faction whose output waits to be carried out, nearest first, or NO_OBJECT
+// An Advanced Crafting prop (or a Forge) of this unit's faction whose output waits to be carried out, nearest first, or NO_OBJECT
 ObjectId craftOutputToHaul(World& w, ObjectId u, const std::vector<ObjectId>& taken);
 // Takes what the unit can carry of the prop's output. How many items it took.
 int takeCraftOutput(World& w, ObjectId u, ObjectId prop);

@@ -366,7 +366,7 @@ int placeIn(const char* const (&names)[N], const std::string& s) {
 }
 
 const char* const PROP_USE_KEYS[] = { "none", "storage", "occupy", "resource", "crafting", "passive" };
-const char* const ITEM_FILTER_KEYS[] = { "any", "raw_food", "food", "weapon", "armor", "water", "wood", "stone", "gizmo", "iron", "ore" };
+const char* const ITEM_FILTER_KEYS[] = { "any", "raw_food", "food", "weapon", "armor", "water", "wood", "stone", "gizmo", "iron", "ore", "sulfur", "bomb" };
 
 bool readPropFlags(const std::string& text, PropInfo& p, std::string& why) {
     if (text == "none") return true;

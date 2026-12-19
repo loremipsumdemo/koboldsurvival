@@ -20,6 +20,7 @@
 #include "systems.h"
 #include "wheelbarrow.h"
 #include "recipes.h"
+#include "npc_steward.h"
 
 #include <algorithm>
 #include <cmath>
@@ -105,6 +106,10 @@ bool unloadSpots(World& w, const Terrain& t, ObjectId vehicle, const std::vector
     const Transform* vt = w.get<Transform>(vehicle);
     const Prop* vp = w.get<Prop>(vehicle);
     if (!vt || !vp || storeyOf(w, vehicle) != 0) return false;
+    // Put down as its holder's faction would build there (an NPC's own claim is open to it), else its owner's, else yours
+    const ObjectId holder = pusherOf(w, vehicle);
+    const Owner* own = w.get<Owner>(vehicle);
+    const int faction = holder != NO_OBJECT ? factionOf(w, holder) : own ? own->faction : FACTION_PLAYER;
     out.clear();
     for (const CargoNode& n : nodes) {
         bool found = false;
@@ -115,7 +120,7 @@ bool unloadSpots(World& w, const Terrain& t, ObjectId vehicle, const std::vector
                 bool apart = true;
                 for (const Vec2& o : out) apart = apart && (o.x - x) * (o.x - x) + (o.z - z) * (o.z - z) >= 2.25f;
                 if (!apart || !t.inBounds((int)std::floor(x), (int)std::floor(z))) continue;
-                if (checkBuildSpot(w, t, n.kind, x, z, 0, FACTION_PLAYER) != BuildCheck::Ok) continue;
+                if (checkBuildSpot(w, t, n.kind, x, z, 0, faction) != BuildCheck::Ok) continue;
                 out.push_back(Vec2{ x, z });
                 found = true;
             }
@@ -702,8 +707,13 @@ void landWorkSystem(World& w, Terrain& t, float dt) {
         }
         replantClaims(w, t);
         if (hour % 24 == 6) layNpcRoads(w, t);   // once a day, in the morning
+        stewardHour(w, t);   // benches, orders, research, prospecting, tools, feeding and hauling (npc_steward.h)
     }
+    stewardTripSystem(w, t, dt);
 }
+
+float toolSpeedOfItem(int item, ToolKind kind) { return itemToolSpeed(item, kind); }
+int landStoneItem() { return stoneItem(); }
 
 std::string landInfoLine(World& w, ObjectId prop) {
     const Prop* p = w.get<Prop>(prop);

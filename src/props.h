@@ -111,7 +111,7 @@ inline constexpr const char* BUILD_GROUP_LABELS[] = { "UILABEL_BUILD_GROUP_TOOLS
                                                       "UILABEL_BUILD_GROUP_VEHICLES", "UILABEL_BUILD_GROUP_NATURE",
                                                       "UILABEL_BUILD_GROUP_DEVELOPER" };
 
-enum class ItemFilter { Any, RawFood, Food, Weapon, Armor, Water, Wood, Stone, Gizmo, Iron, Ore };
+enum class ItemFilter { Any, RawFood, Food, Weapon, Armor, Water, Wood, Stone, Gizmo, Iron, Ore, Sulfur, Bomb };
 
 // The kinds of item a general store (a Barrel, a chest: storage that takes any item) can be set to allow, from its
 // right-click menu's Allowed Items. By default it takes all but Wood Logs and Stone, which have stockpiles of their
@@ -139,6 +139,8 @@ inline const char* itemFilterKey(ItemFilter f) {
     case ItemFilter::Gizmo: return "FILTER_GIZMO";
     case ItemFilter::Iron: return "FILTER_IRON";
     case ItemFilter::Ore: return "FILTER_ORE";
+    case ItemFilter::Sulfur: return "FILTER_SULFUR";
+    case ItemFilter::Bomb: return "FILTER_BOMB";
     default: return "";
     }
 }
