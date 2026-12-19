@@ -150,7 +150,7 @@ void Renderer::drawEmotes(World& w, const Camera& cam, int winW, int winH, bool 
         if (emotes.empty()) continue;
         const TextTex* pic = emoteTexture(emotes[(size_t)(turn % emotes.size())]);
         if (!pic) continue;
-        drawFitted(*pic, Rect{ sx - size * 0.5f, bottom - size - hop, size, size }, WHITE);
+        drawEmote(*pic, Rect{ sx - size * 0.5f, bottom - size - hop, size, size });
     }
 }
 
@@ -170,7 +170,7 @@ void Renderer::drawPropEmotes(World& w, const Camera& cam, int winW, int winH) {
             float sx = 0.0f, sy = 0.0f;
             if (!worldToScreen(vp, tr->x, propBaseY(w, e) + propTop(p->kind) + 0.1f, tr->z, winW, winH, sx, sy)) continue;
             if (sx < -size || sx > winW + size || sy < 0.0f || sy - size > winH) continue;
-            drawFitted(*x, Rect{ sx - size * 0.5f, sy - 2.0f * s - size, size, size }, WHITE);
+            drawEmote(*x, Rect{ sx - size * 0.5f, sy - 2.0f * s - size, size, size });
         }
     }
     std::vector<ObjectId> claimers = propsWhere(w, [](PropKind k) { return propInfo(k).claimsLand; });
@@ -192,7 +192,7 @@ void Renderer::drawPropEmotes(World& w, const Camera& cam, int winW, int winH) {
         const float bottom = sy - 2.0f * s;
         if (sx < -shown || sx > winW + shown || bottom < 0.0f || bottom - shown > winH) continue;
         if (const TextTex* pic = emoteTexture(emote)) {
-            drawFitted(*pic, Rect{ sx - shown * 0.5f, bottom - shown - hop * (alarm ? ALARM_EMOTE_SCALE : 1.0f), shown, shown }, WHITE);
+            drawEmote(*pic, Rect{ sx - shown * 0.5f, bottom - shown - hop * (alarm ? ALARM_EMOTE_SCALE : 1.0f), shown, shown });
         }
     }
 }
@@ -209,7 +209,7 @@ void Renderer::drawHoverCue(World& w, const Camera& cam, int winW, int winH, Obj
     if (namesShown && w.has<Name>(u)) bottom -= listTextHeight("Ag") + 2.0f * s;
     if (!emotesOf(w, u).empty()) bottom -= size + 4.0f * s;
     const TextTex* pic = emoteTexture(emote);
-    if (pic) drawFitted(*pic, Rect{ sx - size * 0.5f, bottom - size, size, size }, WHITE);
+    if (pic) drawEmote(*pic, Rect{ sx - size * 0.5f, bottom - size, size, size });
 }
 
 void Renderer::drawGroundLabels(World& w, const Terrain& t, const Camera& cam, int winW, int winH, float mx, float my) {

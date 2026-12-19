@@ -4,11 +4,13 @@ Run it with:  python tools/make_emotes.py     (needs Python 3 and Pillow: pip in
 Then build the game, which packs data/ into data.pak. The game only reads the finished PNGs and never runs this script.
 
 How an emote is made:
-  1. bubble() draws a speech bubble with a tail, in the color of the emote's type: STATUS (white, what a unit is doing),
-     WARN (yellow, needs a look), ALARM (red, trouble) or CUE (green, something you can do).
-  2. The emote's own function draws its symbol on top, on the same 32 x 32 grid as the other art scripts. It uses the
-     canvas class C and the colors from make_items.py.
-  3. A dark outline is added and the picture is shrunk to 64 x 64.
+  1. Every emote shows in the same bubble, data/emote/bubble.png (bubble_image(): white, a thick black outline, a tail),
+     which the game draws first; the emote's own picture (48 x 48, see-through) goes inside its WINDOW.
+  2. Most pictures are painted by tools/make_emotes_ai.py (its PICKS); this script leaves those alone (pass --all to
+     draw them all again). The rest are drawn here: the emote's own function draws its symbol on the same 32 x 32 grid
+     as the other art scripts, with the canvas class C and the colors from make_items.py; it is cropped, fitted and
+     outlined. A warning or an alarm carries its yellow or red in the picture itself.
+  3. EMOTES keeps each emote's old bubble color as a note of its type.
 
 64 x 64 is deliberate. The game draws emotes about 28 pixels wide with no mipmaps, so a much larger source looks jagged.
 
@@ -465,21 +467,93 @@ EMOTES = [
     (44, fell_x, ALARM),
 ]
 
+# The bubble every emote is drawn in (data/emote/bubble.png): white, a thick black outline, a tail. The game draws it, then the
+# emote's picture inside WINDOW (shares of the bubble's width and height: left, top, right, bottom), the same in
+# src/renderer_overlays.cpp (EMOTE_WINDOW). So every emote has exactly the same bubble, and a picture can be replaced alone.
+WINDOW = (0.14, 0.13, 0.86, 0.70)
+PIC = 48   # an emote's picture: 48 x 48, its subject fitted in, a see-through background
+
+
+def bubble_image():
+    k = 4
+    big = Image.new('RGBA', (SIZE * k, SIZE * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(big)
+    line = 24   # about 3 pixels at the size the game shows an emote
+
+    def shape(inset, fill):
+        d.rounded_rectangle([10 + inset, 8 + inset, 246 - inset, 196 - inset], radius=max(8, 52 - inset), fill=fill)
+        d.polygon([(100 + inset, 186 - inset), (156 - inset, 186 - inset), (128, 250 - int(inset * 2.2))], fill=fill)
+
+    shape(0, (12, 10, 12, 255))
+    shape(line, (255, 255, 255, 255))
+    return big.resize((SIZE, SIZE), Image.LANCZOS)
+
+
+def fit_picture(im, size=PIC, outline=True):
+    """The subject of a picture (by its alpha), cropped, fitted into size x size keeping its shape, with a dark outline."""
+    a = im.getchannel('A')
+    box = a.point(lambda v: 255 if v > 40 else 0).getbbox()
+    if not box:
+        return Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    crop = im.crop(box)
+    w, h = crop.size
+    fit = size - 4
+    s = fit / max(w, h)
+    nw, nh = max(1, round(w * s)), max(1, round(h * s))
+    crop = crop.resize((nw * 4, nh * 4), Image.LANCZOS).resize((nw, nh), Image.LANCZOS)
+    art = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    art.alpha_composite(crop, ((size - nw) // 2, (size - nh) // 2))
+    if not outline:
+        return art
+    grown = art.getchannel('A').point(lambda v: 255 if v > 90 else 0).filter(ImageFilter.MaxFilter(3))
+    out = Image.new('RGBA', (size, size), (22, 12, 16, 0))
+    out.putalpha(grown)
+    out.alpha_composite(art)
+    return out
+
+
+def compose(bubble, pic):
+    """An emote as the game shows it: the bubble, the picture fitted in its window (for previews)."""
+    out = bubble.copy()
+    l, t, r, b = (round(WINDOW[0] * SIZE), round(WINDOW[1] * SIZE), round(WINDOW[2] * SIZE), round(WINDOW[3] * SIZE))
+    side = min(r - l, b - t)
+    small = pic.resize((side, side), Image.LANCZOS)
+    out.alpha_composite(small, (l + (r - l - side) // 2, t + (b - t - side) // 2))
+    return out
+
+
+def painted():
+    """The emotes whose pictures make_emotes_ai.py painted (its PICKS), which this leaves alone unless asked."""
+    try:
+        import make_emotes_ai
+        return set(make_emotes_ai.PICKS)
+    except ImportError:
+        return set()
+
+
 def main():
+    import sys
+    redo_all = '--all' in sys.argv
     files = numbered_files('emotes.txt', 'EMOTE_KEYS')
+    bubble = bubble_image()
+    bubble.save(os.path.join(OUT, 'bubble.png'))
+    keep = set() if redo_all else painted()
     BACKS = [(92, 140, 70), (206, 188, 140), (70, 60, 56)]
     sheet = Image.new('RGB', (len(EMOTES) * 76, 3 * 104), (0, 0, 0))
     dr = ImageDraw.Draw(sheet)
+    written = 0
     for i, (n, fn, tone) in enumerate(EMOTES):
-        c = C()
-        bubble(c, tone)
-        fn(c)
-        grown = c.im.getchannel('A').filter(ImageFilter.MaxFilter(17))
-        base = Image.new('RGBA', c.im.size, (22, 12, 16, 0))
-        base.putalpha(grown)
-        base.alpha_composite(c.im)
-        out = base.resize((SIZE, SIZE), Image.LANCZOS)
-        out.save(os.path.join(OUT, files[n]))
+        path = os.path.join(OUT, files[n])
+        if n in keep and os.path.exists(path):
+            pic = Image.open(path).convert('RGBA')
+        else:
+            # The code-drawn symbol alone, no bubble: the fallback for an emote not painted
+            c = C()
+            fn(c)
+            pic = fit_picture(c.im)
+            pic.save(path)
+            written += 1
+        out = compose(bubble, pic)
         for row, back in enumerate(BACKS):
             x, y = i * 76, row * 104
             dr.rectangle([x, y, x + 76, y + 104], fill=back)
@@ -489,8 +563,7 @@ def main():
             sheet.paste(small, (x + 24, y + 70), small)
     os.makedirs(art.PREVIEW, exist_ok=True)
     sheet.save(os.path.join(art.PREVIEW, 'emotes.png'))
-    print(len(EMOTES), 'emotes written')
-
+    print('bubble and', written, 'code-drawn emotes written;', len(EMOTES) - written, 'painted ones kept')
 
 if __name__ == '__main__':
     main()

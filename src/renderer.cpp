@@ -725,6 +725,7 @@ void Renderer::shutdown() {
     unitFacing_.clear();
     itemPics_.clear();
     emotePics_.clear();
+    emoteBubble_.clear();
     uiIcons_.clear();
     text_.clear();
     instQueues_.clear();
@@ -1061,6 +1062,19 @@ bool Renderer::itemPixelSolid(int item, float u, float v) {
     const int x = std::clamp((int)(u * (float)m.w), 0, m.w - 1);
     const int y = std::clamp((int)(v * (float)m.h), 0, m.h - 1);
     return m.alpha[(size_t)y * (size_t)m.w + (size_t)x] >= 26;
+}
+
+void Renderer::drawEmote(const TextTex& pic, const Rect& r) {
+    // The bubble's window for the picture, in shares of the bubble: left, top, right, bottom (make_emotes.py's WINDOW)
+    static constexpr float EMOTE_WINDOW[4] = { 0.14f, 0.13f, 0.86f, 0.70f };
+    const TextTex& bubble = emoteBubble_.get(0);
+    if (!bubble.tex) {
+        drawFitted(pic, r, WHITE);   // no bubble file: the picture alone
+        return;
+    }
+    drawFitted(bubble, r, WHITE);
+    drawFitted(pic, Rect{ r.x + r.w * EMOTE_WINDOW[0], r.y + r.h * EMOTE_WINDOW[1], r.w * (EMOTE_WINDOW[2] - EMOTE_WINDOW[0]),
+                          r.h * (EMOTE_WINDOW[3] - EMOTE_WINDOW[1]) }, WHITE);
 }
 
 const TextTex* Renderer::emoteTexture(EmoteId emote) {

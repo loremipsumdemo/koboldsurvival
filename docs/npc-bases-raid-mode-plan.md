@@ -1,7 +1,6 @@
 # Plan: NPC defences and buildings, Raid Mode, DEMO-play, emotes, world generation
 
-Seven updates asked for on 18 December 2026. **Parts 1 to 5 and 7 are built (each section says what is done); part 6 is not built
-yet.** Each part says what exists today (with the files),
+Seven updates asked for on 18 December 2026. **All seven parts are built (each section says what is done and what is left).** Each part says what exists today (with the files),
 what would change, which code is reused rather than rewritten, and how it is tested (every test 3 real minutes at most).
 Questions are at the end.
 
@@ -547,6 +546,18 @@ Carrying and Sharing.
 - **Time**: 43 emotes x 4 tries is about 170 pictures, roughly 30 to 45 minutes of GPU time with the game closed.
 
 **Test**: the Debug Room Characters scene with emotes showing, one screenshot at the game's real size.
+
+### Done so far (2026-12-18)
+
+- **One bubble**: `tools/make_emotes.py` draws `data/emote/bubble.png` (white, a black outline about 3 pixels at the size shown,
+  a tail); `Renderer::drawEmote` draws it and then the emote's picture inside its window, in all three places (over units, over
+  Altars, the Fell X). The window's shares match make_emotes.py's `WINDOW`.
+- **Painted pictures**: `tools/make_emotes_ai.py` (uses make_items_ai.py's ComfyUI functions) painted every emote 4 times, then
+  the 16 unclear ones 4 more times with plainer prompts. 34 tries were kept (`PICKS`, seed 1000 x number + try); the other 9
+  (Unconscious, Playing Dead, the two hover cues, Building, Strength, Fleeing, Following, Talking) keep make_emotes.py's
+  code-drawn symbols, now without a bubble of their own. `make_emotes.py` leaves the painted ones alone unless given `--all`.
+- Tested in a game: units' emotes show in the new bubble. The pick sheets are out/art_preview/emotes_ai_tries.png and emotes.png.
+- Not done: the nine kept as symbols could be painted again with other prompts (`--ids ... --tries 4 --first 8`).
 
 ---
 

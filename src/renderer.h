@@ -745,7 +745,11 @@ private:
     float unitYaw(ObjectId e, float x, float z, bool idle, const float* faceAt = nullptr);
     PictureCache itemPics_{ "data/item/", true, itemPictureFile };
     PictureCache emotePics_{ "data/emote/", false, emoteFile };
+    PictureCache emoteBubble_{ "data/emote/", false, emoteBubbleFile };
     const TextTex* emoteTexture(EmoteId emote);
+    // An emote as it shows over a unit or a prop: the one bubble all emotes share, then the emote's picture inside its window
+    // (EMOTE_WINDOW: the same shares of the bubble as tools/make_emotes.py's WINDOW)
+    void drawEmote(const TextTex& pic, const Rect& r);
     TextTex pink_;
     TextTex white_;
     struct PropHop {

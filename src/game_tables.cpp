@@ -743,6 +743,10 @@ Soundtrack soundtrackNamed(const std::string& screenKey) {
 }
 
 const std::string& emoteFile(int emote) { return fileIn(emoteFiles, emote); }
+const std::string& emoteBubbleFile(int) {
+    static const std::string BUBBLE = "bubble.png";
+    return BUBBLE;
+}
 const std::string& iconFile(int icon) { return fileIn(iconFiles, icon); }
 
 const std::string& propModelFile(PropKind kind) { return propInfo(kind).model; }

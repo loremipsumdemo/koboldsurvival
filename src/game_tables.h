@@ -26,6 +26,8 @@ bool propKindNamed(const std::string& key, PropKind& out);
 bool mobKindNamed(const std::string& key, MobKind& out);
 
 const std::string& emoteFile(int emote);
+// The bubble every emote is drawn in (data/emote/bubble.png, made by tools/make_emotes.py), whatever the number asked for
+const std::string& emoteBubbleFile(int);
 const std::string& iconFile(int icon);
 const std::string& propModelFile(PropKind kind);
 const std::string& unitModelFile(int model);
