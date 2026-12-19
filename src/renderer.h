@@ -594,7 +594,11 @@ private:
         bool stale = false;   // the chunk's data changed since the mesh was made
         uint32_t version = 0;
         ChunkBounds bounds{};
+        // Each tile's ground color, CHUNK_TILE_APRON tiles past the chunk's edges too, so kGroundFS can draw the line between two
+        // kinds of ground where it likes rather than along the tiles' grid
+        GLuint tiles = 0;
     };
+    static constexpr int CHUNK_TILE_APRON = 2;
     // The slots of the chunks the terrain holds, by chunk id, made as they are wanted and given back when the chunk is let go: a map's size sets
     // nothing here, only what is held round the camera
     std::unordered_map<int, TerrainChunk> chunks_;
@@ -655,6 +659,7 @@ private:
         GLint voidCut = -1, groundTint = -1, tintAmount = -1, hole = -1;
         GLint sunLight = -1, ambient = -1, underwater = -1, fogColor = -1, fog = -1, tile = -1;
         GLint tileShift = -1, tileSize = -1, patch = -1, region = -1, kindRamp = -1;
+        GLint tiles = -1, tilesOrigin = -1, hasTiles = -1;
         SurfaceUniforms common;
     };
     struct SeaShader {

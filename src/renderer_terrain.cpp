@@ -1,6 +1,7 @@
 #include "renderer.h"
 #include "frustum.h"
 #include "surface_tiles.h"
+#include "terrain_mesh.h"
 #include "look.h"
 #include "gl_util.h"
 
@@ -99,6 +100,9 @@ uniform vec2 uTileShift;      // tiles in a plain grid: where the grid falls
 uniform float uTileSize;      // world units one tile covers
 uniform vec3 uPatch;          // the patches of each kind of ground: xy shift, z 1 / the size their noise repeats at
 uniform vec3 uRegion;         // the same for the wide regions: some lusher, some drier, some with few patches, some with many
+uniform sampler2D uTiles;     // the chunk's tile colors, from uTilesOrigin (world tiles), with an apron past its edges
+uniform vec2 uTilesOrigin;
+uniform int uHasTiles;        // 0: the far ground, which has only its vertex colors
 uniform vec4 uKindRamp;       // a test map's strip (x0, z0, x1, z1 in world tiles) where the kinds run evenly from first to last
                               // along x instead of by noise; x1 <= x0: none
 uniform float uSeaY;
@@ -136,7 +140,7 @@ const vec3 KIND_TINT[16] = vec3[16](
 const vec3 KIND_RELIEF[16] = vec3[16](
     vec3(0.45, 0.62, 0.38), vec3(0.45, 0.62, 0.38), vec3(0.45, 0.6, 0.4), vec3(0.4, 0.36, 0.3),
     vec3(0.17, 0.16, 0.14), vec3(0.3, 0.28, 0.25), vec3(0.3, 0.28, 0.25), vec3(0.3, 0.28, 0.25),
-    vec3(0.2, 0.2, 0.17), vec3(0.24, 0.23, 0.2), vec3(0.24, 0.23, 0.2), vec3(0.24, 0.23, 0.2),
+    vec3(0.24, 0.21, 0.12), vec3(0.28, 0.25, 0.15), vec3(0.28, 0.25, 0.15), vec3(0.28, 0.25, 0.15),
     vec3(0.3, 0.3, 0.28), vec3(0.3, 0.3, 0.28), vec3(0.3, 0.3, 0.28), vec3(0.3, 0.3, 0.28));
 const vec4 FLAT_TEXEL = vec4(0.5, 0.5, 1.0, 0.5);
 
@@ -206,11 +210,44 @@ void main() {
     vec2 warp = uVaried == 1 ? (m.rg - 0.5) * 2.0 * VARY_WARP : vec2(0.0);
     // How much this is grass, by its color: grass is about as green as it is red and much less blue; sand is redder, snow bluer.
     // The tile's blades are grass: on other ground they are only a light grain.
-    float grassy = smoothstep(-0.03, 0.0, vCol.g - vCol.r) * (1.0 - smoothstep(0.7, 0.85, vCol.b / max(vCol.g, 1e-3)));
+    // The ground's color. A vertex takes one tile's color, so between two kinds of ground it would change along the tiles' grid in
+    // stair steps. Instead the four tiles round the point (pushed about by noise, so the line wanders as it would in nature) each
+    // count for the share of the point that their color covers: a tile alone in a corner of three others only wins close to its
+    // own middle, so steps round off into curves (as marching squares would), and a straight edge stays straight. Each side keeps
+    // its own color up to a narrow blend, widened with distance so it doesn't flicker.
+    vec3 groundCol = vCol;
+    if (uHasTiles == 1 && max(vCol.r, max(vCol.g, vCol.b)) > 0.0) {
+        vec2 wander = (texture(uNoise, vXZ / 32.0 + vec2(0.31, 0.77)).rg - 0.5) * 1.4 +
+                      (texture(uNoise, vXZ / 8.0 + vec2(0.53, 0.19)).ba - 0.5) * 0.5;
+        vec2 q = vPos.xz + wander - uTilesOrigin - 0.5;
+        vec2 cell = floor(q);
+        vec2 f = q - cell;
+        f = f * f * (3.0 - 2.0 * f);
+        ivec2 b = clamp(ivec2(cell), ivec2(0), textureSize(uTiles, 0) - 2);
+        vec3 c[4] = vec3[4](texelFetch(uTiles, b, 0).rgb, texelFetch(uTiles, b + ivec2(1, 0), 0).rgb,
+                            texelFetch(uTiles, b + ivec2(0, 1), 0).rgb, texelFetch(uTiles, b + ivec2(1, 1), 0).rgb);
+        float w[4] = float[4]((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+        float soft = clamp(max(fwidth(q.x), fwidth(q.y)), 0.0, 1.0);
+        float sharp = mix(14.0, 2.0, smoothstep(0.05, 0.6, soft));
+        vec3 sum = vec3(0.0);
+        float total = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            float share = 0.0;
+            for (int j = 0; j < 4; ++j) {
+                vec3 d = abs(c[i] - c[j]);
+                share += max(d.r, max(d.g, d.b)) < 0.02 ? w[j] : 0.0;
+            }
+            float k = pow(share, sharp);
+            sum += c[i] * k;
+            total += k;
+        }
+        groundCol = sum / max(total, 1e-6);
+    }
+    float grassy = smoothstep(-0.03, 0.0, groundCol.g - groundCol.r) * (1.0 - smoothstep(0.7, 0.85, groundCol.b / max(groundCol.g, 1e-3)));
     // Snow is bright and as blue as it is green; sand bright, yellow and not green. The rest (rock, clay, gravel, dark soil) is
     // the fourth family.
-    float lum = dot(vCol, vec3(0.3, 0.5, 0.2));
-    float blueness = vCol.b / max(vCol.g, 1e-3);
+    float lum = dot(groundCol, vec3(0.3, 0.5, 0.2));
+    float blueness = groundCol.b / max(groundCol.g, 1e-3);
     float snowy = smoothstep(0.92, 0.99, blueness) * smoothstep(0.62, 0.75, lum);
     float sandy = (1.0 - grassy) * (1.0 - snowy) * smoothstep(0.50, 0.58, lum) * smoothstep(0.58, 0.64, blueness) *
                   (1.0 - smoothstep(0.84, 0.90, blueness));
@@ -293,9 +330,10 @@ void main() {
 
     // Steep faces turn to bare rock.
     float steep = max(1.0 - clamp(nrm.y, 0.0, 1.0), smoothstep(0.6, 0.9, side));
-    float rock = smoothstep(uRockSlope, uRockSlope + 0.15, steep);
-    vec3 base = mix(vCol, uRockRgb, rock);
-    float grey = dot(vCol, vec3(0.333));
+    // Where it turns to rock wanders too, and the taller blades and pebbles reach a little further up
+    float rock = smoothstep(uRockSlope, uRockSlope + 0.12, steep + (fine - 0.5) * 0.3 - (t.w - 0.45) * 0.12);
+    vec3 base = mix(groundCol, uRockRgb, rock);
+    float grey = dot(groundCol, vec3(0.333));
     base = mix(base, mix(grey * uGroundTint * 2.0, uRockRgb, rock), uTintAmount);
     base *= mix(vec3(1.0), kindTint, 1.0 - rock);
     if (max(vCol.r, max(vCol.g, vCol.b)) <= 0.0) base = vec3(0.0);   // no ground (the void, a walled-in map's curtain): black, steep or not
@@ -790,6 +828,9 @@ bool Renderer::initTerrainGl() {
     groundShader_.patch = glGetUniformLocation(g, "uPatch");
     groundShader_.region = glGetUniformLocation(g, "uRegion");
     groundShader_.kindRamp = glGetUniformLocation(g, "uKindRamp");
+    groundShader_.tiles = glGetUniformLocation(g, "uTiles");
+    groundShader_.tilesOrigin = glGetUniformLocation(g, "uTilesOrigin");
+    groundShader_.hasTiles = glGetUniformLocation(g, "uHasTiles");
     groundShader_.viewProj = glGetUniformLocation(g, "uViewProj");
     groundShader_.eye = glGetUniformLocation(g, "uEye");
     groundShader_.seaY = glGetUniformLocation(g, "uSeaY");
@@ -909,6 +950,7 @@ void Renderer::uploadSurfaceTiles(const Terrain& t) {
 }
 
 void Renderer::releaseChunk(TerrainChunk& c) {
+    if (c.tiles) glDeleteTextures(1, &c.tiles);
     if (c.ebo) glDeleteBuffers(1, &c.ebo);
     if (c.vbo) glDeleteBuffers(1, &c.vbo);
     if (c.vao) glDeleteVertexArrays(1, &c.vao);
@@ -1066,6 +1108,13 @@ void Renderer::uploadTerrain(const Terrain& t) {
 void Renderer::buildChunk(const Terrain& t, const ChunkData& c, int id, int step, const int* nbStep) {
     TerrainChunk& slot = chunks_[id];
     if (!slot.vao) {
+        // New here: the chunks round it took their tile colors' aprons without it, so they are made again
+        const int ncx = id % chunksPerSide_, ncz = id / chunksPerSide_;
+        for (const int other : { ncx > 0 ? id - 1 : -1, ncx < chunksPerSide_ - 1 ? id + 1 : -1, ncz > 0 ? id - chunksPerSide_ : -1,
+                                 ncz < chunksPerSide_ - 1 ? id + chunksPerSide_ : -1 }) {
+            if (other < 0) continue;
+            if (auto it = chunks_.find(other); it != chunks_.end() && it->second.vao) it->second.stale = true;
+        }
         glGenVertexArrays(1, &slot.vao);
         glGenBuffers(1, &slot.vbo);
         glGenBuffers(1, &slot.ebo);
@@ -1090,6 +1139,41 @@ void Renderer::buildChunk(const Terrain& t, const ChunkData& c, int id, int step
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, chunkScratch_.idx.size() * sizeof(uint32_t),
                  chunkScratch_.idx.data(), GL_DYNAMIC_DRAW);
     slot.indexCount = (GLsizei)chunkScratch_.idx.size();
+
+    // The tile colors, with the apron taken from the neighbouring chunks where they are held (else this chunk's edge tiles again)
+    constexpr int A = CHUNK_TILE_APRON, SIDE = CHUNK_TILES + 2 * A;
+    static std::vector<uint8_t> tilePixels;
+    tilePixels.assign((size_t)SIDE * SIDE * 4, 255);
+    for (int j = 0; j < SIDE; ++j) {
+        for (int i = 0; i < SIDE; ++i) {
+            const int gx = c.cx * CHUNK_TILES + i - A, gz = c.cz * CHUNK_TILES + j - A;
+            const int ncx = (int)std::floor((float)gx / CHUNK_TILES), ncz = (int)std::floor((float)gz / CHUNK_TILES);
+            const ChunkData* from = (ncx == c.cx && ncz == c.cz) ? &c : t.chunkAt(ncx, ncz);
+            int tx = gx - ncx * CHUNK_TILES, tz = gz - ncz * CHUNK_TILES;
+            if (!from) {
+                from = &c;
+                tx = std::clamp(gx - c.cx * CHUNK_TILES, 0, CHUNK_TILES - 1);
+                tz = std::clamp(gz - c.cz * CHUNK_TILES, 0, CHUNK_TILES - 1);
+            }
+            const float h = from->heights[(size_t)tz * CHUNK_CORNERS + tx];
+            chunkTileColor(*from, tx, tz, h, &tilePixels[((size_t)j * SIDE + i) * 4]);
+        }
+    }
+    if (!slot.tiles) {
+        glGenTextures(1, &slot.tiles);
+        glBindTexture(GL_TEXTURE_2D, slot.tiles);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    } else {
+        glBindTexture(GL_TEXTURE_2D, slot.tiles);
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, SIDE, SIDE, 0, GL_RGBA, GL_UNSIGNED_BYTE, tilePixels.data());
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
     slot.step = step;
     slot.stale = false;
     for (int k = 0; k < 4; ++k) slot.nbStep[k] = nbStep[k];
@@ -1282,11 +1366,20 @@ void Renderer::drawTerrain(const Terrain& t, const Camera& cam) {
     if (blendEdge) std::sort(drawOrder.begin(), drawOrder.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     else std::sort(drawOrder.begin(), drawOrder.end());
     glUniform4f(groundShader_.hole, 0.0f, 0.0f, 0.0f, 0.0f);
+    glUniform1i(groundShader_.tiles, 2);
+    glUniform1i(groundShader_.hasTiles, 1);
+    glActiveTexture(GL_TEXTURE2);
     for (const auto& [distance, id] : drawOrder) {
         const TerrainChunk& slot = chunks_.at(id);
+        const int cx = id % chunksPerSide_, cz = id / chunksPerSide_;
+        glBindTexture(GL_TEXTURE_2D, slot.tiles);
+        glUniform2f(groundShader_.tilesOrigin, (float)(cx * CHUNK_TILES - CHUNK_TILE_APRON), (float)(cz * CHUNK_TILES - CHUNK_TILE_APRON));
         glBindVertexArray(slot.vao);
         glDrawElements(GL_TRIANGLES, slot.indexCount, GL_UNSIGNED_INT, nullptr);
     }
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glUniform1i(groundShader_.hasTiles, 0);
     // Past the chunks that are held, the coarse ground, from the edge of what is held out to the view distance: one mesh of the whole map, or a
     // window of it that follows the camera, whichever is finer (farWindowSpacing)
     if (t.streamed() && viewDistance_ > std::min(heldReach_, FAR_HOLE_TILES)) {
