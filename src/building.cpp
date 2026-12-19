@@ -1990,9 +1990,11 @@ void doorSystem(World& w, float dt) {
         Health* h = w.get<Health>(at.door);
         const CombatNumbers n = numbersOf(w, u);
         c->swingLeft = n.swingTime;
-        // A boss smashes any piece in BOSS_WALL_SECONDS of strikes, however strong; anyone else by its attack
+        // A boss smashes a Perimeter Wall or Gate in BOSS_WALL_SECONDS of strikes, however strong, and any other piece in
+        // BOSS_PIECE_SECONDS; anyone else by its attack
         const Mob* mob = w.get<Mob>(u);
-        h->value -= mob && isBossMob(mob->kind) ? h->max * (double)n.swingTime / (double)BOSS_WALL_SECONDS : std::max(1.0, (double)n.attack);
+        const float bossSeconds = info && info->perimeter ? BOSS_WALL_SECONDS : BOSS_PIECE_SECONDS;
+        h->value -= mob && isBossMob(mob->kind) ? h->max * (double)n.swingTime / (double)bossSeconds : std::max(1.0, (double)n.attack);
         diplomatEvent(w, DiplomatEvent::Damage, factionOf(w, u), owner);
         queueSoundFrom(w, pieceHitSound(w, at.door), at.door);
         queueHitSmoke(w, at.door);

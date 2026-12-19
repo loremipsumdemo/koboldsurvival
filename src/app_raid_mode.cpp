@@ -257,6 +257,7 @@ unsigned newTownNumber() { return 1u + (unsigned)((SDL_GetTicksNS() / 1000u) % 9
 
 void App::openRaidMenu() {
     stopSeedEdit();
+    raidUi.seed = newTownNumber();   // a new town each time: nothing to type, New town picks another
     cachedKey.clear();   // the file may have changed
     raidUi.aboutScroll = 0;
     screen = Screen::RaidSelect;
@@ -356,7 +357,7 @@ void App::drawRaidScreen() {
         }
     } else {
         label(lang("UILABEL_RAID_TOWN"), L.townLabel, gray);
-        button(L.townField, raidUi.editingSeed ? raidUi.seedText + "_" : std::to_string(raidUi.seed), raidUi.editingSeed);
+        label(std::to_string(raidUi.seed), Rect{ L.townField.x + 12.0f * s, L.townField.y, L.townField.w - 12.0f * s, L.townField.h }, white);   // shown, not typed
         button(L.newTown, lang("UILABEL_RAID_NEW_TOWN"), false);
         label(lang("UILABEL_RAID_DEFENDERS"), L.defLabel, gray);
         for (int i = 0; i < 3; ++i) button(L.def[i], lang(DEFENDER_KEYS[i]), raidUi.defenders == i);
@@ -516,16 +517,7 @@ void App::raidScreenClick(float x, float y) {
             }
         }
     }
-    if (raidUi.kind != (int)RaidKind::Mission && L.townField.contains(x, y)) {
-        if (!raidUi.editingSeed) {
-            raidUi.editingSeed = true;
-            raidUi.seedText.clear();
-            SDL_StartTextInput(window);
-        }
-        playSfx(Sfx::UiClick);
-        return;
-    }
-    stopSeedEdit();   // a click anywhere else ends the typing, keeping the number typed
+    stopSeedEdit();
     const bool mission = raidUi.kind == (int)RaidKind::Mission;
     if (!mission && L.newTown.contains(x, y)) {
         raidUi.seed = newTownNumber();

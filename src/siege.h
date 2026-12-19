@@ -7,7 +7,8 @@
 class Terrain;
 
 constexpr float ALTAR_HOLD_SECONDS = 30.0f;      // how long an Altar lasts under one boss striking it without a break
-constexpr float BOSS_WALL_SECONDS = 120.0f;      // how long a wall, gate or door lasts under one boss smashing it (building.cpp)
+constexpr float BOSS_WALL_SECONDS = 120.0f;      // how long a Perimeter Wall or Gate lasts under one boss smashing it (building.cpp)
+constexpr float BOSS_PIECE_SECONDS = 12.0f;      // and any other building piece (a house's wall, door, window...): ten times the damage
 constexpr float SIEGE_MARCH_SECONDS = 1.0f;      // how often a besieger's march at its Altar is renewed
 constexpr float SIEGE_ALTAR_REACH = 1.5f;        // tiles past the boss's and the Altar's edges from which it strikes the Altar
 constexpr float SIEGE_FIGHT_REACH = 1.0f;        // a besieger turns on a foe only this far past its reach: those in its way

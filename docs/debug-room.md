@@ -189,7 +189,7 @@ These are game rules (`siege.cpp`, `building.cpp`, `combat.cpp`), not room rules
   fights only those right beside it, then strikes the Altar once there.
 - **Altars.** An Altar has a structure (`AltarStructure`) that only bosses damage. It lasts `ALTAR_HOLD_SECONDS` (30)
   of one boss's strikes.
-- **Walls.** A boss breaks any wall, gate or door in `BOSS_WALL_SECONDS` (120) of strikes, however strong the piece.
+- **Walls.** A boss breaks a Perimeter Wall or Gate in `BOSS_WALL_SECONDS` (120) of strikes, however strong the piece, and any other building piece (a house's wall, door, window) in `BOSS_PIECE_SECONDS` (12).
   A piece being smashed does not mend.
 - **Offerings.** A fallen boss, its items taken, carried into an Altar's fire makes the Altar stronger. Each one adds
   another first structure's worth and heals it by as much, up to `ALTAR_MOST_STRENGTH` (10) times its first. Any

@@ -139,8 +139,8 @@ struct RaidModeState {
 // nearest store, smashing the walls in its way as a besieging boss does, and strikes the store down in TITAN_STORE_SECONDS: the
 // store and everything in it is lost. With no store left it does the same to the town's walls and doors (TITAN_PIECE_SECONDS each).
 inline constexpr int TITAN_MOST = 10;
-inline constexpr float TITAN_STORE_SECONDS = 20.0f;
-inline constexpr float TITAN_PIECE_SECONDS = 30.0f;
+inline constexpr float TITAN_STORE_SECONDS = 8.0f;
+inline constexpr float TITAN_PIECE_SECONDS = 12.0f;   // as BOSS_PIECE_SECONDS: a town's walls and doors are no Perimeter
 inline constexpr float TITAN_MARCH_SECONDS = 1.0f;
 inline constexpr float TITAN_STRIKE_REACH = 1.5f;
 inline constexpr float TITAN_FIGHT_REACH = 8.0f;    // tiles: a raider or townsfolk this near is fought before the stores   // tiles past its body and the target's edge from which it strikes
