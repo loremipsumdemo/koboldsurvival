@@ -229,6 +229,7 @@ void App::run() {
         PROFILE_FRAME_END();
         if (bench.quit || capture.quit) running = false;
         if (!bench.on) limitFrameRate(frameStart, settings.fpsLimit);
+        else if (bench.grass) limitFrameRate(frameStart, GRASS_BENCH_FPS);
     }
 }
 

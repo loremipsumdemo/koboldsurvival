@@ -27,8 +27,8 @@ constexpr Uint64 SETTLE_MS = 1000, MEASURE_MS = 3000;
 // KOBOLD_BENCH=grass: for comparing ways of drawing the ground. An 8192-tile map of nothing but grass on gentle hills, at noon with
 // no clouds (their shadows would move between pictures), seen from GRASS_VIEWS at its middle, each measured for longer than the save's
 // views and saved as a picture, screenshots/<KOBOLD_BENCH_TAG or "grass">_<view>.png, menus hidden. Debug logging is put back after.
-// It runs flat out (vsync and the FPS limit off), so the frame rate shows what each way of drawing really costs; on a fast card that is
-// thousands of frames a second, and some cards whine audibly while it lasts.
+// It runs with vsync off but held to GRASS_BENCH_FPS (app.h): flat out, a fast card draws thousands of frames a second and some whine
+// audibly. What is compared is the card's own time for each pass, which the cap doesn't change.
 constexpr int GRASS_MAP = 8192;
 constexpr Uint64 GRASS_SETTLE_MS = 2500, GRASS_MEASURE_MS = 4000;
 struct GrassView { const char* key; const char* name; float distance, pitch; };
@@ -119,10 +119,10 @@ void App::benchStart() {
         bench.step = 0;
         bench.since = SDL_GetTicks();
         bench.saved = cam;
-        debuglog::line("bench", "start: grass, %s. Empty %d-tile grass map, %d views, %.0f s each, vsync and the FPS limit off. Times are milliseconds a frame: avg "
+        debuglog::line("bench", "start: grass, %s. Empty %d-tile grass map, %d views, %.0f s each, vsync off, held to %d FPS. Times are milliseconds a frame: avg "
                        "and worst for the whole frame, ground for what the card spends on the ground, card for all its timed passes together.",
                        std::getenv("KOBOLD_BENCH_TAG") ? std::getenv("KOBOLD_BENCH_TAG") : "grass", GRASS_MAP, GRASS_VIEW_COUNT,
-                       (double)GRASS_MEASURE_MS / 1000.0);
+                       (double)GRASS_MEASURE_MS / 1000.0, GRASS_BENCH_FPS);
         return;
     }
     const std::vector<SaveSummary> found = listSaves();

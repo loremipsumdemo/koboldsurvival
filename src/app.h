@@ -178,6 +178,9 @@ RGBA diplomatTintOf(const FactionColor& c, float k = 1.0f, float a = 1.0f);
 enum class DebugViewFlag : int { Grid = 0, Chunks, Navmesh, Claims, IdsUnits, IdsProps, IdsItems, Paths, Fights, Tasks, Health, Cursor, Fps, Count };
 constexpr int DEBUG_VIEW_FLAGS = (int)DebugViewFlag::Count;
 
+// A grass measuring run (KOBOLD_BENCH=grass, app_bench.cpp) is held to this many frames a second
+inline constexpr int GRASS_BENCH_FPS = 240;
+
 struct App : AppSession {
     int init();
     void run();
