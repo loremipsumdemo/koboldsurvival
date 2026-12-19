@@ -4,8 +4,12 @@ Packages a release build into one zip on the Desktop, ready to send to players.
 What goes in (at the top of KoboldSurvival.zip, so Windows' Extract All makes one KoboldSurvival folder):
   - koboldsurvival.exe, data.pak and every *.dll beside the exe (SDL3, glew, freetype ...)
   - BGM/, SFX/ and LANGUAGE/ from the build folder
-  - MAP/ from the repo (the shipped maps, levels, scenarios and building blueprints). Not the build folder's MAP/:
-    maps and levels made while testing are written there and would ship too.
+  - MAP/BLUEPRINT/*.blueprint: the building plans NPC factions build from, only those committed to the repo.
+    Nothing else of MAP/ ships: a clean build has no maps, worlds, map edits, levels, scenarios or nicknames (the game
+    makes its MAP folders when it first writes one, and New Game offers to make a map when there is none). Saves and
+    settings live in %APPDATA%/KoboldSurvival, never beside the exe, so they cannot ship either.
+  - Before the zip is named, every file in it is checked against that list; a map, level, scenario, edits, save or
+    nickname file anywhere stops the packing.
   - the Visual C++ runtime DLLs the exe needs (msvcp140, vcruntime140, vcruntime140_1), from the Visual Studio
     install, so the game starts on a PC without the Visual C++ Redistributable (Microsoft allows this app-local copy)
 
@@ -40,6 +44,21 @@ SINGLE_FILES = [EXE, "data.pak"]
 BUILD_FOLDERS = ["BGM", "SFX", "LANGUAGE"]
 RUNTIME_DLLS = ["msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"]
 TOP = "KoboldSurvival"
+# Never in a clean build, wherever they turn up (made while playing or testing)
+PLAYER_MADE = (".map", ".level", ".scenario", ".edits", ".sav", ".save")
+PLAYER_MADE_NAMES = ("nicknames.txt", "settings.cfg", "logs.txt")
+
+
+def shipped_blueprints() -> list[Path]:
+    """The building plans committed to the repo (git ls-files), so a plan made while testing and left untracked never ships."""
+    for git in ("git", r"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\TeamFoundation\Team Explorer\Git\cmd\git.exe"):
+        try:
+            out = subprocess.run([git, "-C", str(REPO), "ls-files", "--", "MAP/BLUEPRINT/*.blueprint"], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if out.returncode == 0:
+            return [REPO / line for line in out.stdout.splitlines() if line.strip() and (REPO / line).is_file()]
+    return []
 
 
 def desktop() -> Path:
@@ -111,8 +130,9 @@ def main() -> int:
     dlls = sorted(source.glob("*.dll"))
     if not dlls:
         missing.append("*.dll")
-    if not (REPO / "MAP").is_dir():
-        missing.append("MAP/ (repo)")
+    blueprints = shipped_blueprints()
+    if not blueprints:
+        missing.append("MAP/BLUEPRINT/*.blueprint (committed in the repo)")
     if missing:
         print("ERROR: missing from the build: " + ", ".join(missing))
         return 1
@@ -149,10 +169,18 @@ def main() -> int:
             n = sum(1 for p in (stage / name).rglob("*") if p.is_file())
             print(f"  copied  {name}/ ({n} files)")
             count += n
-        shutil.copytree(REPO / "MAP", stage / "MAP")
-        n = sum(1 for p in (stage / "MAP").rglob("*") if p.is_file())
-        print(f"  copied  MAP/ from the repo ({n} files)")
-        count += n
+        (stage / "MAP" / "BLUEPRINT").mkdir(parents=True)
+        for b in blueprints:
+            shutil.copy2(b, stage / "MAP" / "BLUEPRINT" / b.name)
+        print(f"  copied  MAP/BLUEPRINT/ ({len(blueprints)} building plans: {', '.join(b.stem for b in blueprints)})")
+        count += len(blueprints)
+
+        # A clean build: nothing a player or a test made
+        made = [p.relative_to(stage) for p in stage.rglob("*") if p.is_file()
+                and (p.suffix.lower() in PLAYER_MADE or p.name.lower() in PLAYER_MADE_NAMES)]
+        if made:
+            print("ERROR: not a clean build, these would ship: " + ", ".join(str(m) for m in made))
+            return 1
         if runtime is not None:
             for d in RUNTIME_DLLS:
                 shutil.copy2(runtime / d, stage / d)
