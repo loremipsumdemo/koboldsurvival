@@ -1,6 +1,7 @@
 // Dungeon Mode (dungeon.h): the Dungeon Lobby, the Portal, a run through a dungeon to its treasure, and back
 #include "app.h"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -242,43 +243,60 @@ void App::makeDungeonLobby() {
         const float dx = x - mid, dz = z - mid;
         return dx * dx + dz * dz < (DUNGEON_PILLAR_RING - 2.0f) * (DUNGEON_PILLAR_RING - 2.0f);   // inside the pillars
     };
+    // What has been put down so far, and how much room it takes, so a tree never stands on a boulder or a flower in a tree
+    std::vector<std::array<float, 3>> taken;
+    auto roomy = [&](float x, float z, float r) {
+        for (const auto& t : taken) {
+            const float dx = x - t[0], dz = z - t[1], need = r + t[2];
+            if (dx * dx + dz * dz < need * need) return false;
+        }
+        return true;
+    };
+    auto take = [&](float x, float z, float r) { taken.push_back({ x, z, r }); };
     // Trees round the pool, and a few over the meadow
     const PropKind tree = PropKind::Tree;
     for (int i = 0; i < 7; ++i) {
         const float a = (float)i / 7.0f * 6.2831853f + (float)rng.range(-10, 10) * 0.02f;
         const float r = 1.25f + (float)rng.range(0, 30) * 0.01f;
         const float x = DUNGEON_POOL_X + std::cos(a) * DUNGEON_POOL_RX * r, z = DUNGEON_POOL_Z + std::sin(a) * DUNGEON_POOL_RZ * r;
-        if (clear(x, z, 2.0f)) makeProp(world, tree, ground(x, z), (float)rng.range(0, 628) * 0.01f);
+        if (!clear(x, z, 2.0f) || !roomy(x, z, 1.6f)) continue;
+        makeProp(world, tree, ground(x, z), (float)rng.range(0, 628) * 0.01f);
+        take(x, z, 1.6f);
     }
     for (int i = 0, placed = 0; i < 60 && placed < 9; ++i) {
         const float a = (float)rng.range(0, 628) * 0.01f, r = (float)rng.range(12, 27);
         const float x = mid + std::cos(a) * r, z = mid + std::sin(a) * r;
-        if (!clear(x, z, 3.0f)) continue;
+        if (!clear(x, z, 3.0f) || !roomy(x, z, 1.6f)) continue;
         makeProp(world, tree, ground(x, z), (float)rng.range(0, 628) * 0.01f);
+        take(x, z, 1.6f);
         ++placed;
     }
-    // Flowers all over, more of them by the pool and the cottage; a few boulders
-    for (int i = 0, placed = 0; i < 300 && placed < 40; ++i) {
-        const float a = (float)rng.range(0, 628) * 0.01f, r = (float)rng.range(3, 28) + (float)rng.range(0, 99) * 0.01f;
-        const float x = mid + std::cos(a) * r, z = mid + std::sin(a) * r;
-        if (!clear(x, z, 1.0f)) continue;
-        put("Flowers", x, z, (float)rng.range(0, 628) * 0.01f);
-        ++placed;
-    }
+    // A few boulders, then flowers all over
     for (int i = 0, placed = 0; i < 80 && placed < 5; ++i) {
         const float a = (float)rng.range(0, 628) * 0.01f, r = (float)rng.range(14, 27);
         const float x = mid + std::cos(a) * r, z = mid + std::sin(a) * r;
-        if (!clear(x, z, 2.0f)) continue;
+        if (!clear(x, z, 2.0f) || !roomy(x, z, 1.2f)) continue;
         put("Boulder", x, z, (float)rng.range(0, 628) * 0.01f);
+        take(x, z, 1.2f);
         ++placed;
     }
-    // Rocks adrift in the void round the meadow, at different heights
+    for (int i = 0, placed = 0; i < 300 && placed < 40; ++i) {
+        const float a = (float)rng.range(0, 628) * 0.01f, r = (float)rng.range(3, 28) + (float)rng.range(0, 99) * 0.01f;
+        const float x = mid + std::cos(a) * r, z = mid + std::sin(a) * r;
+        if (!clear(x, z, 1.0f) || !roomy(x, z, 0.5f)) continue;
+        put("Flowers", x, z, (float)rng.range(0, 628) * 0.01f);
+        take(x, z, 0.5f);
+        ++placed;
+    }
+    // Rocks adrift in the void round the meadow, at different heights, apart from each other
     for (int i = 0; i < 34; ++i) {
         const float a = (float)i / 34.0f * 6.2831853f + (float)rng.range(-12, 12) * 0.01f;
         const float r = (float)rng.range(37, 64);
         const float x = mid + std::cos(a) * r, z = mid + std::sin(a) * r;
         if (x < 1.0f || z < 1.0f || x > DUNGEON_LOBBY_SIZE - 1.0f || z > DUNGEON_LOBBY_SIZE - 1.0f) continue;
         const bool big = rng.range(0, 2) == 0;
+        if (!roomy(x, z, big ? 2.4f : 1.2f)) continue;
+        take(x, z, big ? 2.4f : 1.2f);
         makeProp(world, kindOf(big ? "FloatingRock" : "FloatingRockSmall"),
                  Transform{ x, DUNGEON_FLOOR_Y + (float)rng.range(1, 14) + (big ? 2.0f : 0.0f), z }, (float)rng.range(0, 628) * 0.01f);
     }    const ObjectId hero = spawnUnit(world, terrain, rng, FACTION_PLAYER, mid + 0.5f, campZ - 2.0f);   // between the Altar and the campfire

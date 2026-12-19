@@ -112,7 +112,7 @@ inline void dungeonPillarTile(int i, int& x, int& z) {
     z = (int)std::floor(DUNGEON_LOBBY_MID + std::sin(a) * DUNGEON_PILLAR_RING);
 }
 inline constexpr float DUNGEON_PORTAL_X = DUNGEON_LOBBY_MID + 0.5f, DUNGEON_PORTAL_Z = DUNGEON_LOBBY_MID - 24.5f;
-inline constexpr int DUNGEON_LOBBY_LAYOUT = 3;  // bumped when the Lobby's fixed pieces change: an older Lobby is made again
+inline constexpr int DUNGEON_LOBBY_LAYOUT = 4;  // bumped when the Lobby's fixed pieces change: an older Lobby is made again
 inline bool dungeonLobbyBlocked(int x, int z) {
     if (x >= DUNGEON_COTTAGE_X0 && x < DUNGEON_COTTAGE_X0 + DUNGEON_COTTAGE_SIDE && z >= DUNGEON_COTTAGE_Z0 && z < DUNGEON_COTTAGE_Z0 + DUNGEON_COTTAGE_SIDE) return true;
     for (int i = 0; i < DUNGEON_PILLARS; ++i) {
