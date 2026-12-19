@@ -160,6 +160,10 @@ void main() {
     // shades the ground
     vec4 m = uVaried == 1 ? macroAt(vXZ) : vec4(0.5);
     vec2 warp = uVaried == 1 ? (m.rg - 0.5) * 2.0 * VARY_WARP : vec2(0.0);
+    // How much this is grass, by its color: grass is about as green as it is red and much less blue; sand is redder, snow bluer.
+    // The tile's blades are grass: on other ground they are only a light grain.
+    float grassy = smoothstep(-0.03, 0.0, vCol.g - vCol.r) * (1.0 - smoothstep(0.7, 0.85, vCol.b / max(vCol.g, 1e-3)));
+    bumpBy *= mix(0.5, 1.0, grassy);
     if (aw.y > 0.02 && detailed) {
         t = decodeTile(textureGrad(uTile, (vXZ + warp) / uTileSize + uTileShift, dx / uTileSize, dy / uTileSize), mat2(1.0));
         t.xyw *= aw.y;
@@ -197,6 +201,9 @@ void main() {
     float grey = dot(vCol, vec3(0.333));
     base = mix(base, mix(grey * uGroundTint * 2.0, uRockRgb, rock), uTintAmount);
     if (max(vCol.r, max(vCol.g, vCol.b)) <= 0.0) base = vec3(0.0);   // no ground (the void, a walled-in map's curtain): black, steep or not
+    // Grass: the blades lighter and a little fresher green, the soil between them a little darker. Centred on the tile's middle height, so
+    // the ground keeps the same brightness overall as the detail fades out with distance.
+    base *= 1.0 + grassy * grain * (1.0 - rock) * (t.w - 0.4) * vec3(0.45, 0.62, 0.38);
     // Steep faces take more of the sky's light, so they read as rock rather than black. The moon lights what faces it, more
     // softly than the sun, and the fires near the camera light the ground round them.
     vec3 lit = base * shadeBy * mix(1.0, 0.85 + 0.3 * t.w, grain) *
