@@ -1414,6 +1414,8 @@ MISC_TRAP_SNAPS	{0} is caught in a Trap
 MISC_TRAP_RESET	{0} resets a Trap
 MISC_RAID_STOLEN	{0} carries off a barrel of loot
 MISC_ALTAR_DESTROYED	{0} destroys the Altar of {1}
+MISC_TITAN_ARRIVES	A Titan comes down on the town: {0}!
+MISC_TITAN_SMASHES_STORE	{0} smashed a {1}, and everything in it was lost.
 MISC_VILLAGE_ALARM	{0} raise the alarm: foes inside the village
 MISC_VILLAGE_CALM	{0}: the village is safe again
 MISC_BOSS_OFFERED	{0} burns {1} in the Altar of {2}: it is {3}x as strong
@@ -1634,6 +1636,7 @@ UILABEL_FACTION_NAME	Faction Name
 UILABEL_FACTION_NAME_TIP	Click to rename your faction. Leave it empty for its color's name.
 UILABEL_FACTION_NAME_HINT	Name your faction (empty: {0})
 UILABEL_FACTION_COLOR_BUTTON	Faction: {0}
+UILABEL_PARTY_DEMO	DEMO play: {0}
 UILABEL_FACTION_COLOR_RANDOM	Random
 UILABEL_FACTION_COLOR_DIPLOMAT	Diplomat: {0}
 UILABEL_FACTION_COLOR_ALLIES	Allies: {0}
@@ -2596,6 +2599,8 @@ UILABEL_RAID_DEFENDERS_AWAKE	Town awake
 UILABEL_RAID_EMPTY_TIP	Nobody is home.
 UILABEL_RAID_WATCH_TIP	Guards keep watch along the roads and fight whoever comes near them.
 UILABEL_RAID_AWAKE_TIP	Guards on the roads and townsfolk in the houses. Once a Bomb goes off, every guard comes for you and the townsfolk hide.
+UILABEL_RAID_TITANS	Titan Invasion: {0}
+UILABEL_RAID_TITANS_TIP	Titan Invasion: a boss comes down inside the town at the start and once each day (none while {0} are up). It fights raiders and townsfolk alike, and smashes the town's stores, with everything in them, then its walls. Its own score tables.
 UILABEL_RAID_TIME	Time
 UILABEL_RAID_TIME_HALF_DAY	Half a day
 UILABEL_RAID_TIME_DAY	One day

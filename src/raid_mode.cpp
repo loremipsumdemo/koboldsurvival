@@ -100,10 +100,131 @@ RaidTownLayout raidTownLayout(unsigned seed) {
     };
     paint(L.roads, 2);
     paint(L.boulders, 3);   // boulders: rock ground nobody walks on, a Boulder standing on each tile
-    L.inX = (float)L.x;
-    L.inZ = (float)L.z;
-    for (const auto& [x, z] : L.roads) {
-        if ((float)(L.z + z) >= L.inZ) L.inX = (float)(L.x + x) + 0.5f, L.inZ = (float)(L.z + z) + 0.5f;
+    auto G = [&](int x, int z) -> uint8_t& { return L.ground[(size_t)z * RAID_TOWN_WORLD + x]; };
+    const int bx0 = std::max(1, L.x), bz0 = std::max(1, L.z);
+    const int bx1 = std::min(RAID_TOWN_WORLD - 2, L.x + L.design.plan.w), bz1 = std::min(RAID_TOWN_WORLD - 2, L.z + L.design.plan.d);
+    {   // A one-tile gap in a road (road on both sides of it, across or along) is road too, so the roads read as one
+        std::vector<std::pair<int, int>> gaps;
+        for (int z = bz0; z < bz1; ++z)
+            for (int x = bx0; x < bx1; ++x)
+                if (G(x, z) == 1 && ((G(x - 1, z) == 2 && G(x + 1, z) == 2) || (G(x, z - 1) == 2 && G(x, z + 1) == 2))) gaps.push_back({ x, z });
+        for (const auto& [x, z] : gaps) G(x, z) = 2;
+    }
+    // The way in: the southernmost tile of the biggest road network (corners touching count as joined), not a stub cut off from it
+    {
+        std::vector<int> net((size_t)RAID_TOWN_WORLD * RAID_TOWN_WORLD, -1);
+        int bestSize = 0;
+        L.inX = (float)L.x;
+        L.inZ = (float)L.z;
+        for (int z = bz0; z < bz1; ++z)
+            for (int x = bx0; x < bx1; ++x) {
+                if (G(x, z) != 2 || net[(size_t)z * RAID_TOWN_WORLD + x] >= 0) continue;
+                const int id = z * RAID_TOWN_WORLD + x;
+                std::vector<std::pair<int, int>> todo{ { x, z } };
+                net[(size_t)id] = id;
+                int size = 0, sx = x, sz = z;
+                while (!todo.empty()) {
+                    const auto [cx, cz] = todo.back();
+                    todo.pop_back();
+                    ++size;
+                    if (cz > sz) sx = cx, sz = cz;
+                    for (int dz = -1; dz <= 1; ++dz)
+                        for (int dx = -1; dx <= 1; ++dx) {
+                            const int nx = cx + dx, nz = cz + dz;
+                            if (nx < bx0 || nz < bz0 || nx >= bx1 || nz >= bz1 || G(nx, nz) != 2) continue;
+                            int& n = net[(size_t)nz * RAID_TOWN_WORLD + nx];
+                            if (n >= 0) continue;
+                            n = id;
+                            todo.push_back({ nx, nz });
+                        }
+                }
+                if (size > bestSize) bestSize = size, L.inX = (float)sx + 0.5f, L.inZ = (float)sz + 0.5f;
+            }
+    }
+    // Roads out of the town, so it sits on roads that come from somewhere: west, north and east from its furthest road tile that way,
+    // and always south from its way in, straight past the raiders' home first (RAID_HOME_SOUTH), then on. Each winds (its heading
+    // drifts, kept within about 50 degrees of straight out) to the edge of the ground, and puts out a short side road partway along.
+    // Three tiles wide, as the town's own; only the ground is painted (no tiles join L.roads).
+    if (!L.roads.empty()) {
+        std::pair<int, int> ends[3] = { L.roads[0], L.roads[0], L.roads[0] };   // west, north, east
+        for (const auto& r : L.roads) {
+            if (r.first < ends[0].first) ends[0] = r;
+            if (r.second < ends[1].second) ends[1] = r;
+            if (r.first > ends[2].first) ends[2] = r;
+        }
+        unsigned spin = seed * 2654435761u + 977u;
+        auto frand = [&](float lo, float hi) {
+            spin = spin * 1664525u + 1013904223u;
+            return lo + (hi - lo) * (float)((spin >> 8) & 0xFFFF) / 65535.0f;
+        };
+        auto mark = [&](int cx, int cz) {
+            for (int oz = -1; oz <= 1; ++oz)
+                for (int ox = -1; ox <= 1; ++ox) {
+                    const int gx = cx + ox, gz = cz + oz;
+                    if (gx < 0 || gz < 0 || gx >= RAID_TOWN_WORLD || gz >= RAID_TOWN_WORLD) continue;
+                    L.ground[(size_t)gz * RAID_TOWN_WORLD + gx] = 2;   // over a Boulder's rock too: the road comes first
+                }
+        };
+        // A winding road from (x, z) heading `out` (radians; 0 east, pi/2 south), `straight` tiles straight first, `most` tiles at most
+        // (0: to the edge). Returns where it was after `branchAt` tiles, for a side road (or no branch when branchAt is 0).
+        auto wind = [&](float x, float z, float out, int straight, int most, int branchAt, float& bx, float& bz, float& bAngle) {
+            float a = out, turn = 0.0f;
+            int nextTurn = straight;
+            for (int k = 0; most == 0 || k < most; ++k) {
+                const int cx = (int)std::floor(x), cz = (int)std::floor(z);
+                if (cx < 0 || cz < 0 || cx >= RAID_TOWN_WORLD || cz >= RAID_TOWN_WORLD) break;
+                mark(cx, cz);
+                if (k == branchAt && branchAt > 0) bx = x, bz = z, bAngle = a;
+                if (k >= straight) {
+                    if (k >= nextTurn) {
+                        turn = frand(-0.07f, 0.07f);
+                        nextTurn = k + (int)frand(12.0f, 32.0f);
+                    }
+                    a += turn;
+                    const float off = std::remainder(a - out, 6.2831853f);
+                    if (std::fabs(off) > 0.9f) a = out + (off > 0.0f ? 0.9f : -0.9f), turn = -turn;   // never back toward the town
+                }
+                x += std::cos(a);
+                z += std::sin(a);
+            }
+        };
+        const float OUT[3] = { 3.14159265f, -1.5707963f, 0.0f };   // west, north, east
+        auto road = [&](float x, float z, float out, int straight) {
+            float bx = x, bz = z, ba = out;
+            const int branchAt = straight + (int)frand(20.0f, 50.0f);
+            wind(x, z, out, straight, 0, branchAt, bx, bz, ba);
+            if (bx != x || bz != z) {
+                float ux = 0, uz = 0, ua = 0;
+                const float side = frand(0.0f, 1.0f) < 0.5f ? -1.0f : 1.0f;
+                wind(bx, bz, ba + side * frand(0.8f, 1.3f), 3, (int)frand(15.0f, 35.0f), 0, ux, uz, ua);
+            }
+        };
+        for (int d = 0; d < 3; ++d) road((float)(L.x + ends[d].first) + 0.5f, (float)(L.z + ends[d].second) + 0.5f, OUT[d], 6);
+        road(L.inX, L.inZ, 1.5707963f, (int)RAID_HOME_SOUTH + 8);   // south, through the raiders' home
+        // The roads were laid first: no Tree, Boulder, Standing Torch or other loose prop of the plan stands on one (a building's
+        // pieces stay, the road running under it)
+        auto onRoad = [&](int px, int pz) {
+            const int gx = L.x + px, gz = L.z + pz;
+            return gx >= 0 && gz >= 0 && gx < RAID_TOWN_WORLD && gz < RAID_TOWN_WORLD && L.ground[(size_t)gz * RAID_TOWN_WORLD + gx] == 2;
+        };
+        auto offRoads = [&](std::vector<std::pair<int, int>>& tiles) {
+            tiles.erase(std::remove_if(tiles.begin(), tiles.end(), [&](const std::pair<int, int>& p) { return onRoad(p.first, p.second); }),
+                        tiles.end());
+        };
+        offRoads(L.trees);
+        offRoads(L.boulders);
+        std::set<long long> built;
+        for (const PlanPiece& p : L.design.plan.pieces) {
+            if (propInfo(p.kind).foundation) built.insert((long long)std::floor(p.z) * 100000LL + (long long)std::floor(p.x));
+        }
+        auto& pieces = L.design.plan.pieces;
+        pieces.erase(std::remove_if(pieces.begin(), pieces.end(), [&](const PlanPiece& p) {
+                         const PropInfo& info = propInfo(p.kind);
+                         const int px = (int)std::floor(p.x), pz = (int)std::floor(p.z);
+                         if (p.level != 0 || info.foundation || info.wallRule || info.door || built.count((long long)pz * 100000LL + px)) return false;
+                         return onRoad(px, pz);
+                     }),
+                     pieces.end());
     }
     L.homeX = L.inX;
     L.homeZ = L.inZ + RAID_HOME_SOUTH;

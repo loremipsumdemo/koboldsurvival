@@ -65,6 +65,7 @@ struct RaidSetup {
     int mission = -1;               // of RAID_MISSIONS
     long long target = 0;           // the score that wins a mission
     bool demo = false;              // DEMO play: the game's raider AI plays your raiders (RaidDemoPlay); never on a table
+    bool titans = false;            // Titan Invasion (titanSystem): a boss comes down on the town each day; its own score tables
 };
 // The five missions: lang keys for the name and the brief, the town, who is home, raiders, and the score to reach
 struct RaidMission {
@@ -128,7 +129,28 @@ struct RaidModeState {
     std::map<int, int> taken;         // scored, by item (without its stolen mark)
     int bombsStart = 0;
     std::set<ObjectId> raidersDowned, defendersDowned;   // units of each side that were down (out cold or dead) at any time
+    int titanDays = 0;                // Titan Invasion: the days of the raid a titan has been sent for (or skipped, 10 being up)
+    int titansSent = 0;
 };
+
+// Titan Invasion (RaidSetup::titans): at the raid's start and every day of it after, a boss (Gorlicorn, Griffin or Manticore, at random)
+// comes down on open ground inside the town, unless TITAN_MOST titans are up already (then none that day). A titan fights any unit
+// that comes near it, raider or townsfolk alike (an aggressive boss of no faction); otherwise it marches straight at the town's
+// nearest store, smashing the walls in its way as a besieging boss does, and strikes the store down in TITAN_STORE_SECONDS: the
+// store and everything in it is lost. With no store left it does the same to the town's walls and doors (TITAN_PIECE_SECONDS each).
+inline constexpr int TITAN_MOST = 10;
+inline constexpr float TITAN_STORE_SECONDS = 20.0f;
+inline constexpr float TITAN_PIECE_SECONDS = 30.0f;
+inline constexpr float TITAN_MARCH_SECONDS = 1.0f;
+inline constexpr float TITAN_STRIKE_REACH = 1.5f;
+inline constexpr float TITAN_FIGHT_REACH = 8.0f;    // tiles: a raider or townsfolk this near is fought before the stores   // tiles past its body and the target's edge from which it strikes
+// On each titan. Not saved (a raid is never saved).
+struct Titan {
+    ObjectId target = NO_OBJECT;
+    float marchIn = 0.0f;
+};
+// Titan Invasion, each step: the day's titan sent, and each titan's march and strikes
+void titanSystem(World& w, Terrain& t, Rng& rng, float dt);
 
 // Sets a raid out on a town already put down (placeRaidTown) for the faction `town`: everyone at war, your raiders, their Wagons and
 // the two barrels at home, the defenders, and the clock (now is the game clock, the raid's start)

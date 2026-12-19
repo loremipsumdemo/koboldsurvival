@@ -169,6 +169,12 @@ bool App::partyAction(Action action, int param) {
             closeDropdown();
         }
         return true;
+    case Action::PartyDemo:
+        stopNameEdit();
+        closeDropdown();
+        partyUi.demo = (partyUi.demo + 1) % 3;
+        playSfx(Sfx::UiClick);
+        return true;
     case Action::PartyFaction:
         stopNameEdit();
         closeDropdown();

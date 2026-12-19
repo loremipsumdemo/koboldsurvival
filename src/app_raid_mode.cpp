@@ -37,7 +37,8 @@ struct RaidScore {
     std::string date, name;
 };
 
-// The file's lines: "raid <score> <town> <defenders> <hours> <demo> <date> <faction name>"; any other line is skipped
+// The file's lines: "raid <score> <town> <defenders> <hours> <mode> <date> <faction name>", mode 1 a Titan Invasion raid (its own
+// tables) and 0 any other (DEMO raids are never written); any other line is skipped
 std::vector<RaidScore> readRaidScores() {
     std::vector<RaidScore> out;
     std::ifstream in(std::filesystem::u8path(raidScoresPath()));
@@ -143,6 +144,7 @@ struct RaidScreenLayout {
     Rect townLabel, townField, newTown;
     Rect defLabel, def[3];
     Rect timeLabel, time[3];             // Timed only
+    Rect titans;                         // Titan Invasion: on or off (not for Missions)
     Rect mission[RAID_MISSION_COUNT];    // Missions only, in place of the town, defenders and time
     Rect customLabel[CUSTOM_ROWS], customLess[CUSTOM_ROWS], customValue[CUSTOM_ROWS], customMore[CUSTOM_ROWS];   // Custom, on the right
     Rect note;               // how long the raid lasts and who is home: under the choices, so a choice shows what it does there
@@ -190,6 +192,8 @@ RaidScreenLayout layoutRaidScreen(int W, int H, int kind, float noteH = -1.0f) {
             for (int i = 0; i < 3; ++i) L.time[i] = Rect{ x + (float)i * (third + gap), y, third, rowH };
             y += rowH + skip;
         }
+        L.titans = Rect{ x, y, leftW, rowH };
+        y += rowH + skip;
     }
     L.note = Rect{ x, y, leftW, noteH >= 0.0f ? noteH : 120.0f * s };
     y += L.note.h + skip;
@@ -322,6 +326,7 @@ void App::drawRaidScreen() {
         if (setup.kind == RaidKind::Custom) notes.push_back(lang("UILABEL_RAID_CUSTOM_NOTE"));
     }
     notes.push_back(lang(DEFENDER_TIP_KEYS[std::clamp((int)setup.defenders, 0, 2)]));
+    if (setup.titans) notes.push_back(langf("UILABEL_RAID_TITANS_TIP", { std::to_string(TITAN_MOST) }));
     const float noteW = layoutRaidScreen(winW, winH, kind).note.w;
     std::vector<std::vector<std::string>> noteLines;
     float noteH = 0.0f;
@@ -359,6 +364,7 @@ void App::drawRaidScreen() {
             label(lang("UILABEL_RAID_TIME"), L.timeLabel, gray);
             for (int i = 0; i < 3; ++i) button(L.time[i], lang(TIME_KEYS[i]), raidUi.hours == i);
         }
+        button(L.titans, langf("UILABEL_RAID_TITANS", { lang(raidUi.titans ? "UILABEL_ON" : "UILABEL_OFF") }), raidUi.titans);
     }
     float ty = L.note.y;
     for (const std::vector<std::string>& lines : noteLines) {
@@ -434,7 +440,7 @@ void App::drawRaidScreen() {
     }
     // The high scores for this town and these settings (Endless: their own table, hours 0)
     label(langf(setup.kind == RaidKind::Endless ? "UILABEL_RAID_SCORES_ENDLESS" : "UILABEL_RAID_SCORES", { std::to_string(raidUi.seed) }), L.scoresHeading, accent);
-    const std::vector<RaidScore>& table = raidTable(raidUi.seed, raidUi.defenders, hours, 0);
+    const std::vector<RaidScore>& table = raidTable(raidUi.seed, raidUi.defenders, hours, raidUi.titans ? 1 : 0);
     const int rows = std::min<int>({ 10, (int)table.size(), std::max(0, (int)(L.scores.h / rowH)) });
     if (table.empty()) {
         float y = L.scores.y;
@@ -466,6 +472,7 @@ RaidSetup App::raidSetupPicked() {
     s.seed = raidUi.seed;
     s.defenders = (RaidDefenders)std::clamp(raidUi.defenders, 0, 2);
     s.hours = s.kind == RaidKind::Endless ? 0 : s.kind == RaidKind::Custom ? raidUi.customHours : RAID_MODE_HOURS[std::clamp(raidUi.hours, 0, 2)];
+    s.titans = raidUi.titans;
     if (s.kind == RaidKind::Custom) s.bombers = raidUi.bombers, s.haulers = raidUi.haulers, s.bombs = raidUi.bombs, s.bigBombs = raidUi.bigBombs;
     else s.bombers = RAID_MODE_BOMBERS, s.haulers = RAID_MODE_HAULERS, s.bombs = RAID_MODE_BOMBS, s.bigBombs = RAID_MODE_BIG_BOMBS;
     return s;
@@ -522,6 +529,11 @@ void App::raidScreenClick(float x, float y) {
     const bool mission = raidUi.kind == (int)RaidKind::Mission;
     if (!mission && L.newTown.contains(x, y)) {
         raidUi.seed = newTownNumber();
+        playSfx(Sfx::UiClick);
+        return;
+    }
+    if (!mission && L.titans.contains(x, y)) {
+        raidUi.titans = !raidUi.titans;
         playSfx(Sfx::UiClick);
         return;
     }
@@ -655,11 +667,11 @@ void App::updateRaidMode() {
     // Into the file, then its place in the table of this town and these settings
     {
         std::ofstream out(std::filesystem::u8path(raidScoresPath()), std::ios::app);
-        out << "raid " << rm.score << ' ' << rm.seed << ' ' << (int)rm.defenders << ' ' << rm.hours << ' ' << 0 << ' ' << todayText() << ' '
+        out << "raid " << rm.score << ' ' << rm.seed << ' ' << (int)rm.defenders << ' ' << rm.hours << ' ' << (rm.setup.titans ? 1 : 0) << ' ' << todayText() << ' '
             << factionName(FACTION_PLAYER) << '\n';
     }
     cachedKey.clear();
-    const std::vector<RaidScore>& table = raidTable(rm.seed, (int)rm.defenders, rm.hours, 0);
+    const std::vector<RaidScore>& table = raidTable(rm.seed, (int)rm.defenders, rm.hours, rm.setup.titans ? 1 : 0);
     raidUi.of = (int)table.size();
     raidUi.place = 1;
     for (const RaidScore& r : table) raidUi.place += r.score > rm.score ? 1 : 0;
@@ -833,6 +845,42 @@ std::string App::raidReport() {
                   rm.hours == 0 ? "gone" : "left", rm.score, raidBombsLeft(world), rm.bombsStart, (int)rm.raidersDowned.size(), (int)rm.defendersDowned.size());
     std::string out = head;
     if (rm.setup.demo) out += " DEMO";
+    if (rm.setup.titans) {
+        // Titan Invasion: sent, up, fighting, what each is going for, and the town's stores and walls left
+        int up = 0, fighting = 0, stores = 0, walls = 0;
+        std::string goingFor;
+        for (ObjectId e : world.view<Titan, Transform>()) {
+            const Needs* n = world.get<Needs>(e);
+            if (!n || n->hp <= 0 || outCold(world, e)) continue;
+            ++up;
+            const Combat* c = world.get<Combat>(e);
+            fighting += c && c->target != NO_OBJECT ? 1 : 0;
+            const ObjectId tg = world.get<Titan>(e)->target;
+            const Transform* at = world.get<Transform>(e);
+            float nearest = 1e9f;
+            for (ObjectId o : world.view<Entity, Transform>()) {
+                if (o == e || world.has<Mob>(o) || outCold(world, o)) continue;
+                const Transform* ot = world.get<Transform>(o);
+                nearest = std::min(nearest, std::hypot(ot->x - at->x, ot->z - at->z));
+            }
+            goingFor += " (nearest unit " + std::to_string((int)nearest) + ")";
+            if (c && c->target != NO_OBJECT) {
+                const ObjectId f = c->target;
+                goingFor += " [fights #" + std::to_string((unsigned)f) + " " + nameOf(world, f) + (world.has<Entity>(f) ? " entity" : "") +
+                            (world.has<Prop>(f) ? " prop" : "") + (outCold(world, f) ? " outcold" : "") + (world.has<Corpse>(f) ? " corpse" : "") + "]";
+            }
+            goingFor += " " + nameOf(world, e) + "@" + std::to_string((int)at->x) + "," + std::to_string((int)at->z) + "->" +
+                        (world.has<Prop>(tg) ? propInfo(world.get<Prop>(tg)->kind).key : std::string(c && c->target != NO_OBJECT ? "fight" : "none"));
+        }
+        for (ObjectId p : world.view<Prop, Owner>()) {
+            if (world.get<Owner>(p)->faction != rm.town || world.has<Blueprint>(p)) continue;
+            const PropInfo& info = propInfo(world.get<Prop>(p)->kind);
+            stores += world.has<Storage>(p) && info.use == PropUse::Storage ? 1 : 0;
+            walls += info.wallRule || info.door ? 1 : 0;
+        }
+        out += "\n  TITANS sent " + std::to_string(rm.titansSent) + " up " + std::to_string(up) + " fighting " + std::to_string(fighting) +
+               "; town stores " + std::to_string(stores) + " walls+doors " + std::to_string(walls) + ";" + goingFor;
+    }
     if (rm.setup.kind == RaidKind::Mission) {
         out += "\n  mission " + std::to_string(rm.setup.mission + 1) + ": target " + std::to_string(rm.setup.target) +
                (rm.wonClock > 0.0 ? ", WON in " + minutesText(realSecondsAtX1(rm.wonClock - rm.startClock)) + " at x1" : std::string());

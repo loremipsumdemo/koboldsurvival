@@ -296,11 +296,11 @@ std::vector<Button> layoutPartySetup(int W, int H, const Party& p, const PartyUi
     // The row of buttons shrinks together when the window is too narrow for all of them (a Custom Squad has the most), each label fitting
     // its button, rather than running into the ones beside it
     const float bY = P.bottom.y + 32.0f * s, bH = 36.0f * s;
-    float bW = 200.0f * s, bGap = 12.0f * s, backW = 160.0f * s, unitW = 150.0f * s, factionW = 220.0f * s;
+    float bW = 200.0f * s, bGap = 12.0f * s, backW = 160.0f * s, unitW = 150.0f * s, factionW = 220.0f * s, demoW = 250.0f * s;
     {
         const float lefts = bW + backW + (ui.resizable ? 3.0f * unitW : 0.0f);
-        const float rights = bW + (!factionName.empty() ? factionW : 0.0f);
-        const int leftN = 2 + (ui.resizable ? 3 : 0), rightN = 1 + (!factionName.empty() ? 1 : 0);
+        const float rights = bW + (!factionName.empty() ? factionW + demoW : 0.0f);
+        const int leftN = 2 + (ui.resizable ? 3 : 0), rightN = 1 + (!factionName.empty() ? 2 : 0);
         const float want = lefts + rights + (float)(leftN - 1 + rightN - 1 + 1) * bGap + 32.0f * s;
         const float fit = std::clamp((float)W / want, 0.4f, 1.0f);
         if (fit < 1.0f) {
@@ -309,6 +309,7 @@ std::vector<Button> layoutPartySetup(int W, int H, const Party& p, const PartyUi
             backW *= fit;
             unitW *= fit;
             factionW *= fit;
+            demoW *= fit;
         }
     }
     const float edge = 16.0f * s;
@@ -328,6 +329,11 @@ std::vector<Button> layoutPartySetup(int W, int H, const Party& p, const PartyUi
     if (!factionName.empty()) {
         rightX -= bGap + factionW;
         out.push_back(Button{ factionName, Rect{ rightX, bY, factionW, bH }, Action::PartyFaction, true, 0 });
+        // DEMO play for the new game, beside the faction: each click the next of Off, Non-military, Whole faction
+        static const char* DEMO_KEYS[] = { "UILABEL_RULE_DEMO_OFF", "UILABEL_RULE_DEMO_CITIZENS", "UILABEL_RULE_DEMO_ALL" };
+        rightX -= bGap + demoW;
+        out.push_back(Button{ langf("UILABEL_PARTY_DEMO", { lang(DEMO_KEYS[std::clamp(ui.demo, 0, 2)]) }), Rect{ rightX, bY, demoW, bH },
+                              Action::PartyDemo, true, 0 });
     }
     out.push_back(Button{ partyMessage(p), Rect{ P.bottom.x + 16.0f * s, P.bottom.y + 6.0f * s, P.bottom.w - 32.0f * s, 20.0f * s },
                           Action::PartyMessage, false, 0 });

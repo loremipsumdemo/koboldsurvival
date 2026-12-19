@@ -45,6 +45,7 @@ enum class Action {
     PartyDropBack,
     PartyRandomAll,
     PartyFaction,
+    PartyDemo,
     PartyConfirm,
     PartyMessage,
     DebugRoom,

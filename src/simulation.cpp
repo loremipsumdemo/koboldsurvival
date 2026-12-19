@@ -23,6 +23,7 @@
 #include "need_behaviors.h"
 #include "profile.h"
 #include "siege.h"
+#include "raid_mode.h"
 #include "alarm.h"
 #include "felling.h"
 #include "land_work.h"
@@ -120,6 +121,7 @@ void simStep(World& w, Terrain& t, Rng& rng, GameState& gs, float dt, bool runni
     PROFILED("defendSystem", defendSystem(w));
     PROFILED("combatSystem", combatSystem(w, t, rng, dt));
     PROFILED("siegeSystem", siegeSystem(w, t, dt));
+    PROFILED("titanSystem", titanSystem(w, t, rng, dt));
     PROFILED("bossOfferingSystem", bossOfferingSystem(w, t, dt));
     PROFILED("patrolSpawnSystem", patrolSpawnSystem(w, t, dt));
     PROFILED("fleeSystem", fleeSystem(w, t, dt));

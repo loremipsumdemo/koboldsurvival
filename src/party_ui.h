@@ -31,6 +31,8 @@ struct PartyUi {
     bool mobKindEditable = false;
     float previewYaw = 0.0f;
     bool previewDrag = false;
+    // DEMO play for the new game, the button beside Faction (FactionRules::demo): 0 off, 1 Non-military (the default), 2 the whole faction
+    int demo = 1;
 };
 
 inline constexpr int DROP_VISIBLE_ROWS = 10;

@@ -141,6 +141,10 @@ void App::startMapLevel(const MapChoice& choice) {
         const Transform* ft = world.get<Transform>(first);
         if (ft && unreachableLand(terrain, ft->x, ft->z, AIRSHIP_LAND_TILES)) placeStartingAirship(world, terrain, ft->x, ft->z);
     }
+    // DEMO play as the party screen set it (Non-military unless changed there)
+    FactionRules yourRules = factionRules(world, FACTION_PLAYER);
+    yourRules.demo = std::clamp(partyUi.demo, 0, 2);
+    setFactionRules(world, FACTION_PLAYER, yourRules);
     currentMap = choice;
     gs = GameState{};
     enterLevel();

@@ -65,6 +65,7 @@ set(SIM_SOURCES
     src/inventory.cpp
     src/combat.cpp
     src/siege.cpp
+    src/titans.cpp
     src/alarm.cpp
     src/felling.cpp
     src/land_work.cpp

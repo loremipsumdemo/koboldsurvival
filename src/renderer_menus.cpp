@@ -634,6 +634,7 @@ void Renderer::drawPartySetup(const std::vector<Button>& buttons, const Party& p
         case Action::PartyRandomAll:
         case Action::PartyFaction:
         case Action::PartyConfirm:
+        case Action::PartyDemo:
         case Action::Back:
             plateButton(b.rect, hot, false, b.enabled);
             centered(b.rect, b.label, b.enabled ? WHITE : faint);

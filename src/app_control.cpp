@@ -401,10 +401,35 @@ std::string App::controlCommand(const std::string& line) {
         setup.defenders = who == "empty" ? RaidDefenders::Empty : who == "awake" ? RaidDefenders::Awake : RaidDefenders::Watch;
         setup.hours = hoursWord.empty() ? 12 : std::atoi(hoursWord.c_str());
         if (setup.hours <= 0) setup.kind = RaidKind::Endless, setup.hours = 0;
+        std::string extra;
+        while (words >> extra) setup.titans = setup.titans || extra == "titans";   // raid <town> <who> <hours> titans: Titan Invasion
         if (!startRaidMode(setup)) return "the raid did not start";
         return raidReport();
     }
     if (verb == "raidreport") return raidReport();
+    // raidground [w h]: the raid town's ground round its way in, as text (. grass, # road, o rock, W the way in, H the raiders' home)
+    if (verb == "raidground") {
+        const RaidModeState& rm = world.resource<RaidModeState>();
+        const RaidTownLayout L = raidTownLayout(rm.seed);
+        int gw = 40, gh = 30;
+        words >> gw >> gh;
+        const int ix = (int)L.inX, iz = (int)L.inZ;
+        std::string out = "way in " + std::to_string(ix) + "," + std::to_string(iz) + "; town corner " + std::to_string(L.x) + "," + std::to_string(L.z) + "\n";
+        for (int z = iz - gh / 2; z < iz + gh / 2; ++z) {
+            for (int x = ix - gw / 2; x < ix + gw / 2; ++x) {
+                char c = ' ';
+                if (x >= 0 && z >= 0 && x < RAID_TOWN_WORLD && z < RAID_TOWN_WORLD) {
+                    const uint8_t g = L.ground[(size_t)z * RAID_TOWN_WORLD + x];
+                    c = g == 2 ? '#' : g == 3 ? 'o' : '.';
+                }
+                if (x == ix && z == iz) c = 'W';
+                if (x == (int)L.homeX && z == (int)L.homeZ) c = 'H';
+                out += c;
+            }
+            out += "\n";
+        }
+        return out;
+    }
     // raidmenu [timed|endless|custom|missions]: the Raid screen, on that tab (for pictures of it)
     if (verb == "raidmenu") {
         std::string tab;
@@ -464,6 +489,8 @@ std::string App::controlCommand(const std::string& line) {
         if (layoutPlanner) layoutPlanner->stop();
         openParty(pendingMap);
         openPartyMenu();
+        std::string then;
+        if (words >> then && then == "party") return "party screen: DEMO play " + std::to_string(partyUi.demo);   // freeplay <map> party: stop there, for a picture
         startMapLevel(pendingMap);
         return screen == Screen::Playing ? "freeplay on " + pendingMap.name : "freeplay did not start";
     }
