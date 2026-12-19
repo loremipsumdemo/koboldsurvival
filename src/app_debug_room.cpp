@@ -119,15 +119,24 @@ std::string fileKey(const std::string& s) {
     return out;
 }
 
-enum class DebugScene { Objects, Light, Characters, Buildings, Combat, Siege, Tests, Count };
+enum class DebugScene { Objects, Light, Characters, Buildings, Combat, Siege, Tests, Dialogue, Count };
 constexpr int DEBUG_SCENE_COUNT = (int)DebugScene::Count;
-constexpr const char* DEBUG_SCENE_KEYS[DEBUG_SCENE_COUNT] = { "objects", "light", "characters", "buildings", "combat", "siege", "tests" };
+constexpr const char* DEBUG_SCENE_KEYS[DEBUG_SCENE_COUNT] = { "objects", "light", "characters", "buildings", "combat", "siege", "tests", "dialogue" };
 constexpr const char* DEBUG_SCENE_LABELS[DEBUG_SCENE_COUNT] = { "UILABEL_DEBUG_SCENE_OBJECTS", "UILABEL_DEBUG_SCENE_LIGHT",
                                                                 "UILABEL_DEBUG_SCENE_CHARACTERS", "UILABEL_DEBUG_SCENE_BUILDINGS",
                                                                 "UILABEL_DEBUG_SCENE_COMBAT", "UILABEL_DEBUG_SCENE_SIEGE",
-                                                                "UILABEL_DEBUG_SCENE_TESTS" };
+                                                                "UILABEL_DEBUG_SCENE_TESTS", "UILABEL_DEBUG_SCENE_DIALOGUE" };
 // The scenes that run the game (Start, Pause, Reset, Speed) rather than stand still
-bool sceneIsLive(int scene) { return scene == (int)DebugScene::Combat || scene == (int)DebugScene::Siege || scene == (int)DebugScene::Tests; }
+bool sceneIsLive(int scene) {
+    return scene == (int)DebugScene::Combat || scene == (int)DebugScene::Siege || scene == (int)DebugScene::Tests || scene == (int)DebugScene::Dialogue;
+}
+// The Dialogue scene's set-ups: every event's lines (both versions) between NPC factions, the same with you as one side, every Story Mode
+// line, and the events again marked (Replay). Start plays them through the diplomat banner; Speed hurries it.
+enum class DialogueSetUp { Events, You, Story, Replay, Count };
+constexpr int DIALOGUE_SETUPS = (int)DialogueSetUp::Count;
+constexpr const char* DIALOGUE_SETUP_KEYS[DIALOGUE_SETUPS] = { "events", "you", "story", "replay" };
+constexpr const char* DIALOGUE_SETUP_LABELS[DIALOGUE_SETUPS] = { "UILABEL_DEBUG_DIALOGUE_EVENTS", "UILABEL_DEBUG_DIALOGUE_YOU",
+                                                                 "UILABEL_DEBUG_DIALOGUE_STORY", "UILABEL_DEBUG_DIALOGUE_REPLAY" };
 // The Combat scene's set-ups: your squad against an NPC faction's, against wild beasts, all three at once, and your
 // squad with bows against an NPC faction's swords
 enum class CombatSetUp { Squads, Beasts, ThreeSides, Bows, War, Count };
@@ -141,14 +150,17 @@ constexpr int MOST_SET_UPS = 6;
 int setUpCount(int scene) {
     if (scene == (int)DebugScene::Combat) return COMBAT_SETUPS;
     if (scene == (int)DebugScene::Siege) return siegeSetUpCount();
+    if (scene == (int)DebugScene::Dialogue) return DIALOGUE_SETUPS;
     return 0;
 }
 const char* setUpKey(int scene, int i) {
     if (scene == (int)DebugScene::Siege) return siegeSetUpKey(i);
+    if (scene == (int)DebugScene::Dialogue) return DIALOGUE_SETUP_KEYS[std::clamp(i, 0, DIALOGUE_SETUPS - 1)];
     return scene == (int)DebugScene::Combat ? COMBAT_SETUP_KEYS[std::clamp(i, 0, COMBAT_SETUPS - 1)] : "";
 }
 const char* setUpLabel(int scene, int i) {
     if (scene == (int)DebugScene::Siege) return siegeSetUpLabel(i);
+    if (scene == (int)DebugScene::Dialogue) return DIALOGUE_SETUP_LABELS[std::clamp(i, 0, DIALOGUE_SETUPS - 1)];
     return COMBAT_SETUP_LABELS[std::clamp(i, 0, COMBAT_SETUPS - 1)];
 }
 // War: this many units for every faction, yours and each NPC faction (a stress test; KOBOLD_WAR_UNITS sets another number)
@@ -843,6 +855,14 @@ void App::buildDebugScene(int scene, int variant) {
         buildTestScene();
         hour = tests.hour;
         break;
+    case DebugScene::Dialogue: {
+        // Nothing on the ground: every faction is given its diplomat and the banner is emptied. Every line of the set-up is checked (is its
+        // text there, does it fit the card) on the scene's first frame, when the fonts are at their playing size, and put up as a notice
+        ensureDiplomats(world);
+        diplomatChat = DiplomatChat{};
+        dialogueNoticeDue = true;
+        break;
+    }
     case DebugScene::Count:
         break;
     }
@@ -965,6 +985,10 @@ void App::startDebugRun() {
     debugRoom.running = true;
     if (debugRoom.started) return;
     debugRoom.started = true;
+    if (debugRoom.scene == (int)DebugScene::Dialogue) {
+        playDialogueSetUp();
+        return;
+    }
     sendAtNearestFoe(world, debugRoom.assist);
 }
 
@@ -1500,6 +1524,10 @@ std::string App::debugIdleReport(int samples, const std::string& path) {
 // standing units have a foe in reach but nobody to fight (a sign the fighting is not working)
 std::string App::debugRoomReport() {
     if (debugRoom.active && debugRoom.scene == (int)DebugScene::Siege) return siegeReport();
+    if (debugRoom.active && debugRoom.scene == (int)DebugScene::Dialogue) {
+        int lines = 0, cut = 0, missing = 0;
+        return dialogueCheck(lines, cut, missing);
+    }
     if (!debugRoom.active) return "not in the Debug Room";
     char line[320];
     std::snprintf(line, sizeof line, "%s%s%s: %.1f s, %s", DEBUG_SCENE_KEYS[debugRoom.scene], debugRoom.live ? " " : "",
@@ -1830,6 +1858,11 @@ void App::drawDebugRoomPanel() {
 long long debugFramesSeen() { return framesSeen; }
 
 bool debugSceneIsSiege(int scene) { return scene == (int)DebugScene::Siege; }
+
+int App::chatRoomSpeed() const {
+    if (!debugRoom.active || debugRoom.scene != (int)DebugScene::Dialogue) return -1;
+    return debugRoom.running ? std::max(1, debugRoom.speed) : 0;
+}
 
 int debugSetUpNamed(int scene, const std::string& name) {
     for (int i = 0; i < setUpCount(scene); ++i) {

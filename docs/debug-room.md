@@ -153,6 +153,16 @@ that goes on for 5 game seconds with something else (in a bed or seat, working a
 With Downed; a guard or soldier standing idle in an alarm; a citizen not hiding in one) is flagged with what it was
 doing. `sanity` on the control channel lists them.
 
+### Dialogue
+
+Every diplomat line, through the real banner. Nothing stands on the ground; every faction is given its diplomat. Set-ups:
+**Events** (each event's two versions, between NPC factions), **With you** (you call in the first version, are called in the second),
+**Story** (every Story Mode mission's lines) and **Replays** (the events marked "(Replay)"). On the scene's first frame every line of the
+set-up is checked: is its text there (a missing key shows its own name), and does it fit the card (wrapped at the card's real width,
+at the window's size and language). The counts come up as a notice. `report` lists each line that is cut off or missing. **Start** plays them
+all in order (nothing is let go from the queue here); Pause holds the banner, Speed hurries it (each line still types out first to last
+over 1.5 s of banner time). Switch the language in Settings, then Reset, to check the Chinese lines.
+
 ### Siege
 
 Eight NPC factions build bases side by side on flat ground, at peace with each other (`EveryoneAtPeace`), each with a

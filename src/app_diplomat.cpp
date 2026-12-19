@@ -185,7 +185,7 @@ void App::updateDiplomatChat() {
     updateStoryLines();
     // No chatter when nothing happens between factions (the owner took out the "It's quiet" lines): diplomats speak only of events
     cues.clear();
-    while (diplomatChat.queue.size() > CHAT_KEEP) diplomatChat.queue.pop_front();
+    while (diplomatChat.queue.size() > CHAT_KEEP && chatRoomSpeed() < 0) diplomatChat.queue.pop_front();   // the Dialogue scene keeps all
     if (!settings.diplomatDialogue) {
         diplomatChat.queue.clear();
         diplomatChat.shown.clear();
@@ -194,9 +194,20 @@ void App::updateDiplomatChat() {
     // The banner: two lines at a time. A new line comes up from below and the older one moves up and is darkened; the one before that leaves.
     // The next line comes only when the newest has been up for 4 seconds, and the banner fades out 4 seconds after the last one.
     // The banner keeps its own clock, which stops while the game is paused (so a line stays up as long, and the fade waits)
-    const bool frozen = session.paused || session.autoPaused;
-    if (diplomatChat.lastTick && !frozen) diplomatChat.clock += std::min<Uint64>(now - diplomatChat.lastTick, 100);
-    const float dt = diplomatChat.lastTick && !frozen ? std::min(0.1f, (float)(now - diplomatChat.lastTick) / 1000.0f) : 0.0f;
+    // In the Debug Room's Dialogue scene it stands still until Start, and runs at the scene's speed
+    const int roomSpeed = chatRoomSpeed();
+    if (dialogueNoticeDue && roomSpeed >= 0) {
+        dialogueNoticeDue = false;
+        int lines = 0, cut = 0, missing = 0;
+        dialogueCheck(lines, cut, missing);
+        notice = langf("UILABEL_DEBUG_DIALOGUE_CHECK", { std::to_string(lines), std::to_string(cut), std::to_string(missing) });
+        noticeSec = 8.0f;
+        noticeIsShot = false;
+    }
+    const bool frozen = session.paused || session.autoPaused || roomSpeed == 0;
+    const Uint64 pace = roomSpeed > 1 ? (Uint64)roomSpeed : 1;
+    if (diplomatChat.lastTick && !frozen) diplomatChat.clock += std::min<Uint64>(now - diplomatChat.lastTick, 100) * pace;
+    const float dt = diplomatChat.lastTick && !frozen ? std::min(0.1f, (float)(now - diplomatChat.lastTick) / 1000.0f) * (float)pace : 0.0f;
     diplomatChat.lastTick = now;
     const Uint64 chatNow = diplomatChat.clock;
     std::vector<ChatLine>& shown = diplomatChat.shown;
@@ -347,4 +358,102 @@ void App::drawDiplomatChat() {
             ty += textH;
         }
     }
+}
+
+// ---- The Debug Room's Dialogue scene ----
+namespace {
+struct DialogueLine {
+    App::DiplomatMemory m;
+    std::string callKey, responseKey;
+};
+// Every line of a set-up (0 events between NPC factions, 1 with you, 2 Story Mode, 3 the events as replays), both versions of each event
+std::vector<DialogueLine> dialogueLines(World& world, int variant) {
+    std::vector<DialogueLine> out;
+    std::vector<int> npcs;
+    for (const auto& [faction, diplomat] : world.resource<Diplomats>().byFaction) {
+        if (faction != FACTION_PLAYER) npcs.push_back(faction);
+    }
+    if (npcs.empty()) return out;
+    auto add = [&](DiplomatEvent event, int caller, int responder, const std::string& callKey, const std::string& responseKey) {
+        DialogueLine d;
+        d.m.event = event;
+        d.m.caller = caller;
+        d.m.responder = responder;
+        d.m.callerDiplomat = diplomatOf(world, caller);
+        d.m.responderDiplomat = diplomatOf(world, responder);
+        if (d.m.callerDiplomat < 0 || d.m.responderDiplomat < 0) return;
+        d.m.call = diplomatLine(callKey, factionName(responder));
+        d.m.response = diplomatLine(responseKey, factionName(caller));
+        d.callKey = callKey;
+        d.responseKey = responseKey;
+        out.push_back(std::move(d));
+    };
+    if (variant == 2) {
+        for (const StoryMission& mission : storyMissions()) {
+            for (const StoryLine& l : mission.lines) add(DiplomatEvent::Idle, l.caller, l.responder, l.callKey, l.responseKey);
+        }
+        return out;
+    }
+    static const DiplomatEvent EVENTS[] = { DiplomatEvent::Raid, DiplomatEvent::Hostile, DiplomatEvent::Allied, DiplomatEvent::Trade,
+                                            DiplomatEvent::Rescue, DiplomatEvent::Attack, DiplomatEvent::Kill, DiplomatEvent::Trespass,
+                                            DiplomatEvent::Damage, DiplomatEvent::Caged };
+    int i = 0;
+    for (const DiplomatEvent event : EVENTS) {
+        const std::string base = diplomatEventKey(event);
+        for (const char* v : { "", "_2" }) {
+            int caller = npcs[(size_t)i % npcs.size()], responder = npcs[(size_t)(i + 1) % npcs.size()];
+            if (variant == 1) {
+                // You call in the first version and are answered; in the second an NPC faction calls you
+                caller = *v ? npcs[(size_t)i % npcs.size()] : FACTION_PLAYER;
+                responder = *v ? FACTION_PLAYER : npcs[(size_t)i % npcs.size()];
+            }
+            add(event, caller, responder, base + "_CALL" + v, base + "_RESPONSE" + v);
+            ++i;
+        }
+    }
+    return out;
+}
+}
+
+void App::chatCard(float& textW, int& rows) {
+    const float s = uiScaleFor((float)winH), textH = renderer.listTextHeight("Ag");
+    const float w = std::min((float)winW - 20.0f * s, 560.0f * s), pic = 64.0f * s, rowH = pic + 10.0f * s, inset = 5.0f * s;
+    textW = w - pic - 3.0f * inset - 8.0f * s;
+    // The name, then as many rows as fit under it (drawDiplomatChat stops at the card's foot)
+    rows = textH > 0.0f ? std::max(0, (int)std::floor((rowH - 7.0f * s - textH) / textH + 0.001f)) : 0;
+}
+
+void App::playDialogueSetUp() {
+    diplomatChat = DiplomatChat{};
+    for (const DialogueLine& d : dialogueLines(world, debugRoom.variant)) queueDiplomatChat(d.m, debugRoom.variant == 3);
+}
+
+std::string App::dialogueCheck(int& lines, int& cut, int& missing) {
+    float textW = 0.0f;
+    int rows = 0;
+    chatCard(textW, rows);
+    lines = cut = missing = 0;
+    std::string problems;
+    for (const DialogueLine& d : dialogueLines(world, debugRoom.variant)) {
+        for (int k = 0; k < 2; ++k) {
+            const std::string& key = k == 0 ? d.callKey : d.responseKey;
+            const std::string plain = diplomatPlain(k == 0 ? d.m.call : d.m.response);
+            ++lines;
+            // A key with no text shows its own name (language.h)
+            if (plain.find(key) != std::string::npos) {
+                ++missing;
+                problems += "\n  missing " + key;
+                continue;
+            }
+            const int need = (int)renderer.wrapListText(plain, textW).size();
+            if (need > rows) {
+                ++cut;
+                problems += "\n  cut off " + key + " (" + std::to_string(need) + " rows, " + std::to_string(rows) + " shown): " + plain;
+            }
+        }
+    }
+    char head[200];
+    std::snprintf(head, sizeof head, "dialogue %d: %d lines, %d cut off, %d missing; card %.0f px wide, %d rows; banner %d queued, %d shown",
+                  debugRoom.variant, lines, cut, missing, textW, rows, (int)diplomatChat.queue.size(), (int)diplomatChat.shown.size());
+    return head + problems;
 }

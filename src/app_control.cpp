@@ -47,7 +47,7 @@
 // control/in.txt is one command; the game runs it and appends to out.txt a line "> <command>", the answer, and a line
 // with a single "." when the answer is complete. Commands sent while one is still waiting (run, shot) wait their turn.
 //
-//   room <scene> [set-up]   open a Debug Room scene (objects, light, characters, buildings, combat, siege, tests) and set-up
+//   room <scene> [set-up]   open a Debug Room scene (objects, light, characters, buildings, combat, siege, tests, dialogue) and set-up
 //   test [list | <name> | <area> | all]   run Tests-scene cases (app_debug_tests.cpp), answered when they have run
 //   sanity                  NPC units that went on with something else under threat, in the live scene
 //   siege [health x|damage x|boss k|round n]  the Siege's table, or its boss power, boss kind, or round (Reset rebuilds)
@@ -332,9 +332,9 @@ std::string App::controlCommand(const std::string& line) {
         std::string sceneKey, setUpKey;
         words >> sceneKey >> setUpKey;
         const int scene = debugSceneNamed(sceneKey.c_str());
-        if (scene < 0) return "no scene called '" + sceneKey + "' (objects, light, characters, buildings, combat, siege, tests)";
+        if (scene < 0) return "no scene called '" + sceneKey + "' (objects, light, characters, buildings, combat, siege, tests, dialogue)";
         const int setUp = setUpKey.empty() ? 0 : debugSetUpNamed(scene, setUpKey);
-        if (setUp < 0) return "no set-up called '" + setUpKey + "' (combat: squads, beasts, three, bows, war; siege: mixed, walls, balanced, base)";
+        if (setUp < 0) return "no set-up called '" + setUpKey + "' (combat: squads, beasts, three, bows, war; siege: mixed, walls, balanced, base; dialogue: events, you, story, replay)";
         const bool keepMenus = debugRoom.hideMenus;
         if (needRoom()) buildDebugScene(scene, setUp);
         else openDebugRoom(scene, setUp);

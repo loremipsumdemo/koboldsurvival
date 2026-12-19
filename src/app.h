@@ -979,6 +979,12 @@ struct App : AppSession {
     void lookAtDebugSpot(int spot);
     void openDebugRoom(int scene, int variant = 0);
     void buildDebugScene(int scene, int variant = 0);
+    // The Debug Room's Dialogue scene (app_diplomat.cpp): its set-up's lines played through the banner, and checked (text there, fits
+    // the card). dialogueCheck gives the report and counts; chatRoomSpeed is -1 outside that scene, 0 while it stands still, else its speed.
+    void playDialogueSetUp();
+    std::string dialogueCheck(int& lines, int& cut, int& missing);
+    int chatRoomSpeed() const;
+    void chatCard(float& textW, int& rows);   // the banner card's text width and how many rows of a line it shows
     void startDebugRun();
     std::string debugRoomReport();
     // The idle recorder (app_debug_room.cpp): fighters that stood over a second, neither moving nor striking, while a foe
@@ -1238,6 +1244,7 @@ struct App : AppSession {
     std::string notice;
     float noticeSec = 0.0f;
     float chatBottom = 0.0f;
+    bool dialogueNoticeDue = false;   // the Debug Room's Dialogue scene: its check is put up as a notice on its first frame
     float demoTagBottom = 0.0f;   // the bottom of the DEMO play tag as last drawn (0: not shown), so the chatter goes under it   // the bottom of the diplomat chatter cards drawn this frame (0: none), so a notice goes under them
     // Screen shake (a Bomb going off near the camera): how hard (0 to 1) and until when (SDL_GetTicks); fades over SHAKE_MS
     static constexpr float SHAKE_REACH = 30.0f;
