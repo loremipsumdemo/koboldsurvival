@@ -1397,6 +1397,7 @@ struct App : AppSession {
     static constexpr float SIM_STEP_SECONDS = 1.0f / 60.0f;
     static constexpr int SIM_MOST_STEPS_PER_FRAME = 5;
     static constexpr int STATS_ONLY_FRAME_MS = 100;   // stats only: the simulation's share of each frame (ten frames a second drawn)
+    static constexpr int SIM_FAST_FRAME_MS = 18;      // above x1: the simulation's most of each frame; with drawing (8-12 ms in War) 30+ frames a second
     Uint64 fpsSince = 0;
     int fpsFrames = 0;
     std::string fpsText = "-- FPS";

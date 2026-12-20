@@ -284,10 +284,19 @@ void App::stepSimulation() {
     int steps = 0;
     const bool statsOnly = statsOnlyNow();
     const int mostSteps = statsOnly ? 1 << 30 : SIM_MOST_STEPS_PER_FRAME * speed;
-    const Uint64 frameEnd = SDL_GetTicksNS() + (Uint64)STATS_ONLY_FRAME_MS * 1000000ull;
+    const Uint64 frameStart = SDL_GetTicksNS();
+    const Uint64 frameEnd = frameStart + (Uint64)STATS_ONLY_FRAME_MS * 1000000ull;
+    // Faster than real time, the simulation gets SIM_FAST_FRAME_MS of each frame and no more: a big battle at x8 then runs as fast as
+    // the computer can while the game still draws at 30 frames a second or better, instead of dropping to a few (the War test).
+    const Uint64 fastEnd = frameStart + (Uint64)SIM_FAST_FRAME_MS * 1000000ull;
+    bool overBudget = false;
     if (statsOnly) simLeft = 1e9f;   // stats only: as fast as the computer goes, for STATS_ONLY_FRAME_MS a frame
     while (simLeft >= SIM_STEP_SECONDS && steps < mostSteps) {
         if (statsOnly && (steps & 15) == 0 && steps > 0 && SDL_GetTicksNS() >= frameEnd) break;
+        if (!statsOnly && speed > 1 && steps > 0 && SDL_GetTicksNS() >= fastEnd) {
+            overBudget = true;
+            break;
+        }
         updateTalkOrders();
         if (session.paused) break;
         {
@@ -310,7 +319,7 @@ void App::stepSimulation() {
             }
         }
     }
-    if (steps == mostSteps || statsOnly) simLeft = std::min(simLeft, SIM_STEP_SECONDS);
+    if (steps == mostSteps || statsOnly || overBudget) simLeft = std::min(simLeft, SIM_STEP_SECONDS);
     dt = frameDt;
 }
 

@@ -45,6 +45,8 @@ function Test-KoboldWar {
     $report = Send-Kobold "run $Seconds" -TimeoutSeconds ([Math]::Max(300, $Seconds))
     $report
     Send-Kobold "idle $Samples"
+    # Frame rate is part of the test: the AI must keep the game smooth with every faction fighting
+    Send-Kobold "history 30"
 }
 
 # The Tests scene's cases (docs/test-plan.md): `Test-Kobold felling` runs an area, `Test-Kobold felling.chop` one case, `Test-Kobold`

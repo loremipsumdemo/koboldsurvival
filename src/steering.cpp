@@ -104,6 +104,7 @@ namespace {
 constexpr float unitWidth = 2.0f * 0.5f + UNIT_CLEARANCE;
 constexpr float CHASE_CHECK_SECONDS = 0.4f;
 constexpr float CHASE_PLAN_SECONDS = 1.0f;
+constexpr float CHASE_FAIL_MOST_SECONDS = 8.0f;   // the longest wait after plans that could not reach the goal
 constexpr float CHASE_REPLAN_DRIFT = 2.0f;
 constexpr float CHASE_WAYPOINT_REACH = 0.3f;
 constexpr int CHASE_PLANS_PER_STEP = 4;
@@ -157,6 +158,7 @@ struct SteerFrame {
     // Each unit's faction: units of one faction walk past each other instead of going round
     std::vector<int> faction;
     std::vector<char> fighting;
+    std::vector<char> striking;   // fighting a target within its reach: it holds its ground (alliesPassing)
     std::unordered_map<long long, ObjectId> doors;   // locked doors, by tile
     const SteerTiles* tiles = nullptr;               // the finished walls and floors, kept from step to step
     bool underAttack(ObjectId e) const { return std::binary_search(attacked.begin(), attacked.end(), e); }
@@ -184,6 +186,16 @@ Vec2 chaseStep(World& w, const Terrain& t, SteerFrame& s, ObjectId e, const Tran
         r->next = 0;
         r->goal = goal;
         notePathResult(w, t, e, from, goal, r->waypoints);
+        // Could not get there: it walks to the nearest point the plan found, and does not plan again at once. Each failure in a
+        // row doubles the wait (up to CHASE_FAIL_MOST_SECONDS); one that gets there starts it over.
+        const Vec2 end = r->waypoints.empty() ? from : r->waypoints.back();
+        const Vec2 want = t.snap(goal);
+        if (std::hypot(end.x - want.x, end.z - want.z) > PATH_FAIL_GAP) {
+            r->fails = std::min(r->fails + 1, 8);
+            r->planIn = std::min(CHASE_PLAN_SECONDS * (float)(1 << r->fails), CHASE_FAIL_MOST_SECONDS);
+        } else {
+            r->fails = 0;
+        }
     }
     while (r->next < r->waypoints.size()) {
         const Vec2 wp = r->waypoints[r->next];
@@ -536,8 +548,12 @@ void workOutSlot(World& w, const Terrain& t, SteerFrame& s, size_t i, int outsid
 }
 
 bool alliesPassing(const SteerFrame& s, size_t i, size_t j) {
-    // Not while fighting: a crowd round a foe keeps its spacing
-    return s.faction[i] >= 0 && s.faction[i] == s.faction[j] && (s.going[i] || s.going[j]) && !s.fighting[i] && !s.fighting[j];
+    if (s.faction[i] < 0 || s.faction[i] != s.faction[j] || !(s.going[i] || s.going[j])) return false;
+    if (!s.fighting[i] && !s.fighting[j]) return true;
+    // In a fight, as in most real-time strategy games: one striking its foe holds its ground, but any other of the faction
+    // squeezes past, or is squeezed past. A crowd's back row then gets out of its own side to a foe with room, rather than
+    // standing boxed in behind the front (the War test's idle cases).
+    return !s.striking[i] && !s.striking[j];
 }
 
 // Units are circles. A unit doesn't walk into one it touches, it slides around it, so walking never presses units into
@@ -560,7 +576,21 @@ void steerVelocity(World& w, const Terrain& t, SteerFrame& s, size_t i, std::vec
         if (s.calmLead[i] != NO_OBJECT && s.calmLead[i] == s.calmLead[j]) continue;
         if (s.level[i] != s.level[j]) continue;
         // One of the faction walking past another: neither is in the other's way
-        if (alliesPassing(s, i, j)) continue;
+        if (alliesPassing(s, i, j)) {
+            // Passing through, they still ease apart once nearly on top of each other: two left stacked on one spot never
+            // parted (the War test)
+            const float px = tr->x - s.pos[j].first, pz = tr->z - s.pos[j].second;
+            const float half = 0.5f * (s.radius[i] + s.radius[j]);
+            const float pd2 = px * px + pz * pz;
+            if (pd2 < half * half) {
+                const float pd = std::sqrt(pd2);
+                const float a = (float)e * 2.3999632f;
+                const float ux = pd > 1e-4f ? px / pd : std::cos(a), uz = pd > 1e-4f ? pz / pd : std::sin(a);
+                pushX += ux * (half - pd) * SEPARATE_RATE;
+                pushZ += uz * (half - pd) * SEPARATE_RATE;
+            }
+            continue;
+        }
         const std::pair<float, float>& o = s.pos[j];
         float nx = tr->x - o.first, nz = tr->z - o.second;
         const float touching = s.radius[i] + s.radius[j];
@@ -869,10 +899,13 @@ void steeringSystem(World& w, Terrain& t, float dt, bool running) {
     s.level.assign(units.size(), 0);
     s.faction.assign(units.size(), -1);
     s.fighting.assign(units.size(), 0);
+    s.striking.assign(units.size(), 0);
     for (size_t i = 0; i < units.size(); ++i) {
         s.faction[i] = factionOf(w, units[i]);
         const Combat* c = w.get<Combat>(units[i]);
         s.fighting[i] = (c && c->target != NO_OBJECT) || w.has<AttackOrder>(units[i]) || w.has<AttackSlot>(units[i]);
+        s.striking[i] = c && c->target != NO_OBJECT && w.has<Transform>(c->target) &&
+                        flatGap(w, units[i], c->target) <= reachOf(w, units[i]) + STRIKING_SLACK;
     }
     for (size_t i = 0; i < units.size(); ++i) {
         if (const Upstairs* up = w.get<Upstairs>(units[i])) s.level[i] = 1 + (std::int64_t)up->level;

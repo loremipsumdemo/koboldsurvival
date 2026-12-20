@@ -986,6 +986,12 @@ IdleCase describeIdle(World& w, const Terrain& t, ObjectId e, const std::vector<
                       place->closing ? "closing" : "holding");
         k.detail += d;
     }
+    if (const Combat* cb = w.get<Combat>(e)) {
+        std::snprintf(d, sizeof d, "; pinned %.1f s (best %.1f), shunning %s for %.1f s", cb->closeStuck,
+                      cb->closeBest > 1e8f ? -1.0f : cb->closeBest, cb->shunned != NO_OBJECT ? nameOf(w, cb->shunned).c_str() : "nobody",
+                      std::max(0.0f, cb->shunLeft));
+        k.detail += d;
+    }
     if (order) {
         std::snprintf(d, sizeof d, "; attack order at %s %.1f off", nameOf(w, order->target).c_str(), flatGap(w, e, order->target));
         k.detail += d;

@@ -172,6 +172,7 @@ struct ChaseRoute {
     float checkIn = 0.0f;
     float planIn = 0.0f;
     bool blocked = false;
+    int fails = 0;   // plans in a row that could not reach the goal: each waits twice as long before the next (steering.cpp)
 };
 
 // A boss sent at a faction's Altar (siege.cpp): it marches straight at it, smashing walls in its way, fights only those that
@@ -283,6 +284,13 @@ struct Combat {
     float battleLookIn = 0.0f; // in a battle with nobody to fight: seconds until it looks further for the next foe (not saved)
     ObjectId downedBy = NO_OBJECT;   // who struck the blow that downed it, until it is knocked out (not saved)
     int dealt = 0;             // hit points of damage it has dealt (not saved)
+    // Out of reach of its target: the nearest it has come, and for how long no nearer. Too long (pinned in a crowd), it turns
+    // to another foe and leaves that one alone for a while (combat.h CLOSE_STALL_SECONDS; not saved)
+    ObjectId closeTarget = NO_OBJECT;
+    float closeBest = 1e9f;
+    float closeStuck = 0.0f;
+    ObjectId shunned = NO_OBJECT;
+    float shunLeft = 0.0f;
 };
 
 // A melee fighter's place around its target, while it is near enough to want one

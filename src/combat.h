@@ -51,6 +51,15 @@ constexpr float CHASE_RESUME_SHARE = 0.95f;   // melee: stops at the share above
 // At most this many melee fighters can attack one target. The rest wait in a loose ring outside, and look for another foe.
 constexpr int ATTACK_SLOTS = 5;
 constexpr float ATTACK_SLOT_RADIUS = 1.2f;
+// A fighter that cannot strike its target and comes no nearer to it (by CLOSE_PROGRESS) in CLOSE_STALL_SECONDS is pinned: it
+// turns to the nearest other foe it can see and leaves the old one alone for CLOSE_SHUN_SECONDS
+constexpr float STRIKING_SLACK = 0.1f;         // this past its reach still counts as striking: it holds its ground (steering.cpp)
+constexpr float CLOSE_PROGRESS = 0.25f;
+constexpr float CLOSE_STALL_SECONDS = 3.0f;
+constexpr float CLOSE_SHUN_SECONDS = 8.0f;
+constexpr size_t CLOSE_FOES_TRIED = 8;         // the best foes asked whether it can see them
+constexpr float CLOSE_BODY_SLACK = 3.0f;       // centre distance less this is never more than the gap to a foe, the biggest beast too
+constexpr float CLOSE_CROWD_WEIGHT = 1.5f;     // tiles further it will go for a foe with one fewer standing round it
 // A melee fighter that comes no nearer to its slot's spot (by SLOT_PROGRESS) in SLOT_STALL_SECONDS finds its target blocked
 // (others stand between): it leaves every slot round that target for SLOT_BLOCKED_SECONDS, waits its turn, and so turns to a
 // foe with room

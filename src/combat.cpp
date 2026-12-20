@@ -402,7 +402,14 @@ void assignAttackSlots(World& w, const Terrain& t, const std::vector<ObjectId>& 
         from = to;
     }
 
-    // Someone waiting turns to a foe that has room, unless it was told who to attack
+    // Someone waiting turns to a foe that has room, unless it was told who to attack. Only those in the grid cells round it are
+    // looked at (a cell is the widest range plus room for a big beast's body, measured edge to edge), in everyone's order, so the
+    // foe picked is the one a look over everyone picks: in a 1,024-fighter battle, hundreds waiting each looked over everyone.
+    constexpr float LOOK_CELL = std::max(ATTACK_REACH, AGGRO_RANGE) + 4.0f;
+    auto cellKey = [](int x, int z) { return ((long long)x << 32) ^ (long long)(std::uint32_t)z; };
+    std::unordered_map<long long, std::vector<std::uint32_t>> lookGrid;
+    bool lookGridBuilt = false;
+    std::vector<std::uint32_t> near;
     for (ObjectId e : waiting) {
         if (w.has<AttackOrder>(e)) continue;
         AttackSlot* held = w.get<AttackSlot>(e);
@@ -412,7 +419,27 @@ void assignAttackSlots(World& w, const Terrain& t, const std::vector<ObjectId>& 
         const float range = w.has<Commandable>(e) ? ATTACK_REACH : AGGRO_RANGE;
         ObjectId best = NO_OBJECT;
         float bestGap = 0.0f;
-        for (ObjectId o : everyone) {
+        if (!lookGridBuilt) {
+            lookGridBuilt = true;
+            for (std::uint32_t i = 0; i < (std::uint32_t)everyone.size(); ++i) {
+                if (const Transform* ot = w.get<Transform>(everyone[i])) {
+                    lookGrid[cellKey((int)std::floor(ot->x / LOOK_CELL), (int)std::floor(ot->z / LOOK_CELL))].push_back(i);
+                }
+            }
+        }
+        near.clear();
+        if (const Transform* et = w.get<Transform>(e)) {
+            const int cx = (int)std::floor(et->x / LOOK_CELL), cz = (int)std::floor(et->z / LOOK_CELL);
+            for (int dz = -1; dz <= 1; ++dz) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const auto it = lookGrid.find(cellKey(cx + dx, cz + dz));
+                    if (it != lookGrid.end()) near.insert(near.end(), it->second.begin(), it->second.end());
+                }
+            }
+        }
+        std::sort(near.begin(), near.end());
+        for (const std::uint32_t ni : near) {
+            const ObjectId o = everyone[ni];
             if (o == e || o == held->target || !standing(o) || !targetable(w, o)) continue;
             const float gap = flatGap(w, e, o);
             if (gap > range || !unitsHostile(w, e, o) || !canStrike(w, e, o) || (best != NO_OBJECT && gap >= bestGap)) continue;
@@ -655,12 +682,20 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
     std::vector<signed char> standingAt;   // -1 not asked yet, else 0 or 1
     std::vector<std::uint32_t> nearby;
     bool gridBuilt = false;
+    // Scans over everyone, for each fighter, run on timers that all start when a battle does: each fighter's is lengthened by its
+    // own share of up to half the period, so a few fighters scan in each step instead of hundreds in one (the War test's dip)
+    auto staggerOf = [](ObjectId h, float period) { return period * 0.5f * (float)((unsigned)h % 32u) / 32.0f; };
+    // How many stand on each tile, made the first time a pinned fighter looks for a foe with room this step
+    auto crowdCell = [](int x, int z) { return ((long long)x << 32) ^ (long long)(std::uint32_t)z; };
+    std::unordered_map<long long, int> crowdAt;
+    bool crowdBuilt = false;
     for (ObjectId h : everyone) {
         if (w.has<Commandable>(h) || !standing(h) || !w.has<Combat>(h)) continue;
         Combat& hc = *w.get<Combat>(h);
         if (hc.target != NO_OBJECT || hc.slowedLeft > 0.0f) hc.battleLeft = BATTLE_MEMORY_SECONDS;
         else hc.battleLeft = std::max(0.0f, hc.battleLeft - dt);
         const float leash = hc.battleLeft > 0.0f ? BATTLE_SIGHT_RANGE : LEASH_RANGE;
+        if (hc.shunLeft > 0.0f) hc.shunLeft -= dt;
         if (w.has<Fleeing>(h)) {
             hc.target = NO_OBJECT;
             continue;
@@ -680,6 +715,66 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
         if (hc.target != NO_OBJECT) {
             const float gap = combatGap(w, h, hc.target, hRanged);
             if (targetable(w, hc.target) && gap <= leash && unitsHostile(w, h, hc.target) && canStrike(w, h, hc.target)) {
+                // Pinned out of reach (in a crowd, others between): after a while, the nearest other foe it can see instead
+                const Transform* th0 = w.get<Transform>(h);
+                if (gap > reachOf(w, h) && !besieger && th0) {
+                    // Counted whatever its target: in a crowd it swaps between foes it cannot reach, and a count kept per target
+                    // never got there. Not while it walks round to a foe with room (shunLeft).
+                    if (hc.shunLeft > 0.0f) {
+                        hc.closeStuck = 0.0f;
+                    } else if ((hc.closeStuck += dt) >= CLOSE_STALL_SECONDS + staggerOf(h, CLOSE_STALL_SECONDS)) {
+                        hc.closeStuck = 0.0f;
+                        hc.closeBest = 1e9f;
+                        // In a crowd's back row every foe near it is surrounded too, so the nearest is no better: it turns to the
+                        // foe with the most open ground round it, weighed against how far off it is, and walks round to it
+                        if (!crowdBuilt) {
+                            crowdBuilt = true;
+                            for (ObjectId o : everyone) {
+                                if (!standing(o)) continue;
+                                if (const Transform* to = w.get<Transform>(o)) ++crowdAt[crowdCell((int)std::floor(to->x), (int)std::floor(to->z))];
+                            }
+                        }
+                        const int hf = factionOf(w, h);
+                        // The best CLOSE_FOES_TRIED so far, best first: a foe further off than the worst of them can't beat it
+                        // (its crowd only adds), so most are passed over on distance alone
+                        std::vector<std::pair<float, ObjectId>> foes;
+                        for (ObjectId p : everyone) {
+                            if (p == h || p == hc.target || factionOf(w, p) == hf) continue;
+                            const Transform* tq = w.get<Transform>(p);
+                            if (!tq) continue;
+                            const float roughGap = std::hypot(tq->x - th0->x, tq->z - th0->z) - CLOSE_BODY_SLACK;
+                            if (roughGap > leash || (foes.size() >= CLOSE_FOES_TRIED && roughGap >= foes.back().first)) continue;
+                            if (!standing(p)) continue;
+                            const float pg = combatGap(w, h, p, hRanged);
+                            if (pg > leash) continue;
+                            if (!targetable(w, p) || !unitsHostile(w, h, p) || !canStrike(w, h, p)) continue;
+                            const Transform* tp = w.get<Transform>(p);
+                            const int cx = (int)std::floor(tp->x), cz = (int)std::floor(tp->z);
+                            int crowd = -1;   // not counting the foe itself
+                            for (int dz = -1; dz <= 1; ++dz) {
+                                for (int dx = -1; dx <= 1; ++dx) {
+                                    const auto it = crowdAt.find(crowdCell(cx + dx, cz + dz));
+                                    if (it != crowdAt.end()) crowd += it->second;
+                                }
+                            }
+                            const std::pair<float, ObjectId> scored{ pg + CLOSE_CROWD_WEIGHT * (float)crowd, p };
+                            foes.insert(std::upper_bound(foes.begin(), foes.end(), scored), scored);
+                            if (foes.size() > CLOSE_FOES_TRIED) foes.pop_back();
+                        }
+                        ObjectId best = NO_OBJECT;
+                        for (size_t k = 0; k < foes.size() && k < CLOSE_FOES_TRIED && best == NO_OBJECT; ++k) {
+                            if (canSee(w, t, h, foes[k].second)) best = foes[k].second;
+                        }
+                        if (best != NO_OBJECT) {
+                            hc.shunned = hc.target;
+                            hc.shunLeft = CLOSE_SHUN_SECONDS;
+                            hc.target = best;
+                            continue;
+                        }
+                    }
+                } else {
+                    hc.closeStuck = 0.0f;
+                }
                 if (gap <= reachOf(w, h) + SWITCH_TARGET_MARGIN) continue;
                 kept = hc.target;
                 keptGap = gap;
@@ -733,10 +828,11 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
             }
             const ObjectId p = everyone[pi];
             if (standingAt[pi] < 0) standingAt[pi] = standing(p) ? 1 : 0;
-            if (p == h || !standingAt[pi] || !unitsHostile(w, h, p) || !canStrike(w, h, p)) continue;
+            if (p == h || !standingAt[pi] || (p == hc.shunned && hc.shunLeft > 0.0f) || !unitsHostile(w, h, p) || !canStrike(w, h, p)) continue;
             const float gap = combatGap(w, h, p, hRanged);
             if (gap > noticeRangeOf(w, p) || (besieger && gap > besiegeReach)) continue;
-            if (kept != NO_OBJECT && (p == kept || gap >= keptGap - SWITCH_TARGET_MARGIN)) continue;
+            // Walking round the crowd to a foe with room (shunLeft), only one it can strike now turns it back
+            if (kept != NO_OBJECT && (p == kept || gap >= keptGap - SWITCH_TARGET_MARGIN || (hc.shunLeft > 0.0f && gap > reachOf(w, h)))) continue;
             const bool inReach = kept != NO_OBJECT && gap <= reachOf(w, h) + NEARLY_IN_REACH;
             if ((inReach || rng.unit() < dt * (1.0f - noticeFailChance(w, p))) && canSee(w, t, h, p)) {
                 hc.target = p;
@@ -747,7 +843,7 @@ void combatSystem(World& w, const Terrain& t, Rng& rng, float dt) {
         }
         // In a battle with nobody near enough to notice: the nearest foe it can see further off, once a second
         if (hc.target == NO_OBJECT && !besieger && hc.battleLeft > 0.0f && (hc.battleLookIn -= dt) <= 0.0f) {
-            hc.battleLookIn = BATTLE_LOOK_SECONDS;
+            hc.battleLookIn = BATTLE_LOOK_SECONDS + staggerOf(h, BATTLE_LOOK_SECONDS);
             ObjectId best = NO_OBJECT;
             float bestGap = 0.0f;
             for (ObjectId p : everyone) {
