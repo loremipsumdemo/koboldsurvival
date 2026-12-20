@@ -906,6 +906,10 @@ void App::buildTestScene() {
                 ru.strategy = together;
                 world.add(u, ru);
                 if (Inventory* inv = world.get<Inventory>(u)) {
+                    // Exactly a Raid Mode bomber's load: any bombs its starting kit gave it go first, or the count used is off
+                    for (ItemStack& slot : inv->slots) {
+                        if (slot.count > 0 && isBombItem(slot.item)) slot = ItemStack{};
+                    }
                     for (int b : bombItems()) addToInventory(*inv, b, b == bombItem() ? RAID_MODE_BOMBS : RAID_MODE_BIG_BOMBS);
                 }
             }
@@ -1452,14 +1456,25 @@ int App::testCheck() {
     case FellClaimSweep: {
         const Claim* c = claimOf(world, f);
         if (!c) return -1;
-        int marked = 0, kept = 0;
+        // As felling.cpp counts them: a tree the faction planted itself stands for its wood, and only the ground floor is looked at
+        int marked = 0, kept = 0, planted = 0;
+        std::string keptKinds;
         for (ObjectId e : world.view<Prop, Transform>()) {
             const PropInfo& info = propInfo(world.get<Prop>(e)->kind);
             const Transform* tr = world.get<Transform>(e);
-            if ((!info.fellable && !info.stump) || std::hypot(tr->x - c->x, tr->z - c->z) > c->radius) continue;
-            (world.has<FellMark>(e) ? marked : kept) += 1;
+            if ((!info.fellable && !info.stump) || std::hypot(tr->x - c->x, tr->z - c->z) > c->radius || storeyOf(world, e) != 0) continue;
+            if (const Owner* o = world.get<Owner>(e); o && o->faction == f && info.fellable) {
+                ++planted;
+                continue;
+            }
+            if (world.has<FellMark>(e)) ++marked;
+            else {
+                ++kept;
+                keptKinds += std::string(keptKinds.empty() ? "" : ",") + info.key;
+            }
         }
-        std::snprintf(line, sizeof line, "%d marked, %d kept, claim radius %.0f", marked, kept, c->radius);
+        std::snprintf(line, sizeof line, "%d marked, %d kept (%s), %d planted by it, claim radius %.0f", marked, kept, keptKinds.c_str(), planted,
+                      c->radius);
         s.note = line;
         return kept == 1 && marked >= 15 ? 1 : 0;
     }
@@ -2127,13 +2142,23 @@ int App::testCheck() {
                 for (int k = 0; k < 3; ++k) used[k] = (int)s.at[key + "_" + std::to_string(k)];
             }
             const Health* h = world.get<Health>(s.ids[(size_t)m]);
+            // Its health each second it changed, to tell bombs from other blows (a raider smashing it by hand)
+            if (h) {
+                const std::string hk = "hp" + std::to_string(m);
+                if (!s.at.count(hk) || (int)s.at[hk] != (int)h->value) {
+                    s.at[hk] = (double)(int)h->value;
+                    s.trail[(size_t)m] += " " + std::to_string((int)t) + "s:" + std::to_string((int)h->value) + "/" + std::to_string((int)h->max);
+                }
+            }
             const std::string state = standing ? " (stands at " + std::to_string(h ? (int)h->value : 0) + ")" : " at " + std::to_string((int)at(key)) + " s";
             got += std::string(" ") + TIER_MATERIAL_NAMES[m] + " " + std::to_string(used[0]) + "/" + std::to_string(used[1]) + "/" +
                    std::to_string(used[2]) + state;
             all = all && !standing;
             for (int k = 0; k < 3; ++k) wrong = wrong || used[k] > WANT[m][k] || (!standing && used[k] != WANT[m][k]);
         }
-        s.note = got + "; want wood 4/0/0, stone 0/4/0, iron 0/0/4, crystal 0/0/4; raid: " + world.resource<RaidState>().last;
+        s.note = got + "; want wood 4/0/0, stone 0/4/0, iron 0/0/4, crystal 0/0/4; door health:";
+        for (int m = 0; m < 4; ++m) s.note += std::string(" ") + TIER_MATERIAL_NAMES[m] + "[" + s.trail[(size_t)m] + " ]";
+        s.note += "; raid: " + world.resource<RaidState>().last;
         if (wrong) return -1;
         return all ? 1 : 0;
     }

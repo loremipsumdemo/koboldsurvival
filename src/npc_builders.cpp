@@ -900,6 +900,7 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
         // An NPC faction keeps its Perimeter to the ring its claim has now (nothing is remembered of how it was laid: the ring is
         // worked out again each look, so a claim that has grown gets its new ring), with a Gate, and clears what is in the way
         int laid = 0, missing = 0;
+        bool ringUnbuilt = false;   // a piece of the ring only laid, not built yet: not secure
         if (npc) {
             // It starts once it has a foundation of its own down, and is not laid faster than it can be built
             bool housed = built > 0;
@@ -961,6 +962,7 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
                     if (pc.pending) unbuilt = true;
                 }
             }
+            ringUnbuilt = unbuilt;
             // Short of wood with stone in its stores: what it lays now is stone, and so are its pieces laid that nothing has been brought
             // to yet and nobody is bringing anything to, so the ring is finished with what it has (and a stone wall holds longer)
             if (material == BuildMaterial::Wood && (missing > 0 || unbuilt)) {
@@ -1119,7 +1121,7 @@ void perimeterHour(World& w, Terrain& t, const std::vector<Claim>& claims, doubl
         }
 
         // Said when it changes (and once, the first time), not every look
-        const int state = !escaped && missing == 0 ? 1 : 2;
+        const int state = !escaped && missing == 0 && !ringUnbuilt ? 1 : 2;
         int& before = days.said[c.owner];
         const std::string name = factionName(c.owner);
         if (laid > 0) {

@@ -534,6 +534,8 @@ void App::updateHover() {
         mouseX = control.pointerX;
         mouseY = control.pointerY;
     }
+    // The text overflow check judges the layouts, not where the mouse happens to rest: no pointer, so no hover tooltip over a list
+    if (textCheck.running && control.pointerX < 0.0f) mouseX = mouseY = -10000.0f;
     renderer.setMouse(mouseX, mouseY);
     mouseOnPanels.reset();
     unitsUnderMouse.clear();

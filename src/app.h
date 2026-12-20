@@ -1193,6 +1193,7 @@ struct App : AppSession {
             std::vector<Vec2> spots;
             std::map<std::string, double> at;   // when each step was first seen (live seconds)
             std::set<ObjectId> worked, keepersWorked;
+            std::array<std::string, 4> trail;   // raid.materials: each door's health as it changed
             std::vector<int> perHour;
             int builtAtHour = 0, hour = -1;
             double nextLook = 0.0;
