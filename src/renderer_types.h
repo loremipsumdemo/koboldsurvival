@@ -171,9 +171,9 @@ struct GameLogLayout {
     Rect tabDiplomats;
     Rect tabSpeed;
     // The Speed tab: Pause, then x1, x2, x4 and x8; the line under them says how the game runs
-    static constexpr int SPEED_CHOICES = 4;
-    static constexpr int SPEED_MOST = 4;
-    static constexpr int SPEEDS[SPEED_CHOICES] = { 0, 1, 2, 4 };   // 0: Pause. x4 is the most (x8 cost too much frame rate on a big map)
+    static constexpr int SPEED_CHOICES = 5;
+    static constexpr int SPEED_MOST = 8;
+    static constexpr int SPEEDS[SPEED_CHOICES] = { 0, 1, 2, 4, 8 };   // 0: Pause. x8 may cost frame rate on a big map; x4 is the usual
     Rect speedBtns[SPEED_CHOICES];
     float speedTextY = 0.0f;
     Rect filterBtn;

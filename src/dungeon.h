@@ -197,7 +197,7 @@ struct DungeonPlan {
 // A dungeon of this kind for this mission (1 and up) from this seed, with its torches, doors, mushrooms and loot. progress (if
 // given) is told how far it has got, 0 to 1. Every dungeon it makes can be won: its keys are laid so the way to the treasure always
 // opens (dungeonProblems checks it), never by making dungeons until one works.
-// scale: how big, DUNGEON_SCALES of them (0 small, about a minute to the treasure; 1 middling, two and a half; 2 large, five): the
+// scale: how big, DUNGEON_SCALES of them (0 small, about two minutes to the treasure; 1 middling, two and a half; 2 large, five): the
 // rooms fill only the first DUNGEON_SCALE_CELLS[scale] cells across and down of the 16 by 16 grid, the rest stays rock
 inline constexpr int DUNGEON_SCALES = 3;
 inline constexpr int DUNGEON_SCALE_CELLS[DUNGEON_SCALES] = { 6, 10, 16 };

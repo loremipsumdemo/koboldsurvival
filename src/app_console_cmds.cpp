@@ -54,6 +54,7 @@ const ConsoleCmd COMMANDS[] = {
     { "objects", "equip", "equip <who> <item number|tag> [head|torso|main|off|legs|feet|acc1|acc2]", "worn or held; what it pushes off goes to the pack" },
     { "objects", "unequip", "unequip <who> <slot|all> [delete]", "gear back to the pack, or deleted" },
     { "objects", "tp", "tp <who> <x z|here>", "moved there at once (units, beasts, props and piles alike)" },
+    { "objects", "pick", "pick <who> <lock>", "they try to pick that lock: one try a lock; a failed one is shut to picking until a key opens it or it is broken" },
     { "objects", "kill", "kill <who>", "downed and dead, leaving a corpse, as a fight does" },
     { "objects", "down", "down <who>", "knocked out" },
     { "objects", "heal", "heal <who>", "full health, fed and rested; the knocked out get up" },
@@ -174,7 +175,7 @@ std::string consoleHelp(const std::string& topic) {
 }
 
 bool isWorldVerb(const std::string& v) {
-    static const char* const VERBS[] = { "ids", "what", "showids", "inv", "give", "take", "equip", "unequip", "tp", "kill", "down", "heal", "remove", "select",
+    static const char* const VERBS[] = { "ids", "what", "showids", "inv", "give", "take", "equip", "unequip", "tp", "pick", "kill", "down", "heal", "remove", "select",
                                          "needs", "god", "finish", "war", "peace", "ally", "rep", "time" };
     for (const char* x : VERBS) {
         if (v == x) return true;
@@ -245,6 +246,7 @@ std::string App::describeThing(ObjectId e, bool full) {
             for (const ItemStack& sl : st->slots) used += sl.count > 0;
             out += "; store " + std::to_string(storedCount(*st)) + " items in " + std::to_string(used) + "/" + std::to_string(st->slots.size()) + " slots";
         }
+        if (const Lock* lk = world.get<Lock>(e)) out += lk->locked ? (lk->pickFailed ? "; locked, lockpick failed" : "; locked") : "; unlocked";
         if (const Output* o = world.get<Output>(e)) {
             int n = 0;
             for (const ItemStack& sl : o->slots) n += std::max(0, sl.count);
@@ -560,6 +562,22 @@ std::string App::worldCommand(const std::string& line, bool& changed) {
             }
             changed = done > 0;
             return out;
+        }
+        if (verb == "pick") {
+            // pick <who> <lock>: they go and try to pick that lock (one try a lock), as the right-click's Pick Lock
+            if (rest.size() < 2) return use("pick");
+            const std::vector<ObjectId> locks = objectsNamed(arg(1));
+            if (locks.empty() || !world.has<Lock>(locks.front())) return "no lock: " + arg(1);
+            std::vector<ObjectId> units;
+            for (ObjectId e : them) {
+                if (world.has<Entity>(e)) units.push_back(e);
+            }
+            if (units.empty()) return "no unit: " + who;
+            const Lock* l = world.get<Lock>(locks.front());
+            if (l->pickFailed) return "lockpick failed already: open it with a key or break it";
+            issuePropOrder(world, terrain, units, locks.front(), PropAction::Unlock);
+            changed = true;
+            return "sent to pick it";
         }
         if (verb == "kill" || verb == "down") {
             for (ObjectId e : them) {
