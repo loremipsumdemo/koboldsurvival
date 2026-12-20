@@ -114,6 +114,23 @@ void LoadingScreen::fadeOut() {
     if (shown_) fade(1.0f, true);
 }
 
+SlowJob::SlowJob(SDL_Window* window, Renderer& renderer, std::string what)
+    : window_(window), renderer_(renderer), screen_(window, renderer), what_(std::move(what)), startNs_(SDL_GetTicksNS()) {}
+
+SlowJob::~SlowJob() {
+    if (shown_) screen_.fadeOut();
+}
+
+void SlowJob::step(float progress) {
+    constexpr Uint64 AFTER_NS = 1'000'000'000, EVERY_NS = 33'000'000;
+    const Uint64 now = SDL_GetTicksNS();
+    if (now - startNs_ < AFTER_NS || (shown_ && now - drawnNs_ < EVERY_NS)) return;
+    if (!shown_) renderer_.pickLoadingArt();
+    shown_ = true;
+    screen_.show(std::clamp(progress, 0.0f, 1.0f), what_);
+    drawnNs_ = SDL_GetTicksNS();
+}
+
 long long nowMs() {
     return (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();

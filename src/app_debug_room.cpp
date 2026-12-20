@@ -431,6 +431,8 @@ void App::openDebugRoom(int scene, int variant) {
 
 void App::buildDebugScene(int scene, int variant) {
     scene = std::clamp(scene, 0, DEBUG_SCENE_COUNT - 1);
+    // A big scene (the Buildings scene's 64 catalog buildings) takes seconds to set out: past a second the loading bar shows
+    SlowJob job(window, renderer, lang("LOADING_SCENE"));
     // Everything there goes; the room is set out again from nothing, from the same seed, so a live scene's run plays out
     // the same way each time
     rng.gen.seed(12345u + (unsigned)variant);
@@ -705,6 +707,7 @@ void App::buildDebugScene(int scene, int variant) {
                 for (const BuildPlan& p : plans()) {
                     if (p.name == catalog[k].name) saved = &p;
                 }
+                job.step(0.1f + 0.8f * (float)k / (float)catalog.size());
                 const BuildPlan plan = saved ? *saved : catalogPlan(catalog[k]);
                 placePlanInstant(world, terrain, plan, corners[k].first, corners[k].second, FACTION_PLAYER);
                 x0 = std::min(x0, corners[k].first), z0 = std::min(z0, corners[k].second);
@@ -882,8 +885,10 @@ void App::buildDebugScene(int scene, int variant) {
         break;
     }
     // Walls, floors and what blocks walking, worked out from what was put down (the game is not run to do it)
+    job.step(0.9f);
     if (world.count<Blueprint>() > 0) finishAllBlueprints(world, terrain);
     refreshBuildingTiles(world, terrain);
+    job.step(1.0f);
     setHour(gs, hour);
     if (debugRoom.spots.empty()) spot("start", ox, oz, 20.0f);
     lookAtDebugSpot(0);

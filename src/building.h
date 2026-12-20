@@ -239,6 +239,14 @@ struct BuildingStamp {
     bool operator!=(const BuildingStamp& o) const { return !(*this == o); }
 };
 BuildingStamp buildingStamp(World& w);
+// Laying many pieces at once (placePlanInstant): mark the kept map before laying one, then addToBuildingMap with what was laid. If that
+// piece is the only change since the mark, it is put into the kept map; otherwise the map is made again when next asked for, as always.
+struct BuildingMapMark {
+    BuildingStamp stamp;
+    size_t props = 0;
+};
+BuildingMapMark markBuildingMap(World& w);
+void addToBuildingMap(World& w, ObjectId e, const BuildingMapMark& mark);
 // Whether a unit on this floor (1 the first upper floor, and so on) can stand on this tile: a finished floor with no finished wall or
 // stairs' step on it. The stuck system uses it to find units standing where they cannot.
 bool floorTileOpen(World& w, const BuildingMap& m, int x, int z, int level);

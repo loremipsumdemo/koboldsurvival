@@ -29,6 +29,23 @@ private:
     bool shown_ = false;
     std::string what_;
 };
+// A job that is usually quick but may not be (setting out a big scene): nothing shows unless it has run a second, then the loading
+// screen comes up with its bar, so the window keeps answering Windows instead of freezing. step() often; it draws at most ~30 times a
+// second. The screen fades out when this goes out of scope, if it ever showed.
+class SlowJob {
+public:
+    SlowJob(SDL_Window* window, Renderer& renderer, std::string what);
+    ~SlowJob();
+    void step(float progress);
+
+private:
+    SDL_Window* window_;
+    Renderer& renderer_;
+    LoadingScreen screen_;
+    std::string what_;
+    Uint64 startNs_ = 0, drawnNs_ = 0;
+    bool shown_ = false;
+};
 long long nowMs();
 void playSfx(Sfx s, float volume = 1.0f, float pan = 0.0f);
 // While set, playSfx plays nothing: a raid test in stats only with its Sound off (the simulation's noise at many times speed)

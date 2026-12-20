@@ -941,6 +941,53 @@ const BuildingMap& cachedBuildingMap(World& w) {
     return freshMapCache(w).map;
 }
 
+BuildingMapMark markBuildingMap(World& w) {
+    freshMapCache(w);
+    return BuildingMapMark{ buildingStamp(w), w.count<Prop>() };
+}
+
+// One piece laid since the mark, and nothing else changed: it is put into the kept map as buildingMap would put it, instead of the
+// whole map being made again from every piece (laying a building of hundreds of pieces at once, in a scene of thousands, did that
+// for each one). Anything else (a Perimeter piece, whose walkways depend on its neighbours; more than one prop added; one taken away)
+// leaves the map to be made again as before.
+void addToBuildingMap(World& w, ObjectId e, const BuildingMapMark& mark) {
+    MapCache& c = mapCache();
+    if (e == NO_OBJECT || !c.filled || c.world != &w || c.stamp != mark.stamp || w.count<Prop>() != mark.props + 1) return;
+    const Prop* prop = w.get<Prop>(e);
+    const Transform* tr = w.get<Transform>(e);
+    if (!prop || !tr || idx(prop->kind) < 0 || idx(prop->kind) >= propKindCount()) return;
+    const PropInfo& info = propInfo(prop->kind);
+    if (info.perimeter) return;
+    BuildingMap& m = c.map;
+    // As in buildingMap, a tile two pieces share keeps the one with the higher id
+    auto put = [&](std::unordered_map<long long, ObjectId>& into, long long k) {
+        const auto it = into.find(k);
+        if (it == into.end() || it->second < e) into[k] = e;
+    };
+    if (buildingMapKind(info)) {
+        if (const Foundation* f = w.get<Foundation>(e)) {
+            for (int z = f->z0; z < f->z0 + f->h; ++z) {
+                for (int x = f->x0; x < f->x0 + f->w; ++x) put(m.foundation, tileKey(x, z));
+            }
+        } else if (info.onFoundation || info.slope) {
+            const int lv = storeyOf(w, e);
+            if (info.stairs) {
+                int xs[4], zs[4];
+                stairsTiles(w, e, xs, zs);
+                for (int i = 0; i < 3; ++i) put(m.piece, levelKey(xs[i], zs[i], lv));
+                put(m.stairTop, levelKey(xs[2], zs[2], lv + 1));
+            } else if (info.upperFloor) {
+                put(m.floor, levelKey(tileOf(tr->x), tileOf(tr->z), lv));
+            } else {
+                put(m.piece, levelKey(tileOf(tr->x), tileOf(tr->z), lv));
+            }
+        }
+        c.clusterOf.clear();
+        c.clusters.clear();
+    }
+    c.stamp = buildingStamp(w);
+}
+
 const std::vector<long long>& cachedBuildingTiles(World& w, int x, int z) {
     static const std::vector<long long> none;
     MapCache& c = freshMapCache(w);

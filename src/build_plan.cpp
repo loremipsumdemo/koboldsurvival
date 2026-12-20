@@ -562,7 +562,10 @@ void placePlanInstant(World& w, Terrain& t, const BuildPlan& plan, int x, int z,
             for (int pass = 0; pass < 3 && !todo.empty(); ++pass) {
                 std::vector<const PlanPiece*> again;
                 for (const PlanPiece* p : todo) {
-                    if (placePlanPiece(w, t, *p, x, z, owner, material) == NO_OBJECT) again.push_back(p);
+                    const BuildingMapMark mark = markBuildingMap(w);
+                    const ObjectId laid = placePlanPiece(w, t, *p, x, z, owner, material);
+                    if (laid == NO_OBJECT) again.push_back(p);
+                    else addToBuildingMap(w, laid, mark);
                 }
                 finishAllBlueprints(w, t);
                 todo.swap(again);
