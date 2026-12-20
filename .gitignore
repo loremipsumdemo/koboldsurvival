@@ -7,3 +7,13 @@
 /tools/data
 /tools/__pycache__
 *.pak
+
+# Old copies, caches and local-only files
+/.old/
+__pycache__/
+*.pyc
+.claude/settings.local.json
+*.user
+*.suo
+Thumbs.db
+desktop.ini
