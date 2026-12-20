@@ -117,7 +117,7 @@ void writeUnit(Writer& w, size_t i, const SaveUnit& u) {
 
 void writeProp(Writer& w, size_t i, const SaveProp& p) {
     w.line("prop", propInfo((PropKind)p.kind).key, p.at.x, p.at.y, p.at.z, p.yaw, p.owner);
-    if (p.lock) w.line("lock", i, p.lock->locked, p.lock->level, p.lock->faction);
+    if (p.lock) w.line("lock", i, p.lock->locked, p.lock->level, p.lock->faction, p.lock->pickFailed);
     for (const SaveSlot& s : p.storage) w.line("storage", i, s.slot, s.stack.item, s.stack.count);
     for (const SaveSlot& s : p.output) w.line("output", i, s.slot, s.stack.item, s.stack.count);
     if (p.fuel) w.line("fuel", i, p.fuel->hours, p.fuel->item);
@@ -324,6 +324,7 @@ const std::unordered_map<std::string, Handler>& handlers() {
             SaveProp* p = l.prop();
             Lock lock;
             if (!p || !l.read(lock.locked, lock.level, lock.faction)) return false;
+            if (bool failed = false; l.ss >> failed) lock.pickFailed = failed;   // from before one try a lock: none failed
             p->lock = lock;
             return true;
         } },

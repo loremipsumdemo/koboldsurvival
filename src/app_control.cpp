@@ -12,6 +12,7 @@
 #include "raid_mode.h"
 #include "squads.h"
 #include "app.h"
+#include "dungeon.h"
 #include "airship.h"
 #include "combat.h"
 #include "factions.h"
@@ -380,6 +381,53 @@ std::string App::controlCommand(const std::string& line) {
         return storyReport();
     }
     if (verb == "storyreport") return storyReport();
+    if (verb == "stuck") {
+        // stuck: each time the dungeon demo was stuck, jittering or going back and forth this run (also [dungeon] lines in the log)
+        if (dungeonUi.stuckCases.empty()) return "no stuck spells this run";
+        std::string s = std::to_string(dungeonUi.stuckCases.size()) + " stuck spells:";
+        for (const std::string& c : dungeonUi.stuckCases) s += "\n  " + c;
+        return s;
+    }
+    if (verb == "walks") {
+        // walks [all]: the Debug Room Dungeon scene's walks: how many got there, and each that failed or goes in circles (all: every one)
+        std::string a;
+        words >> a;
+        return dungeonWalksReport(a == "all");
+    }
+    if (verb == "dungeoncheck") {
+        // dungeoncheck [seeds] [mission]: makes every kind of dungeon from this many seeds and checks each can be won and every room
+        // reached (dungeonProblems), at every size; says how many failed, the first few, and the slowest make
+        int seeds = 50, mission = 1;
+        words >> seeds >> mission;
+        seeds = std::clamp(seeds, 1, 2000);
+        int bad = 0, made = 0;
+        double slowest = 0.0, total = 0.0;
+        std::string first;
+        std::string kinds;
+        for (int kind = 0; kind < DUNGEON_KINDS; ++kind) {
+            long long rooms = 0, doors = 0;
+            for (int s = 1; s <= seeds; ++s) {
+              for (int scale = 0; scale < DUNGEON_SCALES; ++scale) {
+                const uint32_t seed = (uint32_t)s * 2654435761u + 17u;
+                const Uint64 t0 = SDL_GetPerformanceCounter();
+                const DungeonPlan p = makeDungeon(mission, seed, kind, scale);
+                const double ms = (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+                slowest = std::max(slowest, ms);
+                total += ms;
+                ++made;
+                rooms += (long long)p.rooms.size();
+                doors += (long long)p.doors.size();
+                const std::vector<std::string> problems = dungeonProblems(p);
+                if (problems.empty()) continue;
+                ++bad;
+                if (first.size() < 600) first += "\n  kind " + std::to_string(kind) + " scale " + std::to_string(scale) + " seed " + std::to_string(seed) + ": " + problems[0];
+              }
+            }
+            kinds += "\n  " + lang(dungeonKindNameKey(kind)) + ": rooms " + std::to_string(rooms / (seeds * DUNGEON_SCALES)) + ", doors " + std::to_string(doors / (seeds * DUNGEON_SCALES));
+        }
+        return std::to_string(made) + " dungeons, " + std::to_string(bad) + " with problems; make " + std::to_string((int)(total / made)) +
+               " ms each, slowest " + std::to_string((int)slowest) + " ms" + kinds + first;
+    }
     if (verb == "dungeon") {
         // dungeon: Dungeon Mode from the title (its saved Lobby, or a new one). dungeon new: a new Lobby. dungeon portal: through the
         // Portal at once. dungeon near <what>: your character put beside the treasure, a door or a key (to test them). dungeon back: the
@@ -405,6 +453,25 @@ std::string App::controlCommand(const std::string& line) {
         if (what == "portal") {
             startDungeonRun();
             return dungeonReport();
+        }
+        if (what == "set") {
+            // dungeon set <kind> [seed] [scale]: the Portal leads to this kind of dungeon from this seed, at this size (0 small, 1
+            // middling, 2 large: the default) (for tests; no five-minute wait)
+            DungeonState& d = world.resource<DungeonState>();
+            if (!d.on || d.inRun) return "only in the Lobby";
+            uint32_t seed = 0;
+            int scale = 2;
+            words >> seed >> scale;
+            d.scale = std::clamp(scale, 0, DUNGEON_SCALES - 1);
+            d.kind = std::clamp(std::atoi(arg.c_str()), 0, DUNGEON_KINDS - 1);
+            d.seed = seed == 0 ? 1u + (uint32_t)d.kind * 7919u : seed;
+            return "portal: kind " + std::to_string(d.kind) + " (" + lang(dungeonKindNameKey(d.kind)) + ") seed " + std::to_string(d.seed) + " scale " + std::to_string(d.scale);
+        }
+        if (what == "regen") {
+            // dungeon regen: the Portal window's New Dungeon button
+            const bool ok = regenerateDungeon();
+            const DungeonState& d = world.resource<DungeonState>();
+            return std::string(ok ? "made" : "too soon") + ": kind " + std::to_string(d.kind) + " seed " + std::to_string(d.seed);
         }
         if (what == "back") {
             returnToDungeonLobby();

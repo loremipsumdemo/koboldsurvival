@@ -393,6 +393,7 @@ std::vector<PropArrival> propOrderSystem(World& w, Terrain& t) {
             }
             if (action == PropAction::Unlock && lock && lock->locked && !lockShutFor(w, prop, u) && !w.has<Mob>(u)) {
                 w.get<Lock>(prop)->locked = false;
+                w.get<Lock>(prop)->pickFailed = false;   // opened with a key: it may be picked again once locked
                 a.started = true;
                 queueSoundFrom(w, Sfx::Unlocked, prop);
                 queueLog(w, langf("MISC_UNLOCKS", { nameOf(w, u), lang(info.nameKey) }), LogKind::Other, npcOnly(w, u));
@@ -622,7 +623,7 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
                 const ObjectId picker = workers[pw.turn % workers.size()];
                 ++pw.turn;
                 const int level = levelOf(statsOf(w, picker), StatId::Lockpicking);
-                if ((double)rng.unit() < lockpickChance(level)) {
+                if ((double)rng.unit() < lockpickChance(level, lock->level)) {
                     lock->locked = false;
                     if (info.perimeter && !info.solid) {
                         // A gate picked open frees the ground under it
@@ -634,6 +635,9 @@ std::vector<WorkGain> workSystem(World& w, double gameSeconds, Rng& rng) {
                     queueLog(w, langf("MISC_UNLOCKS", { nameOf(w, picker), lang(info.nameKey) }), LogKind::Other, npcOnly(w, picker));
                     grantXp(w, picker, StatId::Lockpicking, LOCKPICK_XP_SUCCESS, "MISC_REASON_LOCKPICKING");
                 } else {
+                    // One try: it stays shut to picking until a key opens it or it is broken
+                    lock->pickFailed = true;
+                    for (ObjectId u : workers) w.remove<Working>(u);
                     addGain(WorkGain{ picker, 0, WorkGain::Kind::LockpickFailed });
                     grantXp(w, picker, StatId::Lockpicking, LOCKPICK_XP_FAIL, "MISC_REASON_LOCKPICKING");
                 }
@@ -930,7 +934,7 @@ WorkStart tryStartUnlock(World& w, ObjectId unit, ObjectId prop) {
     if (const Working* wk = w.get<Working>(unit); wk && wk->prop == prop && wk->unlocking) return WorkStart::Started;
     if (flatGap(w, unit, prop) > STORAGE_CLOSE_RANGE) return WorkStart::TooFar;
     if (const Needs* n = w.get<Needs>(unit); n && n->hp <= 0) return WorkStart::TooFar;
-    if (levelOf(statsOf(w, unit), StatId::Lockpicking) < lock->level) return WorkStart::SkillTooLow;
+    if (lock->pickFailed) return WorkStart::PickFailed;   // one try a lock (anyone may make it, whatever their level)
     if (w.resource<NoLockpicking>().factions.count(factionOf(w, unit))) return WorkStart::SkillTooLow;   // Raid Mode: Bombs only
     if (workersAt(w, prop) >= 1) return WorkStart::Full;
     const bool inside = occupiedProp(w, unit) == prop;

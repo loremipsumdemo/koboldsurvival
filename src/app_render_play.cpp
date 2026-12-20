@@ -236,11 +236,13 @@ void App::drawWorldMapPopup() {
     if (mapLayers.shows(MapLayer::Items)) {
         for (ObjectId e : world.view<GroundItem, Transform>()) {
             const Transform* t = world.get<Transform>(e);
+            if (!dungeonSeen(t->x, t->z)) continue;
             mapDots.push_back(MapDot{ Vec2{ t->x, t->z }, MapDotKind::Item });
         }
     }
     for (ObjectId e : world.view<Prop, Transform>()) {
         const Transform* t = world.get<Transform>(e);
+        if (!dungeonSeen(t->x, t->z)) continue;
         const PropKind kind = world.get<Prop>(e)->kind;
         const PropInfo& info = propInfo(kind);
         MapDotKind mark = MapDotKind::Prop;
@@ -270,6 +272,7 @@ void App::drawWorldMapPopup() {
     }
     for (ObjectId e : world.view<Entity, Transform>()) {
         const Transform* t = world.get<Transform>(e);
+        if (!dungeonSeen(t->x, t->z)) continue;
         MapDotKind kind = MapDotKind::Player;
         if (world.has<Citizen>(e) && factionOf(world, e) == FACTION_PLAYER) kind = MapDotKind::Player;
         else if (world.has<Hostile>(e)) kind = MapDotKind::Hostile;
@@ -285,6 +288,10 @@ void App::drawWorldMapPopup() {
         if (!mapLayers.shows(c.camp ? MapLayer::CampClaims : MapLayer::AltarClaims)) continue;
         const FactionColor fc = factionColor(c.owner);
         marks.zones.push_back(MapZone{ Vec2{ c.x, c.z }, c.radius, c.camp, RGBA{ fc.r, fc.g, fc.b, 1.0f } });
+    }
+    if (world.resource<DungeonState>().inRun && dungeonUi.plan) {
+        marks.fog = &seenTiles();
+        marks.fogSize = dungeonUi.plan->size;
     }
     marks.camX = cam.focusX;
     marks.camZ = cam.focusZ;

@@ -124,8 +124,9 @@ void App::reportPropArrivals(const std::vector<PropArrival>& arrivals) {
         }
         if (a.action == PropAction::Unlock) {
             if (a.craft == WorkStart::SkillTooLow) {
-                const Lock* lock = world.get<Lock>(a.prop);
-                refuse(langf("MISC_LOCKPICK_NEEDS", { std::to_string(lock ? lock->level : 1) }));
+                refuse(lang("MISC_LOCK_NOT_PICKABLE"));   // a raid's locks (Bombs only), or a beast's paws
+            } else if (a.craft == WorkStart::PickFailed) {
+                refuse(lang("MISC_LOCKPICK_FAILED_ALREADY"));
             } else if (a.craft == WorkStart::Full) {
                 refuse(lang("MISC_PROP_TAKEN"));
             }
@@ -630,7 +631,12 @@ void App::updateHover() {
                 const char* key = m->kind == BuildMaterial::Stone ? KEYS[1] : m->kind == BuildMaterial::Iron ? KEYS[2] : m->kind == BuildMaterial::Crystal ? KEYS[3] : KEYS[0];
                 name = langf("MISC_NAME_WITH_MATERIAL", { name, lang(key) });
             }
-            under.push_back({ lockShutFor(world, e, NO_OBJECT) ? langf("MISC_LOCKED_NAME", { name }) : name, HUD_PROP_COLOR });
+            {
+                const Lock* lk = world.get<Lock>(e);
+                std::string shown = lockShutFor(world, e, NO_OBJECT) ? langf("MISC_LOCKED_NAME", { name }) : name;
+                if (lk && lk->locked && lk->pickFailed) shown += " " + lang("MISC_LOCKPICK_FAILED_TAG");
+                under.push_back({ shown, HUD_PROP_COLOR });
+            }
             for (const std::string& line : altarInfoLines(world, e)) under.push_back({ line, HUD_PROP_COLOR });
             if (const std::string land = landInfoLine(world, e); !land.empty()) under.push_back({ land, HUD_PROP_COLOR });   // land_work.h
         }

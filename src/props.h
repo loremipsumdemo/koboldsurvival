@@ -370,11 +370,14 @@ inline double workHoursFor(int level) {
 constexpr float WORK_XP_PER_ITEM = 20.0f;
 
 constexpr double LOCKPICK_SHARE = 0.25;
-inline double lockpickChance(int level) {
+// The chance one try picks a lock: anyone may try (40% at level 1, 95% at the top), 10 points less for each level of lock above 1,
+// never under 10%. A lock gets one try (Lock::pickFailed)
+inline double lockpickChance(int level, int lockLevel = 1) {
     const int lv = level < 1 ? 1 : (level > MAX_LEVEL ? MAX_LEVEL : level);
-    return (double)(lv - 1) / (double)(MAX_LEVEL - 1);
+    const double c = 0.40 + 0.55 * (double)(lv - 1) / (double)(MAX_LEVEL - 1) - 0.10 * (double)(lockLevel > 1 ? lockLevel - 1 : 0);
+    return c < 0.10 ? 0.10 : (c > 0.95 ? 0.95 : c);
 }
-constexpr float LOCKPICK_XP_SUCCESS = 20.0f;
-constexpr float LOCKPICK_XP_FAIL = 5.0f;
+constexpr float LOCKPICK_XP_SUCCESS = 150.0f;   // done right: a good deal of Lockpicking, so the next lock comes easier
+constexpr float LOCKPICK_XP_FAIL = 15.0f;
 
 constexpr double PASSIVE_CRAFT_HOURS = 1.0;

@@ -882,6 +882,16 @@ struct App : AppSession {
         Vec2 demoGoal{ -1.0f, -1.0f };
         float demoStill = 0.0f;    // real seconds it has made no headway
         Vec2 demoLast{ 0.0f, 0.0f };
+        // Stuck on the ground's shape: where the leader has gone nowhere for DUNGEON_STUCK_SECONDS while sent somewhere (each noticed
+        // once a spot; dungeon report and the log list them)
+        DungeonStuckWatch stuck;
+        std::vector<std::string> stuckCases;
+        // The goals it was sent to in the last 30 s (live seconds, where): sent back to an old one 3 times is going back and forth too
+        std::vector<std::pair<double, Vec2>> recentGoals;
+        int goalFlips = 0;
+        double runClock = 0.0;
+        // Fog of war: the map shows only DungeonState::seen, and no marks elsewhere
+        float seenWait = 0.0f;
         std::map<long long, ObjectId> doorAt;   // the run's doors, by tile
         // The party: its leader (the others follow it), the lost not yet found, the throne room's boss and whether its hoard of
         // Bombs has dropped, the Bombs the run gave (a forfeit takes them back), how long nobody has been on their feet, and the
@@ -894,6 +904,11 @@ struct App : AppSession {
         int givenBombs = 0;
         float fallenFor = 0.0f;
         std::set<ObjectId> discarded;
+        // DEMO play's followers fetching loot: who, what (a ground item or a chest or barrel), and the live seconds it gives up at
+        std::map<ObjectId, std::pair<ObjectId, double>> fetching;
+        float shareWait = 0.0f;   // seconds to the next evening out of the party's loads
+        // The dungeon's chests and barrels not opened yet, with what each holds (plan->stashes' items); opened by walking up to one
+        std::map<ObjectId, std::vector<std::pair<int, int>>> stashes;
         float partyWait = 0.0f;   // real seconds to the next look at who is following
         bool paced = false;       // DEMO play has set this level's pace (x4, running)
         float forfeitArmed = 0.0f;   // real seconds left to click Forfeit a second time
@@ -901,8 +916,24 @@ struct App : AppSession {
         bool houseOpen = false;
         int houseScroll = 0;
         ObjectId dismissArmed = NO_OBJECT;
+        bool portalOpen = false;
+        float blockedFor = 0.0f;   // DEMO play: seconds the treasure has been out of reach only because of foes too strong to fight
+        float braveFor = 0.0f;     // ...and then seconds it goes through them anyway
+        float waitedFor = 0.0f;    // seconds the leader has waited for one left behind (at most 10, then on without them for 20)
+        float noWaitFor = 0.0f;
+        const char* doing = "";  // what DEMO play last chose (for the stuck notices)
+        // Idle: the leader within a tile of idleAt for idleFor seconds, whatever it chose
+        Vec2 idleAt{ -100.0f, -100.0f };
+        float idleFor = 0.0f;
+        bool idleNoticed = false;   // the Portal's window (its right-click): enter the same dungeon, or make a new one
     };
     DungeonUi dungeonUi;
+    // The Dungeon panel (its bar, Demo and the rest): moved by its title bar, folded to it with -, kept across levels
+    struct DungeonPanelUi : WindowDrag {
+        bool folded = false;
+    };
+    DungeonPanelUi dungeonPanel;
+    bool regenerateDungeon();     // the Portal's New Dungeon: false if it is too soon
     std::string dungeonLobbyPath();
     void startDungeonMode();      // from the title: the saved Dungeon Lobby, or a new one
     void makeDungeonLobby();
@@ -918,6 +949,19 @@ struct App : AppSession {
     std::vector<ObjectId> dungeonParty();   // your units out and about (not in the House), the leader first
     bool housedUnit(ObjectId u);            // in the Lobby's House
     ObjectId dungeonHouse();
+    ObjectId dungeonPortal();
+    void keysOpenDoors(const std::vector<ObjectId>& units);
+    void shareLoads();             // the heaviest laden of the party hands stacks to the lightest near them
+    void followersFetch(const std::vector<Vec2>& danger);   // DEMO play: followers go for loot close by
+    void revealAroundParty();
+    std::vector<uint8_t>& seenTiles() { return world.resource<DungeonState>().seen; }
+    const std::vector<uint8_t>& seenTiles() const { return const_cast<World&>(world).resource<DungeonState>().seen; }
+    bool dungeonSeen(float x, float z) const;   // true outside a run
+    // A unit stuck on the dungeon's ground: a notice on screen, a [dungeon] log line, and the text (where, what is round it). plan:
+    // the dungeon or the Debug Room's pieces
+    std::string noticeStuck(const DungeonPlan& plan, ObjectId unit, Vec2 goal, const std::string& who, DungeonStuckKind kind, const DungeonStuckWatch& w,
+                            const std::string& doing = {});
+    std::map<ObjectId, std::vector<std::pair<int, int>>> placeDungeonThings(const DungeonPlan& plan, bool lockDoors);
     void dungeonPartyStep(float realDt);    // recruiting the lost, keeping together, the boss's drop, everyone down
     bool partyPickUp(ObjectId u, ObjectId ground);   // one of the party picks up a ground item, putting down worse things to make room
     bool useEscapeFeather();
@@ -1054,6 +1098,26 @@ struct App : AppSession {
     // customLines and done again on Reset (custom save/load keep it as control/custom/<name>.txt)
     void buildCustomScene(int variant);
     void replayCustomLines();
+    // The Dungeon scene (app_debug_dungeon.cpp): the generator's pieces (makeDungeonPieces) with a unit at the start of each walk; Start
+    // sends them, and each that gets there within DUNGEON_WALK_SECONDS passes. dungeonWalksReport gives the failures and where they stuck.
+    struct PieceWalker {
+        ObjectId unit = NO_OBJECT;
+        DungeonWalk walk;
+        double arrived = -1.0;   // live seconds when it got there
+        float best = 1e9f;       // the nearest it has come
+        double bestAt = 0.0;     // when
+        float lastX = 0.0f, lastZ = 0.0f;
+        float travelled = 0.0f;  // tiles walked in all (much more than the way's length: it went round in circles)
+        DungeonStuckWatch stuck;
+        bool stuckSeen = false;   // noticed stuck at least once
+        std::string stuckText;    // the last notice's text
+    };
+    std::vector<PieceWalker> pieceWalkers;
+    std::shared_ptr<DungeonPlan> piecesPlan;
+    void buildDungeonPiecesScene(int variant);
+    void startPieceWalks();
+    void pieceWalksStep();
+    std::string dungeonWalksReport(bool all);
     std::string customCommand(const std::string& line, bool remember = true);
     // The world commands (app_console_cmds.cpp): ids, inv, give, take, equip, tp, kill, heal, remove, war, time ...; changed: the world was
     std::string worldCommand(const std::string& line, bool& changed);

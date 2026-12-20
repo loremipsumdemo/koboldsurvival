@@ -106,7 +106,7 @@ void cleanupActiveSquads(World& w);
 void needsSystem(World& w, int hours, double gameSeconds = 0.0);
 
 void issuePropOrder(World& w, Terrain& t, const std::vector<ObjectId>& units, ObjectId prop, PropAction action);
-enum class WorkStart { Started, TooFar, Full, NoInput, Locked, NotLocked, SkillTooLow };
+enum class WorkStart { Started, TooFar, Full, NoInput, Locked, NotLocked, SkillTooLow, PickFailed };
 WorkStart tryStartWork(World& w, ObjectId unit, ObjectId prop);
 struct PropArrival {
     ObjectId unit = NO_OBJECT;

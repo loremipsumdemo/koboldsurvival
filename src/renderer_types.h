@@ -264,6 +264,9 @@ struct WorldMapMarks {
     float moveAlpha = 0.0f;
     MapLayers layers;              // which layer buttons are lit (the dots and zones given are only those of shown layers)
     std::vector<MapZone> zones;    // the claims
+    // Fog of war (a dungeon run): fogSize by fogSize tiles from (0, 0), non-zero where seen; the rest is drawn black
+    const std::vector<uint8_t>* fog = nullptr;
+    int fogSize = 0;
 };
 
 struct BuildPreview {

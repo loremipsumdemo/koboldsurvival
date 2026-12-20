@@ -2,6 +2,8 @@
 #include "bombs.h"
 #include "trap.h"
 #include "factions.h"
+#include "dungeon.h"
+#include "game_tables.h"
 #include "prop_visual.h"
 #include "renderer_internal.h"
 #include <unordered_set>
@@ -552,6 +554,9 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
     };
     const RGBA ghostFill{ 0.75f, 0.82f, 0.95f, 0.07f }, ghostEdge{ 0.75f, 0.82f, 0.95f, 0.2f };
     const RGBA condemnedTint{ 1.0f, 0.12f, 0.08f, 0.5f };   // a building being pulled down: half red
+    PropKind portalKind = static_cast<PropKind>(-1);
+    if (!propKindNamed("DungeonPortal", portalKind)) portalKind = static_cast<PropKind>(-1);
+    const DungeonState dungeonNow = const_cast<World&>(w).resource<DungeonState>();
     // One prop: queued to be drawn (models are drawn together, a model at a time, once every prop and unit is queued),
     // or added to the stairs' and blueprints' batches
     auto drawProp = [&](ObjectId e, const Transform* tr, PropKind kind, const PropInfo& info) {
@@ -566,6 +571,31 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
             const float rate = 2.0f + 10.0f * (1.0f - left / BOMB_FUSE_SECONDS);
             const bool on = std::fmod(left * rate, 1.0f) < 0.5f;
             propTint_ = on ? RGBA{ 1.0f, 0.1f, 0.05f, 0.85f } : RGBA{ 0.0f, 0.0f, 0.0f, 0.0f };
+        }
+        // The Dungeon Portal shines in the color of the dungeon it leads to (dungeon.h dungeonKindFaction): its cyan turned to that
+        // color's hue, its light that color
+        propHue_ = 0.0f;
+        bool portalGlow = false;
+        float portalRgb[3] = { 1.0f, 1.0f, 1.0f };
+        if (kind == portalKind) {
+            const DungeonState& ds = dungeonNow;
+            if (ds.on && ds.seed != 0) {
+                const FactionColor fc = factionColor(dungeonKindFaction(ds.kind));
+                portalGlow = true;
+                portalRgb[0] = fc.r;
+                portalRgb[1] = fc.g;
+                portalRgb[2] = fc.b;
+                const float hi = std::max({ fc.r, fc.g, fc.b }), lo = std::min({ fc.r, fc.g, fc.b }), span = hi - lo;
+                float h = 0.0f;
+                if (span > 1e-4f) {
+                    if (hi == fc.r) h = std::fmod((fc.g - fc.b) / span + 6.0f, 6.0f);
+                    else if (hi == fc.g) h = (fc.b - fc.r) / span + 2.0f;
+                    else h = (fc.r - fc.g) / span + 4.0f;
+                    h /= 6.0f;
+                }
+                constexpr float PORTAL_BASE_HUE = 0.517f;   // its model's cyan (5EF2FF)
+                propHue_ = h - PORTAL_BASE_HUE;
+            }
         }
         // The model for this piece's material and shape (0 plain), or nullptr for the plain wood one
         const BuildMaterial mat = materialOf(w, e);
@@ -819,7 +849,7 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
                         (float)(e % 97u) * 0.37f };
             f.kind = info.sparkles ? 2 : 1;
             f.floorY = baseY;
-            for (int i = 0; i < 3; ++i) f.rgb[i] = info.glowRgb[i];
+            for (int i = 0; i < 3; ++i) f.rgb[i] = portalGlow ? portalRgb[i] : info.glowRgb[i];
             fires_.push_back(f);
         }
         if (info.perimeter && !info.solid && !w.has<Blueprint>(e)) {
@@ -836,7 +866,7 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
         if (const Model* made = info.door || info.upperFloor || info.ladder || info.perimeter ? materialModel(0) : nullptr) {
             queueModel(*made, px, py, pz, info.size, yaw);
         } else if (modelled && visual) {
-            queueModelMatrix(propModel(kind), propVisualMatrix(propModel(kind), px, py, pz, info.size, yaw, *visual), propTint_, 1.0f);
+            queueModelMatrix(propModel(kind), propVisualMatrix(propModel(kind), px, py, pz, info.size, yaw, *visual), propTint_, 1.0f, propHue_);
         } else if (modelled && kind == PropKind::Tree && !planBp && queueTree(e, px, py, pz, info.size, yaw, propTint_)) {
             // A tree is its own: genes from where it stands, the foliage of its season (tree_gen.h)
         } else if (modelled && kind == PropKind::Altar && !planBp && altarFrame_.vao && altarBanner_.vao) {
@@ -880,6 +910,7 @@ void Renderer::drawFrame(World& w, const Terrain& t, const Camera& cam, const Se
         drawProp(e, w.get<Transform>(e), kind, propInfo(kind));
     }
     propTint_ = RGBA{ 0.0f, 0.0f, 0.0f, 0.0f };
+    propHue_ = 0.0f;
     drawingGhost = false;
     if (!stairSteps.v.empty()) {
         glUseProgram(colorProgram_);

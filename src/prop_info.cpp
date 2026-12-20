@@ -118,7 +118,7 @@ std::vector<std::string> propInfoLines(World& w, ObjectId e) {
         out.push_back(lang("MISC_PROP_LOCKABLE"));
         if (!lock->locked) out.push_back(lang("MISC_PROP_LOCK_OPEN"));
         else if (!lockShutFor(w, e, NO_OBJECT)) out.push_back(lang("MISC_PROP_LOCK_YOURS"));
-        else out.push_back(langf("MISC_PROP_LOCK_SHUT", { std::to_string(lock->level) }));
+        else out.push_back(lock->pickFailed ? lang("MISC_PROP_LOCK_SHUT") + " " + lang("MISC_LOCKPICK_FAILED_TAG") : lang("MISC_PROP_LOCK_SHUT"));
     }
     if (info.claimsLand) {
         out.push_back(upkeepLine(w, e));

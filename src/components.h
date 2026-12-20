@@ -423,6 +423,8 @@ struct Lock {
     bool locked = true;
     int level = 1;
     int faction = -1;
+    // Picked at and failed: nobody may try again (shown as "lockpick failed") until it is opened with a key or broken
+    bool pickFailed = false;
 };
 
 struct Owner {

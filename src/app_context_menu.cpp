@@ -432,6 +432,14 @@ bool App::openContextMenuOn(ObjectId target, float mx, float my, bool squadPanel
         dungeonUi.houseOpen = true;
         dungeonUi.houseScroll = 0;
         dungeonUi.dismissArmed = NO_OBJECT;
+        dungeonUi.portalOpen = false;
+        return true;
+    }
+    // ...and its Portal its own: enter the same dungeon again, or make a new one
+    if (target == dungeonPortal() && world.resource<DungeonState>().on && !world.resource<DungeonState>().inRun) {
+        playSfx(Sfx::UiMenuOpen);
+        dungeonUi.portalOpen = true;
+        dungeonUi.houseOpen = false;
         return true;
     }
     std::vector<MenuAction> actions = menuActionsFor(target);
@@ -1044,7 +1052,7 @@ void App::pickMenuAction(MenuAction a) {
             return;
         }
         ObjectId best = NO_OBJECT;
-        int bestLevel = 0;
+        int bestLevel = -1;
         for (ObjectId u : actors) {
             const int lv = levelOf(statsOf(world, u), StatId::Lockpicking);
             if (lv > bestLevel) {
@@ -1052,10 +1060,12 @@ void App::pickMenuAction(MenuAction a) {
                 bestLevel = lv;
             }
         }
-        if (best == NO_OBJECT || bestLevel < lock->level) {
-            refuse(langf("MISC_LOCKPICK_NEEDS", { std::to_string(lock->level) }));
+        if (lock->pickFailed) {
+            refuse(lang("MISC_LOCKPICK_FAILED_ALREADY"));
             return;
         }
+        if (best == NO_OBJECT) best = actors.empty() ? NO_OBJECT : actors.front();   // anyone may try, the best at it first
+        if (best == NO_OBJECT) return;
         issuePropOrder(world, terrain, { best }, target, PropAction::Unlock);
         break;
     }

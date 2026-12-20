@@ -359,7 +359,7 @@ void Renderer::queueModel(const Model& m, float x, float y, float z, float targe
         return;
     }
     const ModelPlacement p = placeModel(m, x, y, z, targetSize, yaw);
-    if (p.ok) queueModelMatrix(m, placementMatrix(p), propTint_, 1.0f);
+    if (p.ok) queueModelMatrix(m, placementMatrix(p), propTint_, 1.0f, propHue_);
 }
 
 namespace {

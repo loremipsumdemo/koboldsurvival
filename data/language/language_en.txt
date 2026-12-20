@@ -15,6 +15,7 @@ LOADING_SKY	Sky
 LOADING_PROP_MODELS	Prop models
 LOADING_MAP	Map
 LOADING_MAP_GROUND	Map ground
+LOADING_DUNGEON	The dungeon
 LOADING_WORLD	World
 LOADING_GROUND_ITEMS	Ground items
 LOADING_SOUNDS	Sounds
@@ -1106,7 +1107,9 @@ MISC_MAN_STALL_SET	{0} units will man the Stall
 # Building, locks and upkeep
 # ----------------------------------------------------------------------
 UILABEL_UNLOCK	Unlock
-MISC_LOCKPICK_NEEDS	Needs Lockpicking {0}
+MISC_LOCK_NOT_PICKABLE	This lock can't be picked here.
+MISC_LOCKPICK_FAILED_ALREADY	This lock was already tried and could not be picked. Open it with a key, or break it.
+MISC_LOCKPICK_FAILED_TAG	(lockpick failed)
 MISC_NO_LOCKPICKING	No lock picking in a raid: blow the way in with a Bomb.
 MISC_UNLOCKED	Unlocked!
 MISC_LOCKPICK_FAILED	Lockpick failed
@@ -1350,8 +1353,12 @@ UILABEL_DEBUG_DIALOGUE_STORY	Story
 UILABEL_DEBUG_DIALOGUE_REPLAY	Replays
 UILABEL_DEBUG_DIALOGUE_CHECK	{0} lines checked: {1} cut off, {2} missing. Start plays them.
 UILABEL_DEBUG_SCENE_CUSTOM	Custom
+UILABEL_DEBUG_SCENE_DUNGEON	Dungeon Pieces
 UILABEL_DEBUG_CUSTOM_PLAYGROUND	Playground
 UILABEL_DEBUG_CUSTOM_BLANK	Blank
+UILABEL_DEBUG_DUNGEON_PAIRS	Room Pairs
+UILABEL_DEBUG_DUNGEON_CROSSINGS	3- and 4-Way
+UILABEL_DEBUG_DUNGEON_SPECIAL	Special Rooms
 UILABEL_CONSOLE_HINT	Console: Enter runs a command, Up/Down recall, PgUp/PgDn scroll, ~ or Esc closes. 'here' is the ground under the pointer; 'help' lists commands.
 UILABEL_DEBUGVIEW_TITLE	Debug View (F4)
 UILABEL_DEBUGVIEW_GRID	Tile grid
@@ -1799,7 +1806,7 @@ MISC_PROP_DECAYING	Decaying
 MISC_PROP_HOLDING	Not decaying
 MISC_PROP_LOCK_OPEN	Unlocked
 MISC_PROP_LOCK_YOURS	Locked to outsiders (open to you)
-MISC_PROP_LOCK_SHUT	Locked (Lockpicking {0})
+MISC_PROP_LOCK_SHUT	Locked
 MISC_PROP_UPKEEP	Upkeep: {0} hours left
 MISC_PROP_USE_BED	Can be slept in
 MISC_PROP_USE_SEAT	Can be sat on
@@ -2628,6 +2635,11 @@ UILABEL_DUNGEON_NAME	Dungeon {0}
 UILABEL_DUNGEON_START_HINT	Find the treasure at the dungeon's middle. Keys open locked doors; your {0} Bombs blow them open (four to a door).
 UILABEL_DUNGEON_RUN_COUNTS	Loot {0}   Keys {1}   Bombs {2}
 UILABEL_DUNGEON_DOOR_OPENED	A key opened the door.
+UILABEL_DUNGEON_DEMO_WHO	Demo
+UILABEL_DUNGEON_STUCK_NOTICE	Debug: {0} stuck at {1}, {2}
+UILABEL_DUNGEON_JITTER_NOTICE	Debug: {0} jittering in place at {1}, {2}
+UILABEL_DUNGEON_WANDER_NOTICE	Debug: {0} going back and forth near {1}, {2}
+UILABEL_DUNGEON_IDLE_NOTICE	Debug: {0} standing idle at {1}, {2}
 UILABEL_DUNGEON_TREASURE_FOUND	Treasure found!
 UILABEL_DUNGEON_SCORE	Score {0}
 UILABEL_DUNGEON_SCORE_LOOT	Loot carried: {0}
@@ -2651,6 +2663,35 @@ UILABEL_DUNGEON_HOUSE_KEPT	Unit
 UILABEL_DUNGEON_HOUSE_DISMISS	Dismiss (+{0} gold)
 UILABEL_DUNGEON_HOUSE_DISMISS_SURE	Sure? Click again
 UILABEL_DUNGEON_HOUSE_CLOSE	Close
+UILABEL_DUNGEON_PANEL	Dungeon
+UILABEL_DUNGEON_PORTAL_BUTTON	Portal: {0}
+UILABEL_DUNGEON_PORTAL_TITLE	The Portal
+UILABEL_DUNGEON_PORTAL_NONE	Leads to a new dungeon, made as you step through
+UILABEL_DUNGEON_PORTAL_LEADS	Leads to the {0}, {2} (Dungeon {1})
+UILABEL_DUNGEON_PORTAL_ENTER	Enter this dungeon
+UILABEL_DUNGEON_PORTAL_NEW	New dungeon
+UILABEL_DUNGEON_PORTAL_NEW_WAIT	New dungeon in {0}:{1}
+UILABEL_DUNGEON_REGEN_WAIT	A new dungeon can be made in {0}:{1}
+UILABEL_DUNGEON_REGEN_DONE	The Portal now leads to the {0}, {1}
+UILABEL_DUNGEON_SCALE_SMALL	small (about 1 minute)
+UILABEL_DUNGEON_SCALE_MIDDLING	middling (about 2½ minutes)
+UILABEL_DUNGEON_SCALE_LARGE	large (about 5 minutes)
+DUNGEON_KIND_EMBER	Ember Forge
+DUNGEON_KIND_SOLAR	Sun Halls
+DUNGEON_KIND_AMBER	Amber Mines
+DUNGEON_KIND_DAWN	Dawn Chapels
+DUNGEON_KIND_UMBER	Umber Burrows
+DUNGEON_KIND_THICKET	Thicket Warren
+DUNGEON_KIND_VERDANT	Verdant Grotto
+DUNGEON_KIND_JADE	Jade Vaults
+DUNGEON_KIND_TIDAL	Tidal Cisterns
+DUNGEON_KIND_GLACIER	Glacier Galleries
+DUNGEON_KIND_ZEPHYR	Zephyr Ring
+DUNGEON_KIND_COBALT	Cobalt Labyrinth
+DUNGEON_KIND_MYSTIC	Mystic Sanctum
+DUNGEON_KIND_VEIL	Veil Catacombs
+DUNGEON_KIND_GARNET	Garnet Keep
+DUNGEON_KIND_BLOSSOM	Blossom Gardens
 UILABEL_DUNGEON_HOUSE_LAST	Keep at least one unit out of the House.
 UILABEL_DUNGEON_HOUSE_FULL	The House is full.
 UILABEL_DUNGEON_DISMISSED	{0} left your service: {1} gold and what they carried went into the Hoard.

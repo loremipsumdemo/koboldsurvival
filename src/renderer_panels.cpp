@@ -121,6 +121,34 @@ void Renderer::drawWorldMap(const WorldMapLayout& L, const std::vector<MapDot>& 
     auto triangle = [&](float x, float y, float half, RGBA c) {
         tris.insert(tris.end(), { { x, y - half, c }, { x + half, y + half * 0.8f, c }, { x - half, y + half * 0.8f, c } });
     };
+    // Fog of war: each row's unseen stretches, as black boxes cut to the map
+    if (marks.fog && marks.fogSize > 0 && (int)marks.fog->size() >= marks.fogSize * marks.fogSize) {
+        const RGBA dark{ 0.02f, 0.02f, 0.03f, 1.0f };
+        const int n = marks.fogSize;
+        const int z0 = std::max(0, (int)std::floor(zLo)), z1 = std::min(n - 1, (int)std::ceil(zHi));
+        const int x0 = std::max(0, (int)std::floor(xLo)), x1 = std::min(n - 1, (int)std::ceil(xHi));
+        for (int z = z0; z <= z1; ++z) {
+            int x = x0;
+            while (x <= x1) {
+                if ((*marks.fog)[(size_t)z * n + x]) {
+                    ++x;
+                    continue;
+                }
+                int e = x;
+                while (e + 1 <= x1 && !(*marks.fog)[(size_t)z * n + e + 1]) ++e;
+                // Tiles x..e cover x to e+1; the map runs right to left in x and bottom to top in z
+                float ax = sx((float)e + 1.0f), bx = sx((float)x), ay = sy((float)z + 1.0f), by = sy((float)z);
+                ax = std::max(ax, r.x);
+                bx = std::min(bx, r.x + r.w);
+                ay = std::max(ay, r.y);
+                by = std::min(by, r.y + r.h);
+                if (bx > ax && by > ay) {
+                    tris.insert(tris.end(), { { ax, ay, dark }, { bx, ay, dark }, { bx, by, dark }, { ax, ay, dark }, { bx, by, dark }, { ax, by, dark } });
+                }
+                x = e + 1;
+            }
+        }
+    }
     auto inMap = [&](float px, float py) { return r.contains(px, py); };
     auto isMark = [](MapDotKind k) {
         return k == MapDotKind::Prop || k == MapDotKind::Altar || k == MapDotKind::Vehicle || k == MapDotKind::Storage ||

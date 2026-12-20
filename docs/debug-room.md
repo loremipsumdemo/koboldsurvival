@@ -395,3 +395,7 @@ check a layout change without opening the pictures.
    are worked out from the spots, so keep them few.
 4. A scene that runs (like Combat) goes in `sceneIsLive`. List its sides in `debugRoom.sides` for the report.
 5. Add it to this file.
+
+## Dungeon Pieces
+
+The dungeon generator's own pieces (makeDungeonPieces in dungeon.cpp) side by side, with a unit at the start of each walk through them and the doors locked: each walker carries a key for every door near its way and the run's Bombs. Start sends them; each that gets there within 120 s passes. Set-ups: **Room Pairs** (128 pairs of rooms of every kind joined by a passage), **3- and 4-Way** (64 meetings, a room or corridors in the middle), **Special Rooms** (64: the throne room as a dead end, lava, pit and pillared rooms between two others, the treasure hall with and without its ring, the start chamber, a door corridor with a dead end). The control command walks [all] reports how many got there and each that failed, went in circles or was noticed stuck. A failure is a generator bug: fix it in dungeon.cpp, so real dungeons get the fix.

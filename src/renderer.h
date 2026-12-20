@@ -930,6 +930,7 @@ private:
     std::string planKey_;
     float planFocus_[3] = {};              // the middle of it, and how far across it is
     float planSpan_ = 1.0f;
+    float propHue_ = 0.0f;   // what queueModel turns a model's hue by, in turns: the Dungeon Portal in its dungeon's color
     RGBA propTint_{ 0.0f, 0.0f, 0.0f, 0.0f };   // what queueModel tints a model with: red for a building being pulled down
     void queueModel(const Model& m, float x, float y, float z, float targetSize, float yaw);
     void queueModelMatrix(const Model& m, const Mat4& place, RGBA faction, float sat, float hue = 0.0f, float bone = -1.0f);
