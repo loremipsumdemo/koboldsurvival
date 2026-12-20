@@ -12,6 +12,7 @@
 #include "raid_mode.h"
 #include "squads.h"
 #include "app.h"
+#include "debug_log.h"
 #include "dungeon.h"
 #include "airship.h"
 #include "combat.h"
@@ -398,7 +399,8 @@ std::string App::controlCommand(const std::string& line) {
         // dungeoncheck [seeds] [mission]: makes every kind of dungeon from this many seeds and checks each can be won and every room
         // reached (dungeonProblems), at every size; says how many failed, the first few, and the slowest make
         int seeds = 50, mission = 1;
-        words >> seeds >> mission;
+        std::string say;   // "say": each dungeon written to the log before it is made (a crash's last line names it)
+        words >> seeds >> mission >> say;
         seeds = std::clamp(seeds, 1, 2000);
         int bad = 0, made = 0;
         double slowest = 0.0, total = 0.0;
@@ -410,6 +412,7 @@ std::string App::controlCommand(const std::string& line) {
               for (int scale = 0; scale < DUNGEON_SCALES; ++scale) {
                 const uint32_t seed = (uint32_t)s * 2654435761u + 17u;
                 const Uint64 t0 = SDL_GetPerformanceCounter();
+                if (say == "say") debuglog::line("dungeon", "check: kind %d scale %d seed %u", kind, scale, seed);
                 const DungeonPlan p = makeDungeon(mission, seed, kind, scale);
                 const double ms = (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
                 slowest = std::max(slowest, ms);

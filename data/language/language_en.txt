@@ -2673,7 +2673,7 @@ UILABEL_DUNGEON_PORTAL_NEW	New dungeon
 UILABEL_DUNGEON_PORTAL_NEW_WAIT	New dungeon in {0}:{1}
 UILABEL_DUNGEON_REGEN_WAIT	A new dungeon can be made in {0}:{1}
 UILABEL_DUNGEON_REGEN_DONE	The Portal now leads to the {0}, {1}
-UILABEL_DUNGEON_SCALE_SMALL	small (about 2 minutes)
+UILABEL_DUNGEON_SCALE_SMALL	small (about 1 minute)
 UILABEL_DUNGEON_SCALE_MIDDLING	middling (about 2½ minutes)
 UILABEL_DUNGEON_SCALE_LARGE	large (about 5 minutes)
 DUNGEON_KIND_EMBER	Ember Forge
