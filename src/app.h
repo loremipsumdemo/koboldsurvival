@@ -897,6 +897,10 @@ struct App : AppSession {
         // Bombs has dropped, the Bombs the run gave (a forfeit takes them back), how long nobody has been on their feet, and the
         // ground items the party put down (never picked up again by it)
         ObjectId leader = NO_OBJECT;
+        // The run's leader, the first of the party: the one you play again in the Lobby, even if another led while it was down
+        ObjectId runLeader = NO_OBJECT;
+        // The found past DUNGEON_PARTY_MOST: sent to the House, put in its roll when the party is back in the Lobby
+        std::vector<SaveUnit> toHouse;
         std::vector<ObjectId> lost;
         ObjectId boss = NO_OBJECT;
         Vec2 bossAt{ -1.0f, -1.0f };

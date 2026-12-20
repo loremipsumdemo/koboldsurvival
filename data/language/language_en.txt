@@ -2696,6 +2696,7 @@ UILABEL_DUNGEON_HOUSE_LAST	Keep at least one unit out of the House.
 UILABEL_DUNGEON_HOUSE_FULL	The House is full.
 UILABEL_DUNGEON_DISMISSED	{0} left your service: {1} gold and what they carried went into the Hoard.
 UILABEL_DUNGEON_RECRUITED	{0} joined the party.
+UILABEL_DUNGEON_RECRUIT_HOUSED	{0} went to the Lobby's House: a party takes at most {1}.
 UILABEL_DUNGEON_BOSS_DROP	The {0} fell, and Bombs spilled out where it stood!
 UILABEL_DUNGEON_REWARD	Also in the treasure: {0}
 UILABEL_DUNGEON_ESCAPED	The Escape Feather took the party home with loot worth {0}.

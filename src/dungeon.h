@@ -253,6 +253,9 @@ inline constexpr float DUNGEON_BAZAAR_X = DUNGEON_LOBBY_MID - 11.0f, DUNGEON_BAZ
 inline constexpr float DUNGEON_FOUNTAIN_X = DUNGEON_BAZAAR_X, DUNGEON_FOUNTAIN_Z = DUNGEON_BAZAAR_Z + 6.0f;
 inline constexpr float DUNGEON_MERCHANT_X = DUNGEON_BAZAAR_X + 3.2f, DUNGEON_MERCHANT_Z = DUNGEON_BAZAAR_Z + 2.0f;
 inline constexpr int DUNGEON_HOUSE_MOST = 256;   // units the House keeps
+// Units that go into a dungeon at once: the first of the party (the leader) and the next ones; the rest go into the House as the
+// Portal takes the party. Anyone found down there past this many goes to the House too, and is there when the party is back.
+inline constexpr int DUNGEON_PARTY_MOST = 16;   // more kills the balance
 // The Frayed Merchant, who keeps the Frayed Bazaar: made again each time the Lobby is entered, never saved
 struct FrayedMerchant {};
 inline constexpr int DUNGEON_LOBBY_LAYOUT = 5;  // bumped when the Lobby's fixed pieces change: an older Lobby is made again

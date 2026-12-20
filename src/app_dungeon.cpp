@@ -716,8 +716,21 @@ void App::keysOpenDoors(const std::vector<ObjectId>& party) {
 
 void App::startDungeonRun() {
     DungeonState state = world.resource<DungeonState>();
-    const std::vector<ObjectId> party = dungeonParty();
+    std::vector<ObjectId> party = dungeonParty();
     if (!state.on || state.inRun || party.empty()) return;
+    // At most DUNGEON_PARTY_MOST go in, the leader first: the rest wait in the House (a full House: they come along)
+    {
+        DungeonHouseRoll& roll = world.resource<DungeonHouseRoll>();
+        while ((int)party.size() > DUNGEON_PARTY_MOST && (int)roll.units.size() < DUNGEON_HOUSE_MOST) {
+            const ObjectId u = party.back();
+            party.pop_back();
+            SaveUnit su = captureLoneUnit(world, u);
+            su.followUnit = su.defendUnit = su.attackUnit = -1;
+            su.move.reset();
+            roll.units.push_back(std::move(su));
+            world.destroy(u);
+        }
+    }
     // The Portal's dungeon: made again from its seed and kind each time (never kept), or a first one picked now (and saved with the
     // Lobby, so the Portal leads to it again)
     if (state.seed == 0) {
@@ -827,6 +840,7 @@ void App::startDungeonRun() {
         dungeonUi.doorAt[tileKey(tileOf(t->x), tileOf(t->z))] = e;
     }
     dungeonUi.leader = me;
+    dungeonUi.runLeader = me;
     dungeonUi.lost = lost;
     dungeonUi.stashes = std::move(stashes);
     dungeonUi.stuck = DungeonStuckWatch{};
@@ -863,8 +877,12 @@ void App::returnToDungeonLobby() { leaveDungeon(DungeonExit::Treasure); }
 
 void App::leaveDungeon(DungeonExit how) {
     DungeonState state = world.resource<DungeonState>();
-    const std::vector<ObjectId> party = dungeonParty();
+    std::vector<ObjectId> party = dungeonParty();
     if (!state.on || !state.inRun || party.empty()) return;
+    // The run's first unit comes back first, and is the one you play in the Lobby, whoever led at the end
+    if (const auto it = std::find(party.begin(), party.end(), dungeonUi.runLeader); it != party.end()) std::rotate(party.begin(), it, it + 1);
+    std::vector<SaveUnit> toHouse = std::move(dungeonUi.toHouse);
+    dungeonUi.toHouse.clear();
     const bool lose = how == DungeonExit::Forfeit || how == DungeonExit::Fallen;
     if (lose) {
         // Nothing found is kept: what was picked up is taken back off the party, and the run's own Bombs with it
@@ -924,6 +942,17 @@ void App::leaveDungeon(DungeonExit how) {
         carried[i].at = Transform{ fx + (float)((int)i % 5 - 2) * 1.2f, DUNGEON_FLOOR_Y, fz - 2.5f - (float)((int)i / 5) * 1.2f };
         const ObjectId u = restoreLoneUnit(world, carried[i]);
         if (me == NO_OBJECT) me = u;
+    }
+    // Those found past the party's limit, waiting in the House
+    {
+        DungeonHouseRoll& roll = world.resource<DungeonHouseRoll>();
+        for (SaveUnit& su : toHouse) {
+            su.down.reset();
+            su.corpseHours.reset();
+            su.retreat.reset();
+            su.needs.hp = su.needs.maxHp;
+            roll.units.push_back(std::move(su));
+        }
     }
     int stored = 0;
     if (const ObjectId hoard = firstOfKind(world, "DungeonHoard"); hoard != NO_OBJECT) {
@@ -1235,6 +1264,18 @@ void App::dungeonPartyStep(float realDt) {
         copyPart<Coloration>(world, lostOne, joined);
         world.destroy(lostOne);
         lostOne = NO_OBJECT;
+        // The party full: sent to the Lobby's House, where they wait for the party
+        if ((int)dungeonParty().size() > DUNGEON_PARTY_MOST) {
+            SaveUnit su = captureLoneUnit(world, joined);
+            su.followUnit = su.defendUnit = su.attackUnit = -1;
+            su.move.reset();
+            const std::string who = nameOf(world, joined);
+            world.destroy(joined);
+            dungeonUi.toHouse.push_back(std::move(su));
+            playSfx(Sfx::Occupy);
+            showNotice(langf("UILABEL_DUNGEON_RECRUIT_HOUSED", { who, std::to_string(DUNGEON_PARTY_MOST) }), 5.0f);
+            continue;
+        }
         if (leader != NO_OBJECT) issueFollowOrder(world, { joined }, leader);
         playSfx(Sfx::UiLoaded);
         showNotice(langf("UILABEL_DUNGEON_RECRUITED", { nameOf(world, joined) }), 4.0f);
