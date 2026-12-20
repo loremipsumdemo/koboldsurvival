@@ -1,6 +1,10 @@
 # MAP/BLUEPRINT
 
 Plans made in **Building Blueprints** (on the title screen) are saved here as `<name>.blueprint`.
+
+The game's own premade buildings (Armory, Barracks, Inn, Kitchen, Shed, Tower) are not here: they live in the repo's
+`data/prefab/` and are packed into `data.pak`, so they never get lost with this folder. A file here with the same name is used
+in place of the premade one. To make a plan made here part of the game, copy it into `data/prefab/` and build.
 A plan is a small text file: the size of its box and each piece's prop key, where it stands in the box (in tiles), which floor
 it is on, its turn, and how it was adjusted. It holds no model and no material: the game's `data/props.txt` gives each piece its
 model and its cost, and what a building is made of is chosen when it is built.

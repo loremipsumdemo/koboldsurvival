@@ -4,7 +4,7 @@ Packages a release build into one zip on the Desktop, ready to send to players.
 What goes in (at the top of KoboldSurvival.zip, so Windows' Extract All makes one KoboldSurvival folder):
   - koboldsurvival.exe, data.pak and every *.dll beside the exe (SDL3, glew, freetype ...)
   - BGM/, SFX/ and LANGUAGE/ from the build folder
-  - MAP/BLUEPRINT/*.blueprint: the building plans NPC factions build from, only those committed to the repo.
+  - MAP/BLUEPRINT/*.blueprint: extra building plans NPC factions build from (the premade ones are in data.pak, from data/prefab), only those committed to the repo.
     Nothing else of MAP/ ships: a clean build has no maps, worlds, map edits, levels, scenarios or nicknames (the game
     makes its MAP folders when it first writes one, and New Game offers to make a map when there is none). Saves and
     settings live in %APPDATA%/KoboldSurvival, never beside the exe, so they cannot ship either.
@@ -131,8 +131,6 @@ def main() -> int:
     if not dlls:
         missing.append("*.dll")
     blueprints = shipped_blueprints()
-    if not blueprints:
-        missing.append("MAP/BLUEPRINT/*.blueprint (committed in the repo)")
     if missing:
         print("ERROR: missing from the build: " + ", ".join(missing))
         return 1

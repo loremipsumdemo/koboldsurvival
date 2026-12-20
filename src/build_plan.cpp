@@ -12,6 +12,7 @@
 #include "building.h"
 #include "claims.h"
 #include "game_tables.h"
+#include "pak.h"
 #include "prop_index.h"
 
 namespace fs = std::filesystem;
@@ -336,15 +337,32 @@ bool& libraryLoaded() {
 }
 }
 
+// The game's own premade buildings: data/prefab/<name>.blueprint, packed in data.pak, so they are there whatever happens to the
+// MAP folder beside the exe. A file of the same name in MAP/BLUEPRINT is used in its place.
 void reloadPlanLibrary() {
     libraryStore().clear();
+    std::unordered_set<std::string> named;
     for (const std::string& name : listPlanFiles()) {
         BuildPlan plan;
         std::string err;
         if (!readPlanFile(planFilePath(name), plan, err) || !planProblem(plan).empty()) continue;
         plan.name = name;
+        named.insert(name);
         libraryStore().push_back(std::move(plan));
     }
+    const std::string folder = PREFAB_PAK_FOLDER, ext = ".blueprint";
+    for (const std::string& entry : pakNames(folder, ext)) {
+        const std::string name = entry.substr(folder.size(), entry.size() - folder.size() - ext.size());
+        const unsigned char* bytes = nullptr;
+        size_t size = 0;
+        if (named.count(name) || !pakFind(entry, bytes, size)) continue;
+        BuildPlan plan;
+        std::string err;
+        if (!planFromText(std::string((const char*)bytes, size), plan, err) || !planProblem(plan).empty()) continue;
+        plan.name = name;
+        libraryStore().push_back(std::move(plan));
+    }
+    std::sort(libraryStore().begin(), libraryStore().end(), [](const BuildPlan& a, const BuildPlan& b) { return a.name < b.name; });
     libraryLoaded() = true;
 }
 

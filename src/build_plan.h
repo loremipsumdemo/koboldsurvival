@@ -14,6 +14,8 @@
 //
 // (Code and files say plan: the game's Blueprint is a piece still to be built.)
 inline constexpr const char* PLAN_FOLDER = "MAP/BLUEPRINT";
+// The premade buildings shipped with the game (data/prefab in the repo), read from data.pak; never lost with the MAP folder
+inline constexpr const char* PREFAB_PAK_FOLDER = "data/prefab/";
 inline constexpr int PLAN_SIZE_MIN = FOUNDATION_MIN;
 inline constexpr int PLAN_SIZE_MAX = FOUNDATION_MAX;
 inline constexpr int PLAN_FLOORS_MAX = STOREY_MAX + 1;
